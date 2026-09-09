@@ -10,6 +10,7 @@ import { ListingProvider } from "@/context/ListingContext";
 import { PropertyProvider } from "@/context/PropertyContext";
 import { LeadProvider } from "@/context/LeadContext";
 import { InvoiceProvider } from "@/context/InvoiceContext";
+import { Providers } from "./providers";
 import { Toaster } from "sonner";
 
 const plusJakartaSans = Plus_Jakarta_Sans({
@@ -40,23 +41,25 @@ export default function RootLayout({
   return (
     <html lang="vi" className={plusJakartaSans.variable}>
       <body className="min-h-screen flex flex-col bg-[#f8fafc] text-[#1e293b] font-sans antialiased">
-        <AuthProvider>
-          <SavedProvider>
-            <ListingProvider>
-              <PropertyProvider>
-                <LeadProvider>
-                  <InvoiceProvider>
-                    <Header />
-                    <main className="flex-1">{children}</main>
-                    <Footer />
-                    <AIChatPopup />
-                    <Toaster richColors position="top-right" />
-                  </InvoiceProvider>
-                </LeadProvider>
-              </PropertyProvider>
-            </ListingProvider>
-          </SavedProvider>
-        </AuthProvider>
+        <Providers>
+          <AuthProvider>
+            <SavedProvider>
+              <ListingProvider>
+                <PropertyProvider>
+                  <LeadProvider>
+                    <InvoiceProvider>
+                      <Header />
+                      <main className="flex-1">{children}</main>
+                      <Footer />
+                      <AIChatPopup />
+                      <Toaster richColors position="top-right" />
+                    </InvoiceProvider>
+                  </LeadProvider>
+                </PropertyProvider>
+              </ListingProvider>
+            </SavedProvider>
+          </AuthProvider>
+        </Providers>
       </body>
     </html>
   );
