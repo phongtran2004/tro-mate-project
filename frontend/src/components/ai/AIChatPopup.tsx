@@ -1,0 +1,235 @@
+"use client";
+
+import React, { useState, useRef, useEffect } from "react";
+import Image from "next/image";
+import Link from "next/link";
+import { X, Send, Bot, Sparkles, ArrowUpRight, Smile } from "lucide-react";
+import { AI_INITIAL_MESSAGES, AI_KNOWLEDGE_BASE, AIChatMessage } from "@/data/mockAI";
+import { MOCK_LISTINGS } from "@/data/mockListings";
+import { formatPrice } from "@/lib/utils";
+
+export function AIChatPopup() {
+  const [isOpen, setIsOpen] = useState(false);
+  const [messages, setMessages] = useState<AIChatMessage[]>(AI_INITIAL_MESSAGES);
+  const [input, setInput] = useState("");
+  const [isTyping, setIsTyping] = useState(false);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (isOpen) {
+      messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    }
+  }, [messages, isOpen]);
+
+  const handleSendMessage = (textToSend?: string) => {
+    const userText = textToSend || input.trim();
+    if (!userText) return;
+
+    const userMessage: AIChatMessage = {
+      id: `msg-${Date.now()}`,
+      sender: "user",
+      text: userText,
+      timestamp: new Date().toISOString(),
+    };
+
+    setMessages((prev) => [...prev, userMessage]);
+    if (!textToSend) setInput("");
+    setIsTyping(true);
+
+    // Simulate AI thinking and smart response
+    setTimeout(() => {
+      const lower = userText.toLowerCase();
+      let matched = AI_KNOWLEDGE_BASE.find((item) =>
+        item.keywords.some((kw) => lower.includes(kw))
+      );
+
+      let replyText = "";
+      let matchedListings: string[] = [];
+
+      if (matched) {
+        replyText = matched.response;
+        matchedListings = matched.matchedListings || [];
+      } else {
+        replyText = `Mình đã ghi nhận nhu cầu của bạn về "${userText}". Dưới đây là các gợi ý phòng trọ nổi bật có đánh giá cao trên hệ thống Trọ Mate:`;
+        matchedListings = ["tro-101", "tro-103"];
+      }
+
+      const aiResponse: AIChatMessage = {
+        id: `msg-${Date.now() + 1}`,
+        sender: "ai",
+        text: replyText,
+        timestamp: new Date().toISOString(),
+        suggestedListings: matchedListings,
+        quickReplies: [
+          "Xem thêm phòng khu vực lân cận",
+          "Giá trên đã bao gồm tiền dịch vụ chưa?",
+          "Hướng dẫn cách đặt lịch xem phòng",
+        ],
+      };
+
+      setMessages((prev) => [...prev, aiResponse]);
+      setIsTyping(false);
+    }, 800);
+  };
+
+  return (
+    <div className="fixed bottom-5 right-5 z-40">
+      {/* Floating Trigger Button */}
+      {!isOpen && (
+        <button
+          onClick={() => setIsOpen(true)}
+          className="group flex items-center justify-center bg-[#e03c31] hover:bg-[#c82b21] text-white w-13 h-13 sm:w-14 sm:h-14 rounded-full shadow-lg transition-transform hover:scale-105 active:scale-95 cursor-pointer"
+          title="Trợ lý AI Trọ Mate"
+          aria-label="Trợ lý AI Trọ Mate"
+        >
+          <Bot className="w-6 h-6 sm:w-7 sm:h-7" />
+        </button>
+      )}
+
+
+      {/* Chat Window popup */}
+      {isOpen && (
+        <div className="w-[350px] sm:w-[390px] h-[550px] max-h-[85vh] bg-white rounded-xl shadow-xl border border-slate-200 flex flex-col overflow-hidden animate-in fade-in duration-150">
+          {/* Header */}
+          <div className="bg-[#b91c1c] text-white p-3.5 flex items-center justify-between shadow-xs">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-lg bg-red-900/60 flex items-center justify-center text-white border border-red-400/20">
+                <Bot className="w-4 h-4 text-amber-300" />
+              </div>
+              <div>
+                <div className="flex items-center gap-1.5">
+                  <h4 className="font-bold text-xs sm:text-sm">Trợ lý AI Trọ Mate</h4>
+                  <span className="bg-emerald-500 text-[10px] text-white px-1.5 py-0.2 rounded font-semibold">
+                    Online
+                  </span>
+                </div>
+                <p className="text-[11px] text-red-100">Gợi ý phòng thông minh 24/7</p>
+              </div>
+            </div>
+            <button
+              onClick={() => setIsOpen(false)}
+              className="text-white/80 hover:text-white p-1 rounded-md hover:bg-white/10 transition-colors cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          {/* Messages body */}
+          <div className="flex-1 p-3.5 overflow-y-auto space-y-3.5 bg-slate-50/70 text-xs">
+            {messages.map((msg) => (
+              <div
+                key={msg.id}
+                className={`flex flex-col ${msg.sender === "user" ? "items-end" : "items-start"}`}
+              >
+                <div
+                  className={`max-w-[85%] rounded-xl p-3 shadow-xs ${msg.sender === "user"
+                    ? "bg-[#e03c31] text-white rounded-br-none"
+                    : "bg-white text-slate-800 border border-slate-200 rounded-bl-none"
+                    }`}
+                >
+                  <p className="leading-relaxed whitespace-pre-line">{msg.text}</p>
+                </div>
+
+                {/* Matched Listings Cards in chat */}
+                {msg.suggestedListings && msg.suggestedListings.length > 0 && (
+                  <div className="mt-2 w-full space-y-1.5">
+                    {msg.suggestedListings.map((listingId) => {
+                      const listing = MOCK_LISTINGS.find((l) => l.id === listingId);
+                      if (!listing) return null;
+                      return (
+                        <Link
+                          key={listing.id}
+                          href={`/phong-tro/${listing.slug}`}
+                          onClick={() => setIsOpen(false)}
+                          className="flex items-center gap-2.5 bg-white p-2 rounded-lg border border-slate-200 hover:border-red-400 hover:shadow-xs transition-colors group"
+                        >
+                          <div className="w-12 h-12 relative rounded-md overflow-hidden shrink-0 bg-slate-100">
+                            <Image
+                              src={listing.images[0]}
+                              alt={listing.title}
+                              fill
+                              className="object-cover"
+                            />
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <p className="font-bold text-xs text-slate-900 line-clamp-1 group-hover:text-[#e03c31]">
+                              {listing.title}
+                            </p>
+                            <p className="text-[10px] text-slate-500 truncate">{listing.location.district}, {listing.location.province}</p>
+                            <div className="flex items-center justify-between mt-0.5">
+                              <span className="font-bold text-[#e03c31] text-xs">
+                                {formatPrice(listing.price.monthly)}
+                              </span>
+                              <span className="text-[10px] text-blue-600 flex items-center font-medium">
+                                Xem chi tiết <ArrowUpRight className="w-3 h-3 ml-0.5" />
+                              </span>
+                            </div>
+                          </div>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {/* Quick replies */}
+                {msg.quickReplies && msg.quickReplies.length > 0 && (
+                  <div className="flex flex-wrap gap-1 mt-1.5 max-w-[95%]">
+                    {msg.quickReplies.map((reply, i) => (
+                      <button
+                        key={i}
+                        onClick={() => handleSendMessage(reply)}
+                        className="text-[11px] bg-white hover:bg-red-50 text-slate-700 hover:text-[#e03c31] border border-slate-200 hover:border-red-200 px-2.5 py-1 rounded-md transition-colors text-left cursor-pointer"
+                      >
+                        💡 {reply}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ))}
+
+            {isTyping && (
+              <div className="flex items-center gap-1.5 text-slate-500 text-xs bg-white p-2 rounded-lg rounded-bl-none border border-slate-200 max-w-[120px]">
+                <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+                <span>AI đang nghĩ...</span>
+              </div>
+            )}
+            <div ref={messagesEndRef} />
+          </div>
+
+          {/* Input form */}
+          <div className="p-2.5 bg-white border-t border-slate-200">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                handleSendMessage();
+              }}
+              className="flex items-center gap-1.5 bg-slate-50 px-2.5 py-1 rounded-lg border border-slate-300 focus-within:border-[#e03c31] focus-within:bg-white focus-within:ring-1 focus-within:ring-red-200 transition-colors"
+            >
+              <input
+                type="text"
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                placeholder="Nhập câu hỏi cho AI Trọ Mate..."
+                className="flex-1 bg-transparent text-xs text-slate-900 outline-none placeholder:text-slate-400 py-1"
+              />
+              <div className="flex items-center gap-1 text-slate-400">
+                <button type="button" className="hover:text-slate-700 p-1">
+                  <Smile className="w-4 h-4" />
+                </button>
+                <button
+                  type="submit"
+                  disabled={!input.trim()}
+                  className="w-7 h-7 bg-[#e03c31] hover:bg-[#c82b21] disabled:opacity-40 text-white rounded-md flex items-center justify-center transition-colors cursor-pointer"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+

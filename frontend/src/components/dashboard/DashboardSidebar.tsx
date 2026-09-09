@@ -1,0 +1,157 @@
+"use client";
+
+import React from "react";
+import Image from "next/image";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import {
+  PlusCircle,
+  Clock,
+  Layers,
+  Users,
+  CreditCard,
+  User,
+  Home,
+  Copy,
+  Sparkles,
+  Gift
+} from "lucide-react";
+import { useAuth } from "@/context/AuthContext";
+import { formatCurrency } from "@/lib/utils";
+import { toast } from "sonner";
+
+export function DashboardSidebar() {
+  const pathname = usePathname();
+  const { user, wallet } = useAuth();
+
+  const handleCopyAccount = () => {
+    navigator.clipboard.writeText(wallet.virtualAccountNumber);
+    toast.success(`Đã sao chép số tài khoản định danh: ${wallet.virtualAccountNumber}`);
+  };
+
+  const navItems = [
+    { label: "Tổng quan", href: "/quan-ly", icon: <Clock className="w-4 h-4" /> },
+    { label: "Quản lý tin đăng", href: "/quan-ly/tin-dang", icon: <Layers className="w-4 h-4" /> },
+    { label: "Quản lý khách hàng", href: "/quan-ly/khach-hang", icon: <Users className="w-4 h-4" /> },
+    { label: "Quản lý dãy trọ & phòng", href: "/quan-ly/day-tro", icon: <Home className="w-4 h-4" /> },
+    {
+      label: "Doanh thu & Hóa đơn",
+      href: "/quan-ly/doanh-thu-hoa-don",
+      icon: <CreditCard className="w-4 h-4 text-emerald-600" />,
+      badge: "Zalo QR",
+    },
+    {
+      label: "Gói hội viên & Dịch vụ",
+      href: "/quan-ly/goi-dich-vu",
+      icon: <Gift className="w-4 h-4 text-rose-500" />,
+      badge: "-39%",
+    },
+    { label: "Cài đặt tài khoản", href: "/quan-ly/tai-khoan", icon: <User className="w-4 h-4" /> },
+  ];
+
+  return (
+    <aside className="w-full lg:w-64 bg-white border-r border-slate-200 p-4 shrink-0 flex flex-col justify-between">
+      <div className="space-y-4">
+        {/* User Card */}
+        <div className="flex items-center gap-3 p-3 bg-slate-50 rounded-xl border border-slate-200">
+          <div className="w-10 h-10 rounded-full bg-red-100 text-[#e03c31] font-bold text-sm flex items-center justify-center overflow-hidden shrink-0">
+            {user?.avatarUrl ? (
+              <Image src={user.avatarUrl} alt={user.fullName} width={40} height={40} className="object-cover" />
+            ) : (
+              user?.fullName.charAt(0) || "P"
+            )}
+          </div>
+          <div className="flex-1 min-w-0">
+            <h4 className="font-bold text-xs sm:text-sm text-slate-900 truncate">{user?.fullName || "Trần Phong"}</h4>
+            <span className="inline-block text-[10px] bg-emerald-50 text-emerald-700 px-1.5 py-0.5 rounded font-semibold border border-emerald-200">
+              Đã xác thực
+            </span>
+          </div>
+        </div>
+
+        {/* Balance Card */}
+        <div className="p-3.5 bg-slate-50/80 rounded-xl border border-slate-200 text-xs space-y-2">
+          <div className="flex justify-between text-slate-600">
+            <span>Tài khoản tin đăng</span>
+            <span className="font-bold text-slate-900">{formatCurrency(wallet.mainBalance)}</span>
+          </div>
+          <div className="flex justify-between text-slate-600">
+            <span>Tài khoản khuyến mãi</span>
+            <span className="font-bold text-slate-900">{formatCurrency(wallet.promoBalance)}</span>
+          </div>
+
+          <div className="pt-2 border-t border-slate-200">
+            <div className="flex items-center justify-between text-[11px] text-slate-500 mb-1.5">
+              <span>Số tài khoản định danh:</span>
+              <button
+                onClick={handleCopyAccount}
+                className="hover:text-slate-900 flex items-center gap-1 font-mono text-[10px] text-slate-700 cursor-pointer"
+                title="Sao chép"
+              >
+                {wallet.virtualAccountNumber} <Copy className="w-3 h-3 text-slate-400" />
+              </button>
+            </div>
+
+            <Link
+              href="/bang-gia"
+              className="w-full flex items-center justify-center gap-1.5 py-2 px-3 border border-[#e03c31] text-[#e03c31] hover:bg-red-50 rounded-lg font-bold text-xs transition-colors"
+            >
+              <CreditCard className="w-3.5 h-3.5" /> Nạp tiền
+            </Link>
+          </div>
+        </div>
+
+        {/* Red "Đăng tin" button */}
+        <Link
+          href="/dang-tin"
+          className="w-full flex items-center justify-center gap-2 bg-[#e03c31] hover:bg-[#c82b21] text-white py-2.5 px-4 rounded-lg font-bold text-xs sm:text-sm shadow-xs transition-colors"
+        >
+          <PlusCircle className="w-4 h-4" />
+          <span>Đăng tin mới</span>
+        </Link>
+
+        {/* Nav Links List */}
+        <div className="pt-2 space-y-1">
+          <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider px-3 mb-1">
+            Quản lý
+          </p>
+          {navItems.map((item, idx) => {
+            const isActive = pathname === item.href;
+            return (
+              <Link
+                key={idx}
+                href={item.href}
+                className={`flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold transition-colors ${isActive
+                    ? "bg-red-50 text-[#e03c31]"
+                    : "text-slate-700 hover:bg-slate-50 hover:text-slate-900"
+                  }`}
+              >
+                <div className="flex items-center gap-2.5">
+                  {item.icon}
+                  <span>{item.label}</span>
+                </div>
+                {item.badge && (
+                  <span className="bg-rose-500 text-white text-[10px] font-bold px-1.5 py-0.2 rounded">
+                    {item.badge}
+                  </span>
+                )}
+              </Link>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* AI Tips card at bottom */}
+      <div className="mt-6 p-3 bg-amber-50 rounded-xl border border-amber-200 text-xs">
+        <div className="flex items-center gap-1.5 font-bold text-amber-900 mb-1">
+          <Sparkles className="w-4 h-4 text-amber-600" />
+          <span>AI Trọ Mate Assistant</span>
+        </div>
+        <p className="text-[11px] text-amber-800 leading-relaxed">
+          Sử dụng tính năng <strong>Tạo với AI</strong> khi đăng tin để tăng 3.5x lượt liên hệ phòng trọ!
+        </p>
+      </div>
+    </aside>
+  );
+}
+

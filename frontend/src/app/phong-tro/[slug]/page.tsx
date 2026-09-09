@@ -1,0 +1,500 @@
+"use client";
+
+import React, { useState, useEffect } from "react";
+import Image from "next/image";
+import Link from "next/link";
+import { useParams, notFound } from "next/navigation";
+import {
+  MapPin,
+  Heart,
+  Share2,
+  AlertTriangle,
+  ShieldCheck,
+  Phone,
+  MessageSquare,
+  Calendar,
+  CheckCircle2,
+  Bed,
+  Bath,
+  Maximize2,
+  Clock,
+  ChevronLeft,
+  ChevronRight,
+  TrendingUp,
+  AlertCircle,
+  Eye,
+  Check
+} from "lucide-react";
+import { useListings } from "@/context/ListingContext";
+import { useSaved } from "@/context/SavedContext";
+import { AMENITIES_LIST, VIP_TIER_CONFIG } from "@/lib/constants";
+import { formatArea, formatCurrency, formatPrice, timeAgo } from "@/lib/utils";
+import { ContactLandlordModal } from "@/components/listing/ContactLandlordModal";
+import { ReportModal } from "@/components/listing/ReportModal";
+import { ListingCard } from "@/components/listing/ListingCard";
+import { Button } from "@/components/ui/Button";
+import { toast } from "sonner";
+
+export default function ListingDetailPage() {
+  const params = useParams();
+  const slug = params?.slug as string;
+  const { getListingBySlug, listings } = useListings();
+  const { isSaved, toggleSave, addToHistory } = useSaved();
+
+  const listing = getListingBySlug(slug);
+
+  const [activePhotoIdx, setActivePhotoIdx] = useState(0);
+  const [isContactModalOpen, setIsContactModalOpen] = useState(false);
+  const [isReportModalOpen, setIsReportModalOpen] = useState(false);
+  const [isPhoneRevealed, setIsPhoneRevealed] = useState(false);
+
+  useEffect(() => {
+    if (listing) {
+      addToHistory(listing);
+    }
+  }, [listing]);
+
+  if (!listing) {
+    return notFound();
+  }
+
+  const saved = isSaved(listing.id);
+
+  const handleShare = () => {
+    if (navigator.share) {
+      navigator.share({
+        title: listing.title,
+        url: window.location.href,
+      });
+    } else {
+      navigator.clipboard.writeText(window.location.href);
+      toast.success("Đã sao chép liên kết phòng trọ vào bộ nhớ tạm!");
+    }
+  };
+
+  const handleToggleSave = () => {
+    const nowSaved = toggleSave(listing.id);
+    if (nowSaved) toast.success("Đã lưu vào danh sách yêu thích!");
+    else toast.info("Đã bỏ lưu tin");
+  };
+
+  const relatedListings = listings
+    .filter((item) => item.id !== listing.id && item.location.province === listing.location.province)
+    .slice(0, 4);
+
+  return (
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+      {/* Breadcrumbs */}
+      <div className="flex items-center gap-2 text-xs text-slate-500 mb-4 overflow-x-auto pb-1">
+        <Link href="/" className="hover:text-[#e03c31]">Trang chủ</Link>
+        <span>/</span>
+        <Link href="/phong-tro" className="hover:text-[#e03c31]">Cho thuê</Link>
+        <span>/</span>
+        <Link href={`/phong-tro?province=${encodeURIComponent(listing.location.province)}`} className="hover:text-[#e03c31]">
+          {listing.location.province}
+        </Link>
+        <span>/</span>
+        <Link href={`/phong-tro?province=${encodeURIComponent(listing.location.province)}&district=${encodeURIComponent(listing.location.district)}`} className="hover:text-[#e03c31]">
+          {listing.location.district}
+        </Link>
+        <span>/</span>
+        <span className="text-slate-900 font-bold truncate max-w-xs">{listing.title}</span>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 sm:gap-8">
+        {/* Main Content (2 Cols) */}
+        <div className="lg:col-span-2 space-y-5 sm:space-y-6">
+          {/* Photo Gallery */}
+          <div className="bg-slate-950 rounded-xl overflow-hidden shadow-xs border border-slate-200">
+            {/* Main Stage Image */}
+            {/* Main Stage Image */}
+            <div className="relative aspect-[16/10] sm:aspect-[16/9] w-full bg-slate-900 flex items-center justify-center">
+              <Image
+                src={listing.images[activePhotoIdx] || "https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=1000&q=80"}
+                alt={listing.title}
+                fill
+                priority
+                className="object-contain"
+                onError={(e) => {
+                  (e.target as HTMLImageElement).src = "https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=1000&q=80";
+                }}
+              />
+
+              {/* Navigation arrows */}
+              {listing.images.length > 1 && (
+                <>
+                  <button
+                    onClick={() => setActivePhotoIdx((prev) => (prev > 0 ? prev - 1 : listing.images.length - 1))}
+                    className="absolute left-3 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/60 hover:bg-black/80 text-white flex items-center justify-center transition-colors cursor-pointer z-10"
+                  >
+                    <ChevronLeft className="w-5 h-5" />
+                  </button>
+                  <button
+                    onClick={() => setActivePhotoIdx((prev) => (prev < listing.images.length - 1 ? prev + 1 : 0))}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/60 hover:bg-black/80 text-white flex items-center justify-center transition-colors cursor-pointer z-10"
+                  >
+                    <ChevronRight className="w-5 h-5" />
+                  </button>
+                </>
+              )}
+
+              {/* Photo Index Counter */}
+              <div className="absolute bottom-3 right-3 bg-black/70 text-white text-xs font-semibold px-2.5 py-0.5 rounded-md z-10">
+                {activePhotoIdx + 1} / {listing.images.length}
+              </div>
+            </div>
+
+            {/* Thumbnail Strip */}
+            {listing.images.length > 1 && (
+              <div className="p-2.5 bg-slate-900 flex items-center gap-2 overflow-x-auto">
+                {listing.images.map((img, idx) => (
+                  <button
+                    key={idx}
+                    onClick={() => setActivePhotoIdx(idx)}
+                    className={`relative w-16 h-12 rounded-lg overflow-hidden shrink-0 border-2 transition-all cursor-pointer ${activePhotoIdx === idx ? "border-[#e03c31]" : "border-transparent opacity-60 hover:opacity-100"
+                      }`}
+                  >
+                    <Image
+                      src={img}
+                      alt={`Thumbnail ${idx + 1}`}
+                      fill
+                      className="object-cover"
+                      onError={(e) => {
+                        (e.target as HTMLImageElement).src = "https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=300&q=80";
+                      }}
+                    />
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Title & Key Information */}
+          <div className="bg-white rounded-xl p-5 sm:p-6 border border-slate-200 shadow-xs space-y-4">
+            <div>
+              <div className="flex flex-wrap items-center gap-1.5 mb-2">
+                {listing.isVerified && (
+                  <span className="inline-flex items-center gap-1 bg-emerald-50 text-emerald-700 text-xs font-bold px-2 py-0.5 rounded-md border border-emerald-200">
+                    <CheckCircle2 className="w-3.5 h-3.5" /> XÁC THỰC
+                  </span>
+                )}
+                {listing.vipTier === "VIP_DIAMOND" && (
+                  <span className="bg-[#e03c31] text-white text-xs font-bold px-2 py-0.5 rounded-md">
+                    VIP KIM CƯƠNG
+                  </span>
+                )}
+                {listing.vipTier === "VIP_GOLD" && (
+                  <span className="bg-amber-500 text-white text-xs font-bold px-2 py-0.5 rounded-md">
+                    VIP VÀNG
+                  </span>
+                )}
+              </div>
+
+              <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight leading-snug">
+                {listing.title}
+              </h1>
+
+              <div className="flex items-center text-xs sm:text-sm text-slate-600 gap-1.5 mt-2">
+                <MapPin className="w-4 h-4 text-slate-400 shrink-0" />
+                <span>{listing.location.fullAddress}</span>
+              </div>
+            </div>
+
+            {/* Price, Area, Bedrooms & Action buttons strip */}
+            <div className="flex flex-wrap items-center justify-between gap-4 py-4 border-y border-slate-100">
+              <div className="flex items-center gap-6 sm:gap-8">
+                <div>
+                  <span className="text-xs text-slate-500 block">Khoảng giá</span>
+                  <span className="text-xl sm:text-2xl font-bold text-[#e03c31]">
+                    {formatPrice(listing.price.monthly)}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-xs text-slate-500 block">Diện tích</span>
+                  <span className="text-base sm:text-lg font-bold text-slate-900">
+                    {formatArea(listing.area)}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-xs text-slate-500 block">Phòng ngủ</span>
+                  <span className="text-base sm:text-lg font-bold text-slate-900">
+                    {listing.bedroomsCount || 1} PN
+                  </span>
+                </div>
+              </div>
+
+              {/* Action Buttons: Share, Report, Wishlist */}
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={handleShare}
+                  className="p-2 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 transition-colors"
+                  title="Chia sẻ"
+                >
+                  <Share2 className="w-4 h-4" />
+                </button>
+                <button
+                  onClick={() => setIsReportModalOpen(true)}
+                  className="p-2 rounded-lg border border-slate-200 hover:bg-rose-50 hover:text-rose-600 text-slate-700 transition-colors"
+                  title="Báo cáo tin đăng"
+                >
+                  <AlertTriangle className="w-4 h-4" />
+                </button>
+                <button
+                  onClick={handleToggleSave}
+                  className={`p-2 rounded-lg border transition-colors ${saved ? "bg-red-50 border-red-200 text-[#e03c31]" : "border-slate-200 hover:bg-slate-50 text-slate-700"
+                    }`}
+                  title={saved ? "Bỏ lưu tin" : "Lưu tin"}
+                >
+                  <Heart className={`w-4 h-4 ${saved ? "fill-current" : ""}`} />
+                </button>
+              </div>
+            </div>
+
+            {/* Price Stability Indicator */}
+            <div className="p-3 bg-slate-50 rounded-lg border border-slate-200 flex items-center justify-between text-xs">
+              <div className="flex items-center gap-2 text-slate-700">
+                <span className="font-bold text-[#e03c31] bg-red-50 px-2 py-0.5 rounded border border-red-100">0%</span>
+                <span>Giá tại khu vực này tương đối ổn định trong vòng 1 năm qua</span>
+              </div>
+              <button onClick={() => toast.info("Biểu đồ biến động giá theo quý chuẩn bị ra mắt.")} className="text-blue-600 font-semibold hover:underline cursor-pointer">
+                Xem lịch sử giá →
+              </button>
+            </div>
+          </div>
+
+          {/* Detailed Description */}
+          <div className="bg-white rounded-xl p-5 sm:p-6 border border-slate-200 shadow-xs space-y-4">
+            <h2 className="text-base sm:text-lg font-bold text-slate-900">Thông tin mô tả</h2>
+            <div className="text-sm text-slate-700 leading-relaxed whitespace-pre-line space-y-2">
+              {listing.description}
+            </div>
+
+            {/* Specific cost breakdown */}
+            <div className="pt-4 border-t border-slate-100">
+              <h3 className="font-bold text-xs uppercase tracking-wider text-slate-800 mb-3">Chi phí dịch vụ công khai:</h3>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                <div className="p-3 bg-slate-50 rounded-lg border border-slate-200">
+                  <span className="text-slate-500 block">Tiền điện:</span>
+                  <strong className="text-slate-900">
+                    {listing.price.electricity ? `${formatCurrency(listing.price.electricity)}/kWh` : "Bao trọn gói"}
+                  </strong>
+                </div>
+                <div className="p-3 bg-slate-50 rounded-lg border border-slate-200">
+                  <span className="text-slate-500 block">Tiền nước:</span>
+                  <strong className="text-slate-900">
+                    {listing.price.water ? `${formatCurrency(listing.price.water)}/tháng` : "Bao trọn gói"}
+                  </strong>
+                </div>
+                <div className="p-3 bg-slate-50 rounded-lg border border-slate-200">
+                  <span className="text-slate-500 block">Internet / Wifi:</span>
+                  <strong className="text-slate-900">
+                    {listing.price.internet ? `${formatCurrency(listing.price.internet)}/tháng` : "Miễn phí"}
+                  </strong>
+                </div>
+                <div className="p-3 bg-slate-50 rounded-lg border border-slate-200">
+                  <span className="text-slate-500 block">Tiền cọc:</span>
+                  <strong className="text-[#e03c31]">
+                    {listing.price.deposit ? formatPrice(listing.price.deposit) : "1 tháng tiền phòng"}
+                  </strong>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Amenities & Facilities */}
+          <div className="bg-white rounded-xl p-5 sm:p-6 border border-slate-200 shadow-xs space-y-4">
+            <h2 className="text-base sm:text-lg font-bold text-slate-900">Đặc điểm & Tiện ích phòng</h2>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+              {AMENITIES_LIST.map((amenity) => {
+                const hasAmenity = listing.amenities.includes(amenity.id);
+                return (
+                  <div
+                    key={amenity.id}
+                    className={`flex items-center gap-2 p-2.5 rounded-lg border text-xs ${hasAmenity
+                        ? "bg-emerald-50/60 border-emerald-200 text-emerald-900 font-semibold"
+                        : "bg-slate-50 border-slate-200 text-slate-400 opacity-60"
+                      }`}
+                  >
+                    <div className={`w-4 h-4 rounded-full flex items-center justify-center shrink-0 ${hasAmenity ? "bg-emerald-600 text-white" : "bg-slate-200 text-slate-400"}`}>
+                      <Check className="w-2.5 h-2.5" />
+                    </div>
+                    <span>{amenity.name}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Map Preview on Detail Page */}
+          <div className="bg-white rounded-xl p-5 sm:p-6 border border-slate-200 shadow-xs space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-base sm:text-lg font-bold text-slate-900">Vị trí phòng trọ trên bản đồ</h2>
+              <Link href="/ban-do" className="text-xs text-blue-600 font-semibold hover:underline">
+                Mở bản đồ lớn →
+              </Link>
+            </div>
+            <p className="text-xs text-slate-500">{listing.location.fullAddress}</p>
+            <div className="w-full h-56 rounded-lg overflow-hidden relative bg-slate-200 border border-slate-200">
+              <Image
+                src="https://images.unsplash.com/photo-1524661135-423995f22d0b?auto=format&fit=crop&w=1000&q=80"
+                alt="Map View"
+                fill
+                className="object-cover"
+              />
+              <div className="absolute inset-0 bg-black/10 flex items-center justify-center">
+                <div className="bg-[#e03c31] text-white p-2.5 px-3.5 rounded-full shadow-md flex items-center gap-1.5 font-bold text-xs">
+                  <MapPin className="w-4 h-4" />
+                  <span>{listing.title.slice(0, 30)}...</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Sidebar Landlord Info */}
+        <div className="space-y-5 sm:space-y-6">
+          <div className="bg-white rounded-xl p-5 sm:p-6 border border-slate-200 shadow-xs sticky top-20 space-y-4">
+            <div className="flex items-center gap-3 pb-3 border-b border-slate-100">
+              <div className="w-12 h-12 rounded-full overflow-hidden relative bg-slate-100 border border-slate-200 shrink-0">
+                <Image
+                  src={listing.landlord.avatar || "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=200&q=80"}
+                  alt={listing.landlord.name}
+                  fill
+                  className="object-cover"
+                />
+              </div>
+              <div className="flex-1 min-w-0">
+                <h3 className="font-bold text-base text-slate-900 truncate">
+                  {listing.landlord.name}
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Xem thêm {listing.landlord.activeListingsCount || 11} tin khác
+                </p>
+              </div>
+            </div>
+
+            {/* Action Contact Buttons matching Batdongsan */}
+            <div className="space-y-2.5">
+              {/* Chat via Zalo button */}
+              <a
+                href={`https://zalo.me/${listing.landlord.zaloNumber || listing.landlord.phoneNumber}`}
+                target="_blank"
+                rel="noreferrer"
+                className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg border border-slate-300 hover:border-blue-500 hover:bg-blue-50/50 text-slate-800 font-bold text-sm transition-colors shadow-xs"
+              >
+                <div className="w-4 h-4 rounded-full bg-blue-600 text-white flex items-center justify-center text-[9px] font-bold">
+                  Z
+                </div>
+                <span>Chat qua Zalo</span>
+              </a>
+
+              {/* Reveal Phone Number Teal Button */}
+              <button
+                onClick={() => {
+                  setIsPhoneRevealed(true);
+                  setIsContactModalOpen(true);
+                }}
+                className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-[#00897b] hover:bg-[#00796b] text-white font-bold text-sm shadow-xs transition-colors cursor-pointer"
+              >
+                <Phone className="w-4 h-4" />
+                <span>
+                  {isPhoneRevealed
+                    ? listing.landlord.phoneNumber
+                    : `${listing.landlord.phoneNumber.slice(0, 4)} ${listing.landlord.phoneNumber.slice(4, 7)} *** · Hiện số`}
+                </span>
+              </button>
+
+              {/* Book appointment button */}
+              <Button
+                variant="outline"
+                size="md"
+                onClick={() => setIsContactModalOpen(true)}
+                className="w-full text-xs font-semibold border-slate-300 py-2"
+              >
+                <Calendar className="w-3.5 h-3.5 mr-1 text-[#e03c31]" /> Đặt lịch hẹn xem phòng
+              </Button>
+            </div>
+
+            {/* Pro broker promotion badge */}
+            <div className="p-3 bg-teal-50/70 rounded-lg border border-teal-100 text-teal-900 text-xs flex items-center justify-between">
+              <span>X2 hiệu quả hiển thị cùng tài khoản Môi giới chuyên nghiệp.</span>
+              <Link href="/bang-gia" className="font-bold text-teal-700 hover:underline shrink-0 ml-2">
+                Đăng ký →
+              </Link>
+            </div>
+
+            {/* Warning Box */}
+            <div className="p-3.5 bg-rose-50/60 rounded-lg border border-rose-200 text-xs space-y-1">
+              <div className="flex items-center gap-1.5 font-bold text-rose-700">
+                <AlertCircle className="w-3.5 h-3.5" />
+                <span>Cảnh báo an toàn người thuê:</span>
+              </div>
+              <p className="text-slate-600 leading-relaxed text-[11px]">
+                Không nên đặt cọc, giao dịch trước khi xem nhà và xác minh thông tin của người cho thuê.
+              </p>
+              <a href="#safe-tips" onClick={(e) => { e.preventDefault(); toast.info("Xem hướng dẫn thuê phòng an toàn"); }} className="text-[#e03c31] font-semibold block text-[11px] hover:underline">
+                Tìm hiểu thêm &gt;
+              </a>
+            </div>
+
+            {/* District quick counts */}
+            <div className="pt-2">
+              <h4 className="font-bold text-xs text-slate-800 mb-2">
+                Cho thuê phòng trọ tại {listing.location.district}:
+              </h4>
+              <div className="space-y-1.5 text-xs text-slate-600">
+                <div className="flex justify-between hover:text-[#e03c31] cursor-pointer">
+                  <span>Phường 5</span>
+                  <span className="text-slate-400 font-medium">(69 tin)</span>
+                </div>
+                <div className="flex justify-between hover:text-[#e03c31] cursor-pointer">
+                  <span>Phường 14</span>
+                  <span className="text-slate-400 font-medium">(57 tin)</span>
+                </div>
+                <div className="flex justify-between hover:text-[#e03c31] cursor-pointer">
+                  <span>Phường 6</span>
+                  <span className="text-slate-400 font-medium">(45 tin)</span>
+                </div>
+                <div className="flex justify-between hover:text-[#e03c31] cursor-pointer">
+                  <span>Phường 12</span>
+                  <span className="text-slate-400 font-medium">(44 tin)</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Related Listings Section */}
+      {relatedListings.length > 0 && (
+        <div className="mt-14 pt-8 border-t border-slate-200">
+          <h2 className="text-lg font-bold text-slate-900 tracking-tight mb-5">
+            Phòng trọ tương tự tại {listing.location.province}
+          </h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5">
+            {relatedListings.map((rel) => (
+              <ListingCard key={rel.id} listing={rel} layout="grid" />
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Modals */}
+      <ContactLandlordModal
+        isOpen={isContactModalOpen}
+        onClose={() => setIsContactModalOpen(false)}
+        landlord={listing.landlord}
+        listingTitle={listing.title}
+        listingId={listing.id}
+      />
+
+      <ReportModal
+        isOpen={isReportModalOpen}
+        onClose={() => setIsReportModalOpen(false)}
+        listingId={listing.id}
+        listingTitle={listing.title}
+      />
+    </div>
+  );
+}
+

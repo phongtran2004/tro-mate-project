@@ -1,0 +1,116 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --primary: #e03c31;
+    --primary-hover: #c82b21;
+    --primary-light: #fef2f2;
+    --primary-border: #fecaca;
+
+    --secondary: #0084ff;
+    --secondary-hover: #0070d6;
+
+    --text-main: #1e293b;
+    --text-muted: #64748b;
+    --text-light: #94a3b8;
+
+    --background: #f8fafc;
+    --surface: #ffffff;
+    --border: #e2e8f0;
+  }
+
+  html,
+  body,
+  input,
+  select,
+  textarea,
+  button {
+    font-family: var(--font-plus-jakarta-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    background-color: #f8fafc;
+    color: #1e293b;
+  }
+}
+
+/* Brand Utility Helpers */
+.bg-brand-red {
+  background-color: #e03c31;
+}
+
+.text-brand-red {
+  color: #e03c31;
+}
+
+.border-brand-red {
+  border-color: #e03c31;
+}
+
+.hover\:bg-brand-red-hover:hover {
+  background-color: #c82b21;
+}
+
+.bg-brand-red-light {
+  background-color: #fef2f2;
+}
+
+/* Badge styles - Clean Solid Colors */
+.badge-verified {
+  background-color: #ecfdf5;
+  color: #065f46;
+  border: 1px solid #a7f3d0;
+}
+
+.badge-vip-diamond {
+  background-color: #e03c31;
+  color: #ffffff;
+}
+
+.badge-vip-gold {
+  background-color: #f59e0b;
+  color: #ffffff;
+}
+
+/* Subtle, clean scrollbar */
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* Line clamp helpers */
+.line-clamp-1 {
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.line-clamp-2 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.line-clamp-3 {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}

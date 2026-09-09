@@ -1,0 +1,101 @@
+export type VIPTier = "NORMAL" | "VIP_SILVER" | "VIP_GOLD" | "VIP_DIAMOND";
+
+export type ListingStatus = 
+  | "ALL"
+  | "ACTIVE"          // Đang hiển thị
+  | "EXPIRED"         // Hết hạn
+  | "EXPIRING_SOON"   // Sắp hết hạn
+  | "PENDING_APPROVAL"// Chờ duyệt
+  | "PENDING_PAYMENT" // Chờ thanh toán
+  | "REJECTED"        // Không duyệt
+  | "HIDDEN";         // Đã hạ
+
+export type RoomCategory = 
+  | "PHONG_TRO"       // Phòng trọ khép kín / truyền thống
+  | "KTX_SLEEPBOX"    // Ký túc xá / Sleepbox cao cấp
+  | "CAN_HO_MINI"     // Căn hộ mini / Studio full nội thất
+  | "O_GHEP"          // Tìm bạn ở ghép
+  | "NHA_NGUYEN_CAN"; // Nhà nguyên căn chia phòng
+
+export interface Amenity {
+  id: string;
+  name: string;
+  iconName: string;
+  category: "INTERIOR" | "FACILITY" | "POLICY";
+}
+
+export interface ListingPrice {
+  monthly: number;        // VNĐ/tháng
+  deposit?: number;       // Tiền cọc (VNĐ)
+  electricity?: number;   // VNĐ/kWh
+  water?: number;         // VNĐ/tháng hoặc m3
+  internet?: number;      // VNĐ/tháng
+  serviceFee?: number;    // Phí dịch vụ/vệ sinh
+}
+
+export interface LandlordContact {
+  id: string;
+  name: string;
+  avatar?: string;
+  phoneNumber: string;
+  zaloNumber?: string;
+  isVerified: boolean;
+  joinDate?: string;
+  activeListingsCount?: number;
+  responseRate?: number; // % phản hồi
+}
+
+export interface ListingLocation {
+  province: string;     // Tỉnh / Thành phố (TP.HCM, Hà Nội,...)
+  district: string;     // Quận / Huyện (Quận 1, Cầu Giấy,...)
+  ward: string;         // Phường / Xã
+  street: string;       // Tên đường & số nhà
+  fullAddress: string;  // Địa chỉ đầy đủ hiển thị
+  coordinates: {
+    lat: number;
+    lng: number;
+  };
+  nearbyLandmarks?: string[]; // Gần ĐH Bách Khoa, Bến xe Miền Đông,...
+}
+
+export interface ListingPerformance {
+  views: number;
+  leadsCount: number;
+  savedCount: number;
+  rankPosition?: number;
+  rankTotal?: number;
+}
+
+export interface RoomListing {
+  id: string;
+  slug: string;
+  title: string;
+  description: string;
+  category: RoomCategory;
+  price: ListingPrice;
+  area: number; // m²
+  capacity?: number; // Số người ở tối đa
+  bedroomsCount?: number;
+  bathroomsCount?: number;
+  floor?: number;
+  totalFloors?: number;
+  
+  images: string[];
+  videoUrl?: string;
+  
+  location: ListingLocation;
+  amenities: string[]; // List of amenity IDs
+  
+  vipTier: VIPTier;
+  isVerified: boolean; // Nhãn "XÁC THỰC"
+  isDirectOwner: boolean; // Chính chủ
+  
+  status: ListingStatus;
+  createdAt: string;
+  updatedAt: string;
+  expiresAt: string;
+  autoRenew?: boolean;
+  
+  landlord: LandlordContact;
+  performance: ListingPerformance;
+}
