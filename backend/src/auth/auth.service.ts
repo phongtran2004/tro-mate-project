@@ -1,0 +1,542 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Inject,
+  Injectable,
+  Logger,
+  UnauthorizedException,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { JwtService } from '@nestjs/jwt';
+import { AuthProvider, UserRole, UserStatus, WalletStatus } from '@prisma/client';
+import * as bcrypt from 'bcrypt';
+import { PrismaService } from '../prisma/prisma.service';
+import { ChangePhoneDto } from './dto/change-phone.dto';
+import { GoogleLoginDto } from './dto/google-login.dto';
+import { LoginDto } from './dto/login.dto';
+import { RegisterSendOtpDto } from './dto/register-send-otp.dto';
+import { RegisterDto } from './dto/register.dto';
+import { SendOtpDto } from './dto/send-otp.dto';
+import { VerifyPhoneDto } from './dto/verify-phone.dto';
+import { AuthTokensResponse, UserResponseDto } from './interfaces/auth-response.interface';
+import { JwtPayload } from './interfaces/jwt-payload.interface';
+import { IOtpService, OTP_SERVICE } from './interfaces/otp-service.interface';
+
+@Injectable()
+export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+  private readonly accessSecret: string;
+  private readonly accessExpiresIn: string;
+  private readonly refreshSecret: string;
+  private readonly refreshExpiresIn: string;
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly jwtService: JwtService,
+    private readonly configService: ConfigService,
+    @Inject(OTP_SERVICE) private readonly otpService: IOtpService,
+  ) {
+    this.accessSecret =
+      this.configService.get<string>('app.jwt.accessSecret') || 'default_jwt_access_secret_tro_mate_2026';
+    this.accessExpiresIn =
+      this.configService.get<string>('app.jwt.accessExpiresIn') || '15m';
+    this.refreshSecret =
+      this.configService.get<string>('app.jwt.refreshSecret') || 'default_jwt_refresh_secret_tro_mate_2026';
+    this.refreshExpiresIn =
+      this.configService.get<string>('app.jwt.refreshExpiresIn') || '7d';
+  }
+
+  /**
+   * 1. Send OTP for Phone Registration
+   */
+  async sendRegisterOtp(dto: RegisterSendOtpDto) {
+    const existingPhone = await this.prisma.phoneNumber.findUnique({
+      where: { number: dto.phoneNumber },
+    });
+
+    if (existingPhone) {
+      throw new ConflictException('Số điện thoại này đã được đăng ký tài khoản');
+    }
+
+    return this.otpService.sendOtp(dto.phoneNumber, 'REGISTER');
+  }
+
+  /**
+   * 2. Complete Phone Registration with Verified OTP
+   */
+  async register(dto: RegisterDto): Promise<AuthTokensResponse> {
+    // 1. Verify OTP
+    const isOtpValid = await this.otpService.verifyOtp(dto.phoneNumber, dto.otp, 'REGISTER');
+    if (!isOtpValid) {
+      throw new BadRequestException('Mã OTP không chính xác hoặc đã hết hạn');
+    }
+
+    // 2. Check email uniqueness
+    const existingEmail = await this.prisma.user.findUnique({
+      where: { email: dto.email.toLowerCase().trim() },
+    });
+    if (existingEmail) {
+      throw new ConflictException('Email này đã được đăng ký tài khoản');
+    }
+
+    // 3. Check phone uniqueness
+    const existingPhone = await this.prisma.phoneNumber.findUnique({
+      where: { number: dto.phoneNumber },
+    });
+    if (existingPhone) {
+      throw new ConflictException('Số điện thoại này đã được đăng ký tài khoản');
+    }
+
+    // 4. Secure password hash with bcrypt
+    const saltRounds = 10;
+    const passwordHash = await bcrypt.hash(dto.password, saltRounds);
+
+    // 5. Atomic transaction creating User, PhoneNumber, AuthIdentity, and Wallet
+    const user = await this.prisma.$transaction(async (tx) => {
+      const newUser = await tx.user.create({
+        data: {
+          fullName: dto.fullName.trim(),
+          email: dto.email.toLowerCase().trim(),
+          role: UserRole.USER,
+          status: UserStatus.ACTIVE,
+          phoneNumber: {
+            create: {
+              number: dto.phoneNumber,
+            },
+          },
+          authIdentities: {
+            create: {
+              provider: AuthProvider.PHONE,
+              providerUserId: dto.phoneNumber,
+              passwordHash,
+            },
+          },
+          wallet: {
+            create: {
+              balance: 0,
+              status: WalletStatus.ACTIVE,
+            },
+          },
+        },
+        include: {
+          phoneNumber: true,
+        },
+      });
+
+      return newUser;
+    });
+
+    this.logger.log(`🎉 User successfully registered: ${user.email} (${dto.phoneNumber})`);
+
+    // 6. Generate minimal immutable tokens
+    return this.generateAuthResponse(user, user.phoneNumber?.number || null);
+  }
+
+  /**
+   * 3. Login with Email or Phone Number + Password
+   */
+  async login(dto: LoginDto): Promise<AuthTokensResponse> {
+    const rawIdentifier = dto.identifier.trim();
+    const isEmail = rawIdentifier.includes('@');
+
+    let user: any = null;
+
+    if (isEmail) {
+      user = await this.prisma.user.findUnique({
+        where: { email: rawIdentifier.toLowerCase() },
+        include: {
+          phoneNumber: true,
+          authIdentities: true,
+        },
+      });
+    } else {
+      const phoneRecord = await this.prisma.phoneNumber.findUnique({
+        where: { number: rawIdentifier },
+        include: {
+          user: {
+            include: {
+              phoneNumber: true,
+              authIdentities: true,
+            },
+          },
+        },
+      });
+      user = phoneRecord?.user || null;
+    }
+
+    if (!user) {
+      throw new UnauthorizedException('Email, số điện thoại hoặc mật khẩu không chính xác');
+    }
+
+    if (user.status === UserStatus.BANNED) {
+      throw new UnauthorizedException('Tài khoản đã bị tạm khóa do vi phạm chính sách');
+    }
+
+    if (user.status === UserStatus.INACTIVE) {
+      throw new UnauthorizedException('Tài khoản chưa được kích hoạt');
+    }
+
+    // Locate PHONE AuthIdentity containing passwordHash
+    const phoneIdentity = user.authIdentities.find(
+      (identity: any) => identity.provider === AuthProvider.PHONE,
+    );
+
+    if (!phoneIdentity || !phoneIdentity.passwordHash) {
+      throw new UnauthorizedException('Tài khoản chưa thiết lập mật khẩu đăng nhập bằng số điện thoại/email');
+    }
+
+    const isPasswordValid = await bcrypt.compare(dto.password, phoneIdentity.passwordHash);
+    if (!isPasswordValid) {
+      throw new UnauthorizedException('Email, số điện thoại hoặc mật khẩu không chính xác');
+    }
+
+    return this.generateAuthResponse(user, user.phoneNumber?.number || null);
+  }
+
+  /**
+   * 4. Google Login / Registration architecture endpoint
+   */
+  async googleLogin(dto: GoogleLoginDto): Promise<AuthTokensResponse> {
+    // Architecture stub: Verify Google idToken
+    // In production, verify using google-auth-library: client.verifyIdToken({ idToken, audience })
+    let googleSubId = 'google_sub_' + Math.random().toString(36).substring(2, 10);
+    let email = 'google.user@example.com';
+    let fullName = 'Google User';
+    let avatarUrl: string | null = null;
+
+    // If a mock test token is provided in development/test mode
+    try {
+      const parsed = JSON.parse(Buffer.from(dto.idToken.split('.')[1] || '', 'base64').toString());
+      if (parsed?.sub && parsed?.email) {
+        googleSubId = parsed.sub;
+        email = parsed.email.toLowerCase();
+        fullName = parsed.name || fullName;
+        avatarUrl = parsed.picture || null;
+      }
+    } catch {
+      // Use fallback stub
+    }
+
+    // 1. Check if AuthIdentity exists for GOOGLE provider
+    let authIdentity = await this.prisma.authIdentity.findUnique({
+      where: {
+        provider_providerUserId: {
+          provider: AuthProvider.GOOGLE,
+          providerUserId: googleSubId,
+        },
+      },
+      include: {
+        user: {
+          include: {
+            phoneNumber: true,
+          },
+        },
+      },
+    });
+
+    let user: any;
+
+    if (authIdentity) {
+      user = authIdentity.user;
+    } else {
+      // Check if user with this email already exists
+      const existingUser = await this.prisma.user.findUnique({
+        where: { email },
+        include: { phoneNumber: true },
+      });
+
+      if (existingUser) {
+        // Link Google AuthIdentity to existing User
+        await this.prisma.authIdentity.create({
+          data: {
+            userId: existingUser.id,
+            provider: AuthProvider.GOOGLE,
+            providerUserId: googleSubId,
+            passwordHash: null,
+          },
+        });
+        user = existingUser;
+      } else {
+        // Create new User + Google AuthIdentity + Wallet (NO PhoneNumber created)
+        user = await this.prisma.$transaction(async (tx) => {
+          return tx.user.create({
+            data: {
+              fullName,
+              email,
+              avatarUrl,
+              role: UserRole.USER,
+              status: UserStatus.ACTIVE,
+              authIdentities: {
+                create: {
+                  provider: AuthProvider.GOOGLE,
+                  providerUserId: googleSubId,
+                  passwordHash: null,
+                },
+              },
+              wallet: {
+                create: {
+                  balance: 0,
+                  status: WalletStatus.ACTIVE,
+                },
+              },
+            },
+            include: {
+              phoneNumber: true,
+            },
+          });
+        });
+      }
+    }
+
+    if (user.status === UserStatus.BANNED) {
+      throw new UnauthorizedException('Tài khoản đã bị tạm khóa do vi phạm chính sách');
+    }
+
+    return this.generateAuthResponse(user, user.phoneNumber?.number || null);
+  }
+
+  /**
+   * 5. Send OTP to add Phone Number (e.g. for Google authenticated users)
+   */
+  async sendAddPhoneOtp(userId: string, dto: SendOtpDto) {
+    const existingUserPhone = await this.prisma.phoneNumber.findUnique({
+      where: { userId },
+    });
+
+    if (existingUserPhone) {
+      throw new BadRequestException('Tài khoản đã có số điện thoại xác thực. Vui lòng dùng chức năng đổi số điện thoại.');
+    }
+
+    const isNumberTaken = await this.prisma.phoneNumber.findUnique({
+      where: { number: dto.phoneNumber },
+    });
+
+    if (isNumberTaken) {
+      throw new ConflictException('Số điện thoại này đã được sử dụng bởi tài khoản khác');
+    }
+
+    return this.otpService.sendOtp(dto.phoneNumber, 'ADD_PHONE');
+  }
+
+  /**
+   * 6. Verify and Add Phone Number to account
+   */
+  async verifyAndAddPhone(userId: string, dto: VerifyPhoneDto) {
+    const isValid = await this.otpService.verifyOtp(dto.phoneNumber, dto.otp, 'ADD_PHONE');
+    if (!isValid) {
+      throw new BadRequestException('Mã OTP không chính xác hoặc đã hết hạn');
+    }
+
+    const existingUserPhone = await this.prisma.phoneNumber.findUnique({
+      where: { userId },
+    });
+
+    if (existingUserPhone) {
+      throw new BadRequestException('Tài khoản đã có số điện thoại xác thực');
+    }
+
+    const isNumberTaken = await this.prisma.phoneNumber.findUnique({
+      where: { number: dto.phoneNumber },
+    });
+
+    if (isNumberTaken) {
+      throw new ConflictException('Số điện thoại này đã được sử dụng bởi tài khoản khác');
+    }
+
+    // Create the single verified PhoneNumber record
+    const created = await this.prisma.phoneNumber.create({
+      data: {
+        userId,
+        number: dto.phoneNumber,
+      },
+    });
+
+    return {
+      success: true,
+      message: 'Xác thực và liên kết số điện thoại thành công',
+      phoneNumber: created.number,
+      hasVerifiedPhone: true,
+    };
+  }
+
+  /**
+   * 7. Send OTP to Change Phone Number
+   */
+  async sendChangePhoneOtp(userId: string, dto: SendOtpDto) {
+    const currentPhone = await this.prisma.phoneNumber.findUnique({
+      where: { userId },
+    });
+
+    if (!currentPhone) {
+      throw new BadRequestException('Tài khoản chưa có số điện thoại để thay đổi. Vui lòng dùng chức năng liên kết số điện thoại.');
+    }
+
+    if (currentPhone.number === dto.phoneNumber) {
+      throw new BadRequestException('Số điện thoại mới phải khác với số điện thoại hiện tại');
+    }
+
+    const isNumberTaken = await this.prisma.phoneNumber.findUnique({
+      where: { number: dto.phoneNumber },
+    });
+
+    if (isNumberTaken) {
+      throw new ConflictException('Số điện thoại này đã được sử dụng bởi tài khoản khác');
+    }
+
+    return this.otpService.sendOtp(dto.phoneNumber, 'CHANGE_PHONE');
+  }
+
+  /**
+   * 8. Verify and Change Phone Number (replaces old number; maintains 1:1)
+   */
+  async changePhone(userId: string, dto: ChangePhoneDto) {
+    const isValid = await this.otpService.verifyOtp(dto.newPhoneNumber, dto.otp, 'CHANGE_PHONE');
+    if (!isValid) {
+      throw new BadRequestException('Mã OTP không chính xác hoặc đã hết hạn');
+    }
+
+    const currentPhone = await this.prisma.phoneNumber.findUnique({
+      where: { userId },
+    });
+
+    if (!currentPhone) {
+      throw new BadRequestException('Tài khoản chưa có số điện thoại để thay đổi');
+    }
+
+    const isNumberTaken = await this.prisma.phoneNumber.findUnique({
+      where: { number: dto.newPhoneNumber },
+    });
+
+    if (isNumberTaken && isNumberTaken.userId !== userId) {
+      throw new ConflictException('Số điện thoại mới đã được sử dụng bởi tài khoản khác');
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      // Update the single PhoneNumber record
+      await tx.phoneNumber.update({
+        where: { userId },
+        data: { number: dto.newPhoneNumber },
+      });
+
+      // If user has a PHONE AuthIdentity, keep providerUserId aligned
+      const phoneIdentity = await tx.authIdentity.findFirst({
+        where: { userId, provider: AuthProvider.PHONE },
+      });
+
+      if (phoneIdentity) {
+        await tx.authIdentity.update({
+          where: { id: phoneIdentity.id },
+          data: { providerUserId: dto.newPhoneNumber },
+        });
+      }
+    });
+
+    return {
+      success: true,
+      message: 'Cập nhật số điện thoại thành công',
+      phoneNumber: dto.newPhoneNumber,
+      hasVerifiedPhone: true,
+    };
+  }
+
+  /**
+   * 9. Refresh Token Exchange
+   */
+  async refreshTokens(refreshToken: string): Promise<AuthTokensResponse> {
+    let payload: JwtPayload;
+
+    try {
+      payload = await this.jwtService.verifyAsync<JwtPayload>(refreshToken, {
+        secret: this.refreshSecret,
+      });
+    } catch {
+      throw new UnauthorizedException('Refresh token không hợp lệ hoặc đã hết hạn');
+    }
+
+    const user = await this.prisma.user.findUnique({
+      where: { id: payload.sub },
+      include: { phoneNumber: true },
+    });
+
+    if (!user) {
+      throw new UnauthorizedException('Người dùng không tồn tại');
+    }
+
+    if (user.status === UserStatus.BANNED) {
+      throw new UnauthorizedException('Tài khoản đã bị tạm khóa do vi phạm chính sách');
+    }
+
+    return this.generateAuthResponse(user, user.phoneNumber?.number || null);
+  }
+
+  /**
+   * 10. Get Current User Profile (Fresh Data from Database)
+   */
+  async getMe(userId: string): Promise<UserResponseDto> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      include: {
+        phoneNumber: true,
+      },
+    });
+
+    if (!user) {
+      throw new UnauthorizedException('Người dùng không tồn tại');
+    }
+
+    return {
+      id: user.id,
+      fullName: user.fullName,
+      email: user.email,
+      avatarUrl: user.avatarUrl,
+      role: user.role,
+      status: user.status,
+      phoneNumber: user.phoneNumber?.number || null,
+      hasVerifiedPhone: user.phoneNumber !== null,
+      createdAt: user.createdAt,
+    };
+  }
+
+  /**
+   * Internal Helper: Generate Tokens with Minimal Immutable Claims
+   */
+  private async generateAuthResponse(user: any, verifiedPhoneNumber: string | null): Promise<AuthTokensResponse> {
+    // Strictly minimal and immutable JWT payload: sub and role only!
+    const payload: JwtPayload = {
+      sub: user.id,
+      role: user.role,
+    };
+
+    const [accessToken, refreshToken] = await Promise.all([
+      this.jwtService.signAsync(payload, {
+        secret: this.accessSecret,
+        expiresIn: this.accessExpiresIn as any,
+      }),
+      this.jwtService.signAsync(
+        { sub: user.id },
+        {
+          secret: this.refreshSecret,
+          expiresIn: this.refreshExpiresIn as any,
+        },
+      ),
+    ]);
+
+    return {
+      accessToken,
+      refreshToken,
+      expiresIn: 15 * 60, // 15 minutes in seconds
+      tokenType: 'Bearer',
+      user: {
+        id: user.id,
+        fullName: user.fullName,
+        email: user.email,
+        avatarUrl: user.avatarUrl || null,
+        role: user.role,
+        status: user.status,
+        phoneNumber: verifiedPhoneNumber,
+        hasVerifiedPhone: verifiedPhoneNumber !== null,
+        createdAt: user.createdAt,
+      },
+    };
+  }
+}

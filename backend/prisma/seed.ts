@@ -10,65 +10,202 @@ import {
   RoomType,
   RentalType,
   ListingStatus,
+  AuthProvider,
 } from '@prisma/client';
+import * as bcrypt from 'bcrypt';
 
 const prisma = new PrismaClient();
 
 async function main() {
   console.log('🌱 Seeding database foundation...');
 
-  // 1. Seed System Admin & Test User
-  const admin = await prisma.user.upsert({
-    where: { email: 'admin@tromate.vn' },
-    update: {},
-    create: {
-      email: 'admin@tromate.vn',
-      fullName: 'Trọ Mate Administrator',
-      role: UserRole.ADMIN,
-      status: UserStatus.ACTIVE,
-      phoneNumbers: {
-        create: {
-          number: '0901234567',
-        },
-      },
-      wallet: {
-        create: {
-          balance: 0,
-          status: WalletStatus.ACTIVE,
-        },
-      },
-    },
-  });
-  console.log(`✅ Admin user seeded: ${admin.email}`);
+  // 1. Seed System Admin & Test Users with real bcrypt hashes
+  const adminPasswordHash = await bcrypt.hash('Admin@123456', 10);
+  const userPasswordHash = await bcrypt.hash('User@123456', 10);
 
-  const testOwner = await prisma.user.upsert({
-    where: { email: 'owner@tromate.vn' },
-    update: {},
-    create: {
-      email: 'owner@tromate.vn',
-      fullName: 'Trần Văn Chủ Trọ',
-      role: UserRole.USER,
-      status: UserStatus.ACTIVE,
-      phoneNumbers: {
-        create: {
-          number: '0912345678',
+  // 1.1 Admin (admin@tromate.vn / 0901234567 / Admin@123456)
+  let admin = await prisma.user.findFirst({
+    where: {
+      OR: [{ email: 'admin@tromate.vn' }, { phoneNumber: { number: '0901234567' } }],
+    },
+    include: { phoneNumber: true },
+  });
+
+  if (admin) {
+    admin = await prisma.user.update({
+      where: { id: admin.id },
+      data: {
+        email: 'admin@tromate.vn',
+        fullName: 'Trọ Mate Administrator',
+        role: UserRole.ADMIN,
+        status: UserStatus.ACTIVE,
+      },
+      include: { phoneNumber: true },
+    });
+  } else {
+    admin = await prisma.user.create({
+      data: {
+        email: 'admin@tromate.vn',
+        fullName: 'Trọ Mate Administrator',
+        role: UserRole.ADMIN,
+        status: UserStatus.ACTIVE,
+        phoneNumber: {
+          create: { number: '0901234567' },
+        },
+        wallet: {
+          create: { balance: 0, status: WalletStatus.ACTIVE },
         },
       },
-      wallet: {
-        create: {
-          balance: 500000,
-          status: WalletStatus.ACTIVE,
-        },
-      },
-      preference: {
-        create: {
-          preferredArea: 'Quận 1, TP. Hồ Chí Minh',
-          preferredRoomType: RoomType.APARTMENT,
-        },
+      include: { phoneNumber: true },
+    });
+  }
+
+  await prisma.authIdentity.upsert({
+    where: {
+      provider_providerUserId: {
+        provider: AuthProvider.PHONE,
+        providerUserId: '0901234567',
       },
     },
+    update: {
+      userId: admin.id,
+      passwordHash: adminPasswordHash,
+    },
+    create: {
+      userId: admin.id,
+      provider: AuthProvider.PHONE,
+      providerUserId: '0901234567',
+      passwordHash: adminPasswordHash,
+    },
   });
-  console.log(`✅ Test owner user seeded: ${testOwner.email}`);
+  console.log(`✅ Admin user seeded: ${admin.email} (0901234567 / Admin@123456)`);
+
+  // 1.2 Landlord / Owner (chutro.nguyen@tromate.vn / 0912345678 / User@123456)
+  let testOwner = await prisma.user.findFirst({
+    where: {
+      OR: [
+        { email: 'chutro.nguyen@tromate.vn' },
+        { email: 'owner@tromate.vn' },
+        { phoneNumber: { number: '0912345678' } },
+      ],
+    },
+    include: { phoneNumber: true },
+  });
+
+  if (testOwner) {
+    testOwner = await prisma.user.update({
+      where: { id: testOwner.id },
+      data: {
+        email: 'chutro.nguyen@tromate.vn',
+        fullName: 'Nguyễn Văn Chủ Trọ',
+        role: UserRole.USER,
+        status: UserStatus.ACTIVE,
+      },
+      include: { phoneNumber: true },
+    });
+  } else {
+    testOwner = await prisma.user.create({
+      data: {
+        email: 'chutro.nguyen@tromate.vn',
+        fullName: 'Nguyễn Văn Chủ Trọ',
+        role: UserRole.USER,
+        status: UserStatus.ACTIVE,
+        phoneNumber: {
+          create: { number: '0912345678' },
+        },
+        wallet: {
+          create: { balance: 500000, status: WalletStatus.ACTIVE },
+        },
+        preference: {
+          create: {
+            preferredArea: 'Quận 1, TP. Hồ Chí Minh',
+            preferredRoomType: RoomType.APARTMENT,
+          },
+        },
+      },
+      include: { phoneNumber: true },
+    });
+  }
+
+  await prisma.authIdentity.upsert({
+    where: {
+      provider_providerUserId: {
+        provider: AuthProvider.PHONE,
+        providerUserId: '0912345678',
+      },
+    },
+    update: {
+      userId: testOwner.id,
+      passwordHash: userPasswordHash,
+    },
+    create: {
+      userId: testOwner.id,
+      provider: AuthProvider.PHONE,
+      providerUserId: '0912345678',
+      passwordHash: userPasswordHash,
+    },
+  });
+  console.log(`✅ Test landlord seeded: ${testOwner.email} (0912345678 / User@123456)`);
+
+  // 1.3 Renter (nguoithue.tran@tromate.vn / 0923456789 / User@123456)
+  let testRenter = await prisma.user.findFirst({
+    where: {
+      OR: [
+        { email: 'nguoithue.tran@tromate.vn' },
+        { phoneNumber: { number: '0923456789' } },
+      ],
+    },
+    include: { phoneNumber: true },
+  });
+
+  if (testRenter) {
+    testRenter = await prisma.user.update({
+      where: { id: testRenter.id },
+      data: {
+        email: 'nguoithue.tran@tromate.vn',
+        fullName: 'Trần Thị Thuê Trọ',
+        role: UserRole.USER,
+        status: UserStatus.ACTIVE,
+      },
+      include: { phoneNumber: true },
+    });
+  } else {
+    testRenter = await prisma.user.create({
+      data: {
+        email: 'nguoithue.tran@tromate.vn',
+        fullName: 'Trần Thị Thuê Trọ',
+        role: UserRole.USER,
+        status: UserStatus.ACTIVE,
+        phoneNumber: {
+          create: { number: '0923456789' },
+        },
+        wallet: {
+          create: { balance: 100000, status: WalletStatus.ACTIVE },
+        },
+      },
+      include: { phoneNumber: true },
+    });
+  }
+
+  await prisma.authIdentity.upsert({
+    where: {
+      provider_providerUserId: {
+        provider: AuthProvider.PHONE,
+        providerUserId: '0923456789',
+      },
+    },
+    update: {
+      userId: testRenter.id,
+      passwordHash: userPasswordHash,
+    },
+    create: {
+      userId: testRenter.id,
+      provider: AuthProvider.PHONE,
+      providerUserId: '0923456789',
+      passwordHash: userPasswordHash,
+    },
+  });
+  console.log(`✅ Test renter seeded: ${testRenter.email} (0923456789 / User@123456)`);
 
   // 2. Seed Standard Amenities
   const standardAmenities = [
@@ -157,7 +294,12 @@ async function main() {
   const wifiAmenity = await prisma.amenity.findUnique({ where: { name: 'Wifi tốc độ cao' } });
   const acAmenity = await prisma.amenity.findUnique({ where: { name: 'Điều hòa / Máy lạnh' } });
 
-  const property = await prisma.property.create({
+  const existingProperty = await prisma.property.findFirst({
+    where: { name: 'Trọ Xanh Sài Gòn 01' },
+  });
+
+  if (!existingProperty) {
+    const property = await prisma.property.create({
     data: {
       name: 'Trọ Xanh Sài Gòn 01',
       description: 'Khu trọ an ninh, gần các trường đại học lớn, giờ giấc tự do.',
@@ -209,7 +351,10 @@ async function main() {
       },
     },
   });
-  console.log(`✅ Sample property, room, and listing seeded: ${property.name}`);
+    console.log(`✅ Sample property, room, and listing seeded: ${property.name}`);
+  } else {
+    console.log(`ℹ️ Sample property already exists: ${existingProperty.name}`);
+  }
   console.log('🎉 Seed database completed successfully.');
 }
 

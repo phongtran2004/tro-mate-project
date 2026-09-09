@@ -5,6 +5,12 @@ export interface AppConfig {
   port: number;
   databaseUrl: string;
   corsOrigin: string;
+  jwt: {
+    accessSecret: string;
+    accessExpiresIn: string;
+    refreshSecret: string;
+    refreshExpiresIn: string;
+  };
 }
 
 export default registerAs('app', (): AppConfig => ({
@@ -12,4 +18,10 @@ export default registerAs('app', (): AppConfig => ({
   port: parseInt(process.env.PORT || '5000', 10),
   databaseUrl: process.env.DATABASE_URL || '',
   corsOrigin: process.env.CORS_ORIGIN || 'http://localhost:3000',
+  jwt: {
+    accessSecret: process.env.JWT_ACCESS_SECRET || 'default_jwt_access_secret_tro_mate_2026',
+    accessExpiresIn: process.env.JWT_ACCESS_EXPIRES_IN || '15m',
+    refreshSecret: process.env.JWT_REFRESH_SECRET || 'default_jwt_refresh_secret_tro_mate_2026',
+    refreshExpiresIn: process.env.JWT_REFRESH_EXPIRES_IN || '7d',
+  },
 }));

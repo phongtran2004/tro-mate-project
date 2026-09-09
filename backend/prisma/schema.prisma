@@ -37,6 +37,7 @@ enum AmenityStatus {
 
 enum AuthProvider {
   PHONE
+  GOOGLE
 }
 
 enum PackageStatus {
@@ -172,7 +173,7 @@ model User {
 
   // Compositions & Direct Associations
   authIdentities   AuthIdentity[]
-  phoneNumbers     PhoneNumber[]
+  phoneNumber      PhoneNumber?
   wallet           Wallet?
   preference       UserPreference?
 
@@ -196,7 +197,8 @@ model User {
 model AuthIdentity {
   id             String       @id @default(uuid())
   provider       AuthProvider
-  providerUserId String
+  providerUserId String       // Phone number for PHONE; Google sub ID for GOOGLE
+  passwordHash   String?      // bcrypt hash for PHONE; null for GOOGLE
   createdAt      DateTime     @default(now())
 
   userId         String
@@ -208,13 +210,12 @@ model AuthIdentity {
 
 model PhoneNumber {
   id        String   @id @default(uuid())
-  number    String
+  number    String   @unique
   createdAt DateTime @default(now())
 
-  userId    String
+  userId    String   @unique
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@unique([userId, number])
   @@index([userId])
   @@index([number])
 }

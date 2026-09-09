@@ -14,7 +14,7 @@ CREATE TYPE "PromotionStatus" AS ENUM ('ACTIVE', 'EXPIRED', 'DEPLETED');
 CREATE TYPE "AmenityStatus" AS ENUM ('ACTIVE', 'INACTIVE');
 
 -- CreateEnum
-CREATE TYPE "AuthProvider" AS ENUM ('PHONE');
+CREATE TYPE "AuthProvider" AS ENUM ('PHONE', 'GOOGLE');
 
 -- CreateEnum
 CREATE TYPE "PackageStatus" AS ENUM ('ACTIVE', 'INACTIVE');
@@ -89,6 +89,7 @@ CREATE TABLE "AuthIdentity" (
     "id" TEXT NOT NULL,
     "provider" "AuthProvider" NOT NULL,
     "providerUserId" TEXT NOT NULL,
+    "passwordHash" TEXT,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "userId" TEXT NOT NULL,
 
@@ -434,13 +435,16 @@ CREATE INDEX "AuthIdentity_userId_idx" ON "AuthIdentity"("userId");
 CREATE UNIQUE INDEX "AuthIdentity_provider_providerUserId_key" ON "AuthIdentity"("provider", "providerUserId");
 
 -- CreateIndex
+CREATE UNIQUE INDEX "PhoneNumber_number_key" ON "PhoneNumber"("number");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "PhoneNumber_userId_key" ON "PhoneNumber"("userId");
+
+-- CreateIndex
 CREATE INDEX "PhoneNumber_userId_idx" ON "PhoneNumber"("userId");
 
 -- CreateIndex
 CREATE INDEX "PhoneNumber_number_idx" ON "PhoneNumber"("number");
-
--- CreateIndex
-CREATE UNIQUE INDEX "PhoneNumber_userId_number_key" ON "PhoneNumber"("userId", "number");
 
 -- CreateIndex
 CREATE INDEX "Property_ownerId_idx" ON "Property"("ownerId");

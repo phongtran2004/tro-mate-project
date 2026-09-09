@@ -22,6 +22,22 @@ export class EnvironmentVariables {
   @IsString()
   @IsOptional()
   CORS_ORIGIN: string = 'http://localhost:3000';
+
+  @IsString()
+  @IsOptional()
+  JWT_ACCESS_SECRET: string = 'default_jwt_access_secret_tro_mate_2026';
+
+  @IsString()
+  @IsOptional()
+  JWT_ACCESS_EXPIRES_IN: string = '15m';
+
+  @IsString()
+  @IsOptional()
+  JWT_REFRESH_SECRET: string = 'default_jwt_refresh_secret_tro_mate_2026';
+
+  @IsString()
+  @IsOptional()
+  JWT_REFRESH_EXPIRES_IN: string = '7d';
 }
 
 export function validateEnv(config: Record<string, unknown>) {

@@ -9,12 +9,13 @@
 1. [Công nghệ sử dụng & Vai trò](#-1-công-nghệ-sử-dụng--vai-trò)
 2. [Kiến trúc cây thư mục](#-2-kiến-trúc-cây-thư-mục)
 3. [Nền tảng Cơ sở dữ liệu (Database Foundation)](#-3-nền-tảng-cơ-sở-dữ-liệu-database-foundation)
-4. [Hướng dẫn cài đặt & Khởi chạy](#-4-hướng-dẫn-cài-đặt--khởi-chạy)
-5. [Hướng dẫn kiểm thử (Testing) & Kiểm tra Code](#-5-hướng-dẫn-kiểm-thử-testing--kiểm-tra-code)
-6. [Quy chuẩn API & Luồng xử lý dữ liệu](#-6-quy-chuẩn-api--luồng-xử-lý-dữ-liệu)
-7. [Tài liệu API (Swagger UI)](#-7-tài-liệu-api-swagger-ui)
-8. [Hướng dẫn mở rộng & Thêm tính năng mới](#-8-hướng-dẫn-mở-rộng--thêm-tính-năng-mới)
-9. [Nhật ký cập nhật kiến trúc (Changelog)](#-9-nhật-ký-cập-nhật-kiến-trúc-changelog)
+4. [Hệ thống Xác thực & Phân quyền (Authentication & Authorization)](#-4-hệ-thống-xác-thực--phân-quyền-authentication--authorization)
+5. [Hướng dẫn cài đặt & Khởi chạy](#-5-hướng-dẫn-cài-đặt--khởi-chạy)
+6. [Hướng dẫn kiểm thử (Testing) & Kiểm tra Code](#-6-hướng-dẫn-kiểm-thử-testing--kiểm-tra-code)
+7. [Quy chuẩn API & Luồng xử lý dữ liệu](#-7-quy-chuẩn-api--luồng-xử-lý-dữ-liệu)
+8. [Tài liệu API (Swagger UI)](#-8-tài-liệu-api-swagger-ui)
+9. [Hướng dẫn mở rộng & Thêm tính năng mới](#-9-hướng-dẫn-mở-rộng--thêm-tính-năng-mới)
+10. [Nhật ký cập nhật kiến trúc (Changelog)](#-10-nhật-ký-cập-nhật-kiến-trúc-changelog)
 
 ---
 
@@ -40,6 +41,9 @@
 | **TypeScript** | `5.x` | Đảm bảo tính nhất quán type giữa Backend và Frontend. |
 | **Prisma ORM** | `6.x` | ORM thế hệ mới cho Node.js/TypeScript, tự sinh kiểu dữ liệu chính xác và quản lý database migrations an toàn. |
 | **PostgreSQL** | `16.x` | Hệ quản trị cơ sở dữ liệu quan hệ mạnh mẽ, hỗ trợ mở rộng không gian địa lý (PostGIS sau này cho bản đồ phòng trọ). |
+| **JWT & Passport** | `11.x` / `0.7.x` | Xác thực người dùng phi trạng thái (Stateless Authentication) với cặp Access Token & Refresh Token bảo mật. |
+| **bcrypt** | `5.x` | Băm mật khẩu an toàn với Salt Rounds trước khi lưu vào `AuthIdentity.passwordHash`. |
+| **@nestjs/throttler** | `6.x` | Giới hạn tần suất gọi API (Rate Limiting) phòng chống tấn công brute-force và spam OTP. |
 | **Swagger / OpenAPI** | `11.x` | Tự động tạo tài liệu API tương tác trực tiếp (`/api/docs`), hỗ trợ JWT Authorize. |
 | **Class Validator & Transformer** | `0.14.x` | Tự động xác thực và biến đổi dữ liệu request body (DTO). |
 | **Helmet** | `8.x` | Tự động thiết lập các HTTP headers bảo mật ngăn chặn tấn công XSS, Clickjacking... |
@@ -68,6 +72,16 @@ tro-mate/
 │   │   ├── schema.prisma              # Định nghĩa 23 Enums & 23 Models domain chuẩn Class Diagram
 │   │   └── seed.ts                    # Script nạp dữ liệu mẫu ban đầu (Admin, Tiện ích, Gói, Phòng)
 │   ├── src/
+│   │   ├── auth/                      # Module Xác thực & Phân quyền (Authentication & Authorization)
+│   │   │   ├── decorators/            # @Public, @CurrentUser, @Roles, @RequirePhoneVerification
+│   │   │   ├── dto/                   # RegisterDto, LoginDto, GoogleLoginDto, OtpDto, PhoneDto...
+│   │   │   ├── guards/                # JwtAuthGuard (Global), RolesGuard, PhoneVerificationGuard
+│   │   │   ├── interfaces/            # JwtPayload ({ sub, role }), AuthResponse, IOtpService
+│   │   │   ├── services/              # MockOtpService (tạo và kiểm tra mã OTP với TTL)
+│   │   │   ├── strategies/            # JwtStrategy (Passport validate JWT payload)
+│   │   │   ├── auth.controller.ts     # 11 REST API endpoints cho xác thực & SĐT
+│   │   │   ├── auth.service.ts        # Logic nghiệp vụ: hash bcrypt, cấp token, đăng ký, đăng nhập
+│   │   │   └── auth.module.ts         # Module cấu hình JwtModule, Passport, Throttler
 │   │   ├── common/                    # Các thành phần tái sử dụng toàn Backend
 │   │   │   ├── filters/
 │   │   │   │   └── http-exception.filter.ts    # Filter chuẩn hóa định dạng lỗi API
@@ -134,8 +148,8 @@ Toàn bộ sơ đồ dữ liệu được xây dựng dựa trên **Class Diagra
 
 ### 🔹 23 Domain Models:
 1. `User`: Tài khoản người dùng (vai trò: `USER` - vừa thuê vừa là chủ trọ, `ADMIN`).
-2. `AuthIdentity`: Định danh đăng nhập (hỗ trợ liên kết tài khoản Phone/Social).
-3. `PhoneNumber`: Quản lý danh sách số điện thoại của người dùng.
+2. `AuthIdentity`: Định danh đăng nhập (hỗ trợ `PHONE`, `GOOGLE`; lưu `passwordHash: String?` băm mật khẩu bcrypt).
+3. `PhoneNumber`: Số điện thoại duy nhất đã xác thực của người dùng (Quan hệ 1 - 0..1 với `User`; `userId @unique`, `number @unique`. Sự tồn tại của bản ghi `PhoneNumber` chính là chứng chỉ xác thực số điện thoại).
 4. `Property`: Bất động sản / Nhà trọ (`ownerId` là User chủ nhà, lưu tọa độ `latitude`, `longitude`).
 5. `Room`: Phòng trọ cụ thể trong nhà trọ (Composition từ `Property`).
 6. `Amenity`: Danh mục tiện ích (Wifi, Điều hòa, Thang máy...).
@@ -164,7 +178,108 @@ Toàn bộ sơ đồ dữ liệu được xây dựng dựa trên **Class Diagra
 
 ---
 
-## 🚀 4. Hướng dẫn cài đặt & Khởi chạy
+## 🔐 4. Hệ thống Xác thực & Phân quyền (Authentication & Authorization)
+
+Hệ thống xác thực và phân quyền của Trọ Mate được thiết kế theo chuẩn Enterprise, bảo mật cao và bám sát 100% **Class Diagram**:
+
+### 🎯 1. Nguyên tắc thiết kế cốt lõi
+- **Mô hình dữ liệu bất biến**:
+  - `User 1 ──── 0..1 PhoneNumber`: Một người dùng chỉ có **tối đa một** số điện thoại duy nhất (`userId @unique`, `number @unique`).
+  - `AuthIdentity.passwordHash: String?`: Lưu hash mật khẩu bằng `bcrypt` (10 salt rounds) cho phương thức `PHONE`. Người dùng đăng nhập `GOOGLE` có `passwordHash = null`.
+  - **Chứng chỉ xác thực số điện thoại**: Hệ thống **không** dùng cờ boolean `isVerified` hay `phoneVerified`. Việc tồn tại bản ghi trong bảng `PhoneNumber` (`user.phoneNumber != null`) là bằng chứng duy nhất khẳng định số điện thoại đã được xác thực qua OTP.
+- **JWT Payload tinh gọn & bất biến (Minimal & Immutable Claims)**:
+  ```typescript
+  interface JwtPayload {
+    sub: string;      // User UUID
+    role: UserRole;   // USER | ADMIN
+  }
+  ```
+  *Lưu ý bảo mật*: Tuyệt đối không đưa `email` (dữ liệu có thể thay đổi) hay trạng thái số điện thoại vào JWT payload.
+- **Kiểm tra trạng thái động (Dynamic Enforcement)**: Các hành động quan trọng (đăng tin, nạp tiền ví, đặt lịch xem...) được bảo vệ bằng `@RequirePhoneVerification()`. Guard sẽ truy vấn cơ sở dữ liệu để kiểm tra sự tồn tại của `PhoneNumber` tại thời điểm gọi API thực tế.
+
+---
+
+### 🛡️ 2. Hệ thống Guards & Decorators
+| Thành phần | Loại | Mô tả chức năng |
+| :--- | :--- | :--- |
+| `JwtAuthGuard` | Global Guard (`APP_GUARD`) | Mặc định khóa toàn bộ API trong hệ thống, bắt buộc gửi `Bearer <accessToken>`. |
+| `@Public()` | Metadata Decorator | Đánh dấu endpoint công khai, bỏ qua kiểm tra JWT (đăng ký, đăng nhập, refresh token...). |
+| `RolesGuard` | Guard | Phân quyền truy cập dựa trên vai trò người dùng (Role-Based Access Control). |
+| `@Roles(UserRole.ADMIN)` | Metadata Decorator | Chỉ định vai trò được phép truy cập endpoint (USER hoặc ADMIN). |
+| `PhoneVerificationGuard` | Guard | Kiểm tra người dùng đã xác thực số điện thoại trong DB chưa (`user.phoneNumber != null`). Nếu hợp lệ, tự động gán `req.userPhone` vào request context. |
+| `@RequirePhoneVerification()` | Metadata Decorator | Kích hoạt `PhoneVerificationGuard` cho endpoint cụ thể. |
+| `@CurrentUser()` | Parameter Decorator | Tiện ích trích xuất nhanh thông tin user từ `req.user` (`sub`, `role`) trong Controller method. |
+
+---
+
+### 🔄 3. Các luồng nghiệp vụ Xác thực chính
+
+#### 🅰️ Đăng ký bằng Số điện thoại & Mật khẩu
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client
+    participant Server as AuthController / AuthService
+    participant OTP as MockOtpService
+    participant DB as PostgreSQL (Prisma)
+
+    Client->>Server: POST /auth/register/send-otp { phone: "0988..." }
+    Server->>OTP: Tạo mã OTP (TTL 5 phút)
+    OTP-->>Client: Trả về OTP (Console log in dev)
+    Client->>Server: POST /auth/register { phone, otp, email, password, name }
+    Server->>OTP: Xác minh mã OTP
+    Server->>Server: Hash password bằng bcrypt (10 rounds)
+    Server->>DB: Transaction: Tạo User + AuthIdentity(PHONE) + PhoneNumber
+    DB-->>Server: User Created
+    Server-->>Client: Trả về Access Token, Refresh Token & User Info
+```
+
+#### 🅱️ Đăng nhập (Phone / Email + Mật khẩu)
+- Hỗ trợ gửi định danh `identifier` là số điện thoại hoặc địa chỉ email.
+- Kiểm tra tài khoản có bị khóa không (`status !== BANNED`).
+- So khớp mật khẩu với `AuthIdentity.passwordHash` qua `bcrypt.compare()`.
+- Cấp cặp Access Token (hạn ngắn, mặc định 15 phút) & Refresh Token (hạn dài, mặc định 7 ngày).
+
+#### 🅲 Đăng nhập bằng Google (Google OAuth)
+- Tiếp nhận `idToken` (hoặc mock data trong môi trường dev: `googleId`, `email`, `name`, `avatarUrl`).
+- Tự động tìm `AuthIdentity` tương ứng hoặc tạo mới `User` và liên kết `AuthIdentity(provider: GOOGLE)`.
+- *Lưu ý*: Tài khoản Google mới tạo chưa có số điện thoại. Người dùng vẫn đăng nhập và lướt xem được, nhưng khi thực hiện đăng tin sẽ được yêu cầu bổ sung SĐT qua endpoint `/auth/phone/verify`.
+
+#### 🅳 Đổi số điện thoại (Change Phone)
+- Người dùng gửi mật khẩu hiện tại + số điện thoại mới để nhận OTP: `POST /auth/phone/change/send-otp`.
+- Gửi mã OTP xác nhận: `POST /auth/phone/change`. Server kiểm tra mật khẩu, xác thực OTP và cập nhật số điện thoại duy nhất.
+
+---
+
+### 📋 4. Danh sách 11 API Endpoints (`/api/v1/auth/*`)
+
+| Phương thức | Endpoint | Mô tả | Yêu cầu xác thực |
+| :--- | :--- | :--- | :--- |
+| `POST` | `/api/v1/auth/register/send-otp` | Gửi mã OTP xác thực SĐT để chuẩn bị đăng ký | `@Public()`, Rate Limited |
+| `POST` | `/api/v1/auth/register` | Hoàn tất đăng ký tài khoản mới kèm OTP | `@Public()` |
+| `POST` | `/api/v1/auth/login` | Đăng nhập bằng SĐT/Email và mật khẩu | `@Public()` |
+| `POST` | `/api/v1/auth/google` | Đăng nhập / Đăng ký nhanh qua Google OAuth | `@Public()` |
+| `POST` | `/api/v1/auth/refresh` | Cấp mới Access Token bằng Refresh Token | `@Public()` |
+| `POST` | `/api/v1/auth/phone/send-otp` | Gửi OTP để liên kết SĐT (cho user Google) | `Bearer JWT` |
+| `POST` | `/api/v1/auth/phone/verify` | Xác minh OTP và tạo bản ghi SĐT đã xác thực | `Bearer JWT` |
+| `POST` | `/api/v1/auth/phone/change/send-otp`| Gửi OTP xác nhận đổi sang SĐT mới | `Bearer JWT` |
+| `POST` | `/api/v1/auth/phone/change` | Xác nhận mật khẩu & OTP để hoàn tất đổi SĐT | `Bearer JWT` |
+| `POST` | `/api/v1/auth/logout` | Đăng xuất người dùng | `Bearer JWT` |
+| `GET` | `/api/v1/auth/me` | Lấy thông tin tài khoản hiện tại kèm trạng thái SĐT | `Bearer JWT` |
+
+---
+
+### 🔑 5. Tài khoản mẫu có sẵn trong Database (Seeded Users)
+Sau khi chạy `npm run prisma:seed`, hệ thống có sẵn các tài khoản sau để kiểm thử:
+| Vai trò (Role) | Email | Số điện thoại | Mật khẩu mặc định | Đã xác thực SĐT? |
+| :--- | :--- | :--- | :--- | :--- |
+| `ADMIN` | `admin@tromate.vn` | `0901234567` | `Admin@123456` | ✅ Có (`PhoneNumber` tồn tại) |
+| `USER` (Chủ trọ) | `chutro.nguyen@tromate.vn` | `0912345678` | `User@123456` | ✅ Có (`PhoneNumber` tồn tại) |
+| `USER` (Người thuê) | `nguoithue.tran@tromate.vn` | `0923456789` | `User@123456` | ✅ Có (`PhoneNumber` tồn tại) |
+
+---
+
+## 🚀 5. Hướng dẫn cài đặt & Khởi chạy
 
 ### 📋 Yêu cầu tiên quyết (Prerequisites)
 - **Node.js**: Phiên bản `>= 20.x`
@@ -232,7 +347,7 @@ npm run dev
 
 ---
 
-## 🧪 5. Hướng dẫn kiểm thử (Testing) & Kiểm tra Code
+## 🧪 6. Hướng dẫn kiểm thử (Testing) & Kiểm tra Code
 
 ### 🅰️ Kiểm tra Backend
 Tại thư mục `backend/`:
@@ -296,7 +411,7 @@ npm run build:backend     # Build backend
 
 ---
 
-## 📐 6. Quy chuẩn API & Luồng xử lý dữ liệu
+## 📐 7. Quy chuẩn API & Luồng xử lý dữ liệu
 
 Mọi endpoint API trong hệ thống đều tuân thủ các quy chuẩn nghiêm ngặt sau:
 
@@ -335,7 +450,7 @@ DTO sử dụng `class-validator` với tùy chọn:
 
 ---
 
-## 📖 7. Tài liệu API (Swagger UI)
+## 📖 8. Tài liệu API (Swagger UI)
 
 Swagger UI được tích hợp sẵn tại: **`http://localhost:5000/api/docs`**
 
@@ -345,7 +460,7 @@ Swagger UI được tích hợp sẵn tại: **`http://localhost:5000/api/docs`*
 
 ---
 
-## 🚀 8. Hướng dẫn mở rộng & Thêm tính năng mới
+## 🚀 9. Hướng dẫn mở rộng & Thêm tính năng mới
 
 ### Bước 1: Điều chỉnh hoặc thêm trường trong Prisma Schema
 Mở [backend/prisma/schema.prisma](file:///f:/Tro_Mate_Project/backend/prisma/schema.prisma), thực hiện sửa đổi và chạy:
@@ -383,8 +498,23 @@ export const { useGetRoomsQuery } = roomApi;
 
 ---
 
-## 📝 9. Nhật ký cập nhật kiến trúc (Changelog)
+## 📝 10. Nhật ký cập nhật kiến trúc (Changelog)
 
+- **2026-09-10 (Milestone 3 - Authentication & Authorization Subsystem)**:
+  - ✅ Cập nhật mô hình dữ liệu bảo mật theo Class Diagram mới nhất:
+    - `User 1 ──── 0..1 PhoneNumber`: Mỗi User có tối đa 1 SĐT (`userId @unique`, `number @unique`).
+    - `AuthIdentity.passwordHash: String?`: Hash mật khẩu bằng `bcrypt` (10 salt rounds).
+    - Loại bỏ hoàn toàn các trường cờ boolean `isVerified`/`phoneVerified`. Việc có bản ghi `PhoneNumber` chính là bằng chứng xác thực duy nhất.
+  - ✅ Kiến trúc Stateless JWT với Payload tinh gọn & bất biến: `{ sub: string, role: UserRole }`. Không lưu `email` hay cờ SĐT vào token.
+  - ✅ Xây dựng hệ thống bảo vệ đa lớp:
+    - `JwtAuthGuard` (Global Guard mặc định khóa API, mở bằng `@Public()`).
+    - `RolesGuard` (`@Roles(...)` phân quyền RBAC `USER` / `ADMIN`).
+    - `PhoneVerificationGuard` (`@RequirePhoneVerification()` truy vấn DB động và gán `req.userPhone`).
+    - `@nestjs/throttler` (Rate Limiting chống brute-force và spam OTP).
+  - ✅ Hoàn thành 11 API endpoints xác thực: Đăng ký kèm OTP, Đăng nhập (Phone/Email), Google OAuth, Đổi SĐT, Cấp mới Token (`/auth/refresh`), Đăng xuất, Lấy Profile (`/auth/me`).
+  - ✅ Triển khai kiểm thử tự động toàn diện: 27/27 Vitest unit tests cho Controller, Service, Guards.
+  - ✅ Kiểm tra toàn diện `type-check`, `lint`, `build` và kiểm thử HTTP trực tiếp trên server thật thành công 100%.
+  - ✅ Cập nhật `README.md` đồng bộ hóa sơ đồ luồng Mermaid, danh sách API, tài khoản seed và hướng dẫn sử dụng.
 - **2026-09-10 (Milestone 2 - Database Foundation)**:
   - ✅ Hoàn thành thiết kế toàn bộ 23 Domain Models và 23 Enums theo đúng Class Diagram.
   - ✅ Tạo migration DDL `20260910000000_init/migration.sql` chuẩn hóa toàn bộ khóa ngoại, unique constraints và indexes.
