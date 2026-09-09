@@ -1,0 +1,223 @@
+import {
+  PrismaClient,
+  UserRole,
+  UserStatus,
+  WalletStatus,
+  AmenityStatus,
+  PackageStatus,
+  PromotionStatus,
+  PropertyStatus,
+  RoomType,
+  RentalType,
+  ListingStatus,
+} from '@prisma/client';
+
+const prisma = new PrismaClient();
+
+async function main() {
+  console.log('🌱 Seeding database foundation...');
+
+  // 1. Seed System Admin & Test User
+  const admin = await prisma.user.upsert({
+    where: { email: 'admin@tromate.vn' },
+    update: {},
+    create: {
+      email: 'admin@tromate.vn',
+      fullName: 'Trọ Mate Administrator',
+      role: UserRole.ADMIN,
+      status: UserStatus.ACTIVE,
+      phoneNumbers: {
+        create: {
+          number: '0901234567',
+        },
+      },
+      wallet: {
+        create: {
+          balance: 0,
+          status: WalletStatus.ACTIVE,
+        },
+      },
+    },
+  });
+  console.log(`✅ Admin user seeded: ${admin.email}`);
+
+  const testOwner = await prisma.user.upsert({
+    where: { email: 'owner@tromate.vn' },
+    update: {},
+    create: {
+      email: 'owner@tromate.vn',
+      fullName: 'Trần Văn Chủ Trọ',
+      role: UserRole.USER,
+      status: UserStatus.ACTIVE,
+      phoneNumbers: {
+        create: {
+          number: '0912345678',
+        },
+      },
+      wallet: {
+        create: {
+          balance: 500000,
+          status: WalletStatus.ACTIVE,
+        },
+      },
+      preference: {
+        create: {
+          preferredArea: 'Quận 1, TP. Hồ Chí Minh',
+          preferredRoomType: RoomType.APARTMENT,
+        },
+      },
+    },
+  });
+  console.log(`✅ Test owner user seeded: ${testOwner.email}`);
+
+  // 2. Seed Standard Amenities
+  const standardAmenities = [
+    { name: 'Wifi tốc độ cao', iconUrl: 'wifi' },
+    { name: 'Điều hòa / Máy lạnh', iconUrl: 'air-conditioner' },
+    { name: 'Máy giặt chung', iconUrl: 'washing-machine' },
+    { name: 'Chỗ để xe máy', iconUrl: 'bike-parking' },
+    { name: 'Thang máy', iconUrl: 'elevator' },
+    { name: 'Tủ lạnh', iconUrl: 'refrigerator' },
+    { name: 'Vệ sinh khép kín', iconUrl: 'private-bathroom' },
+    { name: 'Khóa vân tay / Thẻ từ', iconUrl: 'smart-lock' },
+    { name: 'Camera an ninh 24/7', iconUrl: 'security-camera' },
+    { name: 'Gác lửng / Gác xép', iconUrl: 'mezzanine' },
+  ];
+
+  for (const amenity of standardAmenities) {
+    await prisma.amenity.upsert({
+      where: { name: amenity.name },
+      update: {},
+      create: {
+        name: amenity.name,
+        iconUrl: amenity.iconUrl,
+        status: AmenityStatus.ACTIVE,
+      },
+    });
+  }
+  console.log(`✅ Seeded ${standardAmenities.length} standard amenities.`);
+
+  // 3. Seed Service Packages
+  const packages = [
+    {
+      name: 'Gói Miễn Phí (Trial)',
+      description: 'Đăng tối đa 1 tin hiển thị thông thường trong 7 ngày',
+      price: 0,
+      durationDays: 7,
+      listingLimit: 1,
+      priorityLevel: 0,
+      status: PackageStatus.ACTIVE,
+    },
+    {
+      name: 'Gói Tiêu Chuẩn',
+      description: 'Đăng 3 tin hiển thị nổi bật nhẹ trong 30 ngày',
+      price: 99000,
+      durationDays: 30,
+      listingLimit: 3,
+      priorityLevel: 1,
+      status: PackageStatus.ACTIVE,
+    },
+    {
+      name: 'Gói VIP Pro',
+      description: 'Đăng 10 tin ghim đầu danh mục, huy hiệu VIP trong 30 ngày',
+      price: 299000,
+      durationDays: 30,
+      listingLimit: 10,
+      priorityLevel: 5,
+      status: PackageStatus.ACTIVE,
+    },
+  ];
+
+  for (const pkg of packages) {
+    await prisma.servicePackage.upsert({
+      where: { name: pkg.name },
+      update: {},
+      create: pkg,
+    });
+  }
+  console.log(`✅ Seeded ${packages.length} service packages.`);
+
+  // 4. Seed Promotion Code
+  const promo = await prisma.promotion.upsert({
+    where: { code: 'TROMATE2026' },
+    update: {},
+    create: {
+      code: 'TROMATE2026',
+      discountPercent: 20,
+      maxDiscountPercent: 50000,
+      startDate: new Date('2026-01-01T00:00:00.000Z'),
+      endDate: new Date('2026-12-31T23:59:59.000Z'),
+      usageLimit: 1000,
+      status: PromotionStatus.ACTIVE,
+    },
+  });
+  console.log(`✅ Seeded promotion code: ${promo.code}`);
+
+  // 5. Seed Sample Property, Room & Listing
+  const wifiAmenity = await prisma.amenity.findUnique({ where: { name: 'Wifi tốc độ cao' } });
+  const acAmenity = await prisma.amenity.findUnique({ where: { name: 'Điều hòa / Máy lạnh' } });
+
+  const property = await prisma.property.create({
+    data: {
+      name: 'Trọ Xanh Sài Gòn 01',
+      description: 'Khu trọ an ninh, gần các trường đại học lớn, giờ giấc tự do.',
+      address: '123/45 Đường Nguyễn Tri Phương',
+      ward: 'Phường 7',
+      district: 'Quận 5',
+      province: 'Hồ Chí Minh',
+      latitude: 10.7554,
+      longitude: 106.6661,
+      status: PropertyStatus.ACTIVE,
+      ownerId: testOwner.id,
+      rooms: {
+        create: {
+          roomNumber: '101',
+          floor: 1,
+          area: 25.5,
+          maxOccupants: 2,
+          roomType: RoomType.STUDIO,
+          rentalType: RentalType.PRIVATE,
+          amenities: {
+            connect: [
+              ...(wifiAmenity ? [{ id: wifiAmenity.id }] : []),
+              ...(acAmenity ? [{ id: acAmenity.id }] : []),
+            ],
+          },
+          listings: {
+            create: {
+              title: 'Phòng studio full nội thất Quận 5 gần ĐH Sư Phạm, ĐH Sài Gòn',
+              description: 'Phòng mới sơn sửa, đầy đủ máy lạnh, wifi tốc độ cao, có gác lửng và ban công thoáng mát.',
+              rentalPrice: 3800000,
+              deposit: 3800000,
+              availableFrom: new Date('2026-09-15T00:00:00.000Z'),
+              status: ListingStatus.PUBLISHED,
+              publishedAt: new Date(),
+              isFeatured: true,
+              posterId: testOwner.id,
+              images: {
+                create: [
+                  {
+                    imageUrl: 'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267',
+                    isCover: true,
+                    sortOrder: 0,
+                  },
+                ],
+              },
+            },
+          },
+        },
+      },
+    },
+  });
+  console.log(`✅ Sample property, room, and listing seeded: ${property.name}`);
+  console.log('🎉 Seed database completed successfully.');
+}
+
+main()
+  .catch((e) => {
+    console.error('❌ Error seeding database:', e);
+    process.exit(1);
+  })
+  .finally(async () => {
+    await prisma.$disconnect();
+  });

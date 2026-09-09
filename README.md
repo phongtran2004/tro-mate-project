@@ -1,19 +1,20 @@
 # 🏠 Trọ Mate - Nền tảng Tìm kiếm & Quản lý Nhà trọ Thông minh
 
 > **Tài liệu hướng dẫn phát triển, vận hành, kiến trúc và quy chuẩn kỹ thuật cho dự án Trọ Mate.**  
-> *Lưu ý: Tài liệu này là Single Source of Truth (SSOT). Khi có công nghệ hoặc tính năng mới được tích hợp, hãy cập nhật bổ sung vào file này.*
+> *Lưu ý: Tài liệu này là Single Source of Truth (SSOT). Mỗi khi hoàn thành một phần việc, thay đổi cấu trúc thư mục, thêm công nghệ hoặc lệnh mới, file này bắt buộc phải được cập nhật đồng bộ để toàn bộ team dễ dàng theo dõi và tiếp quản.*
 
 ---
 
 ## 📑 Mục lục
 1. [Công nghệ sử dụng & Vai trò](#-1-công-nghệ-sử-dụng--vai-trò)
 2. [Kiến trúc cây thư mục](#-2-kiến-trúc-cây-thư-mục)
-3. [Hướng dẫn cài đặt & Khởi chạy](#-3-hướng-dẫn-cài-đặt--khởi-chạy)
-4. [Hướng dẫn kiểm thử (Testing) & Kiểm tra Code](#-4-hướng-dẫn-kiểm-thử-testing--kiểm-tra-code)
-5. [Quy chuẩn API & Luồng xử lý dữ liệu](#-5-quy-chuẩn-api--luồng-xử-lý-dữ-liệu)
-6. [Tài liệu API (Swagger UI)](#-6-tài-liệu-api-swagger-ui)
-7. [Hướng dẫn mở rộng & Thêm tính năng mới](#-7-hướng-dẫn-mở-rộng--thêm-tính-năng-mới)
-8. [Nhật ký cập nhật kiến trúc (Changelog)](#-8-nhật-ký-cập-nhật-kiến-trúc-changelog)
+3. [Nền tảng Cơ sở dữ liệu (Database Foundation)](#-3-nền-tảng-cơ-sở-dữ-liệu-database-foundation)
+4. [Hướng dẫn cài đặt & Khởi chạy](#-4-hướng-dẫn-cài-đặt--khởi-chạy)
+5. [Hướng dẫn kiểm thử (Testing) & Kiểm tra Code](#-5-hướng-dẫn-kiểm-thử-testing--kiểm-tra-code)
+6. [Quy chuẩn API & Luồng xử lý dữ liệu](#-6-quy-chuẩn-api--luồng-xử-lý-dữ-liệu)
+7. [Tài liệu API (Swagger UI)](#-7-tài-liệu-api-swagger-ui)
+8. [Hướng dẫn mở rộng & Thêm tính năng mới](#-8-hướng-dẫn-mở-rộng--thêm-tính-năng-mới)
+9. [Nhật ký cập nhật kiến trúc (Changelog)](#-9-nhật-ký-cập-nhật-kiến-trúc-changelog)
 
 ---
 
@@ -61,7 +62,11 @@ tro-mate/
 │       └── ci.yml                     # Pipeline CI tự động (Lint, Typecheck, Test, Build)
 ├── backend/                           # DỰ ÁN BACKEND (NestJS + Prisma)
 │   ├── prisma/
-│   │   └── schema.prisma              # Định nghĩa schema database và Prisma Client
+│   │   ├── migrations/
+│   │   │   └── 20260910000000_init/
+│   │   │       └── migration.sql      # File DDL SQL migration khởi tạo toàn bộ 23 bảng
+│   │   ├── schema.prisma              # Định nghĩa 23 Enums & 23 Models domain chuẩn Class Diagram
+│   │   └── seed.ts                    # Script nạp dữ liệu mẫu ban đầu (Admin, Tiện ích, Gói, Phòng)
 │   ├── src/
 │   │   ├── common/                    # Các thành phần tái sử dụng toàn Backend
 │   │   │   ├── filters/
@@ -74,11 +79,11 @@ tro-mate/
 │   │   │   └── env.validation.ts      # Class-validator kiểm tra file .env khi khởi động
 │   │   ├── health/                    # Module kiểm tra tình trạng server & database
 │   │   │   ├── health.controller.ts   # GET /api/v1/health (có Swagger docs)
-│   │   │   ├── health.controller.spec.ts # Unit test kiểm tra HealthController
+│   │   │   ├── health.controller.spec.ts # Unit test kiểm tra HealthController (Vitest)
 │   │   │   ├── health.module.ts
 │   │   │   └── health.service.ts
 │   │   ├── prisma/                    # Module tích hợp Prisma
-│   │   │   ├── prisma.service.ts      # Quản lý kết nối & ngắt kết nối PostgreSQL
+│   │   │   ├── prisma.service.ts      # Quản lý kết nối an toàn & ngắt kết nối PostgreSQL
 │   │   │   └── prisma.module.ts       # Global module cung cấp PrismaService
 │   │   ├── app.module.ts              # Root Module kết nối toàn bộ hệ thống
 │   │   └── main.ts                    # Entry point: Swagger, Helmet, CORS, Global Pipes
@@ -89,7 +94,7 @@ tro-mate/
 │   ├── nest-cli.json                  # Cấu hình Nest CLI
 │   ├── eslint.config.mjs              # Cấu hình ESLint 9
 │   ├── .env.example                   # Mẫu cấu hình môi trường Backend
-│   └── package.json                   # Dependencies và scripts Backend
+│   └── package.json                   # Dependencies, scripts Backend và cấu hình Prisma seed
 ├── frontend/                          # DỰ ÁN FRONTEND (Next.js + RTK Query)
 │   ├── e2e/
 │   │   └── home.spec.ts               # Test E2E giao diện thực tế với Playwright
@@ -123,7 +128,43 @@ tro-mate/
 
 ---
 
-## 🚀 3. Hướng dẫn cài đặt & Khởi chạy
+## 🗄️ 3. Nền tảng Cơ sở dữ liệu (Database Foundation)
+
+Toàn bộ sơ đồ dữ liệu được xây dựng dựa trên **Class Diagram** gồm **23 Thực thể (Models)** và **23 Kiểu liệt kê (Enums)**:
+
+### 🔹 23 Domain Models:
+1. `User`: Tài khoản người dùng (vai trò: `USER` - vừa thuê vừa là chủ trọ, `ADMIN`).
+2. `AuthIdentity`: Định danh đăng nhập (hỗ trợ liên kết tài khoản Phone/Social).
+3. `PhoneNumber`: Quản lý danh sách số điện thoại của người dùng.
+4. `Property`: Bất động sản / Nhà trọ (`ownerId` là User chủ nhà, lưu tọa độ `latitude`, `longitude`).
+5. `Room`: Phòng trọ cụ thể trong nhà trọ (Composition từ `Property`).
+6. `Amenity`: Danh mục tiện ích (Wifi, Điều hòa, Thang máy...).
+7. `Listing`: Tin đăng cho thuê phòng (`posterId` là User đăng bài, có thể khác chủ nhà).
+8. `ListingImage`: Hình ảnh của tin đăng (Composition từ `Listing`).
+9. `Favorite`: Tin đã lưu của người dùng (quan hệ nhiều-nhiều giữa `User` và `Listing`).
+10. `Lead`: Khách hàng tiềm năng thể hiện sự quan tâm đến tin đăng (`UNIQUE(userId, listingId)`).
+11. `ViewingAppointment`: Lịch hẹn xem phòng (Composition từ `Lead`, gồm trạng thái: `PENDING`, `CONFIRMED`, `REJECTED`, `CANCELLED`, `COMPLETED`).
+12. `ListingInteraction`: Lịch sử tương tác của người dùng (`VIEW`, `MAP_VIEW`, `SAVE`, `CONTACT`, `SHARE`).
+13. `Recommendation`: Điểm số và lý do gợi ý phòng trọ từ thuật toán AI.
+14. `Notification`: Thông báo đẩy qua ứng dụng (`IN_APP`) hoặc ZNS (`ZNS`).
+15. `SearchQuery`: Lịch sử từ khóa và phiên tìm kiếm của người dùng.
+16. `SearchCriteria`: Bộ lọc chi tiết của phiên tìm kiếm (1-1 với `SearchQuery`, kết nối `Amenity[]`).
+17. `UserPreference`: Tiêu chuẩn tìm trọ mong muốn của cá nhân (1-1 với `User`).
+18. `ServicePackage`: Các gói dịch vụ đăng tin / quảng cáo (Trial, Tiêu chuẩn, VIP).
+19. `Subscription`: Lịch sử mua và thời hạn kích hoạt gói dịch vụ của người dùng.
+20. `Promotion`: Mã giảm giá / khuyến mãi (`code` unique, tỷ lệ giảm, hạn sử dụng).
+21. `Transaction`: Giao dịch tài chính nạp tiền (`DEPOSIT`) hoặc mua gói dịch vụ (`PAYMENT`).
+22. `Wallet`: Ví số dư cá nhân của người dùng (1-1 với `User`, `onDelete: Restrict`).
+23. `Report`: Báo cáo vi phạm tin trọ kèm lý do (`ReportReason`) và ghi chú giải quyết.
+
+### 🛡️ Nguyên tắc an toàn dữ liệu:
+- **Bảo toàn lịch sử tài chính**: `Transaction` **không bao giờ** bị xóa liên đới (`onDelete: Restrict` trên Wallet, `onDelete: SetNull` trên Subscription/Promotion).
+- **Chính xác tiền tệ**: Toàn bộ giá trị tiền tệ dùng `@db.Decimal(14, 2)` tránh sai số làm tròn.
+- **Ngày tháng chuẩn**: `availableFrom` lưu dạng `@db.Date`.
+
+---
+
+## 🚀 4. Hướng dẫn cài đặt & Khởi chạy
 
 ### 📋 Yêu cầu tiên quyết (Prerequisites)
 - **Node.js**: Phiên bản `>= 20.x`
@@ -133,8 +174,6 @@ tro-mate/
 ---
 
 ### Bước 1: Khởi tạo biến môi trường (.env)
-Tạo file `.env` từ file mẫu tại thư mục gốc, backend và frontend:
-
 ```powershell
 # Tại thư mục gốc f:\Tro_Mate_Project
 copy .env.example .env
@@ -155,58 +194,68 @@ docker compose ps
 
 ---
 
-### Bước 3: Cài đặt và Khởi chạy Backend
-Mở một cửa sổ Terminal:
+### Bước 3: Cài đặt, Migration & Nạp dữ liệu Backend
+Mở Terminal tại thư mục `backend/`:
 ```powershell
 cd backend
 npm install
 
-# Sinh mã Prisma Client
+# 1. Sinh mã Prisma Client
 npx prisma generate
 
-# Chạy Backend ở chế độ Development (Hot Reload)
+# 2. Chạy Migration tạo 23 bảng vào PostgreSQL
+npx prisma migrate dev
+
+# 3. Nạp dữ liệu mẫu ban đầu (Admin, Tiện ích, Gói dịch vụ, Phòng mẫu)
+npm run prisma:seed
+
+# 4. Khởi chạy Backend ở chế độ Development (Hot Reload)
 npm run start:dev
 ```
 - **REST API Base URL**: `http://localhost:5000/api/v1`
 - **Tài liệu Swagger UI**: `http://localhost:5000/api/docs`
 - **Health Check**: `http://localhost:5000/api/v1/health`
+- **Trình quản lý dữ liệu Prisma Studio**: `npx prisma studio` (mở tại `http://localhost:5555`)
 
 ---
 
 ### Bước 4: Cài đặt và Khởi chạy Frontend
-Mở một cửa sổ Terminal khác:
+Mở Terminal tại thư mục `frontend/`:
 ```powershell
 cd frontend
 npm install
 
-# Chạy Frontend ở chế độ Development
+# Khởi chạy Frontend ở chế độ Development
 npm run dev
 ```
 - **Giao diện Website**: `http://localhost:3000`
 
 ---
 
-## 🧪 4. Hướng dẫn kiểm thử (Testing) & Kiểm tra Code
+## 🧪 5. Hướng dẫn kiểm thử (Testing) & Kiểm tra Code
 
 ### 🅰️ Kiểm tra Backend
 Tại thư mục `backend/`:
 ```powershell
-# 1. Chạy Unit Test (Vitest)
+# 1. Kiểm tra tính hợp lệ của Prisma Schema
+npx prisma validate
+
+# 2. Chạy Unit Test (Vitest)
 npm run test
 
-# 2. Chạy Unit Test chế độ Watch (tự chạy lại khi sửa file)
+# 3. Chạy Unit Test chế độ Watch (tự chạy lại khi sửa code)
 npm run test:watch
 
-# 3. Kiểm tra độ bao phủ mã nguồn (Coverage)
+# 4. Kiểm tra độ bao phủ mã nguồn (Coverage)
 npm run test:cov
 
-# 4. Kiểm tra lỗi kiểu dữ liệu (TypeScript)
+# 5. Kiểm tra lỗi kiểu dữ liệu (TypeScript)
 npm run type-check
 
-# 5. Kiểm tra quy chuẩn mã nguồn (ESLint)
+# 6. Kiểm tra quy chuẩn mã nguồn (ESLint)
 npm run lint
 
-# 6. Build thử nghiệm Production
+# 7. Build thử nghiệm Production
 npm run build
 ```
 
@@ -219,7 +268,8 @@ Tại thư mục `frontend/`:
 npm run test
 
 # 2. Chạy E2E Test trên trình duyệt (Playwright)
-npm run test:e2e
+npm run test:e2e 
+# Nếu chưa tải Playwright về thì chạy thêm lệnh: npx playwright install
 
 # 3. Kiểm tra kiểu dữ liệu (TypeScript)
 npm run type-check
@@ -246,7 +296,7 @@ npm run build:backend     # Build backend
 
 ---
 
-## 📐 5. Quy chuẩn API & Luồng xử lý dữ liệu
+## 📐 6. Quy chuẩn API & Luồng xử lý dữ liệu
 
 Mọi endpoint API trong hệ thống đều tuân thủ các quy chuẩn nghiêm ngặt sau:
 
@@ -285,7 +335,7 @@ DTO sử dụng `class-validator` với tùy chọn:
 
 ---
 
-## 📖 6. Tài liệu API (Swagger UI)
+## 📖 7. Tài liệu API (Swagger UI)
 
 Swagger UI được tích hợp sẵn tại: **`http://localhost:5000/api/docs`**
 
@@ -295,67 +345,53 @@ Swagger UI được tích hợp sẵn tại: **`http://localhost:5000/api/docs`*
 
 ---
 
-## 🚀 7. Hướng dẫn mở rộng & Thêm tính năng mới
+## 🚀 8. Hướng dẫn mở rộng & Thêm tính năng mới
 
-Khi bắt đầu làm các tính năng nghiệp vụ tiếp theo (Người dùng, Đăng tin, Đặt phòng, Hợp đồng...):
-
-### Bước 1: Khai báo Database Model trong Prisma
-Mở [backend/prisma/schema.prisma](file:///f:/Tro_Mate_Project/backend/prisma/schema.prisma) và thêm model:
-```prisma
-model User {
-  id        String   @id @default(uuid())
-  email     String   @unique
-  fullName  String
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-}
-```
-Chạy migration để cập nhật database:
+### Bước 1: Điều chỉnh hoặc thêm trường trong Prisma Schema
+Mở [backend/prisma/schema.prisma](file:///f:/Tro_Mate_Project/backend/prisma/schema.prisma), thực hiện sửa đổi và chạy:
 ```powershell
-npx prisma migrate dev --name add_user_model
+npx prisma migrate dev --name <ten_thay_doi>
 ```
 
 ### Bước 2: Tạo Module mới trong Backend
 ```powershell
 cd backend
-nest g module modules/users
-nest g controller modules/users
-nest g service modules/users
+nest g module modules/rooms
+nest g controller modules/rooms
+nest g service modules/rooms
 ```
 - Sử dụng `PrismaService` trong Service để truy vấn dữ liệu.
-- Viết DTO trong `dto/create-user.dto.ts` gắn `@IsString()`, `@IsEmail()`, `@ApiProperty()`.
+- Viết DTO trong `dto/create-room.dto.ts` gắn `@IsString()`, `@IsNumber()`, `@ApiProperty()`.
 
 ### Bước 3: Kết nối API vào Frontend qua RTK Query
 Mở thư mục `frontend/src/store/api/` và inject endpoints vào `baseApi`:
 ```typescript
-// frontend/src/store/api/userApi.ts
+// frontend/src/store/api/roomApi.ts
 import { baseApi } from './baseApi';
 
-export const userApi = baseApi.injectEndpoints({
+export const roomApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
-    getUsers: builder.query<User[], void>({
-      query: () => '/users',
-      providesTags: ['User'],
-    }),
-    createUser: builder.mutation<User, CreateUserDto>({
-      query: (body) => ({
-        url: '/users',
-        method: 'POST',
-        body,
-      }),
-      invalidatesTags: ['User'],
+    getRooms: builder.query<Room[], void>({
+      query: () => '/rooms',
+      providesTags: ['Room'],
     }),
   }),
 });
 
-export const { useGetUsersQuery, useCreateUserMutation } = userApi;
+export const { useGetRoomsQuery } = roomApi;
 ```
 
 ---
 
-## 📝 8. Nhật ký cập nhật kiến trúc (Changelog)
+## 📝 9. Nhật ký cập nhật kiến trúc (Changelog)
 
-- **2026-09-10**:
+- **2026-09-10 (Milestone 2 - Database Foundation)**:
+  - ✅ Hoàn thành thiết kế toàn bộ 23 Domain Models và 23 Enums theo đúng Class Diagram.
+  - ✅ Tạo migration DDL `20260910000000_init/migration.sql` chuẩn hóa toàn bộ khóa ngoại, unique constraints và indexes.
+  - ✅ Viết script `prisma/seed.ts` nạp sẵn Admin, Chủ trọ, 10 Tiện ích, 3 Gói dịch vụ, Mã ưu đãi và Tin mẫu.
+  - ✅ Cấu hình cơ chế bảo vệ giao dịch tài chính (`onDelete: Restrict` / `SetNull`).
+  - ✅ Cập nhật `README.md` đồng bộ hóa toàn bộ lệnh database, migration, seed và cấu trúc thư mục mới.
+- **2026-09-10 (Milestone 1 - Project Foundation)**:
   - ✅ Khởi tạo nền tảng toàn bộ dự án (Project Foundation).
   - ✅ Thiết lập NestJS Backend + Prisma ORM + PostgreSQL 16 (Docker Compose).
   - ✅ Thiết lập Next.js Frontend + Redux Toolkit + RTK Query + Tailwind CSS.
