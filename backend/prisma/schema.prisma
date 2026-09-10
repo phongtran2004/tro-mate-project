@@ -539,7 +539,7 @@ model Subscription {
   updatedAt           DateTime          @updatedAt
 
   userId              String
-  user                User              @relation(fields: [userId], references: [id], onDelete: Restrict)
+  user                User              @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   membershipPackageId String
   membershipPackage   MembershipPackage @relation(fields: [membershipPackageId], references: [id], onDelete: Restrict)
@@ -651,7 +651,7 @@ model Wallet {
   updatedAt    DateTime      @updatedAt
 
   userId       String        @unique
-  user         User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   transactions Transaction[]
 
@@ -669,7 +669,7 @@ model Report {
   createdAt      DateTime     @default(now())
 
   reporterId     String
-  reporter       User         @relation(fields: [reporterId], references: [id], onDelete: Restrict)
+  reporter       User         @relation(fields: [reporterId], references: [id], onDelete: Cascade)
 
   listingId      String
   listing        Listing      @relation(fields: [listingId], references: [id], onDelete: Cascade)

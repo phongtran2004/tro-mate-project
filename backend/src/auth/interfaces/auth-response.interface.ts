@@ -11,6 +11,11 @@ export interface UserResponseDto {
   phoneVerified: boolean;
   hasVerifiedPhone: boolean;
   createdAt: Date;
+  wallet?: {
+    id: string;
+    balance: number;
+    status: string;
+  } | null;
 }
 
 export interface AuthTokensResponse {

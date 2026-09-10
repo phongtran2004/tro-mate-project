@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsNotEmpty, IsString, Matches } from 'class-validator';
+import { IsNotEmpty, IsOptional, IsString, Matches } from 'class-validator';
 
 export class VerifyPhoneDto {
   @ApiProperty({ example: '0901234567', description: 'Số điện thoại cần xác thực' })
@@ -15,4 +15,9 @@ export class VerifyPhoneDto {
   @IsString()
   @Matches(/^[0-9]{6}$/, { message: 'Mã OTP phải bao gồm 6 chữ số' })
   otp: string;
+
+  @ApiProperty({ required: false, description: 'Firebase ID Token khi xác thực qua Firebase Phone Auth' })
+  @IsOptional()
+  @IsString()
+  firebaseIdToken?: string;
 }

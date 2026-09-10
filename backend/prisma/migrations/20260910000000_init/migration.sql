@@ -2,7 +2,7 @@
 CREATE SCHEMA IF NOT EXISTS "public";
 
 -- CreateEnum
-CREATE TYPE "TransactionType" AS ENUM ('DEPOSIT', 'PAYMENT');
+CREATE TYPE "TransactionType" AS ENUM ('DEPOSIT', 'MEMBERSHIP_PAYMENT', 'LISTING_PACKAGE_PAYMENT', 'REFUND');
 
 -- CreateEnum
 CREATE TYPE "ViewingAppointmentStatus" AS ENUM ('PENDING', 'CONFIRMED', 'REJECTED', 'CANCELLED', 'COMPLETED');
@@ -44,7 +44,10 @@ CREATE TYPE "GenderPreference" AS ENUM ('ANY', 'MALE', 'FEMALE');
 CREATE TYPE "ReportStatus" AS ENUM ('PENDING', 'RESOLVED', 'REJECTED');
 
 -- CreateEnum
-CREATE TYPE "SubscriptionStatus" AS ENUM ('PENDING', 'ACTIVE', 'EXPIRED', 'CANCELLED');
+CREATE TYPE "PurchaseStatus" AS ENUM ('PENDING', 'ACTIVE', 'EXPIRED', 'CANCELLED');
+
+-- CreateEnum
+CREATE TYPE "MembershipBenefitType" AS ENUM ('LISTING_DISCOUNT', 'VOUCHER', 'FREE_LISTING');
 
 -- CreateEnum
 CREATE TYPE "UserRole" AS ENUM ('USER', 'ADMIN');
@@ -78,6 +81,7 @@ CREATE TABLE "User" (
     "avatarUrl" TEXT,
     "role" "UserRole" NOT NULL DEFAULT 'USER',
     "status" "UserStatus" NOT NULL DEFAULT 'ACTIVE',
+    "phoneVerified" BOOLEAN NOT NULL DEFAULT false,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
 
@@ -310,19 +314,29 @@ CREATE TABLE "UserPreference" (
 );
 
 -- CreateTable
-CREATE TABLE "ServicePackage" (
+CREATE TABLE "MembershipPackage" (
     "id" TEXT NOT NULL,
     "name" TEXT NOT NULL,
     "description" TEXT NOT NULL,
     "price" DECIMAL(14,2) NOT NULL,
     "durationDays" INTEGER NOT NULL,
-    "listingLimit" INTEGER NOT NULL,
     "priorityLevel" INTEGER NOT NULL DEFAULT 0,
     "status" "PackageStatus" NOT NULL DEFAULT 'ACTIVE',
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
 
-    CONSTRAINT "ServicePackage_pkey" PRIMARY KEY ("id")
+    CONSTRAINT "MembershipPackage_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "MembershipBenefit" (
+    "id" TEXT NOT NULL,
+    "type" "MembershipBenefitType" NOT NULL,
+    "value" DECIMAL(14,2) NOT NULL,
+    "description" TEXT NOT NULL,
+    "membershipPackageId" TEXT NOT NULL,
+
+    CONSTRAINT "MembershipBenefit_pkey" PRIMARY KEY ("id")
 );
 
 -- CreateTable
@@ -330,13 +344,43 @@ CREATE TABLE "Subscription" (
     "id" TEXT NOT NULL,
     "startAt" TIMESTAMP(3) NOT NULL,
     "endAt" TIMESTAMP(3) NOT NULL,
-    "status" "SubscriptionStatus" NOT NULL DEFAULT 'PENDING',
+    "status" "PurchaseStatus" NOT NULL DEFAULT 'PENDING',
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
     "userId" TEXT NOT NULL,
-    "servicePackageId" TEXT NOT NULL,
+    "membershipPackageId" TEXT NOT NULL,
 
     CONSTRAINT "Subscription_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "ListingPackage" (
+    "id" TEXT NOT NULL,
+    "name" TEXT NOT NULL,
+    "code" TEXT NOT NULL,
+    "description" TEXT NOT NULL,
+    "price" DECIMAL(14,2) NOT NULL,
+    "durationDays" INTEGER NOT NULL,
+    "priorityLevel" INTEGER NOT NULL DEFAULT 0,
+    "status" "PackageStatus" NOT NULL DEFAULT 'ACTIVE',
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "ListingPackage_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "ListingPackagePurchase" (
+    "id" TEXT NOT NULL,
+    "pricePaid" DECIMAL(14,2) NOT NULL,
+    "startedAt" TIMESTAMP(3) NOT NULL,
+    "expiredAt" TIMESTAMP(3) NOT NULL,
+    "status" "PurchaseStatus" NOT NULL DEFAULT 'PENDING',
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "listingPackageId" TEXT NOT NULL,
+    "listingId" TEXT NOT NULL,
+
+    CONSTRAINT "ListingPackagePurchase_pkey" PRIMARY KEY ("id")
 );
 
 -- CreateTable
@@ -368,6 +412,7 @@ CREATE TABLE "Transaction" (
     "completedAt" TIMESTAMP(3),
     "walletId" TEXT NOT NULL,
     "subscriptionId" TEXT,
+    "listingPackagePurchaseId" TEXT,
     "promotionId" TEXT,
 
     CONSTRAINT "Transaction_pkey" PRIMARY KEY ("id")
@@ -570,22 +615,52 @@ CREATE UNIQUE INDEX "UserPreference_userId_key" ON "UserPreference"("userId");
 CREATE INDEX "UserPreference_userId_idx" ON "UserPreference"("userId");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "ServicePackage_name_key" ON "ServicePackage"("name");
+CREATE UNIQUE INDEX "MembershipPackage_name_key" ON "MembershipPackage"("name");
 
 -- CreateIndex
-CREATE INDEX "ServicePackage_status_idx" ON "ServicePackage"("status");
+CREATE INDEX "MembershipPackage_status_idx" ON "MembershipPackage"("status");
+
+-- CreateIndex
+CREATE INDEX "MembershipBenefit_membershipPackageId_idx" ON "MembershipBenefit"("membershipPackageId");
+
+-- CreateIndex
+CREATE INDEX "MembershipBenefit_type_idx" ON "MembershipBenefit"("type");
 
 -- CreateIndex
 CREATE INDEX "Subscription_userId_idx" ON "Subscription"("userId");
 
 -- CreateIndex
-CREATE INDEX "Subscription_servicePackageId_idx" ON "Subscription"("servicePackageId");
+CREATE INDEX "Subscription_membershipPackageId_idx" ON "Subscription"("membershipPackageId");
 
 -- CreateIndex
 CREATE INDEX "Subscription_status_idx" ON "Subscription"("status");
 
 -- CreateIndex
 CREATE INDEX "Subscription_endAt_idx" ON "Subscription"("endAt");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "ListingPackage_name_key" ON "ListingPackage"("name");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "ListingPackage_code_key" ON "ListingPackage"("code");
+
+-- CreateIndex
+CREATE INDEX "ListingPackage_code_idx" ON "ListingPackage"("code");
+
+-- CreateIndex
+CREATE INDEX "ListingPackage_status_idx" ON "ListingPackage"("status");
+
+-- CreateIndex
+CREATE INDEX "ListingPackagePurchase_listingPackageId_idx" ON "ListingPackagePurchase"("listingPackageId");
+
+-- CreateIndex
+CREATE INDEX "ListingPackagePurchase_listingId_idx" ON "ListingPackagePurchase"("listingId");
+
+-- CreateIndex
+CREATE INDEX "ListingPackagePurchase_status_idx" ON "ListingPackagePurchase"("status");
+
+-- CreateIndex
+CREATE INDEX "ListingPackagePurchase_expiredAt_idx" ON "ListingPackagePurchase"("expiredAt");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "Promotion_code_key" ON "Promotion"("code");
@@ -616,6 +691,9 @@ CREATE INDEX "Transaction_referenceCode_idx" ON "Transaction"("referenceCode");
 
 -- CreateIndex
 CREATE INDEX "Transaction_subscriptionId_idx" ON "Transaction"("subscriptionId");
+
+-- CreateIndex
+CREATE INDEX "Transaction_listingPackagePurchaseId_idx" ON "Transaction"("listingPackagePurchaseId");
 
 -- CreateIndex
 CREATE INDEX "Transaction_promotionId_idx" ON "Transaction"("promotionId");
@@ -705,10 +783,19 @@ ALTER TABLE "SearchCriteria" ADD CONSTRAINT "SearchCriteria_searchQueryId_fkey" 
 ALTER TABLE "UserPreference" ADD CONSTRAINT "UserPreference_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "Subscription" ADD CONSTRAINT "Subscription_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "MembershipBenefit" ADD CONSTRAINT "MembershipBenefit_membershipPackageId_fkey" FOREIGN KEY ("membershipPackageId") REFERENCES "MembershipPackage"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "Subscription" ADD CONSTRAINT "Subscription_servicePackageId_fkey" FOREIGN KEY ("servicePackageId") REFERENCES "ServicePackage"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "Subscription" ADD CONSTRAINT "Subscription_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "Subscription" ADD CONSTRAINT "Subscription_membershipPackageId_fkey" FOREIGN KEY ("membershipPackageId") REFERENCES "MembershipPackage"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "ListingPackagePurchase" ADD CONSTRAINT "ListingPackagePurchase_listingPackageId_fkey" FOREIGN KEY ("listingPackageId") REFERENCES "ListingPackage"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "ListingPackagePurchase" ADD CONSTRAINT "ListingPackagePurchase_listingId_fkey" FOREIGN KEY ("listingId") REFERENCES "Listing"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "Transaction" ADD CONSTRAINT "Transaction_walletId_fkey" FOREIGN KEY ("walletId") REFERENCES "Wallet"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
@@ -717,13 +804,16 @@ ALTER TABLE "Transaction" ADD CONSTRAINT "Transaction_walletId_fkey" FOREIGN KEY
 ALTER TABLE "Transaction" ADD CONSTRAINT "Transaction_subscriptionId_fkey" FOREIGN KEY ("subscriptionId") REFERENCES "Subscription"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
+ALTER TABLE "Transaction" ADD CONSTRAINT "Transaction_listingPackagePurchaseId_fkey" FOREIGN KEY ("listingPackagePurchaseId") REFERENCES "ListingPackagePurchase"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
 ALTER TABLE "Transaction" ADD CONSTRAINT "Transaction_promotionId_fkey" FOREIGN KEY ("promotionId") REFERENCES "Promotion"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "Wallet" ADD CONSTRAINT "Wallet_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "Wallet" ADD CONSTRAINT "Wallet_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "Report" ADD CONSTRAINT "Report_reporterId_fkey" FOREIGN KEY ("reporterId") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "Report" ADD CONSTRAINT "Report_reporterId_fkey" FOREIGN KEY ("reporterId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "Report" ADD CONSTRAINT "Report_listingId_fkey" FOREIGN KEY ("listingId") REFERENCES "Listing"("id") ON DELETE CASCADE ON UPDATE CASCADE;

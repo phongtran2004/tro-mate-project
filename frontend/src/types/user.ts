@@ -1,19 +1,27 @@
-export type UserRole = "RENTER" | "LANDLORD" | "ADMIN";
+export type UserRole = "USER" | "ADMIN" | "RENTER" | "LANDLORD";
 
 export interface UserProfile {
   id: string;
   fullName: string;
   email: string;
-  phoneNumber: string;
-  avatarUrl?: string;
+  phoneNumber: string | null;
+  avatarUrl?: string | null;
   role: UserRole;
   taxCode?: string;
   invoiceName?: string;
   invoiceEmail?: string;
   companyName?: string;
-  isPhoneVerified: boolean;
-  isAccountActive: boolean;
+  phoneVerified?: boolean;
+  isPhoneVerified?: boolean;
+  hasVerifiedPhone?: boolean;
+  isAccountActive?: boolean;
+  status?: string;
   createdAt: string;
+  wallet?: {
+    id: string;
+    balance: number;
+    status: string;
+  } | null;
 }
 
 export interface NotificationItem {

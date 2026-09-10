@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsEmail, IsNotEmpty, IsString, Matches, MinLength } from 'class-validator';
+import { IsEmail, IsNotEmpty, IsOptional, IsString, Matches, MinLength } from 'class-validator';
 
 export class RegisterDto {
   @ApiProperty({ example: 'Nguyễn Văn A', description: 'Họ và tên đầy đủ' })
@@ -31,4 +31,9 @@ export class RegisterDto {
   @IsString()
   @Matches(/^[0-9]{6}$/, { message: 'Mã OTP phải bao gồm 6 chữ số' })
   otp: string;
+
+  @ApiProperty({ required: false, description: 'Firebase ID Token nếu xác thực qua Firebase Phone Auth' })
+  @IsOptional()
+  @IsString()
+  firebaseIdToken?: string;
 }

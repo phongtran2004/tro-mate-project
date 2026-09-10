@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { AuthModal } from "@/components/auth/AuthModal";
+import { PhoneVerifiedBanner } from "@/components/auth/PhoneVerifiedBanner";
 import { NotificationDropdown } from "./NotificationDropdown";
 import { SavedDropdown } from "./SavedDropdown";
 import { formatCurrency } from "@/lib/utils";
@@ -58,6 +59,7 @@ export function Header() {
 
   return (
     <>
+      <PhoneVerifiedBanner />
       <header className="sticky top-0 z-40 bg-white border-b border-slate-200 shadow-xs">
         {/* Main Navbar */}
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">

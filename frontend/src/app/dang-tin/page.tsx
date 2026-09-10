@@ -135,7 +135,7 @@ export default function PostListingPage() {
         landlord: {
           id: user?.id || "landlord-02",
           name: user?.fullName || "Trần Phong",
-          avatar: user?.avatarUrl,
+          avatar: user?.avatarUrl || undefined,
           phoneNumber: user?.phoneNumber || "0336329220",
           isVerified: true,
           activeListingsCount: 9,

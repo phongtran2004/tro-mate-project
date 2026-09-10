@@ -7,12 +7,28 @@ export const baseApi = createApi({
   reducerPath: 'api',
   baseQuery: fetchBaseQuery({
     baseUrl: API_BASE_URL,
-    prepareHeaders: (headers) => {
-      // In future auth phase: token extraction from state or cookies
+    prepareHeaders: (headers, { getState }) => {
+      const state = getState() as { auth?: { accessToken?: string } };
+      let token = state?.auth?.accessToken;
+      if (!token && typeof window !== 'undefined') {
+        token = localStorage.getItem('tromate_access_token') || undefined;
+      }
+      if (token) {
+        headers.set('authorization', `Bearer ${token}`);
+      }
       return headers;
     },
   }),
-  tagTypes: ['Health', 'User', 'Room', 'Post'],
+  tagTypes: [
+    'Health',
+    'User',
+    'Property',
+    'Room',
+    'Listing',
+    'Appointment',
+    'Wallet',
+    'Notification',
+  ],
   endpoints: (builder) => ({
     getHealth: builder.query<{ success: boolean; data: unknown }, void>({
       query: () => '/health',

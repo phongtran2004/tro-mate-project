@@ -68,19 +68,20 @@ tro-mate/
 │   ├── prisma/
 │   │   ├── migrations/
 │   │   │   └── 20260910000000_init/
-│   │   │       └── migration.sql      # File DDL SQL migration khởi tạo toàn bộ 23 bảng
-│   │   ├── schema.prisma              # Định nghĩa 23 Enums & 23 Models domain chuẩn Class Diagram
-│   │   └── seed.ts                    # Script nạp dữ liệu mẫu ban đầu (Admin, Tiện ích, Gói, Phòng)
+│   │   │       └── migration.sql      # File DDL SQL migration khởi tạo toàn bộ 26 bảng
+│   │   ├── schema.prisma              # Định nghĩa 24 Enums & 26 Models domain chuẩn Class Diagram
+│   │   └── seed.ts                    # Script nạp dữ liệu mẫu (Admin, Tiện ích, Gói thành viên, Phòng)
 │   ├── src/
 │   │   ├── auth/                      # Module Xác thực & Phân quyền (Authentication & Authorization)
 │   │   │   ├── decorators/            # @Public, @CurrentUser, @Roles, @RequirePhoneVerification
-│   │   │   ├── dto/                   # RegisterDto, LoginDto, GoogleLoginDto, OtpDto, PhoneDto...
+│   │   │   ├── dto/                   # RegisterDto, LoginDto, GoogleLoginDto, VerifyPhoneDto...
 │   │   │   ├── guards/                # JwtAuthGuard (Global), RolesGuard, PhoneVerificationGuard
 │   │   │   ├── interfaces/            # JwtPayload ({ sub, role }), AuthResponse, IOtpService
-│   │   │   ├── services/              # MockOtpService (tạo và kiểm tra mã OTP với TTL)
+│   │   │   ├── services/
+│   │   │   │   └── notification-otp.service.ts  # OTP qua SMS (SpeedSMS/eSMS/Twilio) với TTL 5 phút
 │   │   │   ├── strategies/            # JwtStrategy (Passport validate JWT payload)
 │   │   │   ├── auth.controller.ts     # 11 REST API endpoints cho xác thực & SĐT
-│   │   │   ├── auth.service.ts        # Logic nghiệp vụ: hash bcrypt, cấp token, đăng ký, đăng nhập
+│   │   │   ├── auth.service.ts        # Logic: bcrypt hash, cấp token, đăng ký, Google OAuth, OTP
 │   │   │   └── auth.module.ts         # Module cấu hình JwtModule, Passport, Throttler
 │   │   ├── common/                    # Các thành phần tái sử dụng toàn Backend
 │   │   │   ├── filters/
@@ -93,7 +94,7 @@ tro-mate/
 │   │   │   └── env.validation.ts      # Class-validator kiểm tra file .env khi khởi động
 │   │   ├── health/                    # Module kiểm tra tình trạng server & database
 │   │   │   ├── health.controller.ts   # GET /api/v1/health (có Swagger docs)
-│   │   │   ├── health.controller.spec.ts # Unit test kiểm tra HealthController (Vitest)
+│   │   │   ├── health.controller.spec.ts
 │   │   │   ├── health.module.ts
 │   │   │   └── health.service.ts
 │   │   ├── prisma/                    # Module tích hợp Prisma
@@ -103,42 +104,76 @@ tro-mate/
 │   │   └── main.ts                    # Entry point: Swagger, Helmet, CORS, Global Pipes
 │   ├── test/                          # Thư mục E2E/Integration tests
 │   ├── vitest.config.ts               # Cấu hình test runner Vitest + SWC
-│   ├── tsconfig.json                  # Cấu hình TypeScript compiler
-│   ├── tsconfig.build.json            # Cấu hình TypeScript khi build production
-│   ├── nest-cli.json                  # Cấu hình Nest CLI
-│   ├── eslint.config.mjs              # Cấu hình ESLint 9
+│   ├── tsconfig.json
+│   ├── tsconfig.build.json
+│   ├── nest-cli.json
+│   ├── eslint.config.mjs
 │   ├── .env.example                   # Mẫu cấu hình môi trường Backend
-│   └── package.json                   # Dependencies, scripts Backend và cấu hình Prisma seed
-├── frontend/                          # DỰ ÁN FRONTEND (Next.js + RTK Query)
+│   └── package.json
+├── frontend/                          # DỰ ÁN FRONTEND (Next.js App Router + RTK Query)
 │   ├── e2e/
 │   │   └── home.spec.ts               # Test E2E giao diện thực tế với Playwright
 │   ├── src/
 │   │   ├── app/                       # Next.js App Router (Layouts, Pages, Routes)
-│   │   │   ├── layout.tsx             # Root Layout bọc <Providers>
-│   │   │   ├── providers.tsx          # Client Component bọc Redux Provider
-│   │   │   └── ...                    # Các route giao diện
-│   │   ├── components/                # UI components (Header, Footer, Dialog, Buttons...)
+│   │   │   ├── ban-do/                # Trang bản đồ tìm phòng
+│   │   │   ├── bang-gia/              # Trang bảng giá gói dịch vụ
+│   │   │   ├── dang-tin/              # Trang đăng tin cho thuê
+│   │   │   ├── phong-tro/             # Trang danh sách & chi tiết phòng trọ
+│   │   │   ├── quan-ly/               # Trang quản lý (dashboard chủ trọ)
+│   │   │   ├── tin-da-luu/            # Trang tin đã lưu (Favorites)
+│   │   │   ├── tro-mate-ai/           # Trang AI tìm trọ thông minh
+│   │   │   ├── layout.tsx             # Root Layout bọc <Providers> & <Header>/<Footer>
+│   │   │   ├── providers.tsx          # Client Component bọc Redux Provider & AuthContext
+│   │   │   ├── page.tsx               # Trang chủ (Homepage)
+│   │   │   └── globals.css            # Global styles
+│   │   ├── components/                # UI Components phân theo feature
+│   │   │   ├── auth/
+│   │   │   │   ├── AuthModal.tsx      # Modal đăng nhập / đăng ký (Phone + Google OAuth)
+│   │   │   │   ├── OTPModal.tsx       # Modal nhập mã OTP 6 chữ số (Firebase Phone Auth)
+│   │   │   │   └── PhoneVerifiedBanner.tsx  # Banner yêu cầu xác thực SĐT (Google users)
+│   │   │   ├── ai/                    # Components AI tìm trọ
+│   │   │   ├── common/                # Components dùng chung (Header, Footer, Modal...)
+│   │   │   ├── dashboard/             # Components quản lý chủ trọ
+│   │   │   ├── home/                  # Components trang chủ
+│   │   │   ├── listing/               # Components tin đăng & danh sách phòng
+│   │   │   ├── map/                   # Components bản đồ
+│   │   │   └── ui/                    # Primitive UI components (Button, Input, Card...)
+│   │   ├── context/                   # React Context providers
+│   │   │   ├── AuthContext.tsx         # Quản lý phiên đăng nhập, token, user profile toàn app
+│   │   │   ├── InvoiceContext.tsx
+│   │   │   ├── LeadContext.tsx
+│   │   │   ├── ListingContext.tsx
+│   │   │   ├── PropertyContext.tsx
+│   │   │   └── SavedContext.tsx
+│   │   ├── data/                      # Dữ liệu tĩnh / mock data
 │   │   ├── lib/
+│   │   │   ├── constants.ts           # Hằng số toàn ứng dụng
+│   │   │   ├── firebase.ts            # Cấu hình Firebase & hàm sendFirebasePhoneOtp / confirmFirebasePhoneOtp
 │   │   │   ├── utils.ts               # Hàm tiện ích (cn, format tiền VND, format ngày...)
 │   │   │   └── utils.test.ts          # Unit test cho file utils (Vitest)
-│   │   └── store/                     # Quản lý State tập trung
-│   │       ├── api/
-│   │       │   └── baseApi.ts         # RTK Query base API slice (base URL, Cache tags)
-│   │       ├── hooks.ts               # useAppDispatch, useAppSelector chuẩn type
-│   │       └── index.ts               # Khởi tạo Redux Store tương thích Next.js SSR
-│   ├── playwright.config.ts           # Cấu hình Playwright
-│   ├── vitest.config.ts               # Cấu hình Vitest cho Frontend
-│   ├── next.config.ts                 # Cấu hình Next.js
-│   ├── tsconfig.json                  # Cấu hình TypeScript Frontend
-│   ├── eslint.config.mjs              # Cấu hình ESLint Frontend
-│   ├── .env.example                   # Mẫu cấu hình môi trường Frontend
-│   └── package.json                   # Dependencies và scripts Frontend
+│   │   ├── store/                     # Quản lý State tập trung (Redux Toolkit)
+│   │   │   ├── api/
+│   │   │   │   ├── baseApi.ts         # RTK Query base API slice (base URL, Auth header, Cache tags)
+│   │   │   │   └── authApi.ts         # RTK Query endpoints: login, register, google, phone OTP...
+│   │   │   ├── authSlice.ts           # Redux slice lưu token, user, tự đồng bộ localStorage
+│   │   │   ├── authSlice.spec.ts      # Unit test authSlice (Vitest)
+│   │   │   ├── hooks.ts               # useAppDispatch, useAppSelector chuẩn type
+│   │   │   └── index.ts               # Khởi tạo Redux Store tương thích Next.js SSR
+│   │   └── types/                     # TypeScript type definitions toàn Frontend
+│   ├── playwright.config.ts
+│   ├── vitest.config.ts
+│   ├── next.config.ts
+│   ├── tsconfig.json
+│   ├── eslint.config.mjs
+│   ├── .env.example                   # Mẫu cấu hình: NEXT_PUBLIC_API_URL, NEXT_PUBLIC_FIREBASE_*
+│   └── package.json
 ├── docker-compose.yml                 # Khởi chạy PostgreSQL 16 qua Docker
-├── .env.example                       # Mẫu cấu hình môi trường toàn dự án
-├── .gitignore                         # Danh sách file/thư mục bỏ qua khi commit Git
+├── .env.example
+├── .gitignore
 ├── package.json                       # Script điều khiển chung từ thư mục gốc
-└── README.md                          # Tài liệu hướng dẫn chính của dự án (File này)
+└── README.md
 ```
+
 
 ---
 
@@ -327,6 +362,9 @@ npx prisma migrate dev
 # 3. Nạp dữ liệu mẫu ban đầu (Admin, Tiện ích, Gói dịch vụ, Phòng mẫu)
 npm run prisma:seed
 
+# Reset lại
+npx prisma migrate reset
+
 # 4. Khởi chạy Backend ở chế độ Development (Hot Reload)
 npm run start:dev
 ```
@@ -503,6 +541,35 @@ export const { useGetRoomsQuery } = roomApi;
 
 ## 📝 10. Nhật ký cập nhật kiến trúc (Changelog)
 
+- **2026-09-11 (Hotfix - Sửa lỗi Xác thực Số điện thoại & Validation đăng ký)**:
+  - ✅ **[Fix critical]** Sửa lỗi "Mã xác thực không hợp lệ" khi liên kết SĐT cho tài khoản Google:
+    - **Root cause**: `PhoneVerifiedBanner.tsx` gọi `sendAddPhoneOtp` (backend in-memory OTP) nhưng `OTPModal.tsx` lại cố `confirmFirebasePhoneOtp()` → `window.confirmationResult` không được set → throw lỗi ngay trước khi gọi backend.
+    - **Fix**: Thay `sendAddPhoneOtp` bằng `sendFirebasePhoneOtp` trong `PhoneVerifiedBanner` để đồng bộ flow với luồng đăng ký. Firebase tự set `window.confirmationResult` → OTPModal confirm thành công.
+  - ✅ **[Fix backend]** `verifyAndAddPhone` trong `auth.service.ts` bổ sung xác thực qua `firebaseIdToken` (giải mã JWT, kiểm tra `phone_number` field), fallback về in-memory OTP service — mirror logic của `register()`.
+  - ✅ **[Fix frontend]** `OTPModal.tsx`: Truyền `firebaseIdToken` vào `verifyAndAddPhoneMutation` (trước đó bỏ sót, chỉ gửi `phoneNumber` và `otp`).
+  - ✅ **[Fix DTO]** `verify-phone.dto.ts`: Thêm `IsOptional` vào import (`@IsOptional()` đã dùng nhưng chưa import).
+  - ✅ **[Fix authApi]** `authApi.ts`: Cập nhật type `verifyAndAddPhone` thêm trường `firebaseIdToken?: string`.
+  - ✅ **[Fix UX]** `OTPModal.tsx` — Resend OTP: Tự tạo `recaptcha-container` động nếu chưa có trong DOM + clear `recaptchaVerifier` cũ trước khi gửi lại, tránh lỗi Firebase "reCAPTCHA has already been rendered".
+  - ✅ **[Fix validation]** Thêm `recaptcha-container` ẩn vào JSX của `OTPModal` để đảm bảo container luôn tồn tại khi modal mở ngoài ngữ cảnh `AuthModal`.
+
+- **2026-09-10 (Phase 1 - Full-Stack Authentication, Profile & Phone Verification)**:
+  - ✅ Kết nối thành công toàn diện Front-end (Next.js 16 + App Router) và Back-end (NestJS 11 + Prisma).
+  - ✅ Xây dựng `authSlice.ts` trong Redux Toolkit lưu trữ phiên làm việc, token và profile, tự động đồng bộ `localStorage`.
+  - ✅ Xây dựng `authApi.ts` mở rộng từ `baseApi.ts` (RTK Query) tự động đính kèm `Authorization: Bearer <token>` vào mọi request đến Backend.
+  - ✅ Nâng cấp `AuthModal.tsx` và `OTPModal.tsx`:
+    - Đăng nhập Số điện thoại / Email + Mật khẩu kết nối trực tiếp `POST /api/v1/auth/login`.
+    - Đăng ký tài khoản luồng 2 bước: Gửi OTP (`POST /api/v1/auth/register/send-otp`) -> Nhập mã OTP 6 số (`POST /api/v1/auth/register`).
+    - Nút Demo 1-chạm kết nối trực tiếp tài khoản mẫu trong Database (Chủ trọ, Admin, Người thuê).
+    - Đăng nhập Google một chạm kết nối `POST /api/v1/auth/google`.
+  - ✅ Bổ sung endpoint `PATCH /api/v1/auth/profile`: Cập nhật họ tên và avatar cho người dùng đã xác thực.
+  - ✅ Đảm bảo `GET /api/v1/auth/me` trả về đầy đủ hồ sơ kèm trạng thái và số dư Ví (`wallet`).
+  - ✅ Tạo component `PhoneVerifiedBanner.tsx` hiển thị cảnh báo và hỗ trợ kích hoạt xác thực số điện thoại tại chỗ cho tài khoản chưa có số điện thoại.
+  - ✅ Kiểm thử tự động đạt 100%:
+    - Frontend Vitest: 7/7 tests passed.
+    - Backend Vitest: 27/27 tests passed.
+    - Frontend Playwright E2E: 3/3 tests passed (Home page, Modal Auth, Demo login).
+    - Next.js build: 18 routes biên dịch thành công 0 lỗi.
+    - NestJS build: 0 lỗi.
 - **2026-09-10 (Milestone 4 - Phân hệ Membership & Listing Package theo Class Diagram mới)**:
   - ✅ Nâng cấp mô hình dữ liệu lên **26 Models** và **24 Enums** bám sát Class Diagram & Enums mới nhất.
   - ✅ Tách và đổi tên `ServicePackage` thành `MembershipPackage` (gói thành viên/hội viên) kết hợp bảng thành phần `MembershipBenefit` (`FREE_LISTING`, `LISTING_DISCOUNT`, `VOUCHER`) theo quan hệ Composition `1 ◆── 1..*`.

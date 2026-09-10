@@ -1,85 +1,92 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect } from "react";
-import { UserProfile, UserRole } from "@/types/user";
+import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { UserProfile } from "@/types/user";
 import { UserWallet } from "@/types/package";
 import { MOCK_WALLET } from "@/data/mockPackages";
+import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import { logout as logoutAction, updateUser, setCredentials } from "@/store/authSlice";
+import { useGetMeQuery, useLogoutApiMutation } from "@/store/api/authApi";
 
 interface AuthContextType {
   user: UserProfile | null;
   wallet: UserWallet;
   isAuthenticated: boolean;
-  login: (phoneOrEmail: string) => void;
+  isPhoneVerified: boolean;
+  login: (user: UserProfile, accessToken: string, refreshToken?: string) => void;
   logout: () => void;
   updateProfile: (updatedData: Partial<UserProfile>) => void;
   depositWallet: (amount: number) => void;
   deductWallet: (amount: number) => boolean;
 }
 
-const DEFAULT_USER: UserProfile = {
-  id: "usr-tranphong",
-  fullName: "Trần Phong",
-  email: "trandiphong004@gmail.com",
-  phoneNumber: "0336329220",
-  avatarUrl: "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=200&q=80",
-  role: "LANDLORD",
-  taxCode: "0318291044",
-  invoiceName: "Trần Phong",
-  invoiceEmail: "trandiphong004@gmail.com",
-  companyName: "Hệ thống Nhà Trọ Trọ Mate",
-  isPhoneVerified: true,
-  isAccountActive: true,
-  createdAt: "2022-09-10T00:00:00.000Z",
-};
-
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = useState<UserProfile | null>(DEFAULT_USER);
-  const [wallet, setWallet] = useState<UserWallet>(MOCK_WALLET);
+  const dispatch = useAppDispatch();
+  const auth = useAppSelector((state) => state.auth);
+  const [logoutApi] = useLogoutApiMutation();
+
+  // Query backend for fresh profile when authenticated
+  const { data: meData } = useGetMeQuery(undefined, {
+    skip: !auth.accessToken,
+    refetchOnMountOrArgChange: true,
+  });
+
+  // Keep Redux user profile updated when getMe returns
+  useEffect(() => {
+    if (meData?.data) {
+      dispatch(updateUser(meData.data));
+    }
+  }, [meData, dispatch]);
+
+  // Derived wallet data from backend user.wallet or fallback
+  const wallet: UserWallet = useMemo(() => {
+    if (auth.user?.wallet) {
+      return {
+        mainBalance: Number(auth.user.wallet.balance) || 0,
+        promoBalance: 0,
+        virtualAccountNumber: `TM${(auth.user.id || "00000000").slice(0, 8).toUpperCase()}`,
+      };
+    }
+    return MOCK_WALLET;
+  }, [auth.user]);
+
+  const [localWallet, setLocalWallet] = useState<UserWallet>(wallet);
 
   useEffect(() => {
-    const savedUser = localStorage.getItem("tromate_user");
-    if (savedUser) {
-      try {
-        setUser(JSON.parse(savedUser));
-      } catch {
-        // fallback
+    setLocalWallet(wallet);
+  }, [wallet]);
+
+  const login = (user: UserProfile, accessToken: string, refreshToken?: string) => {
+    dispatch(setCredentials({ accessToken, refreshToken, user }));
+  };
+
+  const logout = async () => {
+    try {
+      if (auth.accessToken) {
+        await logoutApi().unwrap().catch(() => {});
       }
+    } finally {
+      dispatch(logoutAction());
     }
-  }, []);
-
-  const login = (phoneOrEmail: string) => {
-    const newUser: UserProfile = {
-      ...DEFAULT_USER,
-      phoneNumber: phoneOrEmail.includes("@") ? DEFAULT_USER.phoneNumber : phoneOrEmail,
-      email: phoneOrEmail.includes("@") ? phoneOrEmail : DEFAULT_USER.email,
-    };
-    
-    setUser(newUser);
-    localStorage.setItem("tromate_user", JSON.stringify(newUser));
   };
 
-  const logout = () => {
-    setUser(null);
-    localStorage.removeItem("tromate_user");
-  };
-
-  const updateProfile = (updatedData: Partial<UserProfile>) => {
-    if (!user) return;
-    const updated = { ...user, ...updatedData };
-    setUser(updated);
-    localStorage.setItem("tromate_user", JSON.stringify(updated));
+  const updateProfileData = (updatedData: Partial<UserProfile>) => {
+    dispatch(updateUser(updatedData));
   };
 
   const depositWallet = (amount: number) => {
-    setWallet((prev) => ({ ...prev, mainBalance: prev.mainBalance + amount }));
+    setLocalWallet((prev) => ({
+      ...prev,
+      mainBalance: prev.mainBalance + amount,
+    }));
   };
 
   const deductWallet = (amount: number): boolean => {
-    if (wallet.mainBalance + wallet.promoBalance < amount) return false;
-    
-    setWallet((prev) => {
+    if (localWallet.mainBalance + localWallet.promoBalance < amount) return false;
+
+    setLocalWallet((prev) => {
       let remaining = amount;
       let newPromo = prev.promoBalance;
       let newMain = prev.mainBalance;
@@ -106,12 +113,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   return (
     <AuthContext.Provider
       value={{
-        user,
-        wallet,
-        isAuthenticated: !!user,
+        user: auth.user,
+        wallet: localWallet,
+        isAuthenticated: auth.isAuthenticated,
+        isPhoneVerified: auth.isPhoneVerified,
         login,
         logout,
-        updateProfile,
+        updateProfile: updateProfileData,
         depositWallet,
         deductWallet,
       }}

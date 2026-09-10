@@ -12,6 +12,7 @@ export interface ModalProps {
   children: React.ReactNode;
   maxWidth?: "sm" | "md" | "lg" | "xl" | "2xl" | "3xl" | "4xl";
   className?: string;
+  hideHeader?: boolean;
 }
 
 export function Modal({
@@ -22,6 +23,7 @@ export function Modal({
   children,
   maxWidth = "md",
   className,
+  hideHeader = false,
 }: ModalProps) {
   useEffect(() => {
     if (isOpen) {
@@ -63,23 +65,25 @@ export function Modal({
         )}
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-6 pt-5 pb-3 border-b border-slate-100">
-          <div>
-            {title ? <div className="text-base sm:text-lg font-bold text-slate-900">{title}</div> : null}
-            {description ? <p className="text-xs text-slate-500 mt-0.5">{description}</p> : null}
+        {!hideHeader && (
+          <div className="flex items-center justify-between px-6 pt-5 pb-3 border-b border-slate-100">
+            <div>
+              {title ? <div className="text-base sm:text-lg font-bold text-slate-900">{title}</div> : null}
+              {description ? <p className="text-xs text-slate-500 mt-0.5">{description}</p> : null}
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              className="text-slate-400 hover:text-slate-700 p-1.5 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
+              aria-label="Đóng"
+            >
+              <X className="w-5 h-5" />
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="text-slate-400 hover:text-slate-700 p-1.5 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
-            aria-label="Đóng"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
+        )}
 
         {/* Content */}
-        <div className="px-6 pb-6 pt-4 max-h-[80vh] overflow-y-auto">{children}</div>
+        <div className={cn(hideHeader ? "p-0" : "px-6 pb-6 pt-4", "max-h-[85vh] overflow-y-auto")}>{children}</div>
       </div>
     </div>
   );

@@ -4,6 +4,7 @@ import {
   Get,
   HttpCode,
   HttpStatus,
+  Patch,
   Post,
   UseGuards,
 } from '@nestjs/common';
@@ -23,6 +24,7 @@ import { RefreshTokenDto } from './dto/refresh-token.dto';
 import { RegisterSendOtpDto } from './dto/register-send-otp.dto';
 import { RegisterDto } from './dto/register.dto';
 import { SendOtpDto } from './dto/send-otp.dto';
+import { UpdateProfileDto } from './dto/update-profile.dto';
 import { VerifyPhoneDto } from './dto/verify-phone.dto';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { RequestUser } from './interfaces/jwt-payload.interface';
@@ -194,5 +196,21 @@ export class AuthController {
   @ApiResponse({ status: 200, description: 'Thông tin tài khoản' })
   async getMe(@CurrentUser() user: RequestUser) {
     return this.authService.getMe(user.id);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth('JWT-auth')
+  @Patch('profile')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: '12. Cập nhật hồ sơ cá nhân (Họ tên, Ảnh đại diện)',
+    description: 'Cho phép người dùng đã xác thực cập nhật thông tin họ tên và avatar',
+  })
+  @ApiResponse({ status: 200, description: 'Cập nhật hồ sơ thành công' })
+  async updateProfile(
+    @CurrentUser() user: RequestUser,
+    @Body() dto: UpdateProfileDto,
+  ) {
+    return this.authService.updateProfile(user.id, dto);
   }
 }

@@ -9,7 +9,7 @@ import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { PhoneVerificationGuard } from './guards/phone-verification.guard';
 import { RolesGuard } from './guards/roles.guard';
 import { OTP_SERVICE } from './interfaces/otp-service.interface';
-import { MockOtpService } from './services/mock-otp.service';
+import { NotificationOtpService } from './services/notification-otp.service';
 import { JwtStrategy } from './strategies/jwt.strategy';
 
 @Module({
@@ -38,7 +38,7 @@ import { JwtStrategy } from './strategies/jwt.strategy';
     PhoneVerificationGuard,
     {
       provide: OTP_SERVICE,
-      useClass: MockOtpService,
+      useClass: NotificationOtpService,
     },
   ],
   exports: [
