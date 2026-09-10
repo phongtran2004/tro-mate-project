@@ -8,6 +8,7 @@ export interface UserResponseDto {
   role: UserRole;
   status: UserStatus;
   phoneNumber: string | null;
+  phoneVerified: boolean;
   hasVerifiedPhone: boolean;
   createdAt: Date;
 }

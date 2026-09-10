@@ -144,12 +144,12 @@ tro-mate/
 
 ## 🗄️ 3. Nền tảng Cơ sở dữ liệu (Database Foundation)
 
-Toàn bộ sơ đồ dữ liệu được xây dựng dựa trên **Class Diagram** gồm **23 Thực thể (Models)** và **23 Kiểu liệt kê (Enums)**:
+Toàn bộ sơ đồ dữ liệu được xây dựng dựa trên **Class Diagram** gồm **26 Thực thể (Models)** và **24 Kiểu liệt kê (Enums)**:
 
-### 🔹 23 Domain Models:
-1. `User`: Tài khoản người dùng (vai trò: `USER` - vừa thuê vừa là chủ trọ, `ADMIN`).
+### 🔹 26 Domain Models:
+1. `User`: Tài khoản người dùng (vai trò: `USER`, `ADMIN`; cờ `phoneVerified`).
 2. `AuthIdentity`: Định danh đăng nhập (hỗ trợ `PHONE`, `GOOGLE`; lưu `passwordHash: String?` băm mật khẩu bcrypt).
-3. `PhoneNumber`: Số điện thoại duy nhất đã xác thực của người dùng (Quan hệ 1 - 0..1 với `User`; `userId @unique`, `number @unique`. Sự tồn tại của bản ghi `PhoneNumber` chính là chứng chỉ xác thực số điện thoại).
+3. `PhoneNumber`: Số điện thoại duy nhất đã xác thực của người dùng (Quan hệ 1 - 0..1 với `User`; `userId @unique`, `number @unique`).
 4. `Property`: Bất động sản / Nhà trọ (`ownerId` là User chủ nhà, lưu tọa độ `latitude`, `longitude`).
 5. `Room`: Phòng trọ cụ thể trong nhà trọ (Composition từ `Property`).
 6. `Amenity`: Danh mục tiện ích (Wifi, Điều hòa, Thang máy...).
@@ -164,15 +164,18 @@ Toàn bộ sơ đồ dữ liệu được xây dựng dựa trên **Class Diagra
 15. `SearchQuery`: Lịch sử từ khóa và phiên tìm kiếm của người dùng.
 16. `SearchCriteria`: Bộ lọc chi tiết của phiên tìm kiếm (1-1 với `SearchQuery`, kết nối `Amenity[]`).
 17. `UserPreference`: Tiêu chuẩn tìm trọ mong muốn của cá nhân (1-1 với `User`).
-18. `ServicePackage`: Các gói dịch vụ đăng tin / quảng cáo (Trial, Tiêu chuẩn, VIP).
-19. `Subscription`: Lịch sử mua và thời hạn kích hoạt gói dịch vụ của người dùng.
-20. `Promotion`: Mã giảm giá / khuyến mãi (`code` unique, tỷ lệ giảm, hạn sử dụng).
-21. `Transaction`: Giao dịch tài chính nạp tiền (`DEPOSIT`) hoặc mua gói dịch vụ (`PAYMENT`).
-22. `Wallet`: Ví số dư cá nhân của người dùng (1-1 với `User`, `onDelete: Restrict`).
-23. `Report`: Báo cáo vi phạm tin trọ kèm lý do (`ReportReason`) và ghi chú giải quyết.
+18. `MembershipPackage`: Các gói thành viên / hội viên dành cho chủ trọ (đổi tên từ `ServicePackage`).
+19. `MembershipBenefit`: Quyền lợi chi tiết gắn với gói thành viên (Composition từ `MembershipPackage`: `FREE_LISTING`, `LISTING_DISCOUNT`, `VOUCHER`).
+20. `Subscription`: Lịch sử đăng ký và thời hạn kích hoạt gói thành viên của người dùng (`PurchaseStatus`).
+21. `ListingPackage`: Danh mục gói dịch vụ cho từng tin đăng (Đẩy tin nhanh 24h, Ghim tin nổi bật 7 ngày, VIP Banner 30 ngày).
+22. `ListingPackagePurchase`: Lịch sử giao dịch mua gói nâng cấp cho tin đăng cụ thể (`PurchaseStatus`).
+23. `Promotion`: Mã giảm giá / khuyến mãi (`code` unique, tỷ lệ giảm, hạn sử dụng).
+24. `Transaction`: Giao dịch tài chính (`DEPOSIT`, `MEMBERSHIP_PAYMENT`, `LISTING_PACKAGE_PAYMENT`, `REFUND`).
+25. `Wallet`: Ví số dư cá nhân của người dùng (1-1 với `User`, `onDelete: Restrict`).
+26. `Report`: Báo cáo vi phạm tin trọ kèm lý do (`ReportReason`) và ghi chú giải quyết.
 
 ### 🛡️ Nguyên tắc an toàn dữ liệu:
-- **Bảo toàn lịch sử tài chính**: `Transaction` **không bao giờ** bị xóa liên đới (`onDelete: Restrict` trên Wallet, `onDelete: SetNull` trên Subscription/Promotion).
+- **Bảo toàn lịch sử tài chính**: `Transaction` **không bao giờ** bị xóa liên đới (`onDelete: Restrict` trên Wallet, `onDelete: SetNull` trên Subscription / ListingPackagePurchase / Promotion).
 - **Chính xác tiền tệ**: Toàn bộ giá trị tiền tệ dùng `@db.Decimal(14, 2)` tránh sai số làm tròn.
 - **Ngày tháng chuẩn**: `availableFrom` lưu dạng `@db.Date`.
 
@@ -500,6 +503,15 @@ export const { useGetRoomsQuery } = roomApi;
 
 ## 📝 10. Nhật ký cập nhật kiến trúc (Changelog)
 
+- **2026-09-10 (Milestone 4 - Phân hệ Membership & Listing Package theo Class Diagram mới)**:
+  - ✅ Nâng cấp mô hình dữ liệu lên **26 Models** và **24 Enums** bám sát Class Diagram & Enums mới nhất.
+  - ✅ Tách và đổi tên `ServicePackage` thành `MembershipPackage` (gói thành viên/hội viên) kết hợp bảng thành phần `MembershipBenefit` (`FREE_LISTING`, `LISTING_DISCOUNT`, `VOUCHER`) theo quan hệ Composition `1 ◆── 1..*`.
+  - ✅ Thêm hệ thống gói dịch vụ tin đăng độc lập: `ListingPackage` (Đẩy tin 24h, Ghim nổi bật 7 ngày, VIP Banner 30 ngày) và `ListingPackagePurchase` (gắn với tin đăng cụ thể).
+  - ✅ Hợp nhất trạng thái mua gói thành `PurchaseStatus` (`PENDING`, `ACTIVE`, `EXPIRED`, `CANCELLED`) dùng chung cho cả `Subscription` và `ListingPackagePurchase`.
+  - ✅ Mở rộng `TransactionType` (`DEPOSIT`, `MEMBERSHIP_PAYMENT`, `LISTING_PACKAGE_PAYMENT`, `REFUND`) và liên kết tùy chọn `Transaction -> ListingPackagePurchase` (`onDelete: SetNull`).
+  - ✅ Bổ sung trường `User.phoneVerified: Boolean` và đồng bộ hóa tự động trong toàn bộ luồng Auth (`register`, `verifyPhone`, `changePhone`, `getProfile`).
+  - ✅ Cập nhật `seed.ts`: nạp 2 gói thành viên kèm quyền lợi chi tiết, 3 gói dịch vụ tin đăng, và set `phoneVerified: true` cho tất cả tài khoản mẫu.
+  - ✅ Vượt qua toàn bộ kiểm thử tự động: `prisma validate`, `prisma:seed`, `type-check` (0 lỗi), `lint` (0 lỗi), 27/27 Vitest unit tests, `nest build` và kiểm thử HTTP trực tiếp thành công.
 - **2026-09-10 (Milestone 3 - Authentication & Authorization Subsystem)**:
   - ✅ Cập nhật mô hình dữ liệu bảo mật theo Class Diagram mới nhất:
     - `User 1 ──── 0..1 PhoneNumber`: Mỗi User có tối đa 1 SĐT (`userId @unique`, `number @unique`).

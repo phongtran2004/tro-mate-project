@@ -13,7 +13,9 @@ datasource db {
 
 enum TransactionType {
   DEPOSIT
-  PAYMENT
+  MEMBERSHIP_PAYMENT
+  LISTING_PACKAGE_PAYMENT
+  REFUND
 }
 
 enum ViewingAppointmentStatus {
@@ -96,11 +98,17 @@ enum ReportStatus {
   REJECTED
 }
 
-enum SubscriptionStatus {
+enum PurchaseStatus {
   PENDING
   ACTIVE
   EXPIRED
   CANCELLED
+}
+
+enum MembershipBenefitType {
+  LISTING_DISCOUNT
+  VOUCHER
+  FREE_LISTING
 }
 
 enum UserRole {
@@ -168,6 +176,7 @@ model User {
   avatarUrl        String?
   role             UserRole             @default(USER)
   status           UserStatus           @default(ACTIVE)
+  phoneVerified    Boolean              @default(false)
   createdAt        DateTime             @default(now())
   updatedAt        DateTime             @updatedAt
 
@@ -303,8 +312,9 @@ model Listing {
   favorites       Favorite[]
   leads           Lead[]
   interactions    ListingInteraction[]
-  recommendations Recommendation[]
-  reports         Report[]
+  recommendations  Recommendation[]
+  reports          Report[]
+  packagePurchases ListingPackagePurchase[]
 
   @@index([roomId])
   @@index([posterId])
@@ -490,43 +500,96 @@ model UserPreference {
   @@index([userId])
 }
 
-model ServicePackage {
-  id            String         @id @default(uuid())
-  name          String         @unique
+model MembershipPackage {
+  id            String              @id @default(uuid())
+  name          String              @unique
   description   String
-  price         Decimal        @db.Decimal(14, 2)
+  price         Decimal             @db.Decimal(14, 2)
   durationDays  Int
-  listingLimit  Int
-  priorityLevel Int            @default(0)
-  status        PackageStatus  @default(ACTIVE)
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
+  priorityLevel Int                 @default(0)
+  status        PackageStatus       @default(ACTIVE)
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
 
+  benefits      MembershipBenefit[]
   subscriptions Subscription[]
 
   @@index([status])
 }
 
+model MembershipBenefit {
+  id                  String                @id @default(uuid())
+  type                MembershipBenefitType
+  value               Decimal               @db.Decimal(14, 2)
+  description         String
+
+  membershipPackageId String
+  membershipPackage   MembershipPackage     @relation(fields: [membershipPackageId], references: [id], onDelete: Cascade)
+
+  @@index([membershipPackageId])
+  @@index([type])
+}
+
 model Subscription {
-  id               String             @id @default(uuid())
-  startAt          DateTime
-  endAt            DateTime
-  status           SubscriptionStatus @default(PENDING)
-  createdAt        DateTime           @default(now())
-  updatedAt        DateTime           @updatedAt
+  id                  String            @id @default(uuid())
+  startAt             DateTime
+  endAt               DateTime
+  status              PurchaseStatus    @default(PENDING)
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
 
-  userId           String
-  user             User               @relation(fields: [userId], references: [id], onDelete: Restrict)
+  userId              String
+  user                User              @relation(fields: [userId], references: [id], onDelete: Restrict)
 
-  servicePackageId String
-  servicePackage   ServicePackage     @relation(fields: [servicePackageId], references: [id], onDelete: Restrict)
+  membershipPackageId String
+  membershipPackage   MembershipPackage @relation(fields: [membershipPackageId], references: [id], onDelete: Restrict)
+
+  transactions        Transaction[]
+
+  @@index([userId])
+  @@index([membershipPackageId])
+  @@index([status])
+  @@index([endAt])
+}
+
+model ListingPackage {
+  id            String                   @id @default(uuid())
+  name          String                   @unique
+  code          String                   @unique
+  description   String
+  price         Decimal                  @db.Decimal(14, 2)
+  durationDays  Int
+  priorityLevel Int                      @default(0)
+  status        PackageStatus            @default(ACTIVE)
+  createdAt     DateTime                 @default(now())
+  updatedAt     DateTime                 @updatedAt
+
+  purchases     ListingPackagePurchase[]
+
+  @@index([code])
+  @@index([status])
+}
+
+model ListingPackagePurchase {
+  id               String         @id @default(uuid())
+  pricePaid        Decimal        @db.Decimal(14, 2)
+  startedAt        DateTime
+  expiredAt        DateTime
+  status           PurchaseStatus @default(PENDING)
+  createdAt        DateTime       @default(now())
+
+  listingPackageId String
+  listingPackage   ListingPackage @relation(fields: [listingPackageId], references: [id], onDelete: Restrict)
+
+  listingId        String
+  listing          Listing        @relation(fields: [listingId], references: [id], onDelete: Cascade)
 
   transactions     Transaction[]
 
-  @@index([userId])
-  @@index([servicePackageId])
+  @@index([listingPackageId])
+  @@index([listingId])
   @@index([status])
-  @@index([endAt])
+  @@index([expiredAt])
 }
 
 model Promotion {
@@ -549,30 +612,34 @@ model Promotion {
 }
 
 model Transaction {
-  id                    String            @id @default(uuid())
-  amount                Decimal           @db.Decimal(14, 2)
-  status                TransactionStatus @default(PENDING)
-  paymentMethod         PaymentMethod
-  providerTransactionId String?
-  referenceCode         String            @unique
-  type                  TransactionType
-  createdAt             DateTime          @default(now())
-  completedAt           DateTime?
+  id                       String                  @id @default(uuid())
+  amount                   Decimal                 @db.Decimal(14, 2)
+  status                   TransactionStatus       @default(PENDING)
+  paymentMethod            PaymentMethod
+  providerTransactionId    String?
+  referenceCode            String                  @unique
+  type                     TransactionType
+  createdAt                DateTime                @default(now())
+  completedAt              DateTime?
 
-  walletId              String
-  wallet                Wallet            @relation(fields: [walletId], references: [id], onDelete: Restrict)
+  walletId                 String
+  wallet                   Wallet                  @relation(fields: [walletId], references: [id], onDelete: Restrict)
 
-  subscriptionId        String?
-  subscription          Subscription?     @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+  subscriptionId           String?
+  subscription             Subscription?           @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
 
-  promotionId           String?
-  promotion             Promotion?        @relation(fields: [promotionId], references: [id], onDelete: SetNull)
+  listingPackagePurchaseId String?
+  listingPackagePurchase   ListingPackagePurchase? @relation(fields: [listingPackagePurchaseId], references: [id], onDelete: SetNull)
+
+  promotionId              String?
+  promotion                Promotion?              @relation(fields: [promotionId], references: [id], onDelete: SetNull)
 
   @@index([walletId])
   @@index([status])
   @@index([type])
   @@index([referenceCode])
   @@index([subscriptionId])
+  @@index([listingPackagePurchaseId])
   @@index([promotionId])
 }
 

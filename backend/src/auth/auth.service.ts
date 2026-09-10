@@ -99,6 +99,7 @@ export class AuthService {
           email: dto.email.toLowerCase().trim(),
           role: UserRole.USER,
           status: UserStatus.ACTIVE,
+          phoneVerified: true,
           phoneNumber: {
             create: {
               number: dto.phoneNumber,
@@ -343,12 +344,21 @@ export class AuthService {
       throw new ConflictException('Số điện thoại này đã được sử dụng bởi tài khoản khác');
     }
 
-    // Create the single verified PhoneNumber record
-    const created = await this.prisma.phoneNumber.create({
-      data: {
-        userId,
-        number: dto.phoneNumber,
-      },
+    // Create the single verified PhoneNumber record and set user.phoneVerified = true
+    const created = await this.prisma.$transaction(async (tx) => {
+      const phone = await tx.phoneNumber.create({
+        data: {
+          userId,
+          number: dto.phoneNumber,
+        },
+      });
+
+      await tx.user.update({
+        where: { id: userId },
+        data: { phoneVerified: true },
+      });
+
+      return phone;
     });
 
     return {
@@ -356,6 +366,7 @@ export class AuthService {
       message: 'Xác thực và liên kết số điện thoại thành công',
       phoneNumber: created.number,
       hasVerifiedPhone: true,
+      phoneVerified: true,
     };
   }
 
@@ -429,6 +440,11 @@ export class AuthService {
           data: { providerUserId: dto.newPhoneNumber },
         });
       }
+
+      await tx.user.update({
+        where: { id: userId },
+        data: { phoneVerified: true },
+      });
     });
 
     return {
@@ -436,6 +452,7 @@ export class AuthService {
       message: 'Cập nhật số điện thoại thành công',
       phoneNumber: dto.newPhoneNumber,
       hasVerifiedPhone: true,
+      phoneVerified: true,
     };
   }
 
@@ -492,6 +509,7 @@ export class AuthService {
       role: user.role,
       status: user.status,
       phoneNumber: user.phoneNumber?.number || null,
+      phoneVerified: user.phoneVerified ?? (user.phoneNumber !== null),
       hasVerifiedPhone: user.phoneNumber !== null,
       createdAt: user.createdAt,
     };
@@ -534,6 +552,7 @@ export class AuthService {
         role: user.role,
         status: user.status,
         phoneNumber: verifiedPhoneNumber,
+        phoneVerified: user.phoneVerified ?? (verifiedPhoneNumber !== null),
         hasVerifiedPhone: verifiedPhoneNumber !== null,
         createdAt: user.createdAt,
       },

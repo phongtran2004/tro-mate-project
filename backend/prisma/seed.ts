@@ -11,6 +11,7 @@ import {
   RentalType,
   ListingStatus,
   AuthProvider,
+  MembershipBenefitType,
 } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 
@@ -39,6 +40,7 @@ async function main() {
         fullName: 'Trọ Mate Administrator',
         role: UserRole.ADMIN,
         status: UserStatus.ACTIVE,
+        phoneVerified: true,
       },
       include: { phoneNumber: true },
     });
@@ -49,6 +51,7 @@ async function main() {
         fullName: 'Trọ Mate Administrator',
         role: UserRole.ADMIN,
         status: UserStatus.ACTIVE,
+        phoneVerified: true,
         phoneNumber: {
           create: { number: '0901234567' },
         },
@@ -100,6 +103,7 @@ async function main() {
         fullName: 'Nguyễn Văn Chủ Trọ',
         role: UserRole.USER,
         status: UserStatus.ACTIVE,
+        phoneVerified: true,
       },
       include: { phoneNumber: true },
     });
@@ -110,6 +114,7 @@ async function main() {
         fullName: 'Nguyễn Văn Chủ Trọ',
         role: UserRole.USER,
         status: UserStatus.ACTIVE,
+        phoneVerified: true,
         phoneNumber: {
           create: { number: '0912345678' },
         },
@@ -166,6 +171,7 @@ async function main() {
         fullName: 'Trần Thị Thuê Trọ',
         role: UserRole.USER,
         status: UserStatus.ACTIVE,
+        phoneVerified: true,
       },
       include: { phoneNumber: true },
     });
@@ -176,6 +182,7 @@ async function main() {
         fullName: 'Trần Thị Thuê Trọ',
         role: UserRole.USER,
         status: UserStatus.ACTIVE,
+        phoneVerified: true,
         phoneNumber: {
           create: { number: '0923456789' },
         },
@@ -234,45 +241,124 @@ async function main() {
   }
   console.log(`✅ Seeded ${standardAmenities.length} standard amenities.`);
 
-  // 3. Seed Service Packages
-  const packages = [
+  // 3. Seed Membership Packages & Benefits
+  const membershipPackages = [
     {
-      name: 'Gói Miễn Phí (Trial)',
-      description: 'Đăng tối đa 1 tin hiển thị thông thường trong 7 ngày',
-      price: 0,
-      durationDays: 7,
-      listingLimit: 1,
-      priorityLevel: 0,
-      status: PackageStatus.ACTIVE,
-    },
-    {
-      name: 'Gói Tiêu Chuẩn',
-      description: 'Đăng 3 tin hiển thị nổi bật nhẹ trong 30 ngày',
+      name: 'Gói Chủ Trọ Cơ Bản',
+      description: 'Dành cho chủ nhà trọ nhỏ với 3 tin đăng miễn phí và chiết khấu đẩy tin',
       price: 99000,
       durationDays: 30,
-      listingLimit: 3,
+      priorityLevel: 1,
+      status: PackageStatus.ACTIVE,
+      benefits: [
+        {
+          type: MembershipBenefitType.FREE_LISTING,
+          value: 3,
+          description: 'Được đăng 3 tin cho thuê miễn phí trong tháng',
+        },
+        {
+          type: MembershipBenefitType.LISTING_DISCOUNT,
+          value: 10,
+          description: 'Giảm giá 10% khi mua các gói đẩy tin / ghim tin',
+        },
+      ],
+    },
+    {
+      name: 'Gói Chủ Trọ VIP Pro',
+      description: 'Dành cho chuỗi nhà trọ chuyên nghiệp, đăng tin không giới hạn và voucher tặng ví',
+      price: 299000,
+      durationDays: 30,
+      priorityLevel: 5,
+      status: PackageStatus.ACTIVE,
+      benefits: [
+        {
+          type: MembershipBenefitType.FREE_LISTING,
+          value: 10,
+          description: 'Được đăng 10 tin cho thuê phòng VIP trong tháng',
+        },
+        {
+          type: MembershipBenefitType.LISTING_DISCOUNT,
+          value: 25,
+          description: 'Giảm giá 25% khi mua các gói đẩy tin / ghim tin',
+        },
+        {
+          type: MembershipBenefitType.VOUCHER,
+          value: 50000,
+          description: 'Tặng voucher 50.000đ trừ trực tiếp vào giao dịch ví',
+        },
+      ],
+    },
+  ];
+
+  for (const pkg of membershipPackages) {
+    const { benefits, ...pkgData } = pkg;
+    const createdPkg = await prisma.membershipPackage.upsert({
+      where: { name: pkg.name },
+      update: pkgData,
+      create: pkgData,
+    });
+
+    for (const benefit of benefits) {
+      const existingBenefit = await prisma.membershipBenefit.findFirst({
+        where: {
+          membershipPackageId: createdPkg.id,
+          type: benefit.type,
+        },
+      });
+
+      if (!existingBenefit) {
+        await prisma.membershipBenefit.create({
+          data: {
+            membershipPackageId: createdPkg.id,
+            type: benefit.type,
+            value: benefit.value,
+            description: benefit.description,
+          },
+        });
+      }
+    }
+  }
+  console.log(`✅ Seeded ${membershipPackages.length} membership packages with benefits.`);
+
+  // 3.1 Seed Listing Packages (Đẩy tin, Ghim tin, VIP Badge)
+  const listingPackages = [
+    {
+      name: 'Gói Đẩy Tin Nhanh 24H',
+      code: 'BOOST_24H',
+      description: 'Làm mới tin và đẩy lên trang đầu tìm kiếm trong 24 giờ',
+      price: 15000,
+      durationDays: 1,
       priorityLevel: 1,
       status: PackageStatus.ACTIVE,
     },
     {
-      name: 'Gói VIP Pro',
-      description: 'Đăng 10 tin ghim đầu danh mục, huy hiệu VIP trong 30 ngày',
-      price: 299000,
+      name: 'Gói Ghim Tin Nổi Bật 7 Ngày',
+      code: 'STICKY_7D',
+      description: 'Ghim cố định tin đăng ở nhóm đầu danh sách quận/huyện trong 7 ngày',
+      price: 79000,
+      durationDays: 7,
+      priorityLevel: 3,
+      status: PackageStatus.ACTIVE,
+    },
+    {
+      name: 'Gói VIP Toàn Diện 30 Ngày',
+      code: 'VIP_BANNER_30D',
+      description: 'Ghim đầu trang chủ, gắn huy hiệu VIP và ưu tiên hiển thị gợi ý AI',
+      price: 249000,
       durationDays: 30,
-      listingLimit: 10,
       priorityLevel: 5,
       status: PackageStatus.ACTIVE,
     },
   ];
 
-  for (const pkg of packages) {
-    await prisma.servicePackage.upsert({
-      where: { name: pkg.name },
-      update: {},
-      create: pkg,
+  for (const lPkg of listingPackages) {
+    await prisma.listingPackage.upsert({
+      where: { code: lPkg.code },
+      update: lPkg,
+      create: lPkg,
     });
   }
-  console.log(`✅ Seeded ${packages.length} service packages.`);
+  console.log(`✅ Seeded ${listingPackages.length} listing packages.`);
 
   // 4. Seed Promotion Code
   const promo = await prisma.promotion.upsert({
