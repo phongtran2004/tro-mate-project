@@ -32,7 +32,9 @@ export class PhoneVerificationGuard implements CanActivate {
     const user = request.user as RequestUser;
 
     if (!user || !user.id) {
-      throw new UnauthorizedException('Yêu cầu xác thực tài khoản trước khi thực hiện thao tác này');
+      throw new UnauthorizedException(
+        'Yêu cầu xác thực tài khoản trước khi thực hiện thao tác này',
+      );
     }
 
     // Dynamic database check: existence of PhoneNumber is the single source of truth

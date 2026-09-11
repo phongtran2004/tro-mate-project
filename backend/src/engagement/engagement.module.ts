@@ -1,0 +1,33 @@
+import { Module } from '@nestjs/common';
+import { FavoritesController } from './favorites/favorites.controller';
+import { FavoritesService } from './favorites/favorites.service';
+import { InteractionsController } from './interactions/interactions.controller';
+import { InteractionsService } from './interactions/interactions.service';
+import { LeadsController } from './leads/leads.controller';
+import { LeadsService } from './leads/leads.service';
+import { NotificationsController } from './notifications/notifications.controller';
+import { NotificationsService } from './notifications/notifications.service';
+import { PreferencesController } from './preferences/preferences.controller';
+import { PreferencesService } from './preferences/preferences.service';
+import { ReportsController } from './reports/reports.controller';
+import { ReportsService } from './reports/reports.service';
+
+@Module({
+  controllers: [
+    FavoritesController,
+    LeadsController,
+    InteractionsController,
+    PreferencesController,
+    NotificationsController,
+    ReportsController,
+  ],
+  providers: [
+    FavoritesService,
+    LeadsService,
+    InteractionsService,
+    PreferencesService,
+    NotificationsService,
+    ReportsService,
+  ],
+})
+export class EngagementModule {}

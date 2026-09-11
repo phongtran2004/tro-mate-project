@@ -6,6 +6,17 @@ import { validateEnv } from './config/env.validation';
 import { PrismaModule } from './prisma/prisma.module';
 import { HealthModule } from './health/health.module';
 import { AuthModule } from './auth/auth.module';
+import { APP_GUARD } from '@nestjs/core';
+import { ThrottlerGuard } from '@nestjs/throttler';
+import { JwtAuthGuard } from './auth/guards/jwt-auth.guard';
+import { RolesGuard } from './auth/guards/roles.guard';
+import { PhoneVerificationGuard } from './auth/guards/phone-verification.guard';
+import { PropertiesModule } from './properties/properties.module';
+import { ListingsModule } from './listings/listings.module';
+import { CatalogModule } from './catalog/catalog.module';
+import { EngagementModule } from './engagement/engagement.module';
+import { AccountsModule } from './accounts/accounts.module';
+import { DiscoveryModule } from './discovery/discovery.module';
 
 @Module({
   imports: [
@@ -24,6 +35,18 @@ import { AuthModule } from './auth/auth.module';
     PrismaModule,
     HealthModule,
     AuthModule,
+    PropertiesModule,
+    ListingsModule,
+    CatalogModule,
+    EngagementModule,
+    AccountsModule,
+    DiscoveryModule,
+  ],
+  providers: [
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_GUARD, useClass: JwtAuthGuard },
+    { provide: APP_GUARD, useClass: RolesGuard },
+    { provide: APP_GUARD, useClass: PhoneVerificationGuard },
   ],
 })
 export class AppModule {}

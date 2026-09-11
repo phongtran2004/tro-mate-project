@@ -1,6 +1,5 @@
 import { ForbiddenException, UnauthorizedException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { REQUIRE_PHONE_VERIFICATION_KEY } from '../decorators/require-phone-verification.decorator';
 import { PhoneVerificationGuard } from './phone-verification.guard';
 
 describe('PhoneVerificationGuard', () => {
@@ -44,7 +43,9 @@ describe('PhoneVerificationGuard', () => {
     reflector.getAllAndOverride.mockReturnValue(true);
     const context = createMockContext(null);
 
-    await expect(guard.canActivate(context)).rejects.toThrow(UnauthorizedException);
+    await expect(guard.canActivate(context)).rejects.toThrow(
+      UnauthorizedException,
+    );
   });
 
   it('should throw ForbiddenException (PHONE_VERIFICATION_REQUIRED) if user has no PhoneNumber record', async () => {
@@ -52,7 +53,9 @@ describe('PhoneVerificationGuard', () => {
     const context = createMockContext({ id: 'user-google' });
     prisma.phoneNumber.findUnique.mockResolvedValue(null);
 
-    await expect(guard.canActivate(context)).rejects.toThrow(ForbiddenException);
+    await expect(guard.canActivate(context)).rejects.toThrow(
+      ForbiddenException,
+    );
 
     try {
       await guard.canActivate(context);

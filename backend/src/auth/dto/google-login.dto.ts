@@ -4,7 +4,8 @@ import { IsNotEmpty, IsString } from 'class-validator';
 export class GoogleLoginDto {
   @ApiProperty({
     example: 'eyJhbGciOiJSUzI1NiIsImtpZCI6Ij...',
-    description: 'Google OAuth ID Token từ SDK phía client (Google Identity Services)',
+    description:
+      'Google OAuth ID Token từ SDK phía client (Google Identity Services)',
   })
   @IsNotEmpty({ message: 'Google ID Token không được để trống' })
   @IsString()

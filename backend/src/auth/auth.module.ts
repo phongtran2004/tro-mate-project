@@ -21,10 +21,11 @@ import { JwtStrategy } from './strategies/jwt.strategy';
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => ({
         secret:
-          configService.get<string>('app.jwt.accessSecret') || 'default_jwt_access_secret_tro_mate_2026',
+          configService.get<string>('app.jwt.accessSecret') ||
+          'default_jwt_access_secret_tro_mate_2026',
         signOptions: {
-          expiresIn:
-            (configService.get<string>('app.jwt.accessExpiresIn') || '15m') as any,
+          expiresIn: (configService.get<string>('app.jwt.accessExpiresIn') ||
+            '15m') as any,
         },
       }),
     }),

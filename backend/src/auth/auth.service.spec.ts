@@ -1,6 +1,8 @@
-import { BadRequestException, ConflictException, UnauthorizedException } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import { JwtService } from '@nestjs/jwt';
+import {
+  BadRequestException,
+  ConflictException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { AuthProvider, UserRole, UserStatus } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -35,7 +37,11 @@ describe('AuthService', () => {
     };
 
     jwtService = {
-      signAsync: vi.fn().mockImplementation((payload) => Promise.resolve(`signed_token_${JSON.stringify(payload)}`)),
+      signAsync: vi
+        .fn()
+        .mockImplementation((payload) =>
+          Promise.resolve(`signed_token_${JSON.stringify(payload)}`),
+        ),
       verifyAsync: vi.fn(),
     };
 
@@ -50,16 +56,26 @@ describe('AuthService', () => {
     };
 
     otpService = {
-      sendOtp: vi.fn().mockResolvedValue({ success: true, message: 'OTP sent' }),
+      sendOtp: vi
+        .fn()
+        .mockResolvedValue({ success: true, message: 'OTP sent' }),
       verifyOtp: vi.fn().mockResolvedValue(true),
     };
 
-    authService = new AuthService(prisma, jwtService, configService, otpService);
+    authService = new AuthService(
+      prisma,
+      jwtService,
+      configService,
+      otpService,
+    );
   });
 
   describe('sendRegisterOtp', () => {
     it('should throw ConflictException if phone number is already registered', async () => {
-      prisma.phoneNumber.findUnique.mockResolvedValue({ id: 'phone-1', number: '0901234567' });
+      prisma.phoneNumber.findUnique.mockResolvedValue({
+        id: 'phone-1',
+        number: '0901234567',
+      });
 
       await expect(
         authService.sendRegisterOtp({ phoneNumber: '0901234567' }),
@@ -69,7 +85,9 @@ describe('AuthService', () => {
     it('should dispatch OTP if phone number is available', async () => {
       prisma.phoneNumber.findUnique.mockResolvedValue(null);
 
-      const result = await authService.sendRegisterOtp({ phoneNumber: '0901234567' });
+      const result = await authService.sendRegisterOtp({
+        phoneNumber: '0901234567',
+      });
       expect(result.success).toBe(true);
       expect(otpService.sendOtp).toHaveBeenCalledWith('0901234567', 'REGISTER');
     });
@@ -87,14 +105,18 @@ describe('AuthService', () => {
     it('should throw BadRequestException if OTP verification fails', async () => {
       vi.spyOn(otpService, 'verifyOtp').mockResolvedValue(false);
 
-      await expect(authService.register(registerDto)).rejects.toThrow(BadRequestException);
+      await expect(authService.register(registerDto)).rejects.toThrow(
+        BadRequestException,
+      );
     });
 
     it('should throw ConflictException if email is already taken', async () => {
       vi.spyOn(otpService, 'verifyOtp').mockResolvedValue(true);
       prisma.user.findUnique.mockResolvedValue({ id: 'existing-user' });
 
-      await expect(authService.register(registerDto)).rejects.toThrow(ConflictException);
+      await expect(authService.register(registerDto)).rejects.toThrow(
+        ConflictException,
+      );
     });
 
     it('should throw ConflictException if phone is already taken', async () => {
@@ -102,7 +124,9 @@ describe('AuthService', () => {
       prisma.user.findUnique.mockResolvedValue(null);
       prisma.phoneNumber.findUnique.mockResolvedValue({ id: 'existing-phone' });
 
-      await expect(authService.register(registerDto)).rejects.toThrow(ConflictException);
+      await expect(authService.register(registerDto)).rejects.toThrow(
+        ConflictException,
+      );
     });
 
     it('should successfully register user, hash password with bcrypt, and return tokens', async () => {
@@ -136,7 +160,10 @@ describe('AuthService', () => {
       prisma.user.findUnique.mockResolvedValue(null);
 
       await expect(
-        authService.login({ identifier: 'unknown@tromate.vn', password: 'password' }),
+        authService.login({
+          identifier: 'unknown@tromate.vn',
+          password: 'password',
+        }),
       ).rejects.toThrow(UnauthorizedException);
     });
 
@@ -147,7 +174,10 @@ describe('AuthService', () => {
       });
 
       await expect(
-        authService.login({ identifier: 'banned@tromate.vn', password: 'password' }),
+        authService.login({
+          identifier: 'banned@tromate.vn',
+          password: 'password',
+        }),
       ).rejects.toThrow(UnauthorizedException);
     });
 
@@ -166,7 +196,10 @@ describe('AuthService', () => {
       });
 
       await expect(
-        authService.login({ identifier: 'test@tromate.vn', password: 'WrongPassword' }),
+        authService.login({
+          identifier: 'test@tromate.vn',
+          password: 'WrongPassword',
+        }),
       ).rejects.toThrow(UnauthorizedException);
     });
 
@@ -190,7 +223,10 @@ describe('AuthService', () => {
       };
       prisma.user.findUnique.mockResolvedValue(user);
 
-      const response = await authService.login({ identifier: 'test@tromate.vn', password });
+      const response = await authService.login({
+        identifier: 'test@tromate.vn',
+        password,
+      });
 
       expect(response.accessToken).toBeDefined();
       expect(response.refreshToken).toBeDefined();
@@ -203,11 +239,16 @@ describe('AuthService', () => {
     it('should throw UnauthorizedException if refresh token is invalid', async () => {
       jwtService.verifyAsync.mockRejectedValue(new Error('Invalid token'));
 
-      await expect(authService.refreshTokens('invalid-token')).rejects.toThrow(UnauthorizedException);
+      await expect(authService.refreshTokens('invalid-token')).rejects.toThrow(
+        UnauthorizedException,
+      );
     });
 
     it('should return fresh token pair for active user', async () => {
-      jwtService.verifyAsync.mockResolvedValue({ sub: 'user-1', role: UserRole.USER });
+      jwtService.verifyAsync.mockResolvedValue({
+        sub: 'user-1',
+        role: UserRole.USER,
+      });
       prisma.user.findUnique.mockResolvedValue({
         id: 'user-1',
         fullName: 'Test User',

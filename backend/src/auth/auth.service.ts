@@ -8,7 +8,12 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
-import { AuthProvider, UserRole, UserStatus, WalletStatus } from '@prisma/client';
+import {
+  AuthProvider,
+  UserRole,
+  UserStatus,
+  WalletStatus,
+} from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../prisma/prisma.service';
 import { ChangePhoneDto } from './dto/change-phone.dto';
@@ -19,7 +24,10 @@ import { RegisterDto } from './dto/register.dto';
 import { SendOtpDto } from './dto/send-otp.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { VerifyPhoneDto } from './dto/verify-phone.dto';
-import { AuthTokensResponse, UserResponseDto } from './interfaces/auth-response.interface';
+import {
+  AuthTokensResponse,
+  UserResponseDto,
+} from './interfaces/auth-response.interface';
 import { JwtPayload } from './interfaces/jwt-payload.interface';
 import { IOtpService, OTP_SERVICE } from './interfaces/otp-service.interface';
 
@@ -38,11 +46,13 @@ export class AuthService {
     @Inject(OTP_SERVICE) private readonly otpService: IOtpService,
   ) {
     this.accessSecret =
-      this.configService.get<string>('app.jwt.accessSecret') || 'default_jwt_access_secret_tro_mate_2026';
+      this.configService.get<string>('app.jwt.accessSecret') ||
+      'default_jwt_access_secret_tro_mate_2026';
     this.accessExpiresIn =
       this.configService.get<string>('app.jwt.accessExpiresIn') || '15m';
     this.refreshSecret =
-      this.configService.get<string>('app.jwt.refreshSecret') || 'default_jwt_refresh_secret_tro_mate_2026';
+      this.configService.get<string>('app.jwt.refreshSecret') ||
+      'default_jwt_refresh_secret_tro_mate_2026';
     this.refreshExpiresIn =
       this.configService.get<string>('app.jwt.refreshExpiresIn') || '7d';
   }
@@ -93,7 +103,10 @@ export class AuthService {
             Buffer.from(payloadBase64, 'base64').toString('utf-8'),
           );
           if (parsed?.phone_number) {
-            const normalizedFirebasePhone = parsed.phone_number.replace(/^\+84/, '0');
+            const normalizedFirebasePhone = parsed.phone_number.replace(
+              /^\+84/,
+              '0',
+            );
             if (
               normalizedFirebasePhone === dto.phoneNumber ||
               parsed.phone_number === dto.phoneNumber
@@ -108,7 +121,11 @@ export class AuthService {
     }
 
     if (!isOtpValid) {
-      isOtpValid = await this.otpService.verifyOtp(dto.phoneNumber, dto.otp, 'REGISTER');
+      isOtpValid = await this.otpService.verifyOtp(
+        dto.phoneNumber,
+        dto.otp,
+        'REGISTER',
+      );
     }
 
     if (!isOtpValid) {
@@ -128,7 +145,9 @@ export class AuthService {
       where: { number: dto.phoneNumber },
     });
     if (existingPhone) {
-      throw new ConflictException('Số điện thoại này đã được đăng ký tài khoản');
+      throw new ConflictException(
+        'Số điện thoại này đã được đăng ký tài khoản',
+      );
     }
 
     // 4. Secure password hash with bcrypt
@@ -143,7 +162,6 @@ export class AuthService {
           email: dto.email.toLowerCase().trim(),
           role: UserRole.USER,
           status: UserStatus.ACTIVE,
-          phoneVerified: true,
           phoneNumber: {
             create: {
               number: dto.phoneNumber,
@@ -171,7 +189,9 @@ export class AuthService {
       return newUser;
     });
 
-    this.logger.log(`🎉 User successfully registered: ${user.email} (${dto.phoneNumber})`);
+    this.logger.log(
+      `🎉 User successfully registered: ${user.email} (${dto.phoneNumber})`,
+    );
 
     // 6. Generate minimal immutable tokens
     return this.generateAuthResponse(user, user.phoneNumber?.number || null);
@@ -210,11 +230,15 @@ export class AuthService {
     }
 
     if (!user) {
-      throw new UnauthorizedException('Email, số điện thoại hoặc mật khẩu không chính xác');
+      throw new UnauthorizedException(
+        'Email, số điện thoại hoặc mật khẩu không chính xác',
+      );
     }
 
     if (user.status === UserStatus.BANNED) {
-      throw new UnauthorizedException('Tài khoản đã bị tạm khóa do vi phạm chính sách');
+      throw new UnauthorizedException(
+        'Tài khoản đã bị tạm khóa do vi phạm chính sách',
+      );
     }
 
     if (user.status === UserStatus.INACTIVE) {
@@ -227,12 +251,19 @@ export class AuthService {
     );
 
     if (!phoneIdentity || !phoneIdentity.passwordHash) {
-      throw new UnauthorizedException('Tài khoản chưa thiết lập mật khẩu đăng nhập bằng số điện thoại/email');
+      throw new UnauthorizedException(
+        'Tài khoản chưa thiết lập mật khẩu đăng nhập bằng số điện thoại/email',
+      );
     }
 
-    const isPasswordValid = await bcrypt.compare(dto.password, phoneIdentity.passwordHash);
+    const isPasswordValid = await bcrypt.compare(
+      dto.password,
+      phoneIdentity.passwordHash,
+    );
     if (!isPasswordValid) {
-      throw new UnauthorizedException('Email, số điện thoại hoặc mật khẩu không chính xác');
+      throw new UnauthorizedException(
+        'Email, số điện thoại hoặc mật khẩu không chính xác',
+      );
     }
 
     return this.generateAuthResponse(user, user.phoneNumber?.number || null);
@@ -259,9 +290,12 @@ export class AuthService {
         googleData = await idTokenRes.json();
       } else {
         // 2. Verify via Google OAuth2 UserInfo endpoint (if token is an access_token)
-        const userInfoRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
-          headers: { Authorization: `Bearer ${dto.idToken}` },
-        });
+        const userInfoRes = await fetch(
+          'https://www.googleapis.com/oauth2/v3/userinfo',
+          {
+            headers: { Authorization: `Bearer ${dto.idToken}` },
+          },
+        );
         if (userInfoRes.ok) {
           googleData = await userInfoRes.json();
         }
@@ -300,7 +334,8 @@ export class AuthService {
         throw err;
       }
       throw new UnauthorizedException(
-        'Không thể kết nối hoặc xác thực với máy chủ Google: ' + (err?.message || ''),
+        'Không thể kết nối hoặc xác thực với máy chủ Google: ' +
+          (err?.message || ''),
       );
     }
 
@@ -376,7 +411,9 @@ export class AuthService {
     }
 
     if (user.status === UserStatus.BANNED) {
-      throw new UnauthorizedException('Tài khoản đã bị tạm khóa do vi phạm chính sách');
+      throw new UnauthorizedException(
+        'Tài khoản đã bị tạm khóa do vi phạm chính sách',
+      );
     }
 
     return this.generateAuthResponse(user, user.phoneNumber?.number || null);
@@ -391,7 +428,9 @@ export class AuthService {
     });
 
     if (existingUserPhone) {
-      throw new BadRequestException('Tài khoản đã có số điện thoại xác thực. Vui lòng dùng chức năng đổi số điện thoại.');
+      throw new BadRequestException(
+        'Tài khoản đã có số điện thoại xác thực. Vui lòng dùng chức năng đổi số điện thoại.',
+      );
     }
 
     const isNumberTaken = await this.prisma.phoneNumber.findUnique({
@@ -399,7 +438,9 @@ export class AuthService {
     });
 
     if (isNumberTaken) {
-      throw new ConflictException('Số điện thoại này đã được sử dụng bởi tài khoản khác');
+      throw new ConflictException(
+        'Số điện thoại này đã được sử dụng bởi tài khoản khác',
+      );
     }
 
     return this.otpService.sendOtp(dto.phoneNumber, 'ADD_PHONE');
@@ -420,13 +461,18 @@ export class AuthService {
             Buffer.from(payloadBase64, 'base64').toString('utf-8'),
           );
           if (parsed?.phone_number) {
-            const normalizedFirebasePhone = parsed.phone_number.replace(/^\+84/, '0');
+            const normalizedFirebasePhone = parsed.phone_number.replace(
+              /^\+84/,
+              '0',
+            );
             if (
               normalizedFirebasePhone === dto.phoneNumber ||
               parsed.phone_number === dto.phoneNumber
             ) {
               isValid = true;
-              this.logger.log(`✅ [verifyAndAddPhone] Firebase token verified for ${dto.phoneNumber}`);
+              this.logger.log(
+                `✅ [verifyAndAddPhone] Firebase token verified for ${dto.phoneNumber}`,
+              );
             }
           }
         }
@@ -437,7 +483,11 @@ export class AuthService {
 
     // 2. Fallback: verify via in-memory OTP service
     if (!isValid) {
-      isValid = await this.otpService.verifyOtp(dto.phoneNumber, dto.otp, 'ADD_PHONE');
+      isValid = await this.otpService.verifyOtp(
+        dto.phoneNumber,
+        dto.otp,
+        'ADD_PHONE',
+      );
     }
 
     if (!isValid) {
@@ -457,24 +507,16 @@ export class AuthService {
     });
 
     if (isNumberTaken) {
-      throw new ConflictException('Số điện thoại này đã được sử dụng bởi tài khoản khác');
+      throw new ConflictException(
+        'Số điện thoại này đã được sử dụng bởi tài khoản khác',
+      );
     }
 
-    // Create the single verified PhoneNumber record and set user.phoneVerified = true
-    const created = await this.prisma.$transaction(async (tx) => {
-      const phone = await tx.phoneNumber.create({
-        data: {
-          userId,
-          number: dto.phoneNumber,
-        },
-      });
-
-      await tx.user.update({
-        where: { id: userId },
-        data: { phoneVerified: true },
-      });
-
-      return phone;
+    const created = await this.prisma.phoneNumber.create({
+      data: {
+        userId,
+        number: dto.phoneNumber,
+      },
     });
 
     return {
@@ -495,11 +537,15 @@ export class AuthService {
     });
 
     if (!currentPhone) {
-      throw new BadRequestException('Tài khoản chưa có số điện thoại để thay đổi. Vui lòng dùng chức năng liên kết số điện thoại.');
+      throw new BadRequestException(
+        'Tài khoản chưa có số điện thoại để thay đổi. Vui lòng dùng chức năng liên kết số điện thoại.',
+      );
     }
 
     if (currentPhone.number === dto.phoneNumber) {
-      throw new BadRequestException('Số điện thoại mới phải khác với số điện thoại hiện tại');
+      throw new BadRequestException(
+        'Số điện thoại mới phải khác với số điện thoại hiện tại',
+      );
     }
 
     const isNumberTaken = await this.prisma.phoneNumber.findUnique({
@@ -507,7 +553,9 @@ export class AuthService {
     });
 
     if (isNumberTaken) {
-      throw new ConflictException('Số điện thoại này đã được sử dụng bởi tài khoản khác');
+      throw new ConflictException(
+        'Số điện thoại này đã được sử dụng bởi tài khoản khác',
+      );
     }
 
     return this.otpService.sendOtp(dto.phoneNumber, 'CHANGE_PHONE');
@@ -517,7 +565,11 @@ export class AuthService {
    * 8. Verify and Change Phone Number (replaces old number; maintains 1:1)
    */
   async changePhone(userId: string, dto: ChangePhoneDto) {
-    const isValid = await this.otpService.verifyOtp(dto.newPhoneNumber, dto.otp, 'CHANGE_PHONE');
+    const isValid = await this.otpService.verifyOtp(
+      dto.newPhoneNumber,
+      dto.otp,
+      'CHANGE_PHONE',
+    );
     if (!isValid) {
       throw new BadRequestException('Mã OTP không chính xác hoặc đã hết hạn');
     }
@@ -527,7 +579,9 @@ export class AuthService {
     });
 
     if (!currentPhone) {
-      throw new BadRequestException('Tài khoản chưa có số điện thoại để thay đổi');
+      throw new BadRequestException(
+        'Tài khoản chưa có số điện thoại để thay đổi',
+      );
     }
 
     const isNumberTaken = await this.prisma.phoneNumber.findUnique({
@@ -535,7 +589,9 @@ export class AuthService {
     });
 
     if (isNumberTaken && isNumberTaken.userId !== userId) {
-      throw new ConflictException('Số điện thoại mới đã được sử dụng bởi tài khoản khác');
+      throw new ConflictException(
+        'Số điện thoại mới đã được sử dụng bởi tài khoản khác',
+      );
     }
 
     await this.prisma.$transaction(async (tx) => {
@@ -557,10 +613,6 @@ export class AuthService {
         });
       }
 
-      await tx.user.update({
-        where: { id: userId },
-        data: { phoneVerified: true },
-      });
     });
 
     return {
@@ -583,7 +635,9 @@ export class AuthService {
         secret: this.refreshSecret,
       });
     } catch {
-      throw new UnauthorizedException('Refresh token không hợp lệ hoặc đã hết hạn');
+      throw new UnauthorizedException(
+        'Refresh token không hợp lệ hoặc đã hết hạn',
+      );
     }
 
     const user = await this.prisma.user.findUnique({
@@ -596,7 +650,9 @@ export class AuthService {
     }
 
     if (user.status === UserStatus.BANNED) {
-      throw new UnauthorizedException('Tài khoản đã bị tạm khóa do vi phạm chính sách');
+      throw new UnauthorizedException(
+        'Tài khoản đã bị tạm khóa do vi phạm chính sách',
+      );
     }
 
     return this.generateAuthResponse(user, user.phoneNumber?.number || null);
@@ -626,7 +682,7 @@ export class AuthService {
       role: user.role,
       status: user.status,
       phoneNumber: user.phoneNumber?.number || null,
-      phoneVerified: user.phoneVerified ?? (user.phoneNumber !== null),
+      phoneVerified: user.phoneNumber !== null,
       hasVerifiedPhone: user.phoneNumber !== null,
       createdAt: user.createdAt,
       wallet: user.wallet
@@ -642,7 +698,10 @@ export class AuthService {
   /**
    * 11. Update Profile (Full Name, Avatar)
    */
-  async updateProfile(userId: string, dto: UpdateProfileDto): Promise<UserResponseDto> {
+  async updateProfile(
+    userId: string,
+    dto: UpdateProfileDto,
+  ): Promise<UserResponseDto> {
     const user = await this.prisma.user.update({
       where: { id: userId },
       data: {
@@ -663,7 +722,7 @@ export class AuthService {
       role: user.role,
       status: user.status,
       phoneNumber: user.phoneNumber?.number || null,
-      phoneVerified: user.phoneVerified ?? (user.phoneNumber !== null),
+      phoneVerified: user.phoneNumber !== null,
       hasVerifiedPhone: user.phoneNumber !== null,
       createdAt: user.createdAt,
       wallet: user.wallet
@@ -679,7 +738,10 @@ export class AuthService {
   /**
    * Internal Helper: Generate Tokens with Minimal Immutable Claims
    */
-  private async generateAuthResponse(user: any, verifiedPhoneNumber: string | null): Promise<AuthTokensResponse> {
+  private async generateAuthResponse(
+    user: any,
+    verifiedPhoneNumber: string | null,
+  ): Promise<AuthTokensResponse> {
     // Strictly minimal and immutable JWT payload: sub and role only!
     const payload: JwtPayload = {
       sub: user.id,
@@ -713,7 +775,7 @@ export class AuthService {
         role: user.role,
         status: user.status,
         phoneNumber: verifiedPhoneNumber,
-        phoneVerified: user.phoneVerified ?? (verifiedPhoneNumber !== null),
+        phoneVerified: verifiedPhoneNumber !== null,
         hasVerifiedPhone: verifiedPhoneNumber !== null,
         createdAt: user.createdAt,
       },
