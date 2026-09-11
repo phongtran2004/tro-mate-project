@@ -16,7 +16,8 @@ async function bootstrap() {
   app.use(helmet());
 
   // CORS Configuration
-  const corsOrigin = configService.get<string>('app.corsOrigin') || 'http://localhost:3000';
+  const corsOrigin =
+    configService.get<string>('app.corsOrigin') || 'http://localhost:3000';
   app.enableCors({
     origin: corsOrigin.includes(',') ? corsOrigin.split(',') : corsOrigin,
     credentials: true,
@@ -48,7 +49,9 @@ async function bootstrap() {
   // OpenAPI / Swagger Documentation
   const swaggerConfig = new DocumentBuilder()
     .setTitle('Trọ Mate API')
-    .setDescription('Backend REST API specification for Trọ Mate student accommodation platform')
+    .setDescription(
+      'Backend REST API specification for Trọ Mate student accommodation platform',
+    )
     .setVersion('1.0.0')
     .addBearerAuth(
       {
@@ -78,7 +81,9 @@ async function bootstrap() {
   await app.listen(port);
 
   logger.log(`🚀 Trọ Mate Backend running at: http://localhost:${port}/api/v1`);
-  logger.log(`📚 Swagger Documentation available at: http://localhost:${port}/api/docs`);
+  logger.log(
+    `📚 Swagger Documentation available at: http://localhost:${port}/api/docs`,
+  );
 }
 
 bootstrap();

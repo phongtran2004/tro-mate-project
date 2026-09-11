@@ -1,0 +1,68 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { Public } from '../auth/decorators/public.decorator';
+import { RequirePhoneVerification } from '../auth/decorators/require-phone-verification.decorator';
+import { RequestUser } from '../auth/interfaces/jwt-payload.interface';
+import { IdParamDto } from '../common/dto/id-param.dto';
+import {
+  CreateListingDto,
+  ListingQueryDto,
+  UpdateListingDto,
+} from './dto/listing.dto';
+import { ListingsService } from './listings.service';
+
+@ApiTags('Listings')
+@ApiBearerAuth('JWT-auth')
+@Controller('listings')
+export class ListingsController {
+  constructor(private readonly service: ListingsService) {}
+  @Public()
+  @Get()
+  @ApiOperation({ summary: 'Search published listings' })
+  findAll(@Query() query: ListingQueryDto) {
+    return this.service.findAll(query);
+  }
+  @Get('mine')
+  @ApiOperation({ summary: 'List listings posted by me' })
+  findMine(@CurrentUser('id') userId: string, @Query() query: ListingQueryDto) {
+    return this.service.findMine(userId, query);
+  }
+  @Public()
+  @Get(':id')
+  @ApiOperation({ summary: 'Get published listing details' })
+  findOne(@Param() params: IdParamDto) {
+    return this.service.findOne(params.id);
+  }
+  @RequirePhoneVerification()
+  @Post()
+  @ApiOperation({ summary: 'Create a draft listing for my room' })
+  create(@CurrentUser('id') userId: string, @Body() dto: CreateListingDto) {
+    return this.service.create(userId, dto);
+  }
+  @RequirePhoneVerification()
+  @Patch(':id') update(
+    @Param() params: IdParamDto,
+    @CurrentUser() user: RequestUser,
+    @Body() dto: UpdateListingDto,
+  ) {
+    return this.service.update(params.id, user.id, user.role, dto);
+  }
+  @RequirePhoneVerification()
+  @Delete(':id') @HttpCode(200) remove(
+    @Param() params: IdParamDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.service.remove(params.id, user.id, user.role);
+  }
+}

@@ -8,7 +8,9 @@ describe('AuthController', () => {
 
   beforeEach(() => {
     authService = {
-      sendRegisterOtp: vi.fn().mockResolvedValue({ success: true, message: 'OTP sent' }),
+      sendRegisterOtp: vi
+        .fn()
+        .mockResolvedValue({ success: true, message: 'OTP sent' }),
       register: vi.fn().mockResolvedValue({
         accessToken: 'mock_access_token',
         refreshToken: 'mock_refresh_token',
@@ -55,10 +57,27 @@ describe('AuthController', () => {
         },
       }),
       sendAddPhoneOtp: vi.fn().mockResolvedValue({ success: true }),
-      verifyAndAddPhone: vi.fn().mockResolvedValue({ success: true, phoneNumber: '0901234567', hasVerifiedPhone: true }),
+      verifyAndAddPhone: vi
+        .fn()
+        .mockResolvedValue({
+          success: true,
+          phoneNumber: '0901234567',
+          hasVerifiedPhone: true,
+        }),
       sendChangePhoneOtp: vi.fn().mockResolvedValue({ success: true }),
-      changePhone: vi.fn().mockResolvedValue({ success: true, phoneNumber: '0987654321', hasVerifiedPhone: true }),
-      refreshTokens: vi.fn().mockResolvedValue({ accessToken: 'new_token', refreshToken: 'new_refresh' }),
+      changePhone: vi
+        .fn()
+        .mockResolvedValue({
+          success: true,
+          phoneNumber: '0987654321',
+          hasVerifiedPhone: true,
+        }),
+      refreshTokens: vi
+        .fn()
+        .mockResolvedValue({
+          accessToken: 'new_token',
+          refreshToken: 'new_refresh',
+        }),
       logout: vi.fn().mockResolvedValue({ success: true }),
       getMe: vi.fn().mockResolvedValue({
         id: 'user-1',

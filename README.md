@@ -336,6 +336,34 @@ tro-mate/
 └── README.md                          # Tài liệu hướng dẫn chính (SSOT)
 ```
 
+### Cấu trúc feature backend hiện tại
+
+Backend được chia theo **nghiệp vụ/aggregate**, không chia máy móc mỗi Prisma model thành một NestJS module:
+
+```text
+backend/src/
+├── accounts/
+│   ├── users/                 # Quản trị người dùng dành cho ADMIN
+│   └── billing/               # Wallet, Transaction, Subscription, lịch sử mua gói
+├── auth/                      # Đăng ký, đăng nhập, JWT, OTP và xác thực số điện thoại
+├── catalog/                   # Amenity, MembershipPackage, ListingPackage, Promotion
+├── discovery/                 # SearchQuery, SearchCriteria và Recommendation
+├── engagement/
+│   ├── favorites/             # Tin đã lưu
+│   ├── interactions/          # Lịch sử tương tác với tin đăng
+│   ├── leads/                 # Lead và ViewingAppointment
+│   ├── notifications/         # Thông báo của người dùng
+│   ├── preferences/           # UserPreference
+│   └── reports/               # Báo cáo vi phạm và xử lý của admin
+├── listings/                  # Listing và ListingImage
+├── properties/                # Property và Room
+├── common/                    # Pagination DTO, response, filter và Prisma error mapping
+├── health/                    # Public health check
+└── prisma/                    # PrismaService dùng chung toàn backend
+```
+
+Controller chỉ đảm nhận HTTP routing, validation, authentication/authorization và chuyển dữ liệu sang service. Truy vấn Prisma, transaction, ownership check và quy tắc nghiệp vụ phải nằm trong service.
+
 ---
 
 ## 🗄️ 5. Nền tảng Cơ sở dữ liệu (Database & Core ERD)
@@ -499,6 +527,8 @@ Sau khi chạy `npm run prisma:seed`, hệ thống có sẵn các tài khoản s
 | `ADMIN` | `admin@tromate.vn` | `0901234567` | `Admin@123456` | ✅ Có (`PhoneNumber` tồn tại) |
 | `USER` (Chủ trọ) | `chutro.nguyen@tromate.vn` | `0912345678` | `User@123456` | ✅ Có (`PhoneNumber` tồn tại) |
 | `USER` (Người thuê) | `nguoithue.tran@tromate.vn` | `0923456789` | `User@123456` | ✅ Có (`PhoneNumber` tồn tại) |
+
+Seed có tính idempotent và cung cấp dữ liệu liên kết để test Swagger ngay: 10 tiện ích, 2 gói thành viên kèm benefit, 3 gói tin đăng, 2 promotion, 4 property/room/listing, favorite, lead, appointment, interaction, recommendation, notification, search criteria, preference, subscription, listing-package purchase, transaction và report.
 
 > 💡 **Mẹo cho người mới**: Khi mở trang web trên trình duyệt, bạn có thể click vào nút **"Đăng nhập"** trên Header, modal sẽ có sẵn mục **"Tài khoản mẫu (1-Click Demo)"** để đăng nhập ngay lập tức mà không cần gõ mật khẩu!
 
@@ -692,9 +722,36 @@ DTO sử dụng `class-validator` với tùy chọn:
 
 Swagger UI được tích hợp sẵn tại: **`http://localhost:5000/api/docs`**
 
-- Cấu hình tại: [backend/src/main.ts](file:///f:/Tro_Mate_Project/backend/src/main.ts#L43-L73)
-- Hỗ trợ nút **Authorize (JWT-auth)**: Nhập token dạng `Bearer <your_token>` để test các API yêu cầu đăng nhập.
+- Cấu hình tại: `backend/src/main.ts`.
+- Hỗ trợ nút **Authorize (JWT-auth)**: dán riêng giá trị `accessToken`; Swagger tự thêm tiền tố `Bearer`.
 - Tự động hiển thị schema DTO, các mã phản hồi HTTP (200, 400, 401, 404, 500) và dữ liệu mẫu.
+
+### Quy trình test nhanh trên Swagger
+
+1. Kiểm tra server bằng `GET /api/v1/health` (không cần token).
+2. Gọi `POST /api/v1/auth/login` bằng một trong các tài khoản seed phía trên.
+3. Copy `data.accessToken`, bấm **Authorize**, dán token và xác nhận.
+4. Gọi các API danh sách trước để lấy UUID thật, ví dụ `GET /listings`, `GET /properties/mine`, `GET /leads`.
+5. Dùng UUID vừa nhận cho các endpoint create/update/delete. Với query phân trang, nhập `page=1`, `limit=20`; không nhập JSON vào hai ô này.
+
+Các nhóm API hiện có:
+
+| Nhóm Swagger | Endpoint tiêu biểu | Quyền |
+| :--- | :--- | :--- |
+| System | `GET /health` | Public |
+| Auth | `/auth/*` | Public/JWT tùy endpoint |
+| Listings | `GET /listings`, `POST /listings`, `PATCH /listings/{id}` | Public read; mọi thao tác ghi cần JWT + xác thực SĐT + ownership |
+| Properties | `GET /properties`, `/properties/mine`, `/properties/{id}/rooms` | Public read; mọi thao tác ghi cần JWT + xác thực SĐT + ownership |
+| Favorites | `GET/POST /favorites`, `DELETE /favorites/{listingId}` | JWT |
+| Leads & Appointments | `/leads`, `/appointments` | JWT; tạo lịch cần xác thực SĐT |
+| Preferences & Notifications | `/preferences/me`, `/notifications` | JWT |
+| Reports | `GET/POST /reports`, `PATCH /reports/{id}/resolve` | JWT; resolve cần ADMIN |
+| Discovery | `/searches`, `/recommendations` | JWT |
+| Billing | `/wallet/me`, `/transactions/me`, `/subscriptions/me` | JWT, chỉ dữ liệu của chính user |
+| Catalog | `/catalog/amenities`, `/catalog/*-packages`, `/catalog/promotions` | Public read; write cần ADMIN |
+| Admin Users | `/users`, `/users/{id}/status` | ADMIN |
+
+> Nếu Swagger quay loading liên tục nhưng terminal backend không có request, hãy bấm **Cancel**, reload cứng bằng `Ctrl + Shift + R` rồi thử lại. `page` và `limit` phải hiển thị là input kiểu số, không phải textarea kiểu object.
 
 ---
 
@@ -845,6 +902,22 @@ cd frontend && npm run lint && npm run type-check && npm run test
 
 ## 📝 14. Nhật ký cập nhật kiến trúc (Changelog)
 
+- **2026-09-12 (Phone Verification Single Source of Truth)**:
+  - ✅ Loại bỏ cột `User.phoneVerified` khỏi Prisma và PostgreSQL; sự tồn tại của quan hệ `User.phoneNumber` là nguồn sự thật duy nhất.
+  - ✅ `phoneVerified` và `hasVerifiedPhone` trong response auth được tính tại runtime từ `user.phoneNumber !== null`, không còn là trạng thái lưu trữ độc lập.
+  - ✅ Bắt buộc `@RequirePhoneVerification()` cho toàn bộ thao tác tạo/cập nhật/xóa Property, Room và Listing; API đọc vẫn khả dụng theo quyền public/JWT hiện có.
+  - ✅ Xác nhận user không có `PhoneNumber` nhận HTTP 403 trên cả sáu endpoint PATCH/DELETE thuộc khu vực người cho thuê.
+  - ✅ Migration `20260912000000_use_phone_number_as_verification_source`, Prisma Client, seed, Swagger và README đã được đồng bộ; lint, type-check, build và 27/27 unit test đều pass.
+
+- **2026-09-11 (Backend Domain APIs, Refactor & Swagger)**:
+  - ✅ Bổ sung các API nền tảng cho property/room, listing/image, catalog, favorite, lead/appointment, interaction, preference, notification, report, discovery, billing và admin users.
+  - ✅ Refactor `EngagementModule` theo từng feature nhỏ; tách accounts thành `users` và `billing`; thêm `DiscoveryModule`.
+  - ✅ Đồng bộ Prisma với class diagram; không tồn tại các field ngoài thiết kế `Listing.isAvailable` và `Favorite.isFavorite`.
+  - ✅ Đăng ký global Throttler/JWT/Roles/PhoneVerification guards và giữ `/health` là public endpoint.
+  - ✅ Chuẩn hóa Swagger security scheme `JWT-auth`, DTO examples và kiểu số cho `page`/`limit`.
+  - ✅ Mở rộng seed liên kết xuyên suốt 26 model để test trực tiếp trên Swagger; seed chạy lại không nhân đôi dữ liệu cốt lõi.
+  - ✅ Xác nhận: Prisma schema/migration hợp lệ, lint sạch, type-check/build thành công, 27/27 unit test pass và 24 nhóm HTTP smoke check pass; Swagger công bố 51 paths.
+
 - **2026-09-11 (Hotfix - Sửa lỗi Xác thực Số điện thoại & Validation đăng ký)**:
   - ✅ **[Fix critical]** Sửa lỗi "Mã xác thực không hợp lệ" khi liên kết SĐT cho tài khoản Google:
     - **Root cause**: `PhoneVerifiedBanner.tsx` gọi `sendAddPhoneOtp` (backend in-memory OTP) nhưng `OTPModal.tsx` lại cố `confirmFirebasePhoneOtp()` → `window.confirmationResult` không được set → throw lỗi ngay trước khi gọi backend.
@@ -881,8 +954,8 @@ cd frontend && npm run lint && npm run type-check && npm run test
   - ✅ Thêm hệ thống gói dịch vụ tin đăng độc lập: `ListingPackage` (Đẩy tin 24h, Ghim nổi bật 7 ngày, VIP Banner 30 ngày) và `ListingPackagePurchase` (gắn với tin đăng cụ thể).
   - ✅ Hợp nhất trạng thái mua gói thành `PurchaseStatus` (`PENDING`, `ACTIVE`, `EXPIRED`, `CANCELLED`) dùng chung cho cả `Subscription` và `ListingPackagePurchase`.
   - ✅ Mở rộng `TransactionType` (`DEPOSIT`, `MEMBERSHIP_PAYMENT`, `LISTING_PACKAGE_PAYMENT`, `REFUND`) và liên kết tùy chọn `Transaction -> ListingPackagePurchase` (`onDelete: SetNull`).
-  - ✅ Bổ sung trường `User.phoneVerified: Boolean` và đồng bộ hóa tự động trong toàn bộ luồng Auth (`register`, `verifyPhone`, `changePhone`, `getProfile`).
-  - ✅ Cập nhật `seed.ts`: nạp 2 gói thành viên kèm quyền lợi chi tiết, 3 gói dịch vụ tin đăng, và set `phoneVerified: true` cho tất cả tài khoản mẫu.
+  - ℹ️ Giai đoạn này từng bổ sung `User.phoneVerified`; cờ lưu trữ này đã được loại bỏ ở migration ngày 2026-09-12 để dùng `PhoneNumber` làm nguồn sự thật duy nhất.
+  - ✅ Cập nhật `seed.ts`: nạp 2 gói thành viên kèm quyền lợi chi tiết và 3 gói dịch vụ tin đăng; trạng thái xác thực được thể hiện bằng bản ghi `PhoneNumber`.
   - ✅ Vượt qua toàn bộ kiểm thử tự động: `prisma validate`, `prisma:seed`, `type-check` (0 lỗi), `lint` (0 lỗi), 27/27 Vitest unit tests, `nest build` và kiểm thử HTTP trực tiếp thành công.
 
 - **2026-09-10 (Milestone 3 - Authentication & Authorization Subsystem)**:

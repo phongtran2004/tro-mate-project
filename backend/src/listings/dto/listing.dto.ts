@@ -1,0 +1,97 @@
+import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
+import { ListingStatus, RentalType, RoomType } from '@prisma/client';
+import { Type } from 'class-transformer';
+import {
+  IsArray,
+  IsBoolean,
+  IsDateString,
+  IsEnum,
+  IsInt,
+  IsNumber,
+  IsOptional,
+  IsString,
+  IsUUID,
+  MaxLength,
+  Min,
+  ValidateNested,
+} from 'class-validator';
+import { PaginationQueryDto } from '../../common/dto/pagination-query.dto';
+
+export class ListingImageDto {
+  @ApiProperty() @IsString() @MaxLength(2000) imageUrl!: string;
+  @ApiPropertyOptional() @IsOptional() @IsBoolean() isCover?: boolean;
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  sortOrder?: number;
+}
+
+export class CreateListingDto {
+  @ApiProperty({ format: 'uuid' }) @IsUUID() roomId!: string;
+  @ApiProperty() @IsString() @MaxLength(200) title!: string;
+  @ApiProperty() @IsString() @MaxLength(5000) description!: string;
+  @ApiProperty()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  rentalPrice!: number;
+  @ApiProperty()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  deposit!: number;
+  @ApiProperty() @IsDateString() availableFrom!: string;
+  @ApiPropertyOptional({ type: [ListingImageDto] })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => ListingImageDto)
+  images?: ListingImageDto[];
+}
+
+export class UpdateListingDto extends PartialType(CreateListingDto) {
+  @ApiPropertyOptional({ enum: ListingStatus })
+  @IsOptional()
+  @IsEnum(ListingStatus)
+  status?: ListingStatus;
+
+}
+
+export class ListingQueryDto extends PaginationQueryDto {
+  @ApiPropertyOptional() @IsOptional() @IsString() search?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() province?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() district?: string;
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  minPrice?: number;
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  maxPrice?: number;
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  minArea?: number;
+  @ApiPropertyOptional({ enum: RoomType })
+  @IsOptional()
+  @IsEnum(RoomType)
+  roomType?: RoomType;
+  @ApiPropertyOptional({ enum: RentalType })
+  @IsOptional()
+  @IsEnum(RentalType)
+  rentalType?: RentalType;
+  @ApiPropertyOptional({ type: [String] })
+  @IsOptional()
+  @IsArray()
+  @IsUUID('4', { each: true })
+  amenityIds?: string[];
+}

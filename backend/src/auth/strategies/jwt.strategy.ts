@@ -15,7 +15,9 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
       ignoreExpiration: false,
-      secretOrKey: configService.get<string>('app.jwt.accessSecret') || 'default_jwt_access_secret_tro_mate_2026',
+      secretOrKey:
+        configService.get<string>('app.jwt.accessSecret') ||
+        'default_jwt_access_secret_tro_mate_2026',
     });
   }
 
@@ -35,7 +37,9 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
     }
 
     if (user.status === UserStatus.BANNED) {
-      throw new UnauthorizedException('Tài khoản đã bị tạm khóa do vi phạm chính sách');
+      throw new UnauthorizedException(
+        'Tài khoản đã bị tạm khóa do vi phạm chính sách',
+      );
     }
 
     if (user.status === UserStatus.INACTIVE) {

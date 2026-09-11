@@ -166,7 +166,7 @@ enum PropertyStatus {
 }
 
 // ==========================================
-// DOMAIN MODELS (23 Entities)
+// DOMAIN MODELS (26 Entities)
 // ==========================================
 
 model User {
@@ -176,7 +176,6 @@ model User {
   avatarUrl        String?
   role             UserRole             @default(USER)
   status           UserStatus           @default(ACTIVE)
-  phoneVerified    Boolean              @default(false)
   createdAt        DateTime             @default(now())
   updatedAt        DateTime             @updatedAt
 
@@ -337,8 +336,9 @@ model ListingImage {
 }
 
 model Favorite {
-  id        String   @id @default(uuid())
-  createdAt DateTime @default(now())
+  id         String   @id @default(uuid())
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
 
   userId    String
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)

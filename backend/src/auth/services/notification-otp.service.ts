@@ -36,12 +36,12 @@ export class NotificationOtpService implements IOtpService {
     if (!sentViaSms) {
       this.logger.log(
         `\n======================================================\n` +
-        `📲 [SMS OTP DISPATCH]\n` +
-        `🎯 Đến số điện thoại: ${phoneNumber}\n` +
-        `🔐 Mã OTP xác thực (6 số): [ ${code} ]\n` +
-        `⏱️ Thời hạn: 5 phút\n` +
-        `📢 Cần cấu hình SPEEDSMS_AUTH_TOKEN hoặc ESMS_API_KEY trong .env để bắn SMS thật ra điện thoại\n` +
-        `======================================================\n`,
+          `📲 [SMS OTP DISPATCH]\n` +
+          `🎯 Đến số điện thoại: ${phoneNumber}\n` +
+          `🔐 Mã OTP xác thực (6 số): [ ${code} ]\n` +
+          `⏱️ Thời hạn: 5 phút\n` +
+          `📢 Cần cấu hình SPEEDSMS_AUTH_TOKEN hoặc ESMS_API_KEY trong .env để bắn SMS thật ra điện thoại\n` +
+          `======================================================\n`,
       );
     }
 
@@ -66,7 +66,9 @@ export class NotificationOtpService implements IOtpService {
 
     // Universal testing fallback in development mode
     if (process.env.NODE_ENV !== 'production' && cleanCode === '123456') {
-      this.logger.log(`🔑 [OTP Verified] Accepted test code 123456 for ${phoneNumber}`);
+      this.logger.log(
+        `🔑 [OTP Verified] Accepted test code 123456 for ${phoneNumber}`,
+      );
       return true;
     }
 
@@ -74,29 +76,37 @@ export class NotificationOtpService implements IOtpService {
     const entry = this.storage.get(key);
 
     if (!entry) {
-      this.logger.warn(`❌ [OTP Failed] Không tìm thấy mã OTP cho ${phoneNumber} (${purpose})`);
+      this.logger.warn(
+        `❌ [OTP Failed] Không tìm thấy mã OTP cho ${phoneNumber} (${purpose})`,
+      );
       return false;
     }
 
     if (Date.now() > entry.expiresAt) {
-      this.logger.warn(`❌ [OTP Expired] Mã OTP cho ${phoneNumber} đã hết hạn (${purpose})`);
+      this.logger.warn(
+        `❌ [OTP Expired] Mã OTP cho ${phoneNumber} đã hết hạn (${purpose})`,
+      );
       this.storage.delete(key);
       return false;
     }
 
     const isValid = entry.code === cleanCode;
     if (isValid) {
-      this.logger.log(`✅ [OTP Verified] Xác thực thành công cho ${phoneNumber}`);
+      this.logger.log(
+        `✅ [OTP Verified] Xác thực thành công cho ${phoneNumber}`,
+      );
       this.storage.delete(key); // Invalidate once verified
     }
     return isValid;
   }
 
-
   /**
    * Private: Send via SMS Gateway (SpeedSMS, eSMS, or Twilio)
    */
-  private async dispatchSmsGateway(phoneNumber: string, code: string): Promise<boolean> {
+  private async dispatchSmsGateway(
+    phoneNumber: string,
+    code: string,
+  ): Promise<boolean> {
     const speedsmsToken = this.configService.get<string>('SPEEDSMS_AUTH_TOKEN');
     const esmsKey = this.configService.get<string>('ESMS_API_KEY');
     const esmsSecret = this.configService.get<string>('ESMS_SECRET_KEY');
@@ -121,7 +131,9 @@ export class NotificationOtpService implements IOtpService {
         });
         const data = await res.json();
         if (data?.status === 'success') {
-          this.logger.log(`✅ [SpeedSMS] Đã bắn SMS OTP thành công tới ${phoneNumber}`);
+          this.logger.log(
+            `✅ [SpeedSMS] Đã bắn SMS OTP thành công tới ${phoneNumber}`,
+          );
           return true;
         }
       } catch (err: any) {
@@ -148,7 +160,9 @@ export class NotificationOtpService implements IOtpService {
         );
         const data = await res.json();
         if (data?.CodeResult === '100') {
-          this.logger.log(`✅ [eSMS] Đã gửi SMS OTP thành công tới ${phoneNumber}`);
+          this.logger.log(
+            `✅ [eSMS] Đã gửi SMS OTP thành công tới ${phoneNumber}`,
+          );
           return true;
         }
       } catch (err: any) {
@@ -183,7 +197,9 @@ export class NotificationOtpService implements IOtpService {
           },
         );
         if (res.ok) {
-          this.logger.log(`✅ [Twilio] Đã gửi SMS OTP thành công tới ${phoneNumber}`);
+          this.logger.log(
+            `✅ [Twilio] Đã gửi SMS OTP thành công tới ${phoneNumber}`,
+          );
           return true;
         }
       } catch (err: any) {
