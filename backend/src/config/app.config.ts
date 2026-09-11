@@ -15,6 +15,11 @@ export interface AppConfig {
     cloudName: string;
     apiKey: string;
     apiSecret: string;
+  payos: {
+    clientId: string;
+    apiKey: string;
+    checksumKey: string;
+    mockMode: boolean;
   };
 }
 
@@ -37,6 +42,14 @@ export default registerAs('app', (): AppConfig => ({
     cloudName: process.env.CLOUDINARY_CLOUD_NAME || '',
     apiKey: process.env.CLOUDINARY_API_KEY || '',
     apiSecret: process.env.CLOUDINARY_API_SECRET || '',
+  payos: {
+    clientId: process.env.PAYOS_CLIENT_ID || '',
+    apiKey: process.env.PAYOS_API_KEY || '',
+    checksumKey: process.env.PAYOS_CHECKSUM_KEY || '',
+    mockMode:
+      process.env.PAYOS_MOCK_MODE === 'true' ||
+      !process.env.PAYOS_CLIENT_ID ||
+      !process.env.PAYOS_API_KEY,
   },
 }));
 

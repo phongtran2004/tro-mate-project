@@ -21,6 +21,7 @@ import { useAuth } from "@/context/AuthContext";
 import { VoucherModal, VoucherItem } from "@/components/common/VoucherModal";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
+import { DepositModal } from "@/components/billing/DepositModal";
 import { toast } from "sonner";
 import confetti from "canvas-confetti";
 
@@ -28,7 +29,6 @@ export default function PricingPage() {
   const { wallet, depositWallet, deductWallet, user } = useAuth();
   const [isDepositModalOpen, setIsDepositModalOpen] = useState(false);
   const [depositAmount, setDepositAmount] = useState(500000);
-  const [isDepositing, setIsDepositing] = useState(false);
 
   // Buy Package Modal State
   const [selectedPkg, setSelectedPkg] = useState<{ name: string; price: number } | null>(null);
@@ -72,18 +72,6 @@ export default function PricingPage() {
       setIsBuyModalOpen(false);
       setIsDepositModalOpen(true);
     }
-  };
-
-  const handleDepositSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsDepositing(true);
-    setTimeout(() => {
-      depositWallet(depositAmount);
-      setIsDepositing(false);
-      setIsDepositModalOpen(false);
-      confetti({ particleCount: 80, spread: 60, origin: { y: 0.6 } });
-      toast.success(`Nạp thành công ${formatCurrency(depositAmount)} vào tài khoản Trọ Mate!`);
-    }, 600);
   };
 
   return (
@@ -326,59 +314,11 @@ export default function PricingPage() {
       />
 
       {/* Modal: Deposit Wallet */}
-      <Modal
+      <DepositModal
         isOpen={isDepositModalOpen}
         onClose={() => setIsDepositModalOpen(false)}
-        title="Nạp tiền vào tài khoản Trọ Mate"
-        description="Thanh toán an toàn qua Chuyển khoản ngân hàng, VNPay QR hoặc MoMo"
-      >
-        <form onSubmit={handleDepositSubmit} className="space-y-4">
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-2">
-              Chọn mức tiền muốn nạp:
-            </label>
-            <div className="grid grid-cols-3 gap-2">
-              {[200000, 500000, 1000000, 2000000, 5000000].map((amt) => (
-                <button
-                  key={amt}
-                  type="button"
-                  onClick={() => setDepositAmount(amt)}
-                  className={`py-2 text-xs font-bold rounded-lg border transition-colors ${depositAmount === amt
-                      ? "border-[#e03c31] bg-red-50 text-[#e03c31]"
-                      : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
-                    }`}
-                >
-                  {formatCurrency(amt)}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Virtual Account QR Info */}
-          <div className="p-3.5 bg-slate-50 rounded-lg border border-slate-200 flex items-center gap-3.5">
-            <div className="w-16 h-16 bg-white rounded-lg border border-slate-300 p-1 flex items-center justify-center shrink-0">
-              <QrCode className="w-14 h-14 text-slate-900" />
-            </div>
-            <div className="text-xs space-y-0.5">
-              <p className="text-slate-500">Số tài khoản định danh tự động:</p>
-              <p className="font-mono font-bold text-sm text-slate-900">
-                {wallet.virtualAccountNumber}
-              </p>
-              <p className="text-slate-500">Ngân hàng: <strong>VPBank (Việt Nam Thịnh Vượng)</strong></p>
-            </div>
-          </div>
-
-          <Button
-            type="submit"
-            variant="primary"
-            size="lg"
-            className="w-full bg-[#e03c31] font-bold"
-            isLoading={isDepositing}
-          >
-            Xác nhận nạp {formatCurrency(depositAmount)}
-          </Button>
-        </form>
-      </Modal>
+        defaultAmount={depositAmount}
+      />
     </div>
   );
 }

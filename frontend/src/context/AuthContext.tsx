@@ -18,6 +18,7 @@ interface AuthContextType {
   updateProfile: (updatedData: Partial<UserProfile>) => void;
   depositWallet: (amount: number) => void;
   deductWallet: (amount: number) => boolean;
+  refreshWallet: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -33,7 +34,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [dispatch]);
 
   // Query backend for fresh profile when authenticated
-  const { data: meData } = useGetMeQuery(undefined, {
+  const { data: meData, refetch: refetchMe } = useGetMeQuery(undefined, {
     skip: !auth.accessToken,
     refetchOnMountOrArgChange: true,
   });
@@ -73,6 +74,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         await logoutApi().unwrap().catch(() => {});
       }
     } finally {
+      // Chỉ clear auto-select preference, KHÔNG revoke token
+      // revoke() sẽ buộc Google hiện consent page lần login tiếp → dễ bị Google 500
+      if (typeof window !== "undefined") {
+        const { clearLastGoogleAccessToken } =
+          await import("@/components/auth/AuthModal");
+        clearLastGoogleAccessToken();
+        const google = (window as any).google;
+        if (google?.accounts?.id) {
+          // Xóa auto-select để user phải chủ động chọn tài khoản lần sau
+          google.accounts.id.disableAutoSelect();
+        }
+      }
       dispatch(logoutAction());
     }
   };
@@ -115,6 +128,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return true;
   };
 
+  const refreshWallet = async () => {
+    try {
+      const res = await refetchMe();
+      if (res.data?.data?.wallet) {
+        setLocalWallet({
+          mainBalance: Number(res.data.data.wallet.balance) || 0,
+          promoBalance: 0,
+          virtualAccountNumber: `TM${(res.data.data.id || "00000000").slice(0, 8).toUpperCase()}`,
+        });
+      }
+    } catch (err) {
+      console.error("Failed to refresh wallet", err);
+    }
+  };
+
   return (
     <AuthContext.Provider
       value={{
@@ -127,6 +155,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         updateProfile: updateProfileData,
         depositWallet,
         deductWallet,
+        refreshWallet,
       }}
     >
       {children}

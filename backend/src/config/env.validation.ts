@@ -56,6 +56,19 @@ export class EnvironmentVariables {
   @IsString()
   @IsOptional()
   CLOUDINARY_API_SECRET?: string;
+  PAYOS_CLIENT_ID: string = '';
+
+  @IsString()
+  @IsOptional()
+  PAYOS_API_KEY: string = '';
+
+  @IsString()
+  @IsOptional()
+  PAYOS_CHECKSUM_KEY: string = '';
+
+  @IsString()
+  @IsOptional()
+  PAYOS_MOCK_MODE: string = 'true';
 }
 
 export function validateEnv(config: Record<string, unknown>) {

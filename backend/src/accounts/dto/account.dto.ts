@@ -1,6 +1,6 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { UserRole, UserStatus } from '@prisma/client';
-import { IsEnum, IsOptional, IsString } from 'class-validator';
+import { IsEnum, IsNumber, IsOptional, IsString, Min } from 'class-validator';
 import { PaginationQueryDto } from '../../common/dto/pagination-query.dto';
 
 export class UserQueryDto extends PaginationQueryDto {
@@ -20,3 +20,45 @@ export class UpdateUserStatusDto {
   status!: UserStatus;
 }
 export class TransactionQueryDto extends PaginationQueryDto {}
+
+export class CreateDepositDto {
+  @ApiPropertyOptional({
+    description: 'Số tiền muốn nạp (VNĐ)',
+    example: 200000,
+  })
+  @IsNumber()
+  @Min(10000)
+  amount!: number;
+
+  @ApiPropertyOptional({
+    description: 'Ghi chú nạp tiền',
+    example: 'Nap tien vi Tro Mate',
+  })
+  @IsOptional()
+  @IsString()
+  description?: string;
+}
+
+export class PayosWebhookDto {
+  code!: string;
+  desc!: string;
+  data!: {
+    orderCode: number;
+    amount: number;
+    description: string;
+    accountNumber: string;
+    reference: string;
+    transactionDateTime: string;
+    currency: string;
+    paymentLinkId: string;
+    code: string;
+    desc: string;
+    counterAccountBankId?: string | null;
+    counterAccountBankName?: string | null;
+    counterAccountName?: string | null;
+    counterAccountNumber?: string | null;
+    virtualAccountName?: string | null;
+    virtualAccountNumber?: string | null;
+  };
+  signature!: string;
+}

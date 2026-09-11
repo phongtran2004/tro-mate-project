@@ -1,0 +1,175 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { BillingService } from './billing.service';
+import { TransactionStatus, TransactionType, WalletStatus } from '@prisma/client';
+
+describe('BillingService - Deposit & Payment Flow', () => {
+  let billingService: BillingService;
+  let mockPrisma: any;
+  let mockPayos: any;
+
+  beforeEach(() => {
+    mockPrisma = {
+      wallet: {
+        findUnique: vi.fn(),
+        create: vi.fn(),
+        update: vi.fn(),
+      },
+      transaction: {
+        findUnique: vi.fn(),
+        create: vi.fn(),
+        update: vi.fn(),
+        findMany: vi.fn(),
+        count: vi.fn(),
+      },
+      $transaction: vi.fn(async (cb) => {
+        if (typeof cb === 'function') {
+          return cb(mockPrisma);
+        }
+        return Promise.all(cb);
+      }),
+    };
+
+    mockPayos = {
+      isMockMode: vi.fn().mockReturnValue(true),
+      createPaymentLink: vi.fn().mockResolvedValue({
+        orderCode: 1234567890,
+        amount: 200000,
+        description: 'TM1234567890',
+        accountNumber: '0988889999',
+        accountName: 'CONG TY TRO MATE',
+        bin: '970423',
+        qrCode: 'https://img.vietqr.io/image/mock.png',
+        checkoutUrl: 'http://localhost:3000/bang-gia',
+        isMock: true,
+      }),
+      verifyWebhook: vi.fn((body) => body.data || body),
+    };
+
+    billingService = new BillingService(mockPrisma, mockPayos);
+  });
+
+  describe('createDeposit', () => {
+    it('should reject amounts less than 10,000 VND', async () => {
+      await expect(
+        billingService.createDeposit('user-1', { amount: 5000 }),
+      ).rejects.toThrow('Số tiền nạp tối thiểu là 10.000 VNĐ');
+    });
+
+    it('should create pending transaction and return payment details', async () => {
+      mockPrisma.wallet.findUnique.mockResolvedValue({
+        id: 'wallet-1',
+        userId: 'user-1',
+        balance: 100000,
+        status: WalletStatus.ACTIVE,
+      });
+
+      mockPrisma.transaction.create.mockResolvedValue({
+        id: 'tx-1',
+        walletId: 'wallet-1',
+        amount: 200000,
+        type: TransactionType.DEPOSIT,
+        status: TransactionStatus.PENDING,
+        referenceCode: 'DEP-1234567890',
+        createdAt: new Date(),
+      });
+
+      const result = await billingService.createDeposit('user-1', {
+        amount: 200000,
+      });
+
+      expect(result.amount).toBe(200000);
+      expect(result.status).toBe(TransactionStatus.PENDING);
+      expect(result.accountNumber).toBe('0988889999');
+      expect(result.qrCode).toContain('vietqr.io');
+      expect(result.isMock).toBe(true);
+      expect(mockPrisma.transaction.create).toHaveBeenCalled();
+    });
+  });
+
+  describe('handleWebhook', () => {
+    it('should process payment and increment wallet balance atomically', async () => {
+      const orderCodeNum = 1234567890;
+      mockPrisma.transaction.findUnique.mockResolvedValue({
+        id: 'tx-1',
+        walletId: 'wallet-1',
+        amount: 200000,
+        status: TransactionStatus.PENDING,
+        orderCode: BigInt(orderCodeNum),
+        referenceCode: 'DEP-1234567890',
+      });
+
+      const webhookPayload = {
+        code: '00',
+        desc: 'success',
+        data: {
+          orderCode: orderCodeNum,
+          amount: 200000,
+          paymentLinkId: 'link-123',
+        },
+      };
+
+      const result = await billingService.handleWebhook(webhookPayload);
+
+      expect(result.success).toBe(true);
+      expect(mockPrisma.wallet.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'wallet-1' },
+          data: { balance: { increment: 200000 } },
+        }),
+      );
+      expect(mockPrisma.transaction.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'tx-1' },
+          data: expect.objectContaining({
+            status: TransactionStatus.COMPLETED,
+          }),
+        }),
+      );
+    });
+
+    it('should be idempotent and not increment balance if already completed', async () => {
+      const orderCodeNum = 1234567890;
+      mockPrisma.transaction.findUnique.mockResolvedValue({
+        id: 'tx-1',
+        walletId: 'wallet-1',
+        amount: 200000,
+        status: TransactionStatus.COMPLETED, // Already completed
+        orderCode: BigInt(orderCodeNum),
+      });
+
+      const webhookPayload = {
+        data: {
+          orderCode: orderCodeNum,
+          amount: 200000,
+        },
+      };
+
+      const result = await billingService.handleWebhook(webhookPayload);
+
+      expect(result.success).toBe(true);
+      expect(mockPrisma.wallet.update).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('simulatePaymentSuccess', () => {
+    it('should simulate payment completion for test environment', async () => {
+      const orderCodeNum = '1234567890';
+      mockPrisma.transaction.findUnique.mockResolvedValue({
+        id: 'tx-1',
+        walletId: 'wallet-1',
+        amount: 200000,
+        status: TransactionStatus.PENDING,
+      });
+
+      mockPrisma.wallet.findUnique.mockResolvedValue({
+        id: 'wallet-1',
+        balance: 300000,
+      });
+
+      const result = await billingService.simulatePaymentSuccess(orderCodeNum);
+
+      expect(result.status).toBe(TransactionStatus.COMPLETED);
+      expect(result.newBalance).toBe(300000);
+    });
+  });
+});

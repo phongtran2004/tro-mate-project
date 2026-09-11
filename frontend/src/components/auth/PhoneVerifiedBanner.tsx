@@ -11,11 +11,21 @@ import {
 } from "@/lib/firebase";
 
 export function PhoneVerifiedBanner() {
+  const [isMounted, setIsMounted] = useState(false);
   const { user, isPhoneVerified } = useAuth();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [phoneNumberInput, setPhoneNumberInput] = useState("");
   const [isInputOpen, setIsInputOpen] = useState(false);
   const [isSending, setIsSending] = useState(false);
+
+  React.useEffect(() => {
+    setIsMounted(true);
+  }, []);
+
+  // Avoid SSR hydration mismatch: don't render on server or during first hydration pass
+  if (!isMounted) {
+    return null;
+  }
 
   // If already verified or no user logged in, don't show
   if (!user || isPhoneVerified || user.phoneVerified || user.isPhoneVerified || user.hasVerifiedPhone) {

@@ -278,7 +278,7 @@ export class AuthService {
     let fullName = 'Google User';
     let avatarUrl: string | null = null;
 
-    // Verify Google ID Token via Google's official tokeninfo API or fallback
+    // Verify Google Token (handles ID Token or Access Token, with tokeninfo fallback and retry on 401)
     try {
       let googleData: any = null;
 
@@ -288,16 +288,56 @@ export class AuthService {
       );
       if (idTokenRes.ok) {
         googleData = await idTokenRes.json();
-      } else {
-        // 2. Verify via Google OAuth2 UserInfo endpoint (if token is an access_token)
-        const userInfoRes = await fetch(
-          'https://www.googleapis.com/oauth2/v3/userinfo',
-          {
-            headers: { Authorization: `Bearer ${dto.idToken}` },
-          },
-        );
-        if (userInfoRes.ok) {
-          googleData = await userInfoRes.json();
+      }
+
+      // 2. If not ID token, verify as access_token
+      if (!googleData?.sub) {
+        // 2a. Fetch from tokeninfo?access_token (instant verification from Google auth server)
+        let tokenInfoData: any = null;
+        try {
+          const tokenInfoRes = await fetch(
+            `https://oauth2.googleapis.com/tokeninfo?access_token=${encodeURIComponent(dto.idToken)}`,
+          );
+          if (tokenInfoRes.ok) {
+            tokenInfoData = await tokenInfoRes.json();
+          }
+        } catch {
+          // ignore
+        }
+
+        // 2b. Fetch full profile from userinfo (with 1 retry after 500ms if 401 propagation delay)
+        let userInfoData: any = null;
+        for (let attempt = 1; attempt <= 2; attempt++) {
+          try {
+            const userInfoRes = await fetch(
+              'https://www.googleapis.com/oauth2/v3/userinfo',
+              {
+                headers: { Authorization: `Bearer ${dto.idToken}` },
+              },
+            );
+            if (userInfoRes.ok) {
+              userInfoData = await userInfoRes.json();
+              break;
+            } else if (userInfoRes.status === 401 && attempt === 1) {
+              this.logger.warn(
+                '⚠️ Google userinfo returned 401 on initial attempt (propagation delay). Retrying in 500ms...',
+              );
+              await new Promise((resolve) => setTimeout(resolve, 500));
+            }
+          } catch {
+            // network retry
+          }
+        }
+
+        if (userInfoData?.sub && userInfoData?.email) {
+          googleData = userInfoData;
+        } else if (tokenInfoData?.sub && tokenInfoData?.email) {
+          googleData = {
+            sub: tokenInfoData.sub,
+            email: tokenInfoData.email,
+            name: tokenInfoData.email.split('@')[0],
+            picture: null,
+          };
         }
       }
 
