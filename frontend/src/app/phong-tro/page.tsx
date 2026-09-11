@@ -51,36 +51,37 @@ function SearchContent() {
     // Map amenity names/slugs to UUIDs
     let amenityIds: string[] | undefined;
     if (filters.amenities && filters.amenities.length > 0 && amenities) {
-      // Import AMENITIES_LIST maps slug IDs → Vietnamese names
-      // Backend amenities have Vietnamese names too, so we match by name
+      // Map frontend slug IDs → exact backend amenity names for matching
       const AMENITY_SLUG_TO_NAME: Record<string, string> = {
-        'gac-lung': 'Gác lửng',
-        'dieu-hoa': 'Điều hòa',
+        'gac-lung': 'Gác lửng / Gác xép',
+        'dieu-hoa': 'Điều hòa / Máy lạnh',
         'tu-lanh': 'Tủ lạnh',
         'may-giat': 'Máy giặt',
-        'wc-rieng': 'Vệ sinh',
-        'nong-lanh': 'nóng lạnh',
-        'khong-chung-chu': 'chung chủ',
-        'tu-do-gio-giac': 'giờ giấc',
+        'wc-rieng': 'Vệ sinh khép kín',
+        'nong-lanh': 'Bình nóng lạnh',
+        'khong-chung-chu': '',  // No DB amenity for this — policy, not amenity
+        'tu-do-gio-giac': '',   // No DB amenity for this — policy, not amenity
         'thang-may': 'Thang máy',
-        'cho-de-xe': 'xe',
-        'khoa-van-tay': 'Khóa vân tay',
-        'nuoi-thu-cung': 'thú cưng',
-        'ban-cong': 'Ban công',
-        'bep-rieng': 'bếp',
+        'cho-de-xe': 'Chỗ để xe máy',
+        'khoa-van-tay': 'Khóa vân tay / Thẻ từ',
+        'nuoi-thu-cung': '',    // No DB amenity for this — policy, not amenity
+        'ban-cong': 'Ban công / Sân phơi',
+        'bep-rieng': 'Bếp riêng',
       };
 
       amenityIds = filters.amenities
         .map((slugId) => {
-          const searchName = AMENITY_SLUG_TO_NAME[slugId] || slugId;
+          const exactName = AMENITY_SLUG_TO_NAME[slugId];
+          if (!exactName) return undefined; // Skip policy items without DB amenity
           const found = amenities.find(
-            (a) =>
-              a.name.toLowerCase().includes(searchName.toLowerCase()) ||
-              searchName.toLowerCase().includes(a.name.toLowerCase())
+            (a) => a.name === exactName || a.name.startsWith(exactName)
           );
           return found?.id;
         })
         .filter((id): id is string => !!id);
+
+      // If no valid amenity IDs found, don't send the param
+      if (amenityIds.length === 0) amenityIds = undefined;
     }
 
     // Map province name for API (backend stores "Hồ Chí Minh", FE uses "TP. Hồ Chí Minh")

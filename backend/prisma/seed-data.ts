@@ -290,7 +290,7 @@ interface DistrictDef {
 const DISTRICTS: DistrictDef[] = [
   // ─── TP. HỒ CHÍ MINH ───
   {
-    district: 'Quận 1', province: 'Hồ Chí Minh',
+    district: 'Quận 1', province: 'TP. Hồ Chí Minh',
     wards: ['Phường Bến Nghé', 'Phường Bến Thành', 'Phường Cầu Ông Lãnh', 'Phường Nguyễn Cư Trinh', 'Phường Phạm Ngũ Lão'],
     streets: ['Nguyễn Huệ', 'Lê Lai', 'Lý Tự Trọng', 'Cống Quỳnh', 'Trần Hưng Đạo'],
     lat: 10.776, lng: 106.700, priceMin: 4500000, priceMax: 9000000,
@@ -298,7 +298,7 @@ const DISTRICTS: DistrictDef[] = [
     propertyCount: 2,
   },
   {
-    district: 'Quận 3', province: 'Hồ Chí Minh',
+    district: 'Quận 3', province: 'TP. Hồ Chí Minh',
     wards: ['Phường 1', 'Phường 5', 'Phường 9', 'Phường 12', 'Phường 14'],
     streets: ['Võ Văn Tần', 'Nguyễn Đình Chiểu', 'Trương Định', 'Lê Văn Sỹ', 'Nguyễn Thị Minh Khai'],
     lat: 10.780, lng: 106.683, priceMin: 4000000, priceMax: 7500000,
@@ -306,7 +306,7 @@ const DISTRICTS: DistrictDef[] = [
     propertyCount: 2,
   },
   {
-    district: 'Quận 7', province: 'Hồ Chí Minh',
+    district: 'Quận 7', province: 'TP. Hồ Chí Minh',
     wards: ['Phường Tân Phong', 'Phường Tân Hưng', 'Phường Bình Thuận', 'Phường Tân Phú', 'Phường Phú Mỹ'],
     streets: ['Nguyễn Thị Thập', 'Huỳnh Tấn Phát', 'Nguyễn Hữu Thọ', 'Lê Văn Lương', 'Phạm Hữu Lầu'],
     lat: 10.738, lng: 106.722, priceMin: 3500000, priceMax: 7000000,
@@ -314,7 +314,7 @@ const DISTRICTS: DistrictDef[] = [
     propertyCount: 3,
   },
   {
-    district: 'Quận 10', province: 'Hồ Chí Minh',
+    district: 'Quận 10', province: 'TP. Hồ Chí Minh',
     wards: ['Phường 1', 'Phường 4', 'Phường 7', 'Phường 12', 'Phường 14'],
     streets: ['3 Tháng 2', 'Cao Thắng', 'Lý Thái Tổ', 'Thành Thái', 'Tô Hiến Thành'],
     lat: 10.773, lng: 106.667, priceMin: 2500000, priceMax: 5000000,
@@ -322,7 +322,7 @@ const DISTRICTS: DistrictDef[] = [
     propertyCount: 2,
   },
   {
-    district: 'Quận Bình Thạnh', province: 'Hồ Chí Minh',
+    district: 'Quận Bình Thạnh', province: 'TP. Hồ Chí Minh',
     wards: ['Phường 1', 'Phường 7', 'Phường 11', 'Phường 13', 'Phường 25', 'Phường 26'],
     streets: ['Điện Biên Phủ', 'Xô Viết Nghệ Tĩnh', 'Nguyễn Huy Tưởng', 'Bùi Đình Túy', 'Nơ Trang Long'],
     lat: 10.802, lng: 106.714, priceMin: 2500000, priceMax: 5500000,
@@ -330,7 +330,7 @@ const DISTRICTS: DistrictDef[] = [
     propertyCount: 3,
   },
   {
-    district: 'Quận Tân Bình', province: 'Hồ Chí Minh',
+    district: 'Quận Tân Bình', province: 'TP. Hồ Chí Minh',
     wards: ['Phường 2', 'Phường 4', 'Phường 6', 'Phường 12', 'Phường 15'],
     streets: ['Hoàng Hoa Thám', 'Cộng Hòa', 'Trường Chinh', 'Lạc Long Quân', 'Âu Cơ'],
     lat: 10.802, lng: 106.653, priceMin: 2000000, priceMax: 4500000,
@@ -338,7 +338,7 @@ const DISTRICTS: DistrictDef[] = [
     propertyCount: 3,
   },
   {
-    district: 'Quận Phú Nhuận', province: 'Hồ Chí Minh',
+    district: 'Quận Phú Nhuận', province: 'TP. Hồ Chí Minh',
     wards: ['Phường 1', 'Phường 4', 'Phường 7', 'Phường 9', 'Phường 15'],
     streets: ['Phan Xích Long', 'Nguyễn Kiệm', 'Hoàng Văn Thụ', 'Phan Đình Phùng', 'Đào Duy Anh'],
     lat: 10.800, lng: 106.680, priceMin: 3000000, priceMax: 6000000,
@@ -346,7 +346,7 @@ const DISTRICTS: DistrictDef[] = [
     propertyCount: 2,
   },
   {
-    district: 'Quận Gò Vấp', province: 'Hồ Chí Minh',
+    district: 'Quận Gò Vấp', province: 'TP. Hồ Chí Minh',
     wards: ['Phường 3', 'Phường 5', 'Phường 7', 'Phường 10', 'Phường 12', 'Phường 15'],
     streets: ['Quang Trung', 'Nguyễn Oanh', 'Lê Đức Thọ', 'Phan Văn Trị', 'Nguyễn Thái Sơn'],
     lat: 10.837, lng: 106.650, priceMin: 2000000, priceMax: 4000000,
@@ -354,7 +354,7 @@ const DISTRICTS: DistrictDef[] = [
     propertyCount: 3,
   },
   {
-    district: 'Quận Bình Tân', province: 'Hồ Chí Minh',
+    district: 'Quận Bình Tân', province: 'TP. Hồ Chí Minh',
     wards: ['Phường Bình Trị Đông A', 'Phường Bình Trị Đông B', 'Phường An Lạc', 'Phường An Lạc A', 'Phường Tân Tạo'],
     streets: ['Kinh Dương Vương', 'Hương lộ 2', 'Lê Văn Quới', 'Tỉnh lộ 10', 'Lê Trọng Tấn'],
     lat: 10.766, lng: 106.599, priceMin: 1500000, priceMax: 3000000,
@@ -362,7 +362,7 @@ const DISTRICTS: DistrictDef[] = [
     propertyCount: 2,
   },
   {
-    district: 'Thành phố Thủ Đức', province: 'Hồ Chí Minh',
+    district: 'Thành phố Thủ Đức', province: 'TP. Hồ Chí Minh',
     wards: ['Phường Linh Trung', 'Phường Linh Chiểu', 'Phường Đông Hòa', 'Phường Bình Thọ', 'Phường Hiệp Bình Chánh'],
     streets: ['Tô Vĩnh Diện', 'Hoàng Diệu 2', 'Đặng Văn Bi', 'Kha Vạn Cân', 'Võ Văn Ngân'],
     lat: 10.874, lng: 106.799, priceMin: 2000000, priceMax: 4500000,
@@ -370,7 +370,7 @@ const DISTRICTS: DistrictDef[] = [
     propertyCount: 3,
   },
   {
-    district: 'Quận 12', province: 'Hồ Chí Minh',
+    district: 'Quận 12', province: 'TP. Hồ Chí Minh',
     wards: ['Phường Tân Thới Hiệp', 'Phường Hiệp Thành', 'Phường Thạnh Lộc', 'Phường An Phú Đông'],
     streets: ['Lê Thị Riêng', 'Nguyễn Ảnh Thủ', 'Hà Huy Giáp', 'Tô Ký', 'Lê Văn Khương'],
     lat: 10.867, lng: 106.650, priceMin: 1500000, priceMax: 3000000,
