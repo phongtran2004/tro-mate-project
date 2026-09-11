@@ -32,10 +32,15 @@ import { formatCurrency } from "@/lib/utils";
 export function Header() {
   const pathname = usePathname();
   const { user, wallet, isAuthenticated, logout } = useAuth();
+  const [isMounted, setIsMounted] = useState(false);
   const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [authTab, setAuthTab] = useState<"LOGIN" | "REGISTER">("LOGIN");
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
+
+  React.useEffect(() => {
+    setIsMounted(true);
+  }, []);
 
   const openLogin = () => {
     setAuthTab("LOGIN");
@@ -115,7 +120,7 @@ export function Header() {
             <NotificationDropdown />
 
             {/* User Account / Auth buttons */}
-            {isAuthenticated && user ? (
+            {isMounted && isAuthenticated && user ? (
               <div className="relative">
                 <button
                   type="button"
