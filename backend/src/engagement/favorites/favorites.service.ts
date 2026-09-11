@@ -23,7 +23,21 @@ export class FavoritesService {
         orderBy: { createdAt: 'desc' },
         include: {
           listing: {
-            include: { images: true, room: { include: { property: true } } },
+            include: {
+              images: true,
+              room: {
+                include: {
+                  property: true,
+                  amenities: true,
+                },
+              },
+              poster: {
+                include: { phoneNumber: true },
+              },
+              _count: {
+                select: { favorites: true, leads: true },
+              },
+            },
           },
         },
       }),

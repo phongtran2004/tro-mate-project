@@ -5,7 +5,7 @@ import { UserProfile } from "@/types/user";
 import { UserWallet } from "@/types/package";
 import { MOCK_WALLET } from "@/data/mockPackages";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { logout as logoutAction, updateUser, setCredentials } from "@/store/authSlice";
+import { logout as logoutAction, updateUser, setCredentials, hydrateFromStorage } from "@/store/authSlice";
 import { useGetMeQuery, useLogoutApiMutation } from "@/store/api/authApi";
 
 interface AuthContextType {
@@ -27,6 +27,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const dispatch = useAppDispatch();
   const auth = useAppSelector((state) => state.auth);
   const [logoutApi] = useLogoutApiMutation();
+
+  // Hydrate auth state from localStorage on client mount (after SSR hydration)
+  useEffect(() => {
+    dispatch(hydrateFromStorage());
+  }, [dispatch]);
 
   // Query backend for fresh profile when authenticated
   const { data: meData, refetch: refetchMe } = useGetMeQuery(undefined, {
@@ -163,3 +168,4 @@ export function useAuth() {
   if (!context) throw new Error("useAuth must be used within an AuthProvider");
   return context;
 }
+

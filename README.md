@@ -1,4 +1,4 @@
-# 🏠 Trọ Mate - Nền tảng Tìm kiếm & Quản lý Nhà trọ Thông minh
+﻿# 🏠 Trọ Mate - Nền tảng Tìm kiếm & Quản lý Nhà trọ Thông minh
 
 > **Tài liệu hướng dẫn phát triển, kiến trúc hệ thống và quy chuẩn kỹ thuật cho toàn bộ dự án Trọ Mate.**  
 > *Lưu ý: Tài liệu này là Single Source of Truth (SSOT). Được thiết kế để một lập trình viên mới (kể cả Fresher/chưa biết gì về dự án) có thể đọc, hiểu bức tranh toàn cảnh, tự cài đặt và bắt đầu viết code được ngay.*
@@ -906,6 +906,77 @@ cd frontend && npm run lint && npm run type-check && npm run test
 
 ## 📝 14. Nhật ký cập nhật kiến trúc (Changelog)
 
+
+- **2026-09-12 (Milestone 8 - Tích hợp API Lưu tin yêu thích & Refactor SavedContext)**:
+  - ✅ Tạo mới `frontend/src/store/api/favoriteApi.ts` — RTK Query API slice kết nối Backend Favorites:
+    - `useGetMyFavoritesQuery()` — `GET /api/v1/favorites` (paginated, include listing đầy đủ).
+    - `useAddFavoriteMutation()` — `POST /api/v1/favorites` (lưu tin).
+    - `useRemoveFavoriteMutation()` — `DELETE /api/v1/favorites/:listingId` (bỏ lưu tin).
+  - ✅ Refactor `SavedContext.tsx` — chuyển từ mock data + localStorage sang **Backend API khi đã đăng nhập**:
+    - Khi **authenticated**: Gọi API backend qua RTK Query hooks, hỗ trợ **Optimistic Updates** (nhấn tim → cập nhật UI ngay, không đợi server).
+    - Khi **chưa đăng nhập**: Fallback về localStorage (giữ nguyên trải nghiệm lưu tin offline).
+    - Xem gần đây (View History) lưu local (tối đa 20 listing).
+  - ✅ Fix lỗi `401 Unauthorized` khi token JWT hết hạn:
+    - **Root cause**: `isAuthenticated = true` (từ stale token trong localStorage) → RTK Query gọi `/favorites` → 401 → unhandled rejection `[object Object]`.
+    - **Fix**: Thêm `shouldQueryApi = isHydrated && isAuthenticated && !!accessToken`, chỉ gọi API sau khi auth state đã hydrate đầy đủ.
+  - ✅ Fix lỗi `Cannot read properties of undefined (reading 'map')` trong `transformApiListing`:
+    - **Root cause**: Backend `GET /favorites` chỉ include `room.property` mà thiếu `amenities`, `poster` và `_count`.
+    - **Fix**: Cập nhật `favorites.service.ts` → include đầy đủ `amenities`, `poster`, `_count`.
+  - ✅ Thêm `'Favorite'` tag vào `baseApi.ts` cho cache invalidation tự động.
+  - ✅ Seed data: 211 favorites có sẵn trong DB, user test "Trần Thị Thuê Trọ" (`0923456789 / User@123456`) có 6 favorites.
+
+- **2026-09-12 (Milestone 7 - Smart Search Pipeline: Tìm kiếm thông minh phòng trọ)**:
+  - ✅ Xây dựng **Search Pipeline 5 bước** trong `listings.service.ts`:
+    1. **Normalize Query** — Chuẩn hóa query (lowercase, trim, sửa lỗi chính tả phiên âm).
+    2. **Detect Intent** — Trích xuất structured filters từ ngôn ngữ tự nhiên (giá, quận, tiện ích, loại phòng).
+    3. **Apply Hard Filters** — Lọc Prisma WHERE chính xác (province, district, priceRange, roomType, amenity IDs).
+    4. **Relevance Ranking** — Xếp hạng kết quả theo relevance: Title match > Amenity match > Description.
+    5. **Paginate** — Phân trang trên tập đã sort (manual ID-based pagination để giữ thứ tự relevance).
+  - ✅ Tạo `QueryParserService` (`backend/src/listings/search/query-parser.service.ts`):
+    - Phân tích ngôn ngữ tự nhiên tiếng Việt: nhận diện giá (`dưới 3 triệu`), quận/huyện, tỉnh/thành phố, loại phòng, tiện ích.
+    - Mapping đầy đủ 19 quận TP.HCM, 12 quận Hà Nội và các tỉnh/thành phố lớn.
+    - Extract amenity IDs từ tên tiện ích trong query.
+  - ✅ Tạo `SearchNormalizer` (`search-normalizer.ts`):
+    - **Spell correction patterns** (phonetic misspellings): `khep kinh` → `khep kin`, `dieu hao` → `dieu hoa`, v.v.
+    - Normalize diacritics-insensitive matching.
+  - ✅ Tạo `SearchConstants` (`search-constants.ts`):
+    - Mapping đầy đủ: tỉnh/thành phố, quận/huyện, loại phòng, tiện ích.
+    - Filter constants cho frontend: `PRICE_RANGES`, `ROOM_TYPES`, `AREA_RANGES`.
+  - ✅ Migration `20260912010000_add_unaccent_extension`:
+    - Cài extension `unaccent` vào PostgreSQL cho full-text search tiếng Việt.
+    - Tạo `immutable_unaccent()` function cho index-friendly unaccent operations.
+  - ✅ Cập nhật `ListingQueryDto` — Thêm các filter params: `province`, `district`, `minPrice`, `maxPrice`, `roomType`, `amenities`, `minArea`, `maxArea`, `q` (search text).
+  - ✅ Frontend trang `/phong-tro/page.tsx`:
+    - Sidebar bộ lọc: tỉnh/thành phố, quận/huyện, khoảng giá, loại phòng, diện tích, tiện ích.
+    - Lọc nâng cao (AdvancedFilterModal): tick nhiều tiện ích cùng lúc.
+    - Kết nối RTK Query `useSearchListingsQuery()` với đầy đủ query params.
+
+- **2026-09-12 (Milestone 6 - Listing Management Service, Seed Data 100+ listings & Cloudinary Upload)**:
+  - ✅ Tạo `UploadModule` (`backend/src/upload/`):
+    - `UploadController` — `POST /api/v1/upload/listing-image` (multipart/form-data, max 10MB).
+    - `UploadService` — Tích hợp **Cloudinary** upload, auto-resize, format optimization (WebP/AVIF).
+    - Hỗ trợ signed upload với preset, folder structure (`tro-mate/listings/`).
+  - ✅ Tạo `frontend/src/lib/cloudinary.ts` — Client-side Cloudinary upload utilities.
+  - ✅ Cập nhật `backend/prisma/seed-data.ts`:
+    - **12 chủ trọ bổ sung** (ADDITIONAL_OWNERS) với thông tin cá nhân đa dạng.
+    - **15 người thuê bổ sung** (ADDITIONAL_RENTERS) đại diện sinh viên, người đi làm.
+    - **100+ listing templates** (`generateBulkProperties()`) phân bổ:
+      - Đa dạng loại phòng: `ROOM`, `APARTMENT`, `STUDIO`, `SHARED_ROOM`, `DORMITORY`, `SLEEPBOX`.
+      - Phủ rộng 19 quận TP.HCM + 12 quận Hà Nội + Đà Nẵng, Bình Dương, Đồng Nai.
+      - Khoảng giá thực tế: 1.2 triệu – 12 triệu VND.
+      - Ảnh Cloudinary thực tế cho từng listing.
+    - **Bulk engagement data**: 150-200 favorites, 500-800 interactions, 60-80 recommendations, 30-50 leads, 10-15 reports.
+  - ✅ Mở rộng `seed.ts`:
+    - 8 listing chi tiết (listing1-listing8) với đầy đủ mô tả, giá, ảnh thực tế.
+    - Bulk seed idempotent: chạy lại không nhân đôi dữ liệu.
+  - ✅ Tạo `frontend/src/store/api/listingApi.ts` — RTK Query API slice:
+    - `useSearchListingsQuery()` — `GET /api/v1/listings` (paginated, filtered).
+    - `useGetListingBySlugQuery()` — `GET /api/v1/listings/:slug`.
+    - `transformApiListing()` — Chuyển đổi Backend response → Frontend `RoomListing` type.
+  - ✅ Cập nhật `ListingContext.tsx` — Merge API data + local data, fallback mock khi API unavailable.
+  - ✅ Cập nhật `FeaturedListings.tsx` — Sử dụng API data từ `ListingContext`.
+  - ✅ Cấu hình `next.config.ts` — Thêm domain `res.cloudinary.com` cho `next/image`.
+  - ✅ Cập nhật `.env.example` — Thêm biến Cloudinary: `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`.
 - **2026-09-12 (Phân hệ Nạp tiền Ví điện tử - PayOS & VietQR Gateway Dual-Mode)**:
   - ✅ **Kiến trúc Dual-Mode linh hoạt**: Hỗ trợ tự động chuyển đổi giữa **Mock/Sandbox Mode** (sinh mã VietQR động qua `vietqr.io` với STK TPBank cá nhân, hỗ trợ nút "Giả lập chuyển khoản" 1 chạm cho môi trường dev/staging) và **Live Mode** (kết nối cổng thanh toán PayOS qua `@payos/node` v2) chỉ qua biến môi trường `PAYOS_CLIENT_ID`, `PAYOS_API_KEY`, `PAYOS_CHECKSUM_KEY` mà không cần sửa code.
   - ✅ **Prisma & Cơ sở dữ liệu**: Bổ sung trường `orderCode BigInt? @unique` và `@@index([orderCode])` vào model `Transaction` trong `schema.prisma` phục vụ việc tra cứu và đối soát giao dịch nạp tiền thời gian thực.

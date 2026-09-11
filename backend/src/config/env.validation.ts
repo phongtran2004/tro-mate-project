@@ -47,6 +47,15 @@ export class EnvironmentVariables {
 
   @IsString()
   @IsOptional()
+  CLOUDINARY_CLOUD_NAME?: string;
+
+  @IsString()
+  @IsOptional()
+  CLOUDINARY_API_KEY?: string;
+
+  @IsString()
+  @IsOptional()
+  CLOUDINARY_API_SECRET?: string;
   PAYOS_CLIENT_ID: string = '';
 
   @IsString()

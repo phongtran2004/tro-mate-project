@@ -17,6 +17,7 @@ import { CatalogModule } from './catalog/catalog.module';
 import { EngagementModule } from './engagement/engagement.module';
 import { AccountsModule } from './accounts/accounts.module';
 import { DiscoveryModule } from './discovery/discovery.module';
+import { UploadModule } from './upload/upload.module';
 
 @Module({
   imports: [
@@ -35,6 +36,7 @@ import { DiscoveryModule } from './discovery/discovery.module';
     PrismaModule,
     HealthModule,
     AuthModule,
+    UploadModule,
     PropertiesModule,
     ListingsModule,
     CatalogModule,

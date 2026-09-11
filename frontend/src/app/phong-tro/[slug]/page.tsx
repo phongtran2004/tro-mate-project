@@ -23,8 +23,10 @@ import {
   TrendingUp,
   AlertCircle,
   Eye,
-  Check
+  Check,
+  Loader2
 } from "lucide-react";
+import { useGetListingByIdQuery } from "@/store/api/listingApi";
 import { useListings } from "@/context/ListingContext";
 import { useSaved } from "@/context/SavedContext";
 import { AMENITIES_LIST, VIP_TIER_CONFIG } from "@/lib/constants";
@@ -41,7 +43,18 @@ export default function ListingDetailPage() {
   const { getListingBySlug, listings } = useListings();
   const { isSaved, toggleSave, addToHistory } = useSaved();
 
-  const listing = getListingBySlug(slug);
+  // Try fetching from API (slug is the listing UUID)
+  const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(slug);
+  const { data: apiListing, isLoading: apiLoading, error: apiError } = useGetListingByIdQuery(
+    slug,
+    { skip: !isUUID },
+  );
+
+  // Fallback: try local context (for user-created listings or mock data)
+  const contextListing = getListingBySlug(slug);
+
+  // Use API data if available, otherwise fallback to context
+  const listing = apiListing || contextListing;
 
   const [activePhotoIdx, setActivePhotoIdx] = useState(0);
   const [isContactModalOpen, setIsContactModalOpen] = useState(false);
@@ -53,6 +66,18 @@ export default function ListingDetailPage() {
       addToHistory(listing);
     }
   }, [listing]);
+
+  // Loading state for API fetches
+  if (isUUID && apiLoading) {
+    return (
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+        <div className="flex flex-col items-center justify-center gap-3">
+          <Loader2 className="w-8 h-8 animate-spin text-[#e03c31]" />
+          <p className="text-sm text-slate-500">Đang tải thông tin phòng trọ...</p>
+        </div>
+      </div>
+    );
+  }
 
   if (!listing) {
     return notFound();
@@ -306,7 +331,12 @@ export default function ListingDetailPage() {
             <h2 className="text-base sm:text-lg font-bold text-slate-900">Đặc điểm & Tiện ích phòng</h2>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
               {AMENITIES_LIST.map((amenity) => {
-                const hasAmenity = listing.amenities.includes(amenity.id);
+                // Match by ID (mock data) or by partial name match (API data)
+                const hasAmenity = listing.amenities.includes(amenity.id) ||
+                  listing.amenities.some((a) =>
+                    a.toLowerCase().includes(amenity.name.toLowerCase()) ||
+                    amenity.name.toLowerCase().includes(a.toLowerCase())
+                  );
                 return (
                   <div
                     key={amenity.id}

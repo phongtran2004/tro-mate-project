@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { ListingStatus, RentalType, RoomType } from '@prisma/client';
-import { Type } from 'class-transformer';
+import { Type, Transform } from 'class-transformer';
 import {
   IsArray,
   IsBoolean,
@@ -91,7 +91,15 @@ export class ListingQueryDto extends PaginationQueryDto {
   rentalType?: RentalType;
   @ApiPropertyOptional({ type: [String] })
   @IsOptional()
+  @Transform(({ value }) => (Array.isArray(value) ? value : value ? [value] : []))
   @IsArray()
   @IsUUID('4', { each: true })
   amenityIds?: string[];
+  @ApiPropertyOptional({
+    enum: ['newest', 'price_asc', 'price_desc', 'area_asc', 'area_desc'],
+    description: 'Sort order for results',
+  })
+  @IsOptional()
+  @IsString()
+  sortBy?: string;
 }

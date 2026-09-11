@@ -10,7 +10,7 @@ import { useListings } from "@/context/ListingContext";
 import { Sparkles, ShieldCheck, Zap, Bot, ArrowRight, Building, Award, CheckCircle } from "lucide-react";
 
 export default function HomePage() {
-  const { listings } = useListings();
+  const { listings, isLoading } = useListings();
 
   return (
     <div className="space-y-6">
@@ -59,7 +59,7 @@ export default function HomePage() {
       </section>
 
       {/* 3. Featured Listings ("Bất động sản dành cho bạn") */}
-      <FeaturedListings listings={listings} />
+      <FeaturedListings listings={listings} isLoading={isLoading} />
 
       {/* 4. Banner Kêu gọi Chủ trọ - Nền phẳng sang trọng */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 sm:py-4">

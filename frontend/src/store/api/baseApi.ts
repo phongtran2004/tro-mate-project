@@ -85,6 +85,7 @@ export const baseApi = createApi({
     'Property',
     'Room',
     'Listing',
+    'Favorite',
     'Appointment',
     'Wallet',
     'Notification',

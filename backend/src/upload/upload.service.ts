@@ -1,0 +1,205 @@
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  OnModuleInit,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { v2 as cloudinary, UploadApiResponse } from 'cloudinary';
+import { AppConfig } from '../config/app.config';
+import { UploadResponseDto } from './dto/upload-response.dto';
+
+/** Allowed MIME types for image upload */
+const ALLOWED_MIME_TYPES = [
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/avif',
+];
+
+/** Maximum file size: 5 MB */
+const MAX_FILE_SIZE = 5 * 1024 * 1024;
+
+/**
+ * UploadService xử lý upload/xóa ảnh qua Cloudinary SDK.
+ *
+ * ## Cách hoạt động:
+ * 1. Khi module khởi tạo, `onModuleInit()` cấu hình Cloudinary SDK
+ *    bằng credentials từ .env
+ * 2. `uploadImage()` nhận file buffer từ Multer, validate,
+ *    rồi upload lên Cloudinary
+ * 3. Response trả về `{ url, publicId }` để frontend/service khác
+ *    lưu vào DB
+ *
+ * ## Folder structure trên Cloudinary:
+ * - `tro-mate/listings/` → ảnh phòng trọ
+ * - `tro-mate/avatars/` → avatar người dùng
+ */
+@Injectable()
+export class UploadService implements OnModuleInit {
+  private readonly logger = new Logger(UploadService.name);
+  private isConfigured = false;
+
+  constructor(private readonly configService: ConfigService) {}
+
+  onModuleInit() {
+    const appConfig = this.configService.get<AppConfig>('app');
+    const { cloudName, apiKey, apiSecret } = appConfig?.cloudinary || {};
+
+    if (!cloudName || !apiKey || !apiSecret) {
+      this.logger.warn(
+        'Cloudinary credentials not configured. Upload features will be unavailable. ' +
+          'Set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET in .env',
+      );
+      return;
+    }
+
+    cloudinary.config({
+      cloud_name: cloudName,
+      api_key: apiKey,
+      api_secret: apiSecret,
+      secure: true,
+    });
+
+    this.isConfigured = true;
+    this.logger.log(
+      `Cloudinary configured successfully (cloud: ${cloudName})`,
+    );
+  }
+
+  /**
+   * Upload một ảnh lên Cloudinary.
+   *
+   * @param file - File từ Multer (Express.Multer.File)
+   * @param folder - Folder trên Cloudinary (mặc định: 'tro-mate/listings')
+   * @returns { url, publicId }
+   *
+   * @example
+   * ```typescript
+   * const result = await uploadService.uploadImage(file, 'tro-mate/avatars');
+   * // result = { url: 'https://res.cloudinary.com/...', publicId: 'tro-mate/avatars/abc123' }
+   * ```
+   */
+  async uploadImage(
+    file: Express.Multer.File,
+    folder = 'tro-mate/listings',
+  ): Promise<UploadResponseDto> {
+    this.ensureConfigured();
+    this.validateFile(file);
+
+    const result = await this.uploadToCloudinary(file.buffer, folder);
+
+    return {
+      url: result.secure_url,
+      publicId: result.public_id,
+    };
+  }
+
+  /**
+   * Upload nhiều ảnh song song.
+   *
+   * @param files - Mảng files từ Multer
+   * @param folder - Folder trên Cloudinary
+   * @returns Mảng { url, publicId }
+   */
+  async uploadImages(
+    files: Express.Multer.File[],
+    folder = 'tro-mate/listings',
+  ): Promise<UploadResponseDto[]> {
+    this.ensureConfigured();
+    files.forEach((file) => this.validateFile(file));
+
+    const results = await Promise.all(
+      files.map((file) => this.uploadToCloudinary(file.buffer, folder)),
+    );
+
+    return results.map((result) => ({
+      url: result.secure_url,
+      publicId: result.public_id,
+    }));
+  }
+
+  /**
+   * Xóa một ảnh khỏi Cloudinary bằng publicId.
+   *
+   * @param publicId - Cloudinary public ID (ví dụ: 'tro-mate/listings/abc123')
+   *
+   * @example
+   * ```typescript
+   * await uploadService.deleteImage('tro-mate/listings/abc123');
+   * ```
+   */
+  async deleteImage(publicId: string): Promise<void> {
+    this.ensureConfigured();
+
+    const result = await cloudinary.uploader.destroy(publicId);
+    if (result.result !== 'ok' && result.result !== 'not found') {
+      this.logger.warn(`Failed to delete image ${publicId}: ${result.result}`);
+    }
+  }
+
+  /**
+   * Xóa nhiều ảnh cùng lúc.
+   *
+   * @param publicIds - Mảng Cloudinary public IDs
+   */
+  async deleteImages(publicIds: string[]): Promise<void> {
+    if (publicIds.length === 0) return;
+    this.ensureConfigured();
+
+    await cloudinary.api.delete_resources(publicIds);
+  }
+
+  // ===== Private helpers =====
+
+  private ensureConfigured(): void {
+    if (!this.isConfigured) {
+      throw new BadRequestException(
+        'Image upload service is not configured. Please contact administrator.',
+      );
+    }
+  }
+
+  private validateFile(file: Express.Multer.File): void {
+    if (!ALLOWED_MIME_TYPES.includes(file.mimetype)) {
+      throw new BadRequestException(
+        `Invalid file type: ${file.mimetype}. Allowed: ${ALLOWED_MIME_TYPES.join(', ')}`,
+      );
+    }
+    if (file.size > MAX_FILE_SIZE) {
+      throw new BadRequestException(
+        `File too large: ${(file.size / 1024 / 1024).toFixed(1)}MB. Maximum: 5MB`,
+      );
+    }
+  }
+
+  private uploadToCloudinary(
+    buffer: Buffer,
+    folder: string,
+  ): Promise<UploadApiResponse> {
+    return new Promise((resolve, reject) => {
+      const stream = cloudinary.uploader.upload_stream(
+        {
+          folder,
+          resource_type: 'image',
+          // Tự động tối ưu chất lượng & format
+          quality: 'auto',
+          fetch_format: 'auto',
+        },
+        (error, result) => {
+          if (error || !result) {
+            this.logger.error('Cloudinary upload failed', error);
+            reject(
+              new BadRequestException(
+                'Image upload failed. Please try again.',
+              ),
+            );
+          } else {
+            resolve(result);
+          }
+        },
+      );
+      stream.end(buffer);
+    });
+  }
+}

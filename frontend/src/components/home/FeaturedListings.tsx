@@ -2,15 +2,16 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { ArrowRight, ChevronDown } from "lucide-react";
+import { ArrowRight, ChevronDown, Loader2 } from "lucide-react";
 import { RoomListing } from "@/types/listing";
 import { ListingCard } from "@/components/listing/ListingCard";
 
 interface FeaturedListingsProps {
   listings: RoomListing[];
+  isLoading?: boolean;
 }
 
-export function FeaturedListings({ listings }: FeaturedListingsProps) {
+export function FeaturedListings({ listings, isLoading }: FeaturedListingsProps) {
   const [tab, setTab] = useState<"NEWEST" | "STUDENT" | "STUDIO">("NEWEST");
   const [visibleCount, setVisibleCount] = useState(8);
 
@@ -61,26 +62,54 @@ export function FeaturedListings({ listings }: FeaturedListingsProps) {
         </div>
       </div>
 
-      {/* Grid of Listings */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5">
-        {filteredListings.slice(0, visibleCount).map((listing) => (
-          <ListingCard key={listing.id} listing={listing} layout="grid" />
-        ))}
-      </div>
-
-      {/* Expand More Button matching mockup "Mở rộng" */}
-      {visibleCount < filteredListings.length && (
-        <div className="flex justify-center mt-8">
-          <button
-            onClick={() => setVisibleCount((prev) => prev + 4)}
-            className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-800 transition-colors shadow-xs cursor-pointer"
-          >
-            <span>Mở rộng thêm phòng trọ</span>
-            <ChevronDown className="w-4 h-4" />
-          </button>
+      {/* Loading State */}
+      {isLoading ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5">
+          {Array.from({ length: 8 }).map((_, idx) => (
+            <div key={idx} className="bg-white rounded-xl border border-slate-200 overflow-hidden animate-pulse">
+              <div className="aspect-[4/3] bg-slate-200" />
+              <div className="p-4 space-y-3">
+                <div className="h-4 bg-slate-200 rounded w-full" />
+                <div className="h-4 bg-slate-200 rounded w-3/4" />
+                <div className="flex gap-2">
+                  <div className="h-5 bg-red-100 rounded w-24" />
+                  <div className="h-5 bg-slate-100 rounded w-16" />
+                </div>
+                <div className="h-3 bg-slate-100 rounded w-1/2" />
+              </div>
+            </div>
+          ))}
         </div>
+      ) : (
+        <>
+          {/* Grid of Listings */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5">
+            {filteredListings.slice(0, visibleCount).map((listing) => (
+              <ListingCard key={listing.id} listing={listing} layout="grid" />
+            ))}
+          </div>
+
+          {/* Empty state for filtered tabs */}
+          {filteredListings.length === 0 && (
+            <div className="text-center py-8 text-sm text-slate-500">
+              Không có phòng trọ phù hợp. Hãy thử tab khác.
+            </div>
+          )}
+
+          {/* Expand More Button matching mockup "Mở rộng" */}
+          {visibleCount < filteredListings.length && (
+            <div className="flex justify-center mt-8">
+              <button
+                onClick={() => setVisibleCount((prev) => prev + 4)}
+                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-800 transition-colors shadow-xs cursor-pointer"
+              >
+                <span>Mở rộng thêm phòng trọ</span>
+                <ChevronDown className="w-4 h-4" />
+              </button>
+            </div>
+          )}
+        </>
       )}
     </section>
   );
 }
-

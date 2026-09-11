@@ -11,6 +11,10 @@ export interface AppConfig {
     refreshSecret: string;
     refreshExpiresIn: string;
   };
+  cloudinary: {
+    cloudName: string;
+    apiKey: string;
+    apiSecret: string;
   payos: {
     clientId: string;
     apiKey: string;
@@ -34,6 +38,10 @@ export default registerAs('app', (): AppConfig => ({
       'default_jwt_refresh_secret_tro_mate_2026',
     refreshExpiresIn: process.env.JWT_REFRESH_EXPIRES_IN || '7d',
   },
+  cloudinary: {
+    cloudName: process.env.CLOUDINARY_CLOUD_NAME || '',
+    apiKey: process.env.CLOUDINARY_API_KEY || '',
+    apiSecret: process.env.CLOUDINARY_API_SECRET || '',
   payos: {
     clientId: process.env.PAYOS_CLIENT_ID || '',
     apiKey: process.env.PAYOS_API_KEY || '',
@@ -44,3 +52,4 @@ export default registerAs('app', (): AppConfig => ({
       !process.env.PAYOS_API_KEY,
   },
 }));
+
