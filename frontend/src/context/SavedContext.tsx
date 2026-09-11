@@ -1,8 +1,14 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect } from "react";
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from "react";
 import { RoomListing } from "@/types/listing";
-import { MOCK_LISTINGS } from "@/data/mockListings";
+import { useAuth } from "@/context/AuthContext";
+import { useAppSelector } from "@/store/hooks";
+import {
+  useGetMyFavoritesQuery,
+  useAddFavoriteMutation,
+  useRemoveFavoriteMutation,
+} from "@/store/api/favoriteApi";
 
 interface SavedContextType {
   savedListingIds: string[];
@@ -12,83 +18,159 @@ interface SavedContextType {
   isSaved: (listingId: string) => boolean;
   addToHistory: (listing: RoomListing) => void;
   clearHistory: () => void;
+  isLoading: boolean;
 }
 
 const SavedContext = createContext<SavedContextType | undefined>(undefined);
 
 export function SavedProvider({ children }: { children: React.ReactNode }) {
-  const [savedListingIds, setSavedListingIds] = useState<string[]>(["tro-101", "tro-102"]);
-  const [historyIds, setHistoryIds] = useState<string[]>(["tro-101", "tro-103", "tro-104"]);
+  const { isAuthenticated } = useAuth();
+  const accessToken = useAppSelector((state) => state.auth.accessToken);
+  const isHydrated = useAppSelector((state) => state.auth.isHydrated);
+
+  // Only query API when:
+  // 1. Auth state is hydrated from localStorage
+  // 2. User is actually authenticated with a valid token
+  const shouldQueryApi = isHydrated && isAuthenticated && !!accessToken;
+
+  // ── API-backed favorites (when authenticated) ──
+  const {
+    data: favoritesData,
+    isLoading: isFavoritesLoading,
+    error: _favoritesError, // capture error to prevent unhandled rejection
+  } = useGetMyFavoritesQuery({ limit: 100 }, { skip: !shouldQueryApi });
+
+  const [addFavorite] = useAddFavoriteMutation();
+  const [removeFavorite] = useRemoveFavoriteMutation();
+
+  // ── Local storage fallback (when not authenticated) ──
+  const [localSavedIds, setLocalSavedIds] = useState<string[]>([]);
 
   useEffect(() => {
-    const localSaved = localStorage.getItem("tromate_saved_ids");
-    if (localSaved) {
-      try {
-        setSavedListingIds(JSON.parse(localSaved));
-      } catch {
-        // ignore
+    if (!isAuthenticated && typeof window !== 'undefined') {
+      const stored = localStorage.getItem("tromate_saved_ids");
+      if (stored) {
+        try { setLocalSavedIds(JSON.parse(stored)); } catch (_e) { /* ignore */ }
       }
     }
-    const localHistory = localStorage.getItem("tromate_history_ids");
-    if (localHistory) {
-      try {
-        setHistoryIds(JSON.parse(localHistory));
-      } catch {
-        // ignore
+  }, [isAuthenticated]);
+
+  // ── View history (always local) ──
+  const [historyListings, setHistoryListings] = useState<RoomListing[]>([]);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const stored = localStorage.getItem("tromate_history_listings");
+      if (stored) {
+        try { setHistoryListings(JSON.parse(stored)); } catch (_e) { /* ignore */ }
       }
     }
   }, []);
 
-  const toggleSave = (listingId: string): boolean => {
-    let isNowSaved = false;
-    setSavedListingIds((prev) => {
-      let updated: string[];
-      if (prev.includes(listingId)) {
-        updated = prev.filter((id) => id !== listingId);
-        isNowSaved = false;
+  // ── Derived values ──
+  const savedListingIds = useMemo(() => {
+    if (shouldQueryApi && favoritesData) {
+      return favoritesData.items.map((item) => item.id);
+    }
+    return localSavedIds;
+  }, [shouldQueryApi, favoritesData, localSavedIds]);
+
+  const savedListings = useMemo(() => {
+    if (shouldQueryApi && favoritesData) {
+      return favoritesData.items;
+    }
+    return [];
+  }, [shouldQueryApi, favoritesData]);
+
+  // ── Optimistic update state for instant UI feedback ──
+  const [optimisticAdds, setOptimisticAdds] = useState<Set<string>>(new Set());
+  const [optimisticRemoves, setOptimisticRemoves] = useState<Set<string>>(new Set());
+
+  const isSaved = useCallback((listingId: string): boolean => {
+    if (optimisticAdds.has(listingId)) return true;
+    if (optimisticRemoves.has(listingId)) return false;
+
+    if (shouldQueryApi && favoritesData) {
+      return favoritesData.items.some((item) => item.id === listingId);
+    }
+    return localSavedIds.includes(listingId);
+  }, [shouldQueryApi, favoritesData, localSavedIds, optimisticAdds, optimisticRemoves]);
+
+  const toggleSave = useCallback((listingId: string): boolean => {
+    const currentlySaved = isSaved(listingId);
+
+    if (shouldQueryApi) {
+      if (currentlySaved) {
+        // Optimistic remove
+        setOptimisticRemoves((prev) => new Set(prev).add(listingId));
+        removeFavorite(listingId)
+          .unwrap()
+          .finally(() => {
+            setOptimisticRemoves((prev) => {
+              const next = new Set(prev);
+              next.delete(listingId);
+              return next;
+            });
+          });
+        return false;
       } else {
-        updated = [listingId, ...prev];
-        isNowSaved = true;
+        // Optimistic add
+        setOptimisticAdds((prev) => new Set(prev).add(listingId));
+        addFavorite(listingId)
+          .unwrap()
+          .finally(() => {
+            setOptimisticAdds((prev) => {
+              const next = new Set(prev);
+              next.delete(listingId);
+              return next;
+            });
+          });
+        return true;
       }
-      localStorage.setItem("tromate_saved_ids", JSON.stringify(updated));
+    } else {
+      // Local storage mode (not authenticated)
+      let isNowSaved = false;
+      setLocalSavedIds((prev) => {
+        let updated: string[];
+        if (prev.includes(listingId)) {
+          updated = prev.filter((id) => id !== listingId);
+          isNowSaved = false;
+        } else {
+          updated = [listingId, ...prev];
+          isNowSaved = true;
+        }
+        localStorage.setItem("tromate_saved_ids", JSON.stringify(updated));
+        return updated;
+      });
+      return isNowSaved;
+    }
+  }, [shouldQueryApi, isSaved, addFavorite, removeFavorite]);
+
+  const addToHistory = useCallback((listing: RoomListing) => {
+    setHistoryListings((prev) => {
+      const filtered = prev.filter((item) => item.id !== listing.id);
+      const updated = [listing, ...filtered].slice(0, 20);
+      localStorage.setItem("tromate_history_listings", JSON.stringify(updated));
       return updated;
     });
-    return isNowSaved;
-  };
+  }, []);
 
-  const isSaved = (listingId: string): boolean => {
-    return savedListingIds.includes(listingId);
-  };
-
-  const addToHistory = (listing: RoomListing) => {
-    setHistoryIds((prev) => {
-      const filtered = prev.filter((id) => id !== listing.id);
-      const updated = [listing.id, ...filtered].slice(0, 20);
-      localStorage.setItem("tromate_history_ids", JSON.stringify(updated));
-      return updated;
-    });
-  };
-
-  const clearHistory = () => {
-    setHistoryIds([]);
-    localStorage.removeItem("tromate_history_ids");
-  };
-
-  const savedListings = MOCK_LISTINGS.filter((item) => savedListingIds.includes(item.id));
-  const viewHistory = historyIds
-    .map((id) => MOCK_LISTINGS.find((item) => item.id === id))
-    .filter((item): item is RoomListing => !!item);
+  const clearHistory = useCallback(() => {
+    setHistoryListings([]);
+    localStorage.removeItem("tromate_history_listings");
+  }, []);
 
   return (
     <SavedContext.Provider
       value={{
         savedListingIds,
         savedListings,
-        viewHistory,
+        viewHistory: historyListings,
         toggleSave,
         isSaved,
         addToHistory,
         clearHistory,
+        isLoading: isFavoritesLoading,
       }}
     >
       {children}
