@@ -11,6 +11,12 @@ export interface AppConfig {
     refreshSecret: string;
     refreshExpiresIn: string;
   };
+  payos: {
+    clientId: string;
+    apiKey: string;
+    checksumKey: string;
+    mockMode: boolean;
+  };
 }
 
 export default registerAs('app', (): AppConfig => ({
@@ -27,5 +33,14 @@ export default registerAs('app', (): AppConfig => ({
       process.env.JWT_REFRESH_SECRET ||
       'default_jwt_refresh_secret_tro_mate_2026',
     refreshExpiresIn: process.env.JWT_REFRESH_EXPIRES_IN || '7d',
+  },
+  payos: {
+    clientId: process.env.PAYOS_CLIENT_ID || '',
+    apiKey: process.env.PAYOS_API_KEY || '',
+    checksumKey: process.env.PAYOS_CHECKSUM_KEY || '',
+    mockMode:
+      process.env.PAYOS_MOCK_MODE === 'true' ||
+      !process.env.PAYOS_CLIENT_ID ||
+      !process.env.PAYOS_API_KEY,
   },
 }));

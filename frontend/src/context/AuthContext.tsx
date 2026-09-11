@@ -18,6 +18,7 @@ interface AuthContextType {
   updateProfile: (updatedData: Partial<UserProfile>) => void;
   depositWallet: (amount: number) => void;
   deductWallet: (amount: number) => boolean;
+  refreshWallet: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -28,7 +29,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [logoutApi] = useLogoutApiMutation();
 
   // Query backend for fresh profile when authenticated
-  const { data: meData } = useGetMeQuery(undefined, {
+  const { data: meData, refetch: refetchMe } = useGetMeQuery(undefined, {
     skip: !auth.accessToken,
     refetchOnMountOrArgChange: true,
   });
@@ -122,6 +123,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return true;
   };
 
+  const refreshWallet = async () => {
+    try {
+      const res = await refetchMe();
+      if (res.data?.data?.wallet) {
+        setLocalWallet({
+          mainBalance: Number(res.data.data.wallet.balance) || 0,
+          promoBalance: 0,
+          virtualAccountNumber: `TM${(res.data.data.id || "00000000").slice(0, 8).toUpperCase()}`,
+        });
+      }
+    } catch (err) {
+      console.error("Failed to refresh wallet", err);
+    }
+  };
+
   return (
     <AuthContext.Provider
       value={{
@@ -134,6 +150,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         updateProfile: updateProfileData,
         depositWallet,
         deductWallet,
+        refreshWallet,
       }}
     >
       {children}

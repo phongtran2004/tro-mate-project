@@ -554,6 +554,10 @@ Bảng giải thích các biến môi trường chính:
 | `PORT` | `backend/.env` | Cổng chạy server Backend (`5000`). |
 | `DATABASE_URL` | `backend/.env` | Chuỗi kết nối PostgreSQL Docker: `postgresql://postgres:postgres@localhost:5432/tromate_db?schema=public` |
 | `JWT_ACCESS_SECRET` | `backend/.env` | Mã khóa bí mật ký Access Token (`tromate_secret_key...`). |
+| `PAYOS_CLIENT_ID` | `backend/.env` | Client ID từ cổng thanh toán PayOS (để trống khi dùng Mock Mode). |
+| `PAYOS_API_KEY` | `backend/.env` | API Key từ cổng thanh toán PayOS (để trống khi dùng Mock Mode). |
+| `PAYOS_CHECKSUM_KEY` | `backend/.env` | Checksum Key xác thực Webhook PayOS (để trống khi dùng Mock Mode). |
+| `PAYOS_MOCK_MODE` | `backend/.env` | Bật/tắt chế độ giả lập nạp tiền VietQR (`true` / `false`). Mặc định tự bật khi thiếu API Key. |
 | `NEXT_PUBLIC_API_URL` | `frontend/.env.local` | Địa chỉ Backend mà Frontend gọi tới: `http://localhost:5000/api/v1` |
 
 ---
@@ -747,7 +751,7 @@ Các nhóm API hiện có:
 | Preferences & Notifications | `/preferences/me`, `/notifications` | JWT |
 | Reports | `GET/POST /reports`, `PATCH /reports/{id}/resolve` | JWT; resolve cần ADMIN |
 | Discovery | `/searches`, `/recommendations` | JWT |
-| Billing | `/wallet/me`, `/transactions/me`, `/subscriptions/me` | JWT, chỉ dữ liệu của chính user |
+| Billing | `/wallet/me`, `/wallet/deposit`, `/billing/webhook`, `/billing/transactions/:orderCode/status`, `/transactions/me`, `/subscriptions/me` | JWT cho giao dịch người dùng, Public cho Webhook PayOS |
 | Catalog | `/catalog/amenities`, `/catalog/*-packages`, `/catalog/promotions` | Public read; write cần ADMIN |
 | Admin Users | `/users`, `/users/{id}/status` | ADMIN |
 
@@ -901,6 +905,23 @@ cd frontend && npm run lint && npm run type-check && npm run test
 ---
 
 ## 📝 14. Nhật ký cập nhật kiến trúc (Changelog)
+
+- **2026-09-12 (Phân hệ Nạp tiền Ví điện tử - PayOS & VietQR Gateway Dual-Mode)**:
+  - ✅ **Kiến trúc Dual-Mode linh hoạt**: Hỗ trợ tự động chuyển đổi giữa **Mock/Sandbox Mode** (sinh mã VietQR động qua `vietqr.io` với STK TPBank cá nhân, hỗ trợ nút "Giả lập chuyển khoản" 1 chạm cho môi trường dev/staging) và **Live Mode** (kết nối cổng thanh toán PayOS qua `@payos/node` v2) chỉ qua biến môi trường `PAYOS_CLIENT_ID`, `PAYOS_API_KEY`, `PAYOS_CHECKSUM_KEY` mà không cần sửa code.
+  - ✅ **Prisma & Cơ sở dữ liệu**: Bổ sung trường `orderCode BigInt? @unique` và `@@index([orderCode])` vào model `Transaction` trong `schema.prisma` phục vụ việc tra cứu và đối soát giao dịch nạp tiền thời gian thực.
+  - ✅ **Backend API (`BillingModule`)**:
+    - `POST /api/v1/wallet/deposit`: Khởi tạo yêu cầu nạp tiền, kiểm tra hạn mức tối thiểu (10.000 đ) và trả về thông tin VietQR ngân hàng.
+    - `@Public() POST /api/v1/billing/webhook`: Điểm tiếp nhận Webhook từ PayOS; xác thực chữ ký bảo mật HMAC SHA256; bảo đảm tính toàn vẹn và chống trùng lặp (idempotency); cộng tiền ví nguyên tử qua `prisma.$transaction`.
+    - `GET /api/v1/billing/transactions/:orderCode/status`: Endpoint tra cứu trạng thái giao dịch phục vụ polling từ phía Client.
+    - `POST /api/v1/billing/transactions/:orderCode/mock-complete`: Endpoint hỗ trợ giả lập thanh toán thành công trong chế độ Sandbox.
+  - ✅ **Frontend UI/UX (`DepositModal.tsx`)**:
+    - 3 bước trực quan: Chọn số tiền (các mốc gợi ý 200k, 500k, 1M, 2M, 5M + nhập số tiền tùy ý) ➔ Quét mã VietQR chuyển khoản (mã QR to 240px, đếm ngược 15 phút, sao chép STK/nội dung 1 chạm) ➔ Màn hình biên lai giao dịch thành công (biểu tượng checkmark SVG động lớn nổi bật, chi tiết mã GD, phương thức, thời gian, số dư mới và nút Hoàn tất).
+    - Đồng bộ Design System Trọ Mate: Loại bỏ hoàn toàn các badge dạng active dot màu xanh gây rối mắt, tối ưu kích thước biểu tượng to rõ ràng chuẩn fintech.
+    - Tích hợp RTK Query polling tự động (2.5s) và cơ chế làm mới token ngầm (`baseQueryWithReauth`) trong `baseApi.ts` đảm bảo phiên làm việc không bị gián đoạn.
+  - ✅ **Kiểm thử tự động đạt 100%**:
+    - Backend Unit Tests: 32/32 tests pass (bổ sung 5 tests cho `BillingService` kiểm tra tạo nạp tiền, xử lý webhook chuẩn, chống xử lý trùng lặp, từ chối chữ ký giả mạo và giả lập thanh toán).
+    - Type-check: Frontend & Backend TypeScript compiler 0 lỗi (`tsc --noEmit`).
+    - Build: `nest build` và `next build` biên dịch thành công.
 
 - **2026-09-12 (Phone Verification Single Source of Truth)**:
   - ✅ Loại bỏ cột `User.phoneVerified` khỏi Prisma và PostgreSQL; sự tồn tại của quan hệ `User.phoneNumber` là nguồn sự thật duy nhất.

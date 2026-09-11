@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { AuthModal } from "@/components/auth/AuthModal";
+import { DepositModal } from "@/components/billing/DepositModal";
 import { PhoneVerifiedBanner } from "@/components/auth/PhoneVerifiedBanner";
 import { NotificationDropdown } from "./NotificationDropdown";
 import { SavedDropdown } from "./SavedDropdown";
@@ -34,6 +35,7 @@ export function Header() {
   const { user, wallet, isAuthenticated, logout } = useAuth();
   const [isMounted, setIsMounted] = useState(false);
   const [isAuthOpen, setIsAuthOpen] = useState(false);
+  const [isDepositModalOpen, setIsDepositModalOpen] = useState(false);
   const [authTab, setAuthTab] = useState<"LOGIN" | "REGISTER">("LOGIN");
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
@@ -166,9 +168,21 @@ export function Header() {
                           <span className="text-slate-500 flex items-center gap-1">
                             <CreditCard className="w-3.5 h-3.5 text-slate-400" /> Số dư ví:
                           </span>
-                          <span className="font-bold text-[#e03c31]">
-                            {formatCurrency(wallet.mainBalance)}
-                          </span>
+                          <div className="flex items-center gap-2">
+                            <span className="font-bold text-[#e03c31]">
+                              {formatCurrency(wallet.mainBalance)}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setIsUserMenuOpen(false);
+                                setIsDepositModalOpen(true);
+                              }}
+                              className="px-2 py-0.5 border border-[#e03c31] text-[#e03c31] hover:bg-red-50 rounded text-[11px] font-bold transition-colors cursor-pointer"
+                            >
+                              + Nạp
+                            </button>
+                          </div>
                         </div>
                       </div>
 
@@ -297,6 +311,12 @@ export function Header() {
         isOpen={isAuthOpen}
         onClose={() => setIsAuthOpen(false)}
         initialTab={authTab}
+      />
+
+      {/* Global Deposit Wallet Modal */}
+      <DepositModal
+        isOpen={isDepositModalOpen}
+        onClose={() => setIsDepositModalOpen(false)}
       />
     </>
   );
