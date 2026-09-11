@@ -1,25 +1,185 @@
 # 🏠 Trọ Mate - Nền tảng Tìm kiếm & Quản lý Nhà trọ Thông minh
 
-> **Tài liệu hướng dẫn phát triển, vận hành, kiến trúc và quy chuẩn kỹ thuật cho dự án Trọ Mate.**  
-> *Lưu ý: Tài liệu này là Single Source of Truth (SSOT). Mỗi khi hoàn thành một phần việc, thay đổi cấu trúc thư mục, thêm công nghệ hoặc lệnh mới, file này bắt buộc phải được cập nhật đồng bộ để toàn bộ team dễ dàng theo dõi và tiếp quản.*
+> **Tài liệu hướng dẫn phát triển, kiến trúc hệ thống và quy chuẩn kỹ thuật cho toàn bộ dự án Trọ Mate.**  
+> *Lưu ý: Tài liệu này là Single Source of Truth (SSOT). Được thiết kế để một lập trình viên mới (kể cả Fresher/chưa biết gì về dự án) có thể đọc, hiểu bức tranh toàn cảnh, tự cài đặt và bắt đầu viết code được ngay.*
 
 ---
 
 ## 📑 Mục lục
-1. [Công nghệ sử dụng & Vai trò](#-1-công-nghệ-sử-dụng--vai-trò)
-2. [Kiến trúc cây thư mục](#-2-kiến-trúc-cây-thư-mục)
-3. [Nền tảng Cơ sở dữ liệu (Database Foundation)](#-3-nền-tảng-cơ-sở-dữ-liệu-database-foundation)
-4. [Hệ thống Xác thực & Phân quyền (Authentication & Authorization)](#-4-hệ-thống-xác-thực--phân-quyền-authentication--authorization)
-5. [Hướng dẫn cài đặt & Khởi chạy](#-5-hướng-dẫn-cài-đặt--khởi-chạy)
-6. [Hướng dẫn kiểm thử (Testing) & Kiểm tra Code](#-6-hướng-dẫn-kiểm-thử-testing--kiểm-tra-code)
-7. [Quy chuẩn API & Luồng xử lý dữ liệu](#-7-quy-chuẩn-api--luồng-xử-lý-dữ-liệu)
-8. [Tài liệu API (Swagger UI)](#-8-tài-liệu-api-swagger-ui)
-9. [Hướng dẫn mở rộng & Thêm tính năng mới](#-9-hướng-dẫn-mở-rộng--thêm-tính-năng-mới)
-10. [Nhật ký cập nhật kiến trúc (Changelog)](#-10-nhật-ký-cập-nhật-kiến-trúc-changelog)
+1. [🌟 Giới thiệu dự án & Nghiệp vụ cốt lõi](#-1-giới-thiệu-dự-án--nghiệp-vụ-cốt-lõi)
+2. [🏗️ Kiến trúc hệ thống & Luồng dữ liệu (Architecture & Data Flow)](#-2-kiến-trúc-hệ-thống--luồng-dữ-liệu-architecture--data-flow)
+3. [🛠️ Công nghệ sử dụng & Vai trò](#-3-công-nghệ-sử-dụng--vai-trò)
+4. [📁 Kiến trúc cây thư mục](#-4-kiến-trúc-cây-thư-mục)
+5. [🗄️ Nền tảng Cơ sở dữ liệu (Database & Core ERD)](#-5-nền-tảng-cơ-sở-dữ-liệu-database--core-erd)
+6. [🔐 Hệ thống Xác thực & Phân quyền (Authentication & Authorization)](#-6-hệ-thống-xác-thực--phân-quyền-authentication--authorization)
+7. [🚀 Hướng dẫn cài đặt & Khởi chạy (Quickstart Guide)](#-7-hướng-dẫn-cài-đặt--khởi-chạy-quickstart-guide)
+8. [🧪 Hướng dẫn kiểm thử (Testing) & Kiểm tra Code](#-8-hướng-dẫn-kiểm-thử-testing--kiểm-tra-code)
+9. [📐 Quy chuẩn API & Luồng xử lý dữ liệu](#-9-quy-chuẩn-api--luồng-xử-lý-dữ-liệu)
+10. [📖 Tài liệu API (Swagger UI)](#-10-tài-liệu-api-swagger-ui)
+11. [🛠️ Hướng dẫn mở rộng & Thêm tính năng mới (Development Guide)](#-11-hướng-dẫn-mở-rộng--thêm-tính-năng-mới-development-guide)
+12. [❓ Xử lý sự cố thường gặp (Troubleshooting & FAQ)](#-12-xử-lý-sự-cố-thường-gặp-troubleshooting--faq)
+13. [🤝 Quy chuẩn làm việc nhóm & Git Workflow](#-13-quy-chuẩn-làm-việc-nhóm--git-workflow)
+14. [📝 Nhật ký cập nhật kiến trúc (Changelog)](#-14-nhật-ký-cập-nhật-kiến-trúc-changelog)
 
 ---
 
-## 🛠️ 1. Công nghệ sử dụng & Vai trò
+## 🌟 1. Giới thiệu dự án & Nghiệp vụ cốt lõi
+
+### 🎯 Bối cảnh & Mục tiêu
+**Trọ Mate** là nền tảng số toàn diện kết nối **Người tìm trọ (sinh viên, người đi làm)** và **Chủ nhà trọ**. Dự án giải quyết các vấn nạn nhức nhối trong thị trường thuê trọ tại Việt Nam:
+- **Tin giả, giá ảo, thông tin mập mờ**: Mọi số điện thoại và tin đăng đều được xác thực minh bạch qua hệ thống OTP và kiểm duyệt nghiêm ngặt.
+- **Tìm kiếm khó khăn**: Tích hợp **bản đồ trực quan** theo bán kính xung quanh trường đại học/công ty và **trợ lý AI thông minh** gợi ý phòng theo nhu cầu thực tế (ngân sách, thói quen, khoảng cách).
+- **Quản lý thủ công**: Cung cấp bộ công cụ số cho chủ trọ quản lý phòng, theo dõi lịch hẹn xem phòng của khách thuê và các gói dịch vụ đẩy tin VIP minh bạch.
+
+---
+
+### 👥 3 Nhóm đối tượng người dùng (User Personas & Roles)
+
+| Nhóm người dùng | Vai trò (Role) | Chức năng chính trên hệ thống |
+| :--- | :--- | :--- |
+| **Người tìm trọ** (Renter) | `USER` | - Tìm kiếm, lọc phòng theo giá, khu vực, tiện ích, bản đồ và Trợ lý AI.<br>- Lưu tin yêu thích (`Favorite`), chia sẻ tin trọ.<br>- Đặt lịch hẹn xem phòng trực tiếp với chủ trọ (`ViewingAppointment`).<br>- Đánh giá, gửi báo cáo vi phạm phòng trọ sai sự thật (`Report`). |
+| **Chủ nhà trọ** (Landlord) | `USER` *(đã xác thực SĐT)* | - Quản lý bất động sản (`Property`) và từng phòng trọ cụ thể (`Room`).<br>- Đăng tin cho thuê (`Listing`) kèm ảnh thực tế.<br>- Tiếp nhận và xử lý lịch hẹn xem phòng từ khách thuê (`Lead`).<br>- Sở hữu Ví điện tử (`Wallet`) để nạp tiền và mua các gói dịch vụ đẩy tin VIP (`ListingPackage`) hoặc gói hội viên (`MembershipPackage`). |
+| **Quản trị viên** (Admin) | `ADMIN` | - Quản trị toàn bộ người dùng, duyệt/hạ tin đăng vi phạm.<br>- Xử lý khiếu nại, báo cáo từ người thuê.<br>- Cấu hình danh mục tiện ích (`Amenity`), quản lý bảng giá các gói dịch vụ. |
+
+---
+
+### 🗺️ Sơ đồ hành trình người dùng (User Journey)
+
+```mermaid
+flowchart TD
+    Start([Truy cập Trọ Mate]) --> ChooseAction{Mục đích sử dụng?}
+
+    %% Nhánh người tìm trọ
+    ChooseAction -->|Tìm phòng| SearchMode[Tìm qua Bộ lọc / Bản đồ / AI Chat]
+    SearchMode --> ViewDetail[Xem chi tiết phòng & Tiện ích]
+    ViewDetail --> NeedAction{Hành động tiếp theo?}
+    NeedAction -->|Lưu lại| SaveFavorite[Lưu vào Tin đã lưu]
+    NeedAction -->|Muốn xem phòng| BookAppointment[Đặt lịch hẹn xem phòng]
+    BookAppointment --> AuthCheck1{Đã đăng nhập?}
+    AuthCheck1 -->|Chưa| LoginModal[Đăng nhập nhanh OTP / Google]
+    AuthCheck1 -->|Đã có tài khoản| SubmitLead[Tạo lịch hẹn gửi Chủ trọ]
+
+    %% Nhánh chủ trọ
+    ChooseAction -->|Cho thuê phòng| LandlordZone[Vào mục Quản lý / Đăng tin]
+    LandlordZone --> PhoneCheck{Đã xác thực SĐT?}
+    PhoneCheck -->|Chưa| VerifyPhone[Bắt buộc xác thực OTP số điện thoại]
+    PhoneCheck -->|Đã xác thực| CreateListing[Tạo Bất động sản -> Tạo Phòng -> Đăng tin]
+    CreateListing --> BoostListing{Muốn tin nổi bật?}
+    BoostListing -->|Có| BuyPackage[Nạp ví & Mua gói Đẩy tin VIP / Ghim tin]
+    BoostListing -->|Không| WaitApproval[Tin hiển thị trên hệ thống]
+
+    %% Điểm gặp nhau
+    SubmitLead --> LandlordConfirm[Chủ trọ nhận thông báo & Xác nhận lịch]
+    LandlordConfirm --> Completed([Hoàn tất giao dịch thuê trọ])
+```
+
+---
+
+## 🏗️ 2. Kiến trúc hệ thống & Luồng dữ liệu (Architecture & Data Flow)
+
+### 📐 Sơ đồ kiến trúc tổng thể Full-Stack
+
+```mermaid
+flowchart LR
+    subgraph ClientLayer ["Client Layer (Trình duyệt người dùng)"]
+        NextApp["Next.js 16 (App Router)<br>React 19 + Tailwind CSS"]
+        RTKQuery["RTK Query (Server State Cache)"]
+        ReduxStore["Redux Toolkit (Client State)"]
+        NextApp <--> RTKQuery
+        NextApp <--> ReduxStore
+    end
+
+    subgraph Gateway ["API Gateway / Backend (NestJS 11)"]
+        NestApp["NestJS Server (Port 5000)"]
+        Guards["Guards:<br>JwtAuthGuard (Global)<br>RolesGuard<br>PhoneVerificationGuard"]
+        Pipes["Pipes:<br>ValidationPipe (class-validator)"]
+        Controllers["Controllers:<br>/api/v1/auth<br>/api/v1/health<br>..."]
+        Services["Services (Business Logic)"]
+        PrismaService["Prisma ORM Client"]
+
+        NestApp --> Guards --> Pipes --> Controllers --> Services --> PrismaService
+    end
+
+    subgraph DataLayer ["Data & External Services"]
+        Postgres[(PostgreSQL 16<br>Docker Container)]
+        Firebase["Firebase Phone Auth<br>(Xác thực SMS OTP)"]
+        GoogleOAuth["Google Identity Services<br>(Google OAuth 2.0)"]
+    end
+
+    RTKQuery -- "REST API (Bearer JWT)" --> NestApp
+    PrismaService <--> Postgres
+    ClientLayer -- "Gửi mã SMS OTP" --> Firebase
+    ClientLayer -- "One-Tap Login" --> GoogleOAuth
+```
+
+---
+
+### 🧠 Triết lý Quản lý State trên Frontend (Dành cho Dev mới)
+
+Một trong những câu hỏi phổ biến nhất của dev mới là: *"Tại sao trong `frontend/src/` vừa có Redux Toolkit, vừa có RTK Query, vừa có React Context? Khi nào thì dùng cái nào?"*
+
+Quy tắc phân định chuẩn của dự án Trọ Mate:
+
+```text
+┌───────────────────────────────────────────────────────────────────────────────────┐
+│                           FRONTEND STATE MANAGEMENT RULES                        │
+├───────────────────────┬───────────────────────────┬───────────────────────────────┤
+│ Loại State            │ Nơi lưu trữ               │ Khi nào sử dụng?              │
+├───────────────────────┼───────────────────────────┼───────────────────────────────┤
+│ 1. Server State       │ RTK Query                 │ BẮT BUỘC cho toàn bộ dữ liệu  │
+│    (Dữ liệu từ API)   │ (frontend/src/store/api/) │ lấy từ Backend: rooms, auth,  │
+│                       │                           │ profile, appointments... Tự   │
+│                       │                           │ động cache, refetch và sync.  │
+├───────────────────────┼───────────────────────────┼───────────────────────────────┤
+│ 2. Global App State   │ Redux Slice               │ Chỉ dùng cho state toàn cục   │
+│    (Phiên làm việc)   │ (store/authSlice.ts)      │ của máy khách: token JWT,     │
+│                       │                           │ user session, theme...        │
+├───────────────────────┼───────────────────────────┼───────────────────────────────┤
+│ 3. UI / Mockup State  │ React Context             │ Tạm thời lưu state mockup của │
+│    (Giai đoạn dev)    │ (frontend/src/context/)   │ các trang chưa nối xong API   │
+│                       │                           │ (ListingContext, Saved...). Sẽ│
+│                       │                           │ chuyển dần sang RTK Query.    │
+├───────────────────────┼───────────────────────────┼───────────────────────────────┤
+│ 4. Local UI State     │ useState / useReducer     │ Dành riêng cho 1 component:   │
+│                       │ (Bên trong Component)     │ đóng/mở modal, tab active...  │
+└───────────────────────┴───────────────────────────┴───────────────────────────────┘
+```
+
+---
+
+### ⚙️ Vòng đời một Request đi qua Backend (NestJS Request Lifecycle)
+
+Khi một request từ Frontend được gửi đến Backend, nó lần lượt đi qua các lớp bảo vệ sau trước khi chạm vào Database:
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client as Frontend (RTK Query)
+    participant Throttler as ThrottlerGuard (Chống Spam/DDoS)
+    participant AuthGuard as JwtAuthGuard (Xác thực Bearer Token)
+    participant PhoneGuard as PhoneVerificationGuard (Kiểm tra SĐT)
+    participant Pipe as ValidationPipe (Kiểm tra DTO)
+    participant Ctrl as Controller
+    participant Svc as Service (Nghiệp vụ)
+    participant DB as Prisma / PostgreSQL
+    participant Interceptor as TransformInterceptor (Chuẩn hóa Response)
+
+    Client->>Throttler: Gửi HTTP Request kèm Bearer Token
+    Throttler->>AuthGuard: Thỏa mãn tần suất gọi
+    AuthGuard->>PhoneGuard: Token hợp lệ (hoặc endpoint @Public)
+    PhoneGuard->>Pipe: Đã xác thực SĐT (nếu có @RequirePhoneVerification)
+    Pipe->>Ctrl: Dữ liệu body đúng định dạng DTO
+    Ctrl->>Svc: Điều hướng nghiệp vụ
+    Svc->>DB: Truy vấn dữ liệu qua Prisma
+    DB-->>Svc: Dữ liệu thô từ Database
+    Svc-->>Ctrl: Kết quả xử lý
+    Ctrl-->>Interceptor: Trả về data
+    Interceptor-->>Client: Trả về JSON { success: true, statusCode: 200, data: ... }
+```
+
+---
+
+## 🛠️ 3. Công nghệ sử dụng & Vai trò
 
 ### 🎨 Frontend
 | Công nghệ | Phiên bản | Vai trò & Lý do sử dụng |
@@ -57,7 +217,7 @@
 
 ---
 
-## 📁 2. Kiến trúc cây thư mục
+## 📁 4. Kiến trúc cây thư mục
 
 ```text
 tro-mate/
@@ -68,8 +228,8 @@ tro-mate/
 │   ├── prisma/
 │   │   ├── migrations/
 │   │   │   └── 20260910000000_init/
-│   │   │       └── migration.sql      # File DDL SQL migration khởi tạo toàn bộ 26 bảng
-│   │   ├── schema.prisma              # Định nghĩa 24 Enums & 26 Models domain chuẩn Class Diagram
+│   │   │       └── migration.sql      # File DDL SQL migration khởi tạo toàn bộ bảng
+│   │   ├── schema.prisma              # Định nghĩa 24 Enums & 26 Models domain chuẩn
 │   │   └── seed.ts                    # Script nạp dữ liệu mẫu (Admin, Tiện ích, Gói thành viên, Phòng)
 │   ├── src/
 │   │   ├── auth/                      # Module Xác thực & Phân quyền (Authentication & Authorization)
@@ -78,22 +238,23 @@ tro-mate/
 │   │   │   ├── guards/                # JwtAuthGuard (Global), RolesGuard, PhoneVerificationGuard
 │   │   │   ├── interfaces/            # JwtPayload ({ sub, role }), AuthResponse, IOtpService
 │   │   │   ├── services/
-│   │   │   │   └── notification-otp.service.ts  # OTP qua SMS (SpeedSMS/eSMS/Twilio) với TTL 5 phút
+│   │   │   │   ├── firebase-admin.service.ts # Xác thực Token từ Firebase Phone Auth
+│   │   │   │   └── notification-otp.service.ts # In-memory OTP service (môi trường dev/test)
 │   │   │   ├── strategies/            # JwtStrategy (Passport validate JWT payload)
-│   │   │   ├── auth.controller.ts     # 11 REST API endpoints cho xác thực & SĐT
-│   │   │   ├── auth.service.ts        # Logic: bcrypt hash, cấp token, đăng ký, Google OAuth, OTP
+│   │   │   ├── auth.controller.ts     # REST API endpoints cho xác thực & SĐT
+│   │   │   ├── auth.service.ts        # Nghiệp vụ: băm mật khẩu, cấp token, Google OAuth, SĐT
 │   │   │   └── auth.module.ts         # Module cấu hình JwtModule, Passport, Throttler
 │   │   ├── common/                    # Các thành phần tái sử dụng toàn Backend
 │   │   │   ├── filters/
-│   │   │   │   └── http-exception.filter.ts    # Filter chuẩn hóa định dạng lỗi API
+│   │   │   │   └── http-exception.filter.ts    # Chuẩn hóa định dạng lỗi API trả về
 │   │   │   ├── interceptors/
-│   │   │   │   └── transform.interceptor.ts    # Interceptor chuẩn hóa dữ liệu trả về thành công
+│   │   │   │   └── transform.interceptor.ts    # Chuẩn hóa format dữ liệu thành công { success: true, data: ... }
 │   │   │   └── pipes/                 # Custom validation pipes
 │   │   ├── config/                    # Cấu hình hệ thống & validate biến môi trường
-│   │   │   ├── app.config.ts          # Định nghĩa object config
+│   │   │   ├── app.config.ts          # Định nghĩa object cấu hình chuẩn
 │   │   │   └── env.validation.ts      # Class-validator kiểm tra file .env khi khởi động
 │   │   ├── health/                    # Module kiểm tra tình trạng server & database
-│   │   │   ├── health.controller.ts   # GET /api/v1/health (có Swagger docs)
+│   │   │   ├── health.controller.ts   # GET /api/v1/health (Swagger docs)
 │   │   │   ├── health.controller.spec.ts
 │   │   │   ├── health.module.ts
 │   │   │   └── health.service.ts
@@ -125,21 +286,21 @@ tro-mate/
 │   │   │   ├── layout.tsx             # Root Layout bọc <Providers> & <Header>/<Footer>
 │   │   │   ├── providers.tsx          # Client Component bọc Redux Provider & AuthContext
 │   │   │   ├── page.tsx               # Trang chủ (Homepage)
-│   │   │   └── globals.css            # Global styles
-│   │   ├── components/                # UI Components phân theo feature
+│   │   │   └── globals.css            # Global styles (Tailwind v4)
+│   │   ├── components/                # UI Components phân theo domain/feature
 │   │   │   ├── auth/
 │   │   │   │   ├── AuthModal.tsx      # Modal đăng nhập / đăng ký (Phone + Google OAuth)
 │   │   │   │   ├── OTPModal.tsx       # Modal nhập mã OTP 6 chữ số (Firebase Phone Auth)
-│   │   │   │   └── PhoneVerifiedBanner.tsx  # Banner yêu cầu xác thực SĐT (Google users)
+│   │   │   │   └── PhoneVerifiedBanner.tsx  # Banner yêu cầu xác thực SĐT (cho user Google)
 │   │   │   ├── ai/                    # Components AI tìm trọ
 │   │   │   ├── common/                # Components dùng chung (Header, Footer, Modal...)
-│   │   │   ├── dashboard/             # Components quản lý chủ trọ
+│   │   │   ├── dashboard/             # Components quản lý dành cho chủ trọ
 │   │   │   ├── home/                  # Components trang chủ
 │   │   │   ├── listing/               # Components tin đăng & danh sách phòng
 │   │   │   ├── map/                   # Components bản đồ
-│   │   │   └── ui/                    # Primitive UI components (Button, Input, Card...)
-│   │   ├── context/                   # React Context providers
-│   │   │   ├── AuthContext.tsx         # Quản lý phiên đăng nhập, token, user profile toàn app
+│   │   │   └── ui/                    # Primitive UI components (Button, Input, Card... shadcn/ui)
+│   │   ├── context/                   # React Context (UI / Mockup State cho các trang đang dev)
+│   │   │   ├── AuthContext.tsx        # Adapter đồng bộ phiên đăng nhập giữa Redux và UI cũ
 │   │   │   ├── InvoiceContext.tsx
 │   │   │   ├── LeadContext.tsx
 │   │   │   ├── ListingContext.tsx
@@ -148,41 +309,70 @@ tro-mate/
 │   │   ├── data/                      # Dữ liệu tĩnh / mock data
 │   │   ├── lib/
 │   │   │   ├── constants.ts           # Hằng số toàn ứng dụng
-│   │   │   ├── firebase.ts            # Cấu hình Firebase & hàm sendFirebasePhoneOtp / confirmFirebasePhoneOtp
+│   │   │   ├── firebase.ts            # Khởi tạo Firebase SDK & hàm gửi/xác thực OTP
 │   │   │   ├── utils.ts               # Hàm tiện ích (cn, format tiền VND, format ngày...)
-│   │   │   └── utils.test.ts          # Unit test cho file utils (Vitest)
-│   │   ├── store/                     # Quản lý State tập trung (Redux Toolkit)
+│   │   │   └── utils.test.ts          # Unit test cho hàm utils (Vitest)
+│   │   ├── store/                     # Quản lý State tập trung (Redux Toolkit + RTK Query)
 │   │   │   ├── api/
-│   │   │   │   ├── baseApi.ts         # RTK Query base API slice (base URL, Auth header, Cache tags)
-│   │   │   │   └── authApi.ts         # RTK Query endpoints: login, register, google, phone OTP...
-│   │   │   ├── authSlice.ts           # Redux slice lưu token, user, tự đồng bộ localStorage
+│   │   │   │   ├── baseApi.ts         # Base RTK Query: base URL, tự đính kèm Authorization header, Cache tags
+│   │   │   │   └── authApi.ts         # Endpoints: login, register, google, send OTP, verify phone...
+│   │   │   ├── authSlice.ts           # Redux slice lưu token & profile người dùng
 │   │   │   ├── authSlice.spec.ts      # Unit test authSlice (Vitest)
-│   │   │   ├── hooks.ts               # useAppDispatch, useAppSelector chuẩn type
+│   │   │   ├── hooks.ts               # useAppDispatch, useAppSelector chuẩn TypeScript
 │   │   │   └── index.ts               # Khởi tạo Redux Store tương thích Next.js SSR
-│   │   └── types/                     # TypeScript type definitions toàn Frontend
+│   │   └── types/                     # Định nghĩa kiểu dữ liệu TypeScript toàn Frontend
+│   │       └── google.d.ts            # Type declaration cho Google Identity Services
 │   ├── playwright.config.ts
 │   ├── vitest.config.ts
 │   ├── next.config.ts
 │   ├── tsconfig.json
 │   ├── eslint.config.mjs
-│   ├── .env.example                   # Mẫu cấu hình: NEXT_PUBLIC_API_URL, NEXT_PUBLIC_FIREBASE_*
+│   ├── .env.example                   # Mẫu cấu hình: API URL, Firebase credentials
 │   └── package.json
 ├── docker-compose.yml                 # Khởi chạy PostgreSQL 16 qua Docker
-├── .env.example
+├── .env.example                       # Mẫu cấu hình gốc
 ├── .gitignore
 ├── package.json                       # Script điều khiển chung từ thư mục gốc
-└── README.md
+└── README.md                          # Tài liệu hướng dẫn chính (SSOT)
 ```
-
 
 ---
 
-## 🗄️ 3. Nền tảng Cơ sở dữ liệu (Database Foundation)
+## 🗄️ 5. Nền tảng Cơ sở dữ liệu (Database & Core ERD)
 
-Toàn bộ sơ đồ dữ liệu được xây dựng dựa trên **Class Diagram** gồm **26 Thực thể (Models)** và **24 Kiểu liệt kê (Enums)**:
+### 📊 Sơ đồ quan hệ thực thể cốt lõi (Core Domain ERD)
 
-### 🔹 26 Domain Models:
-1. `User`: Tài khoản người dùng (vai trò: `USER`, `ADMIN`; cờ `phoneVerified`).
+Hệ thống sở hữu **26 Models** và **24 Enums** trong Prisma. Dưới đây là sơ đồ quan hệ giữa các thực thể trung tâm:
+
+```mermaid
+erDiagram
+    User ||--o| PhoneNumber : "có duy nhất (1 - 0..1)"
+    User ||--o{ AuthIdentity : "định danh đăng nhập (PHONE / GOOGLE)"
+    User ||--|| Wallet : "sở hữu ví cá nhân"
+    User ||--o{ Property : "sở hữu nhà trọ (Chủ trọ)"
+    User ||--o{ Listing : "đăng tin cho thuê"
+    User ||--o{ Favorite : "lưu tin yêu thích"
+    User ||--o{ Lead : "thể hiện sự quan tâm"
+    User ||--o{ Subscription : "mua gói thành viên"
+
+    Property ||--|{ Room : "chứa nhiều phòng trọ"
+    Room ||--o{ Listing : "tạo tin đăng cho thuê"
+    Listing ||--|{ ListingImage : "chứa nhiều ảnh"
+    Listing ||--o{ Lead : "phát sinh khách tiềm năng"
+    Listing ||--o{ ListingPackagePurchase : "nâng cấp gói tin VIP"
+
+    Lead ||--o{ ViewingAppointment : "phát sinh lịch hẹn xem phòng"
+    Wallet ||--o{ Transaction : "ghi nhận biến động số dư"
+
+    MembershipPackage ||--|{ MembershipBenefit : "chứa quyền lợi (Voucher, Đăng tin)"
+    MembershipPackage ||--o{ Subscription : "được đăng ký"
+    ListingPackage ||--o{ ListingPackagePurchase : "được kích hoạt cho tin"
+```
+
+---
+
+### 🔹 Danh mục 26 Domain Models trong Hệ thống:
+1. `User`: Tài khoản người dùng (vai trò: `USER`, `ADMIN`).
 2. `AuthIdentity`: Định danh đăng nhập (hỗ trợ `PHONE`, `GOOGLE`; lưu `passwordHash: String?` băm mật khẩu bcrypt).
 3. `PhoneNumber`: Số điện thoại duy nhất đã xác thực của người dùng (Quan hệ 1 - 0..1 với `User`; `userId @unique`, `number @unique`).
 4. `Property`: Bất động sản / Nhà trọ (`ownerId` là User chủ nhà, lưu tọa độ `latitude`, `longitude`).
@@ -199,7 +389,7 @@ Toàn bộ sơ đồ dữ liệu được xây dựng dựa trên **Class Diagra
 15. `SearchQuery`: Lịch sử từ khóa và phiên tìm kiếm của người dùng.
 16. `SearchCriteria`: Bộ lọc chi tiết của phiên tìm kiếm (1-1 với `SearchQuery`, kết nối `Amenity[]`).
 17. `UserPreference`: Tiêu chuẩn tìm trọ mong muốn của cá nhân (1-1 với `User`).
-18. `MembershipPackage`: Các gói thành viên / hội viên dành cho chủ trọ (đổi tên từ `ServicePackage`).
+18. `MembershipPackage`: Các gói thành viên / hội viên dành cho chủ trọ.
 19. `MembershipBenefit`: Quyền lợi chi tiết gắn với gói thành viên (Composition từ `MembershipPackage`: `FREE_LISTING`, `LISTING_DISCOUNT`, `VOUCHER`).
 20. `Subscription`: Lịch sử đăng ký và thời hạn kích hoạt gói thành viên của người dùng (`PurchaseStatus`).
 21. `ListingPackage`: Danh mục gói dịch vụ cho từng tin đăng (Đẩy tin nhanh 24h, Ghim tin nổi bật 7 ngày, VIP Banner 30 ngày).
@@ -211,20 +401,20 @@ Toàn bộ sơ đồ dữ liệu được xây dựng dựa trên **Class Diagra
 
 ### 🛡️ Nguyên tắc an toàn dữ liệu:
 - **Bảo toàn lịch sử tài chính**: `Transaction` **không bao giờ** bị xóa liên đới (`onDelete: Restrict` trên Wallet, `onDelete: SetNull` trên Subscription / ListingPackagePurchase / Promotion).
-- **Chính xác tiền tệ**: Toàn bộ giá trị tiền tệ dùng `@db.Decimal(14, 2)` tránh sai số làm tròn.
+- **Chính xác tiền tệ**: Toàn bộ giá trị tiền tệ dùng `@db.Decimal(14, 2)` tránh sai số làm tròn số thực (Floating point).
 - **Ngày tháng chuẩn**: `availableFrom` lưu dạng `@db.Date`.
 
 ---
 
-## 🔐 4. Hệ thống Xác thực & Phân quyền (Authentication & Authorization)
+## 🔐 6. Hệ thống Xác thực & Phân quyền (Authentication & Authorization)
 
-Hệ thống xác thực và phân quyền của Trọ Mate được thiết kế theo chuẩn Enterprise, bảo mật cao và bám sát 100% **Class Diagram**:
+Hệ thống xác thực và phân quyền của Trọ Mate được thiết kế theo chuẩn Enterprise, bảo mật cao:
 
 ### 🎯 1. Nguyên tắc thiết kế cốt lõi
 - **Mô hình dữ liệu bất biến**:
   - `User 1 ──── 0..1 PhoneNumber`: Một người dùng chỉ có **tối đa một** số điện thoại duy nhất (`userId @unique`, `number @unique`).
   - `AuthIdentity.passwordHash: String?`: Lưu hash mật khẩu bằng `bcrypt` (10 salt rounds) cho phương thức `PHONE`. Người dùng đăng nhập `GOOGLE` có `passwordHash = null`.
-  - **Chứng chỉ xác thực số điện thoại**: Hệ thống **không** dùng cờ boolean `isVerified` hay `phoneVerified`. Việc tồn tại bản ghi trong bảng `PhoneNumber` (`user.phoneNumber != null`) là bằng chứng duy nhất khẳng định số điện thoại đã được xác thực qua OTP.
+  - **Chứng chỉ xác thực số điện thoại**: Hệ thống **không** dùng cờ boolean ảo. Việc tồn tại bản ghi trong bảng `PhoneNumber` (`user.phoneNumber != null`) là bằng chứng duy nhất khẳng định số điện thoại đã được xác thực qua OTP.
 - **JWT Payload tinh gọn & bất biến (Minimal & Immutable Claims)**:
   ```typescript
   interface JwtPayload {
@@ -258,34 +448,29 @@ sequenceDiagram
     autonumber
     actor Client
     participant Server as AuthController / AuthService
-    participant OTP as MockOtpService
+    participant OTP as Firebase Phone Auth / MockOtpService
     participant DB as PostgreSQL (Prisma)
 
-    Client->>Server: POST /auth/register/send-otp { phone: "0988..." }
-    Server->>OTP: Tạo mã OTP (TTL 5 phút)
-    OTP-->>Client: Trả về OTP (Console log in dev)
-    Client->>Server: POST /auth/register { phone, otp, email, password, name }
-    Server->>OTP: Xác minh mã OTP
+    Client->>OTP: Gửi yêu cầu OTP qua SMS
+    OTP-->>Client: Trả về mã OTP (hoặc in console trong dev)
+    Client->>Server: POST /auth/register { phone, otp, firebaseIdToken, password, name }
+    Server->>OTP: Xác minh tính hợp lệ của OTP / Token
     Server->>Server: Hash password bằng bcrypt (10 rounds)
     Server->>DB: Transaction: Tạo User + AuthIdentity(PHONE) + PhoneNumber
     DB-->>Server: User Created
-    Server-->>Client: Trả về Access Token, Refresh Token & User Info
+    Server-->>Client: Trả về Access Token, Refresh Token & User Profile
 ```
 
 #### 🅱️ Đăng nhập (Phone / Email + Mật khẩu)
 - Hỗ trợ gửi định danh `identifier` là số điện thoại hoặc địa chỉ email.
 - Kiểm tra tài khoản có bị khóa không (`status !== BANNED`).
 - So khớp mật khẩu với `AuthIdentity.passwordHash` qua `bcrypt.compare()`.
-- Cấp cặp Access Token (hạn ngắn, mặc định 15 phút) & Refresh Token (hạn dài, mặc định 7 ngày).
+- Cấp cặp Access Token (hạn 15 phút) & Refresh Token (hạn 7 ngày).
 
 #### 🅲 Đăng nhập bằng Google (Google OAuth)
-- Tiếp nhận `idToken` (hoặc mock data trong môi trường dev: `googleId`, `email`, `name`, `avatarUrl`).
+- Tiếp nhận Google ID Token từ Frontend qua Google Identity Services.
 - Tự động tìm `AuthIdentity` tương ứng hoặc tạo mới `User` và liên kết `AuthIdentity(provider: GOOGLE)`.
-- *Lưu ý*: Tài khoản Google mới tạo chưa có số điện thoại. Người dùng vẫn đăng nhập và lướt xem được, nhưng khi thực hiện đăng tin sẽ được yêu cầu bổ sung SĐT qua endpoint `/auth/phone/verify`.
-
-#### 🅳 Đổi số điện thoại (Change Phone)
-- Người dùng gửi mật khẩu hiện tại + số điện thoại mới để nhận OTP: `POST /auth/phone/change/send-otp`.
-- Gửi mã OTP xác nhận: `POST /auth/phone/change`. Server kiểm tra mật khẩu, xác thực OTP và cập nhật số điện thoại duy nhất.
+- *Lưu ý*: Tài khoản Google mới tạo chưa có số điện thoại. Người dùng vẫn lướt xem bình thường, nhưng khi bấm "Đăng tin" sẽ xuất hiện `PhoneVerifiedBanner` hướng dẫn xác thực SĐT.
 
 ---
 
@@ -315,80 +500,92 @@ Sau khi chạy `npm run prisma:seed`, hệ thống có sẵn các tài khoản s
 | `USER` (Chủ trọ) | `chutro.nguyen@tromate.vn` | `0912345678` | `User@123456` | ✅ Có (`PhoneNumber` tồn tại) |
 | `USER` (Người thuê) | `nguoithue.tran@tromate.vn` | `0923456789` | `User@123456` | ✅ Có (`PhoneNumber` tồn tại) |
 
+> 💡 **Mẹo cho người mới**: Khi mở trang web trên trình duyệt, bạn có thể click vào nút **"Đăng nhập"** trên Header, modal sẽ có sẵn mục **"Tài khoản mẫu (1-Click Demo)"** để đăng nhập ngay lập tức mà không cần gõ mật khẩu!
+
 ---
 
-## 🚀 5. Hướng dẫn cài đặt & Khởi chạy
+## 🚀 7. Hướng dẫn cài đặt & Khởi chạy (Quickstart Guide)
 
 ### 📋 Yêu cầu tiên quyết (Prerequisites)
-- **Node.js**: Phiên bản `>= 20.x`
-- **npm**: Phiên bản `>= 10.x`
-- **Docker Desktop**: Đã cài đặt và đang chạy
+Trước khi bắt đầu, hãy đảm bảo máy tính của bạn đã cài đặt:
+- **Node.js**: Phiên bản `>= 20.x` (Kiểm tra bằng: `node -v`)
+- **npm**: Phiên bản `>= 10.x` (Kiểm tra bằng: `npm -v`)
+- **Docker Desktop**: Đã cài đặt và **đang bật** (Kiểm tra bằng: `docker --version`)
 
 ---
 
-### Bước 1: Khởi tạo biến môi trường (.env)
+### 📝 Lưu ý quan trọng về Biến môi trường (.env)
+> [!NOTE]  
+> Toàn bộ các file `.env.example` trong dự án đã được điền sẵn giá trị mặc định cho môi trường phát triển cục bộ (Local Development) kết hợp Docker. Bạn **chỉ cần copy sang file `.env` là có thể chạy được ngay 100%** mà không cần đăng ký tài khoản Firebase hay Google nếu chỉ dev tính năng thông thường.
+
+Bảng giải thích các biến môi trường chính:
+| Tên biến | Thư mục | Ý nghĩa & Giá trị mặc định |
+| :--- | :--- | :--- |
+| `PORT` | `backend/.env` | Cổng chạy server Backend (`5000`). |
+| `DATABASE_URL` | `backend/.env` | Chuỗi kết nối PostgreSQL Docker: `postgresql://postgres:postgres@localhost:5432/tromate_db?schema=public` |
+| `JWT_ACCESS_SECRET` | `backend/.env` | Mã khóa bí mật ký Access Token (`tromate_secret_key...`). |
+| `NEXT_PUBLIC_API_URL` | `frontend/.env.local` | Địa chỉ Backend mà Frontend gọi tới: `http://localhost:5000/api/v1` |
+
+---
+
+### 🏃 Các bước khởi chạy chi tiết:
+
+#### Bước 1: Khởi tạo biến môi trường (.env)
+Mở PowerShell tại thư mục gốc của dự án `f:\Tro_Mate_Project`:
 ```powershell
-# Tại thư mục gốc f:\Tro_Mate_Project
 copy .env.example .env
 copy backend\.env.example backend\.env
 copy frontend\.env.example frontend\.env.local
 ```
 
----
-
-### Bước 2: Khởi chạy Database (PostgreSQL 16)
+#### Bước 2: Bật Database (PostgreSQL qua Docker)
 ```powershell
 # Chạy container ngầm
 docker compose up -d
 
-# Kiểm tra container đã bật và Healthy
+# Kiểm tra container đã bật và ở trạng thái Healthy (Up)
 docker compose ps
 ```
 
----
-
-### Bước 3: Cài đặt, Migration & Nạp dữ liệu Backend
+#### Bước 3: Cài đặt, Migration & Nạp dữ liệu Backend
 Mở Terminal tại thư mục `backend/`:
 ```powershell
 cd backend
 npm install
 
-# 1. Sinh mã Prisma Client
+# 1. Sinh mã TypeScript Client cho Prisma
 npx prisma generate
 
-# 2. Chạy Migration tạo 23 bảng vào PostgreSQL
+# 2. Chạy Migration tạo 26 bảng vào PostgreSQL
 npx prisma migrate dev
 
 # 3. Nạp dữ liệu mẫu ban đầu (Admin, Tiện ích, Gói dịch vụ, Phòng mẫu)
 npm run prisma:seed
 
-# Reset lại
-npx prisma migrate reset
-
 # 4. Khởi chạy Backend ở chế độ Development (Hot Reload)
 npm run start:dev
 ```
-- **REST API Base URL**: `http://localhost:5000/api/v1`
-- **Tài liệu Swagger UI**: `http://localhost:5000/api/docs`
-- **Health Check**: `http://localhost:5000/api/v1/health`
-- **Trình quản lý dữ liệu Prisma Studio**: `npx prisma studio` (mở tại `http://localhost:5555`)
+*Các địa chỉ quan trọng của Backend:*
+- 🟢 **REST API Base URL**: `http://localhost:5000/api/v1`
+- 📘 **Tài liệu Swagger UI**: `http://localhost:5000/api/docs`
+- 💓 **Health Check**: `http://localhost:5000/api/v1/health`
+- 🗄️ **Giao diện quản lý Prisma Studio**: `npx prisma studio` (truy cập `http://localhost:5555`)
 
----
-
-### Bước 4: Cài đặt và Khởi chạy Frontend
-Mở Terminal tại thư mục `frontend/`:
+#### Bước 4: Cài đặt và Khởi chạy Frontend
+Mở một cửa sổ Terminal mới tại thư mục `frontend/`:
 ```powershell
 cd frontend
 npm install
 
-# Khởi chạy Frontend ở chế độ Development
+# Khởi chạy Frontend Next.js
 npm run dev
 ```
-- **Giao diện Website**: `http://localhost:3000`
+*Địa chỉ trang web:*
+- 🌐 **Website**: `http://localhost:3000`
 
 ---
 
-## 🧪 6. Hướng dẫn kiểm thử (Testing) & Kiểm tra Code
+## 🧪 8. Hướng dẫn kiểm thử (Testing) & Kiểm tra Code
 
 ### 🅰️ Kiểm tra Backend
 Tại thư mục `backend/`:
@@ -425,7 +622,7 @@ npm run test
 
 # 2. Chạy E2E Test trên trình duyệt (Playwright)
 npm run test:e2e 
-# Nếu chưa tải Playwright về thì chạy thêm lệnh: npx playwright install
+# Lưu ý: Nếu máy mới chưa cài Playwright browsers, chạy trước: npx playwright install
 
 # 3. Kiểm tra kiểu dữ liệu (TypeScript)
 npm run type-check
@@ -439,7 +636,7 @@ npm run build
 
 ---
 
-### 🅲 Chạy nhanh từ thư mục gốc
+### 🅲 Chạy lệnh nhanh từ thư mục gốc
 Tại thư mục gốc `f:\Tro_Mate_Project`:
 ```powershell
 npm run dev:frontend      # Chạy frontend
@@ -452,7 +649,7 @@ npm run build:backend     # Build backend
 
 ---
 
-## 📐 7. Quy chuẩn API & Luồng xử lý dữ liệu
+## 📐 9. Quy chuẩn API & Luồng xử lý dữ liệu
 
 Mọi endpoint API trong hệ thống đều tuân thủ các quy chuẩn nghiêm ngặt sau:
 
@@ -491,7 +688,7 @@ DTO sử dụng `class-validator` với tùy chọn:
 
 ---
 
-## 📖 8. Tài liệu API (Swagger UI)
+## 📖 10. Tài liệu API (Swagger UI)
 
 Swagger UI được tích hợp sẵn tại: **`http://localhost:5000/api/docs`**
 
@@ -501,45 +698,152 @@ Swagger UI được tích hợp sẵn tại: **`http://localhost:5000/api/docs`*
 
 ---
 
-## 🚀 9. Hướng dẫn mở rộng & Thêm tính năng mới
+## 🛠️ 11. Hướng dẫn mở rộng & Thêm tính năng mới (Development Guide)
 
-### Bước 1: Điều chỉnh hoặc thêm trường trong Prisma Schema
-Mở [backend/prisma/schema.prisma](file:///f:/Tro_Mate_Project/backend/prisma/schema.prisma), thực hiện sửa đổi và chạy:
+Khi cần phát triển thêm một tính năng mới (ví dụ: Quản lý phòng trọ `rooms`), hãy thực hiện lần lượt theo quy trình chuẩn từ Database lên giao diện:
+
+### Bước 1: Khai báo trong Prisma Schema (Database)
+Mở [backend/prisma/schema.prisma](file:///f:/Tro_Mate_Project/backend/prisma/schema.prisma), định nghĩa hoặc chỉnh sửa Model, sau đó chạy:
 ```powershell
-npx prisma migrate dev --name <ten_thay_doi>
+npx prisma migrate dev --name add_room_feature
 ```
 
-### Bước 2: Tạo Module mới trong Backend
+### Bước 2: Tạo Module mới trong Backend (NestJS)
 ```powershell
 cd backend
-nest g module modules/rooms
-nest g controller modules/rooms
-nest g service modules/rooms
+nest g module rooms
+nest g controller rooms
+nest g service rooms
 ```
-- Sử dụng `PrismaService` trong Service để truy vấn dữ liệu.
-- Viết DTO trong `dto/create-room.dto.ts` gắn `@IsString()`, `@IsNumber()`, `@ApiProperty()`.
+- Khai báo DTO trong `backend/src/rooms/dto/create-room.dto.ts` kèm `@IsString()`, `@IsNumber()`, `@ApiProperty()`.
+- Inject `PrismaService` vào Service để thực hiện truy vấn DB.
+- Sử dụng `@CurrentUser()` hoặc `@RequirePhoneVerification()` nếu endpoint yêu cầu quyền.
 
-### Bước 3: Kết nối API vào Frontend qua RTK Query
-Mở thư mục `frontend/src/store/api/` và inject endpoints vào `baseApi`:
+### Bước 3: Tạo Endpoint trong Frontend qua RTK Query
+Mở `frontend/src/store/api/` và inject endpoints mới vào `baseApi`:
 ```typescript
 // frontend/src/store/api/roomApi.ts
 import { baseApi } from './baseApi';
+import { Room } from '@/types/room';
 
 export const roomApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     getRooms: builder.query<Room[], void>({
       query: () => '/rooms',
-      providesTags: ['Room'],
+      providesTags: ['Room'], // Tự động cache
+    }),
+    createRoom: builder.mutation<Room, Partial<Room>>({
+      query: (body) => ({
+        url: '/rooms',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['Room'], // Tự động refetch lại danh sách khi tạo mới
     }),
   }),
 });
 
-export const { useGetRoomsQuery } = roomApi;
+export const { useGetRoomsQuery, useCreateRoomMutation } = roomApi;
+```
+
+### Bước 4: Gọi Hook trong React Component
+```tsx
+// frontend/src/components/rooms/RoomList.tsx
+'use client';
+import { useGetRoomsQuery } from '@/store/api/roomApi';
+
+export function RoomList() {
+  const { data: rooms, isLoading, isError } = useGetRoomsQuery();
+
+  if (isLoading) return <div>Đang tải dữ liệu...</div>;
+  if (isError) return <div>Đã xảy ra lỗi!</div>;
+
+  return (
+    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      {rooms?.map((room) => (
+        <div key={room.id}>{room.name}</div>
+      ))}
+    </div>
+  );
+}
 ```
 
 ---
 
-## 📝 10. Nhật ký cập nhật kiến trúc (Changelog)
+## ❓ 12. Xử lý sự cố thường gặp (Troubleshooting & FAQ)
+
+Dành riêng cho lập trình viên mới khi gặp lỗi trong quá trình khởi chạy hoặc lập trình:
+
+#### 1. Lỗi cổng bị chiếm dụng (`EADDRINUSE: address already in use :::5000` hoặc `:::3000`)
+- **Nguyên nhân**: Đang có một tiến trình Node.js cũ chạy ngầm chiếm cổng 5000 (Backend) hoặc 3000 (Frontend).
+- **Cách xử lý trên Windows (PowerShell)**:
+  ```powershell
+  # Tìm PID đang chiếm cổng 5000
+  netstat -ano | findstr :5000
+  # Tắt tiến trình đó đi (thay <PID> bằng số tìm được)
+  taskkill /PID <PID> /F
+  ```
+
+#### 2. Lỗi `PrismaClientInitializationError: Can't reach database server at localhost:5432`
+- **Nguyên nhân**: Docker Desktop chưa được bật, hoặc container PostgreSQL bị tắt.
+- **Cách xử lý**:
+  1. Mở ứng dụng **Docker Desktop**.
+  2. Tại thư mục gốc dự án chạy: `docker compose up -d`.
+  3. Kiểm tra bằng: `docker compose ps` (trạng thái phải là `Up`).
+
+#### 3. Sau khi pull code mới từ Git về bị lỗi đỏ TypeScript ở Prisma
+- **Nguyên nhân**: `schema.prisma` đã có thay đổi nhưng máy local chưa sinh lại code TypeScript.
+- **Cách xử lý**:
+  ```powershell
+  cd backend
+  npx prisma generate
+  ```
+
+#### 4. Lỗi chạy E2E Playwright `Executable doesn't exist at ...`
+- **Nguyên nhân**: Máy tính mới chưa tải bộ trình duyệt Chromium của Playwright.
+- **Cách xử lý**:
+  ```powershell
+  cd frontend
+  npx playwright install
+  ```
+
+#### 5. Đăng ký nhận mã OTP không được hoặc bị lỗi reCAPTCHA
+- **Nguyên nhân**: Firebase reCAPTCHA yêu cầu domain hợp lệ.
+- **Cách xử lý**: Trong môi trường local, nếu chưa cấu hình Firebase, bạn có thể kiểm tra console log của Backend hoặc sử dụng trực tiếp **Nút 1-Click Demo** trên Modal đăng nhập để test với các tài khoản mẫu có sẵn.
+
+---
+
+## 🤝 13. Quy chuẩn làm việc nhóm & Git Workflow
+
+Để giữ codebase luôn sạch và dễ quản lý giữa nhiều thành viên:
+
+### 🌿 1. Quy tắc đặt tên nhánh (Branching Convention)
+- `feature/<tên-tính-năng>`: Thêm tính năng mới (vd: `feature/room-detail-map`, `feature/ai-chat-box`)
+- `fix/<tên-lỗi>`: Sửa lỗi (vd: `fix/auth-otp-resend`, `fix/wallet-balance-sync`)
+- `refactor/<tên-nội-dung>`: Tái cấu trúc mã nguồn không đổi hành vi
+- `docs/<tên-tài-liệu>`: Cập nhật tài liệu, README
+
+### 💬 2. Quy tắc viết Commit (Conventional Commits)
+Format chuẩn: `<loại>: <mô tả ngắn bằng tiếng Việt hoặc tiếng Anh>`
+- `feat: tích hợp bản đồ tìm kiếm theo bán kính`
+- `fix: sửa lỗi xác thực số điện thoại cho tài khoản google`
+- `refactor: tách nhỏ modal xác thực thành các hook chuyên biệt`
+- `test: bổ sung e2e test cho luồng đăng ký chủ trọ`
+- `docs: cập nhật sơ đồ erd và hướng dẫn onboarding`
+
+### ✅ 3. Checklist trước khi tạo Pull Request (PR)
+Trước khi push code và tạo PR, bắt buộc chạy kiểm tra tại máy local:
+```powershell
+# Backend
+cd backend && npm run lint && npm run type-check && npm run test
+
+# Frontend
+cd frontend && npm run lint && npm run type-check && npm run test
+```
+
+---
+
+## 📝 14. Nhật ký cập nhật kiến trúc (Changelog)
 
 - **2026-09-11 (Hotfix - Sửa lỗi Xác thực Số điện thoại & Validation đăng ký)**:
   - ✅ **[Fix critical]** Sửa lỗi "Mã xác thực không hợp lệ" khi liên kết SĐT cho tài khoản Google:
@@ -570,6 +874,7 @@ export const { useGetRoomsQuery } = roomApi;
     - Frontend Playwright E2E: 3/3 tests passed (Home page, Modal Auth, Demo login).
     - Next.js build: 18 routes biên dịch thành công 0 lỗi.
     - NestJS build: 0 lỗi.
+
 - **2026-09-10 (Milestone 4 - Phân hệ Membership & Listing Package theo Class Diagram mới)**:
   - ✅ Nâng cấp mô hình dữ liệu lên **26 Models** và **24 Enums** bám sát Class Diagram & Enums mới nhất.
   - ✅ Tách và đổi tên `ServicePackage` thành `MembershipPackage` (gói thành viên/hội viên) kết hợp bảng thành phần `MembershipBenefit` (`FREE_LISTING`, `LISTING_DISCOUNT`, `VOUCHER`) theo quan hệ Composition `1 ◆── 1..*`.
@@ -579,6 +884,7 @@ export const { useGetRoomsQuery } = roomApi;
   - ✅ Bổ sung trường `User.phoneVerified: Boolean` và đồng bộ hóa tự động trong toàn bộ luồng Auth (`register`, `verifyPhone`, `changePhone`, `getProfile`).
   - ✅ Cập nhật `seed.ts`: nạp 2 gói thành viên kèm quyền lợi chi tiết, 3 gói dịch vụ tin đăng, và set `phoneVerified: true` cho tất cả tài khoản mẫu.
   - ✅ Vượt qua toàn bộ kiểm thử tự động: `prisma validate`, `prisma:seed`, `type-check` (0 lỗi), `lint` (0 lỗi), 27/27 Vitest unit tests, `nest build` và kiểm thử HTTP trực tiếp thành công.
+
 - **2026-09-10 (Milestone 3 - Authentication & Authorization Subsystem)**:
   - ✅ Cập nhật mô hình dữ liệu bảo mật theo Class Diagram mới nhất:
     - `User 1 ──── 0..1 PhoneNumber`: Mỗi User có tối đa 1 SĐT (`userId @unique`, `number @unique`).
@@ -594,12 +900,14 @@ export const { useGetRoomsQuery } = roomApi;
   - ✅ Triển khai kiểm thử tự động toàn diện: 27/27 Vitest unit tests cho Controller, Service, Guards.
   - ✅ Kiểm tra toàn diện `type-check`, `lint`, `build` và kiểm thử HTTP trực tiếp trên server thật thành công 100%.
   - ✅ Cập nhật `README.md` đồng bộ hóa sơ đồ luồng Mermaid, danh sách API, tài khoản seed và hướng dẫn sử dụng.
+
 - **2026-09-10 (Milestone 2 - Database Foundation)**:
   - ✅ Hoàn thành thiết kế toàn bộ 23 Domain Models và 23 Enums theo đúng Class Diagram.
   - ✅ Tạo migration DDL `20260910000000_init/migration.sql` chuẩn hóa toàn bộ khóa ngoại, unique constraints và indexes.
   - ✅ Viết script `prisma/seed.ts` nạp sẵn Admin, Chủ trọ, 10 Tiện ích, 3 Gói dịch vụ, Mã ưu đãi và Tin mẫu.
   - ✅ Cấu hình cơ chế bảo vệ giao dịch tài chính (`onDelete: Restrict` / `SetNull`).
   - ✅ Cập nhật `README.md` đồng bộ hóa toàn bộ lệnh database, migration, seed và cấu trúc thư mục mới.
+
 - **2026-09-10 (Milestone 1 - Project Foundation)**:
   - ✅ Khởi tạo nền tảng toàn bộ dự án (Project Foundation).
   - ✅ Thiết lập NestJS Backend + Prisma ORM + PostgreSQL 16 (Docker Compose).
