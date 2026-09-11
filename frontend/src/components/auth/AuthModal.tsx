@@ -2,6 +2,12 @@
 
 import React, { useState, useEffect } from "react";
 import Image from "next/image";
+
+// Lưu Google access_token để revoke khi logout, tránh Google cache token cũ
+let _lastGoogleAccessToken: string | null = null;
+export function getLastGoogleAccessToken() { return _lastGoogleAccessToken; }
+export function clearLastGoogleAccessToken() { _lastGoogleAccessToken = null; }
+
 import { Modal } from "@/components/ui/Modal";
 import { useAuth } from "@/context/AuthContext";
 import { Lock, Eye, EyeOff, User, Phone, Mail, X, Loader2 } from "lucide-react";
@@ -43,6 +49,8 @@ export function AuthModal({
   // OTP modal state
   const [isOtpOpen, setIsOtpOpen] = useState(false);
   const [isSubmittingRegister, setIsSubmittingRegister] = useState(false);
+  // Ngăn user click Google nhiều lần liên tiếp (gây FedCM AbortError)
+  const [isGooglePending, setIsGooglePending] = useState(false);
 
   // RTK Query Mutations
   const [loginMutation, { isLoading: isLoggingIn }] = useLoginMutation();
@@ -52,7 +60,7 @@ export function AuthModal({
     useGoogleLoginMutation();
 
   const isLoading =
-    isLoggingIn || isSendingOtp || isGoogleLoggingIn || isSubmittingRegister;
+    isLoggingIn || isSendingOtp || isGoogleLoggingIn || isSubmittingRegister || isGooglePending;
 
   // Sync tab with initialTab whenever modal opens
   useEffect(() => {
@@ -171,102 +179,133 @@ export function AuthModal({
   };
 
   // Real Google Sign-In via Google Identity Services / OAuth2
-  const handleGoogleLogin = async () => {
-    const googleClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
+  const handleGoogleLogin = () => {
+    if (isGooglePending) return; // guard chống double-click
 
+    const googleClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
     if (!googleClientId) {
       toast.error(
-        "Chưa cấu hình Google Client ID! Vui lòng thêm NEXT_PUBLIC_GOOGLE_CLIENT_ID vào frontend/.env.local để kết nối tài khoản Google thật."
+        "Chưa cấu hình Google Client ID! Vui lòng thêm NEXT_PUBLIC_GOOGLE_CLIENT_ID vào frontend/.env.local."
       );
       return;
     }
 
-    if (typeof window !== "undefined") {
-      // 1. Prioritize Google OAuth2 Token Client (reliably triggers Google Account popup on click)
-      if ((window as any).google?.accounts?.oauth2) {
-        try {
-          const client = (window as any).google.accounts.oauth2.initTokenClient({
-            client_id: googleClientId,
-            scope: "email profile",
-            callback: async (tokenResponse: any) => {
-              if (tokenResponse?.access_token) {
-                try {
-                  const res = await googleLoginMutation({
-                    idToken: tokenResponse.access_token,
-                  }).unwrap();
+    if (typeof window === "undefined") return;
 
-                  if (res?.data) {
-                    setAuthSession(
-                      res.data.user,
-                      res.data.accessToken,
-                      res.data.refreshToken
-                    );
-                    toast.success(
-                      `Đăng nhập thành công bằng tài khoản Google (${res.data.user.fullName})!`
-                    );
-                    onClose();
-                  }
-                } catch (err: any) {
-                  toast.error(
-                    err?.data?.message || "Xác thực tài khoản Google thất bại!"
-                  );
-                }
+    const google = (window as any).google;
+    if (!google?.accounts) {
+      toast.error("Thư viện Google Identity chưa sẵn sàng. Vui lòng tải lại trang!");
+      return;
+    }
+
+    // Dùng oauth2.initTokenClient (popup window) làm primary
+    // → Ổn định trên localhost, không bị lỗi FedCM "Check your internet connection"
+    // Google One Tap (FedCM) không đáng tin trên localhost nên để làm fallback
+    if (google.accounts.oauth2) {
+      setIsGooglePending(true);
+
+      // Safety timeout: nếu popup đóng mà không fire callback sau 5 phút → tự unlock
+      // Cần thiết vì khi Google 500 trên consent page, callback có thể không bao giờ được gọi
+      const pendingTimeoutId = setTimeout(() => {
+        setIsGooglePending(false);
+      }, 5 * 60 * 1000);
+
+      const releasePending = () => {
+        clearTimeout(pendingTimeoutId);
+        setIsGooglePending(false);
+      };
+
+      const client = google.accounts.oauth2.initTokenClient({
+        client_id: googleClientId,
+        scope: "email profile",
+        // error_callback: xử lý khi popup đóng do lỗi (Google 500, popup bị chặn, v.v.)
+        // Không có cái này → isGooglePending stuck mãi khi Google consent page trả 500
+        error_callback: (error: any) => {
+          releasePending();
+          if (error?.type === "popup_failed_to_open") {
+            toast.error(
+              "Trình duyệt chặn popup Google. Vui lòng cho phép popup cho trang này và thử lại!"
+            );
+          } else if (error?.type === "popup_closed") {
+            // User tự đóng popup → không cần toast, chỉ unlock button
+          } else {
+            toast.error(
+              "Đăng nhập Google gặp sự cố (Google Server Error). Vui lòng thử lại!"
+            );
+          }
+        },
+        callback: async (tokenResponse: any) => {
+          try {
+            if (tokenResponse?.error) {
+              if (tokenResponse.error !== "access_denied") {
+                toast.error(`Đăng nhập Google thất bại: ${tokenResponse.error}`);
               }
-            },
-          });
-
-          client.requestAccessToken();
-          return;
-        } catch (err) {
-          console.error("Google OAuth2 token client error:", err);
-        }
-      }
-
-      // 2. Fallback to Google One Tap
-      if ((window as any).google?.accounts?.id) {
-        try {
-          (window as any).google.accounts.id.initialize({
-            client_id: googleClientId,
-            callback: async (response: any) => {
-              if (response.credential) {
-                try {
-                  const res = await googleLoginMutation({
-                    idToken: response.credential,
-                  }).unwrap();
-
-                  if (res?.data) {
-                    setAuthSession(
-                      res.data.user,
-                      res.data.accessToken,
-                      res.data.refreshToken
-                    );
-                    toast.success(
-                      `Đăng nhập thành công bằng tài khoản Google (${res.data.user.fullName})!`
-                    );
-                    onClose();
-                    return;
-                  }
-                } catch (err: any) {
-                  toast.error(
-                    err?.data?.message || "Xác thực tài khoản Google thất bại!"
-                  );
-                }
+              return;
+            }
+            if (tokenResponse?.access_token) {
+              _lastGoogleAccessToken = tokenResponse.access_token;
+              const res = await googleLoginMutation({
+                idToken: tokenResponse.access_token,
+              }).unwrap();
+              if (res?.data) {
+                setAuthSession(res.data.user, res.data.accessToken, res.data.refreshToken);
+                toast.success(
+                  `Đăng nhập thành công bằng tài khoản Google (${res.data.user.fullName})!`
+                );
+                onClose();
               }
-            },
-          });
+            }
+          } catch (err: any) {
+            toast.error(err?.data?.message || "Xác thực tài khoản Google thất bại!");
+          } finally {
+            releasePending();
+          }
+        },
+      });
 
-          (window as any).google.accounts.id.prompt();
-          return;
-        } catch (err) {
-          console.error("Google prompt error:", err);
-          toast.error("Không thể mở cửa sổ đăng nhập Google. Vui lòng thử lại!");
-          return;
-        }
+      try {
+        client.requestAccessToken();
+      } catch (err) {
+        console.error("Google OAuth2 requestAccessToken error:", err);
+        setIsGooglePending(false);
+        toast.error("Không thể mở cửa sổ đăng nhập Google. Vui lòng thử lại!");
       }
+      return;
+    }
 
-      toast.error(
-        "Thư viện Google Identity chưa sẵn sàng. Vui lòng tải lại trang và thử lại!"
-      );
+    // Fallback: Google One Tap (chỉ dùng khi oauth2 không có sẵn)
+    if (google.accounts.id) {
+      setIsGooglePending(true);
+      google.accounts.id.cancel();
+      google.accounts.id.initialize({
+        client_id: googleClientId,
+        callback: async (response: any) => {
+          try {
+            if (!response?.credential) return;
+            const res = await googleLoginMutation({ idToken: response.credential }).unwrap();
+            if (res?.data) {
+              setAuthSession(res.data.user, res.data.accessToken, res.data.refreshToken);
+              toast.success(
+                `Đăng nhập thành công bằng tài khoản Google (${res.data.user.fullName})!`
+              );
+              onClose();
+            }
+          } catch (err: any) {
+            toast.error(err?.data?.message || "Xác thực tài khoản Google thất bại!");
+          } finally {
+            setIsGooglePending(false);
+          }
+        },
+      });
+      google.accounts.id.prompt((notification: any) => {
+        if (
+          notification.isNotDisplayed() ||
+          notification.isSkippedMoment() ||
+          notification.isDismissedMoment()
+        ) {
+          setIsGooglePending(false);
+        }
+      });
     }
   };
 
@@ -423,11 +462,10 @@ export function AuthModal({
                   <button
                     type="submit"
                     disabled={!isLoginFormValid || isLoading}
-                    className={`w-full py-3 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer shadow-xs select-none flex items-center justify-center gap-2 ${
-                      isLoginFormValid
+                    className={`w-full py-3 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer shadow-xs select-none flex items-center justify-center gap-2 ${isLoginFormValid
                         ? "bg-[#e03c31] hover:bg-[#c82b21] text-white shadow-red-200"
                         : "bg-slate-100 hover:bg-slate-200 text-slate-400 cursor-not-allowed"
-                    }`}
+                      }`}
                   >
                     {isLoading ? "Đang đăng nhập..." : "Đăng nhập"}
                   </button>
@@ -515,11 +553,10 @@ export function AuthModal({
                   <button
                     type="submit"
                     disabled={!isRegisterFormValid || isLoading}
-                    className={`w-full py-3 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer shadow-xs select-none flex items-center justify-center gap-2 ${
-                      isRegisterFormValid && !isLoading
+                    className={`w-full py-3 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer shadow-xs select-none flex items-center justify-center gap-2 ${isRegisterFormValid && !isLoading
                         ? "bg-[#e03c31] hover:bg-[#c82b21] text-white shadow-red-200"
                         : "bg-slate-100 hover:bg-slate-200 text-slate-400 cursor-not-allowed"
-                    }`}
+                      }`}
                   >
                     {isSubmittingRegister ? (
                       <>
@@ -549,7 +586,10 @@ export function AuthModal({
                   type="button"
                   onClick={handleGoogleLogin}
                   disabled={isLoading}
-                  className="w-11 h-11 rounded-full border border-slate-200 hover:border-slate-300 hover:bg-slate-50 flex items-center justify-center transition-all shadow-xs cursor-pointer"
+                  className={`w-11 h-11 rounded-full border flex items-center justify-center transition-all shadow-xs ${isLoading
+                      ? "opacity-50 cursor-not-allowed border-slate-200 bg-slate-50"
+                      : "border-slate-200 hover:border-slate-300 hover:bg-slate-50 cursor-pointer"
+                    }`}
                   title="Đăng nhập bằng tài khoản Google"
                 >
                   <svg className="w-5 h-5" viewBox="0 0 24 24">
