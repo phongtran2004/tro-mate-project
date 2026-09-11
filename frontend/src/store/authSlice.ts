@@ -7,37 +7,46 @@ interface AuthState {
   refreshToken: string | null;
   isAuthenticated: boolean;
   isPhoneVerified: boolean;
+  isHydrated: boolean;
 }
 
-const getInitialTokens = () => {
-  if (typeof window === 'undefined') {
-    return { accessToken: null, refreshToken: null, user: null };
-  }
-  try {
-    const accessToken = localStorage.getItem('tromate_access_token');
-    const refreshToken = localStorage.getItem('tromate_refresh_token');
-    const savedUser = localStorage.getItem('tromate_user');
-    const user = savedUser ? JSON.parse(savedUser) : null;
-    return { accessToken, refreshToken, user };
-  } catch {
-    return { accessToken: null, refreshToken: null, user: null };
-  }
-};
-
-const initialData = getInitialTokens();
-
+// Always start empty to match SSR output and avoid hydration mismatch
 const initialState: AuthState = {
-  user: initialData.user,
-  accessToken: initialData.accessToken,
-  refreshToken: initialData.refreshToken,
-  isAuthenticated: !!initialData.accessToken,
-  isPhoneVerified: !!initialData.user?.phoneVerified || !!initialData.user?.isPhoneVerified || !!initialData.user?.hasVerifiedPhone,
+  user: null,
+  accessToken: null,
+  refreshToken: null,
+  isAuthenticated: false,
+  isPhoneVerified: false,
+  isHydrated: false,
 };
 
 export const authSlice = createSlice({
   name: 'auth',
   initialState,
   reducers: {
+    // Called in useEffect on client to load persisted auth from localStorage
+    hydrateFromStorage: (state) => {
+      if (typeof window === 'undefined') {
+        state.isHydrated = true;
+        return;
+      }
+      try {
+        const accessToken = localStorage.getItem('tromate_access_token');
+        const refreshToken = localStorage.getItem('tromate_refresh_token');
+        const savedUser = localStorage.getItem('tromate_user');
+        const user = savedUser ? JSON.parse(savedUser) : null;
+
+        state.accessToken = accessToken;
+        state.refreshToken = refreshToken;
+        state.user = user;
+        state.isAuthenticated = !!accessToken;
+        state.isPhoneVerified =
+          !!user?.phoneVerified || !!user?.isPhoneVerified || !!user?.hasVerifiedPhone;
+      } catch {
+        // localStorage read failed, keep defaults
+      }
+      state.isHydrated = true;
+    },
     setCredentials: (
       state,
       action: PayloadAction<{
@@ -90,6 +99,7 @@ export const authSlice = createSlice({
   },
 });
 
-export const { setCredentials, updateUser, logout } = authSlice.actions;
+export const { setCredentials, updateUser, logout, hydrateFromStorage } = authSlice.actions;
 
 export default authSlice.reducer;
+

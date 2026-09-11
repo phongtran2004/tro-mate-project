@@ -94,4 +94,11 @@ export class ListingQueryDto extends PaginationQueryDto {
   @IsArray()
   @IsUUID('4', { each: true })
   amenityIds?: string[];
+  @ApiPropertyOptional({
+    enum: ['newest', 'price_asc', 'price_desc', 'area_asc', 'area_desc'],
+    description: 'Sort order for results',
+  })
+  @IsOptional()
+  @IsString()
+  sortBy?: string;
 }

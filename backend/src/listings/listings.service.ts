@@ -45,6 +45,38 @@ export class ListingsService {
         ? [
             { title: { contains: query.search, mode: 'insensitive' } },
             { description: { contains: query.search, mode: 'insensitive' } },
+            {
+              room: {
+                property: {
+                  OR: [
+                    {
+                      address: {
+                        contains: query.search,
+                        mode: 'insensitive',
+                      },
+                    },
+                    {
+                      district: {
+                        contains: query.search,
+                        mode: 'insensitive',
+                      },
+                    },
+                    {
+                      ward: {
+                        contains: query.search,
+                        mode: 'insensitive',
+                      },
+                    },
+                    {
+                      name: {
+                        contains: query.search,
+                        mode: 'insensitive',
+                      },
+                    },
+                  ],
+                },
+              },
+            },
           ]
         : undefined,
       rentalPrice: { gte: query.minPrice, lte: query.maxPrice },
@@ -54,10 +86,10 @@ export class ListingsService {
         rentalType: query.rentalType,
         property: {
           province: query.province
-            ? { equals: query.province, mode: 'insensitive' }
+            ? { contains: query.province, mode: 'insensitive' }
             : undefined,
           district: query.district
-            ? { equals: query.district, mode: 'insensitive' }
+            ? { contains: query.district, mode: 'insensitive' }
             : undefined,
         },
       },
@@ -65,12 +97,15 @@ export class ListingsService {
         room: { amenities: { some: { id } } },
       })),
     };
+
+    const orderBy = this.buildOrderBy(query.sortBy);
+
     const [items, total] = await this.prisma.$transaction([
       this.prisma.listing.findMany({
         where,
         skip: query.skip,
         take: query.limit,
-        orderBy: [{ isFeatured: 'desc' }, { publishedAt: 'desc' }],
+        orderBy,
         include: listingInclude,
       }),
       this.prisma.listing.count({ where }),
@@ -199,5 +234,23 @@ export class ListingsService {
     if (!listing) throw new NotFoundException('Listing not found');
     if (listing.posterId !== userId && role !== UserRole.ADMIN)
       throw new ForbiddenException('You do not own this listing');
+  }
+
+  private buildOrderBy(
+    sortBy?: string,
+  ): Prisma.ListingOrderByWithRelationInput[] {
+    switch (sortBy) {
+      case 'price_asc':
+        return [{ rentalPrice: 'asc' }];
+      case 'price_desc':
+        return [{ rentalPrice: 'desc' }];
+      case 'area_asc':
+        return [{ room: { area: 'asc' } }];
+      case 'area_desc':
+        return [{ room: { area: 'desc' } }];
+      case 'newest':
+      default:
+        return [{ isFeatured: 'desc' }, { publishedAt: 'desc' }];
+    }
   }
 }

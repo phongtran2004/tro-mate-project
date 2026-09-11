@@ -1,19 +1,18 @@
 "use client";
 
-import React, { useState, useEffect, Suspense } from "react";
+import React, { useState, useEffect, useMemo, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { ListingFilters } from "@/components/listing/ListingFilters";
 import { ListingCard } from "@/components/listing/ListingCard";
-import { useListings } from "@/context/ListingContext";
+import { useSearchListingsQuery, useGetAmenitiesQuery, mapCategoryToRoomType, mapSortBy } from "@/store/api/listingApi";
 import { FilterCriteria } from "@/types/filter";
-import { RoomCategory } from "@/types/listing";
-import { LayoutGrid, List, MapPin, SlidersHorizontal } from "lucide-react";
+import { RoomCategory, RoomListing } from "@/types/listing";
+import { LayoutGrid, List, MapPin, SlidersHorizontal, Loader2, ChevronLeft, ChevronRight } from "lucide-react";
 import { CustomDropdown } from "@/components/ui/CustomDropdown";
 
 function SearchContent() {
   const searchParams = useSearchParams();
-  const { listings } = useListings();
 
   const [filters, setFilters] = useState<FilterCriteria>({
     keyword: searchParams.get("keyword") || "",
@@ -27,7 +26,10 @@ function SearchContent() {
   });
 
   const [layout, setLayout] = useState<"grid" | "list">("grid");
+  const [currentPage, setCurrentPage] = useState(1);
+  const pageSize = 20;
 
+  // Sync URL search params → local filter state
   useEffect(() => {
     setFilters((prev) => ({
       ...prev,
@@ -38,47 +40,95 @@ function SearchContent() {
       minPrice: searchParams.get("minPrice") ? Number(searchParams.get("minPrice")) : prev.minPrice,
       maxPrice: searchParams.get("maxPrice") ? Number(searchParams.get("maxPrice")) : prev.maxPrice,
     }));
+    setCurrentPage(1); // Reset page on filter change from URL
   }, [searchParams]);
 
-  // Apply filters
-  const filteredListings = listings.filter((item) => {
-    if (filters.keyword) {
-      const q = filters.keyword.toLowerCase();
-      const matchTitle = item.title.toLowerCase().includes(q);
-      const matchAddress = item.location.fullAddress.toLowerCase().includes(q);
-      const matchLandmark = item.location.nearbyLandmarks?.some((l) => l.toLowerCase().includes(q));
-      if (!matchTitle && !matchAddress && !matchLandmark) return false;
+  // Fetch amenities to map name → UUID for filter
+  const { data: amenities } = useGetAmenitiesQuery();
+
+  // Build API query params from filter state
+  const apiParams = useMemo(() => {
+    // Map amenity names/slugs to UUIDs
+    let amenityIds: string[] | undefined;
+    if (filters.amenities && filters.amenities.length > 0 && amenities) {
+      // Import AMENITIES_LIST maps slug IDs → Vietnamese names
+      // Backend amenities have Vietnamese names too, so we match by name
+      const AMENITY_SLUG_TO_NAME: Record<string, string> = {
+        'gac-lung': 'Gác lửng',
+        'dieu-hoa': 'Điều hòa',
+        'tu-lanh': 'Tủ lạnh',
+        'may-giat': 'Máy giặt',
+        'wc-rieng': 'Vệ sinh',
+        'nong-lanh': 'nóng lạnh',
+        'khong-chung-chu': 'chung chủ',
+        'tu-do-gio-giac': 'giờ giấc',
+        'thang-may': 'Thang máy',
+        'cho-de-xe': 'xe',
+        'khoa-van-tay': 'Khóa vân tay',
+        'nuoi-thu-cung': 'thú cưng',
+        'ban-cong': 'Ban công',
+        'bep-rieng': 'bếp',
+      };
+
+      amenityIds = filters.amenities
+        .map((slugId) => {
+          const searchName = AMENITY_SLUG_TO_NAME[slugId] || slugId;
+          const found = amenities.find(
+            (a) =>
+              a.name.toLowerCase().includes(searchName.toLowerCase()) ||
+              searchName.toLowerCase().includes(a.name.toLowerCase())
+          );
+          return found?.id;
+        })
+        .filter((id): id is string => !!id);
     }
 
-    if (filters.province && item.location.province !== filters.province) return false;
-    if (filters.district && item.location.district !== filters.district) return false;
-    if (filters.category && filters.category !== "ALL" && item.category !== filters.category) return false;
+    // Map province name for API (backend stores "Hồ Chí Minh", FE uses "TP. Hồ Chí Minh")
+    let province = filters.province || undefined;
+    if (province === "TP. Hồ Chí Minh") province = "Hồ Chí Minh";
 
-    if (filters.minPrice !== undefined && item.price.monthly < filters.minPrice) return false;
-    if (filters.maxPrice !== undefined && item.price.monthly > filters.maxPrice) return false;
+    // Map district — FE uses "TP. Thủ Đức", backend uses "Thành phố Thủ Đức"
+    let district = filters.district || undefined;
+    if (district === "TP. Thủ Đức") district = "Thủ Đức";
 
-    if (filters.minArea !== undefined && item.area < filters.minArea) return false;
-    if (filters.maxArea !== undefined && item.area > filters.maxArea) return false;
+    return {
+      search: filters.keyword || undefined,
+      province,
+      district,
+      minPrice: filters.minPrice,
+      maxPrice: filters.maxPrice,
+      minArea: filters.minArea,
+      roomType: mapCategoryToRoomType(filters.category),
+      rentalType: filters.category === "O_GHEP" ? "SHARED" : undefined,
+      amenityIds,
+      sortBy: mapSortBy(filters.sortBy),
+      page: currentPage,
+      limit: pageSize,
+    };
+  }, [filters, amenities, currentPage]);
 
-    if (filters.isVerifiedOnly && !item.isVerified) return false;
+  // Call the search API
+  const { data, isLoading, isFetching, error } = useSearchListingsQuery(apiParams);
 
-    if (filters.amenities && filters.amenities.length > 0) {
-      const hasAll = filters.amenities.every((a) => item.amenities.includes(a));
-      if (!hasAll) return false;
-    }
+  const listings: RoomListing[] = data?.items || [];
+  const totalResults = data?.meta.total || 0;
+  const totalPages = data?.meta.totalPages || 1;
 
-    return true;
-  });
-
-  // Sort
-  filteredListings.sort((a, b) => {
-    if (filters.sortBy === "PRICE_ASC") return a.price.monthly - b.price.monthly;
-    if (filters.sortBy === "PRICE_DESC") return b.price.monthly - a.price.monthly;
-    if (filters.sortBy === "AREA_ASC") return a.area - b.area;
-    if (filters.sortBy === "AREA_DESC") return b.area - a.area;
-    if (filters.sortBy === "MOST_VIEWED") return b.performance.views - a.performance.views;
-    return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
-  });
+  // Reset page when filters change
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [
+    filters.keyword,
+    filters.province,
+    filters.district,
+    filters.category,
+    filters.minPrice,
+    filters.maxPrice,
+    filters.minArea,
+    filters.maxArea,
+    filters.amenities,
+    filters.sortBy,
+  ]);
 
   const handleReset = () => {
     setFilters({
@@ -94,6 +144,7 @@ function SearchContent() {
       isVerifiedOnly: false,
       sortBy: "NEWEST",
     });
+    setCurrentPage(1);
   };
 
   return (
@@ -116,7 +167,7 @@ function SearchContent() {
         filters={filters}
         onFilterChange={setFilters}
         onReset={handleReset}
-        totalResults={filteredListings.length}
+        totalResults={totalResults}
       />
 
       {/* Result Header & Controls */}
@@ -126,7 +177,12 @@ function SearchContent() {
             {filters.province ? `Cho thuê phòng trọ tại ${filters.province}` : "Cho thuê phòng trọ trên toàn quốc"}
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Hiện có <strong className="text-slate-900 font-bold">{filteredListings.length}</strong> phòng trọ phù hợp với tiêu chí của bạn
+            Hiện có <strong className="text-slate-900 font-bold">{totalResults}</strong> phòng trọ phù hợp với tiêu chí của bạn
+            {isFetching && !isLoading && (
+              <span className="inline-flex items-center gap-1 ml-2 text-blue-600">
+                <Loader2 className="w-3 h-3 animate-spin" /> Đang cập nhật...
+              </span>
+            )}
           </p>
         </div>
 
@@ -166,17 +222,40 @@ function SearchContent() {
               { label: "Giá: Cao đến thấp", value: "PRICE_DESC" },
               { label: "Diện tích: Nhỏ đến lớn", value: "AREA_ASC" },
               { label: "Diện tích: Lớn đến nhỏ", value: "AREA_DESC" },
-              { label: "Lượt xem nhiều nhất", value: "MOST_VIEWED" },
             ]}
-            onChange={(val) => setFilters({ ...filters, sortBy: val as any })}
+            onChange={(val) => setFilters({ ...filters, sortBy: val as FilterCriteria["sortBy"] })}
             variant="filter-white"
             className="min-w-[170px]"
           />
         </div>
       </div>
 
-      {/* Listings Grid / List */}
-      {filteredListings.length === 0 ? (
+      {/* Loading State */}
+      {isLoading ? (
+        <div className="p-12 text-center space-y-3">
+          <div className="flex justify-center">
+            <Loader2 className="w-8 h-8 animate-spin text-[#e03c31]" />
+          </div>
+          <p className="text-sm text-slate-500">Đang tải danh sách phòng trọ từ hệ thống...</p>
+        </div>
+      ) : error ? (
+        <div className="p-12 text-center bg-white rounded-xl border border-red-200 my-6 space-y-3">
+          <div className="w-12 h-12 bg-red-50 text-[#e03c31] rounded-full flex items-center justify-center mx-auto">
+            <SlidersHorizontal className="w-6 h-6" />
+          </div>
+          <h3 className="font-bold text-base text-slate-800">Không thể tải dữ liệu</h3>
+          <p className="text-xs text-slate-500 max-w-md mx-auto">
+            Vui lòng kiểm tra kết nối mạng hoặc thử lại sau. Nếu lỗi tiếp tục, hãy liên hệ hỗ trợ.
+          </p>
+          <button
+            onClick={() => window.location.reload()}
+            className="bg-[#e03c31] hover:bg-[#c82b21] text-white px-5 py-2 rounded-lg text-xs font-bold shadow-xs transition-colors"
+          >
+            Thử lại
+          </button>
+        </div>
+      ) : listings.length === 0 ? (
+        /* Empty State */
         <div className="p-12 text-center bg-white rounded-xl border border-slate-200 my-6 space-y-3">
           <div className="w-12 h-12 bg-red-50 text-[#e03c31] rounded-full flex items-center justify-center mx-auto">
             <SlidersHorizontal className="w-6 h-6" />
@@ -193,17 +272,73 @@ function SearchContent() {
           </button>
         </div>
       ) : (
-        <div
-          className={
-            layout === "grid"
-              ? "grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5"
-              : "space-y-3.5"
-          }
-        >
-          {filteredListings.map((item) => (
-            <ListingCard key={item.id} listing={item} layout={layout} />
-          ))}
-        </div>
+        <>
+          {/* Listings Grid / List */}
+          <div
+            className={
+              layout === "grid"
+                ? "grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5"
+                : "space-y-3.5"
+            }
+          >
+            {listings.map((item) => (
+              <ListingCard key={item.id} listing={item} layout={layout} />
+            ))}
+          </div>
+
+          {/* Pagination */}
+          {totalPages > 1 && (
+            <div className="flex items-center justify-center gap-2 mt-8">
+              <button
+                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                disabled={currentPage === 1}
+                className="p-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+
+              {/* Page numbers */}
+              {Array.from({ length: Math.min(totalPages, 7) }, (_, i) => {
+                let pageNum: number;
+                if (totalPages <= 7) {
+                  pageNum = i + 1;
+                } else if (currentPage <= 4) {
+                  pageNum = i + 1;
+                } else if (currentPage >= totalPages - 3) {
+                  pageNum = totalPages - 6 + i;
+                } else {
+                  pageNum = currentPage - 3 + i;
+                }
+
+                return (
+                  <button
+                    key={pageNum}
+                    onClick={() => setCurrentPage(pageNum)}
+                    className={`w-9 h-9 rounded-lg text-xs font-semibold transition-colors ${
+                      currentPage === pageNum
+                        ? "bg-[#e03c31] text-white shadow-xs"
+                        : "bg-white border border-slate-200 text-slate-700 hover:bg-slate-50"
+                    }`}
+                  >
+                    {pageNum}
+                  </button>
+                );
+              })}
+
+              <button
+                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                disabled={currentPage === totalPages}
+                className="p-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+
+              <span className="text-xs text-slate-500 ml-2">
+                Trang {currentPage} / {totalPages}
+              </span>
+            </div>
+          )}
+        </>
       )}
     </div>
   );
@@ -216,4 +351,3 @@ export default function SearchListingPage() {
     </Suspense>
   );
 }
-

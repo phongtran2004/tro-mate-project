@@ -25,6 +25,13 @@ import {
   TransactionType,
 } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
+import {
+  ADDITIONAL_OWNERS,
+  ADDITIONAL_RENTERS,
+  ADDITIONAL_AMENITIES,
+  generateBulkProperties,
+  generateInteractions,
+} from './seed-data';
 
 const prisma = new PrismaClient();
 
@@ -204,9 +211,97 @@ async function main() {
   );
 
   // ==========================================
-  // 2. SEED 10 STANDARD AMENITIES
+  // 1b. SEED ADDITIONAL OWNERS (12 chủ trọ)
   // ==========================================
-  const standardAmenities = [
+  const ownerIds: string[] = [testOwner.id]; // index 0 = testOwner
+  for (const owner of ADDITIONAL_OWNERS) {
+    const user = await prisma.user.upsert({
+      where: { email: owner.email },
+      update: { fullName: owner.fullName },
+      create: {
+        email: owner.email,
+        fullName: owner.fullName,
+        role: UserRole.USER,
+        status: UserStatus.ACTIVE,
+      },
+    });
+    await prisma.phoneNumber.upsert({
+      where: { userId: user.id },
+      update: { number: owner.phone },
+      create: { userId: user.id, number: owner.phone },
+    });
+    await prisma.wallet.upsert({
+      where: { userId: user.id },
+      update: {},
+      create: { userId: user.id, balance: 200000, status: WalletStatus.ACTIVE },
+    });
+    await prisma.authIdentity.upsert({
+      where: {
+        provider_providerUserId: {
+          provider: AuthProvider.PHONE,
+          providerUserId: owner.phone,
+        },
+      },
+      update: { userId: user.id, passwordHash: userPasswordHash },
+      create: {
+        userId: user.id,
+        provider: AuthProvider.PHONE,
+        providerUserId: owner.phone,
+        passwordHash: userPasswordHash,
+      },
+    });
+    ownerIds.push(user.id);
+  }
+  console.log(`✅ Seeded ${ADDITIONAL_OWNERS.length} additional owners (${ownerIds.length} total).`);
+
+  // ==========================================
+  // 1c. SEED ADDITIONAL RENTERS (40 người thuê)
+  // ==========================================
+  const renterIds: string[] = [testRenter.id]; // index 0 = testRenter
+  for (const renter of ADDITIONAL_RENTERS) {
+    const user = await prisma.user.upsert({
+      where: { email: renter.email },
+      update: { fullName: renter.fullName },
+      create: {
+        email: renter.email,
+        fullName: renter.fullName,
+        role: UserRole.USER,
+        status: UserStatus.ACTIVE,
+      },
+    });
+    await prisma.phoneNumber.upsert({
+      where: { userId: user.id },
+      update: { number: renter.phone },
+      create: { userId: user.id, number: renter.phone },
+    });
+    await prisma.wallet.upsert({
+      where: { userId: user.id },
+      update: {},
+      create: { userId: user.id, balance: 50000, status: WalletStatus.ACTIVE },
+    });
+    await prisma.authIdentity.upsert({
+      where: {
+        provider_providerUserId: {
+          provider: AuthProvider.PHONE,
+          providerUserId: renter.phone,
+        },
+      },
+      update: { userId: user.id, passwordHash: userPasswordHash },
+      create: {
+        userId: user.id,
+        provider: AuthProvider.PHONE,
+        providerUserId: renter.phone,
+        passwordHash: userPasswordHash,
+      },
+    });
+    renterIds.push(user.id);
+  }
+  console.log(`✅ Seeded ${ADDITIONAL_RENTERS.length} additional renters (${renterIds.length} total).`);
+
+  // ==========================================
+  // 2. SEED AMENITIES (10 standard + 8 extra = 18 total)
+  // ==========================================
+  const allAmenities = [
     { name: 'Wifi tốc độ cao', iconUrl: 'wifi' },
     { name: 'Điều hòa / Máy lạnh', iconUrl: 'air-conditioner' },
     { name: 'Máy giặt chung', iconUrl: 'washing-machine' },
@@ -217,10 +312,11 @@ async function main() {
     { name: 'Khóa vân tay / Thẻ từ', iconUrl: 'smart-lock' },
     { name: 'Camera an ninh 24/7', iconUrl: 'security-camera' },
     { name: 'Gác lửng / Gác xép', iconUrl: 'mezzanine' },
+    ...ADDITIONAL_AMENITIES,
   ];
 
   const amenityMap = new Map<string, string>();
-  for (const amenity of standardAmenities) {
+  for (const amenity of allAmenities) {
     const record = await prisma.amenity.upsert({
       where: { name: amenity.name },
       update: { iconUrl: amenity.iconUrl, status: AmenityStatus.ACTIVE },
@@ -232,7 +328,7 @@ async function main() {
     });
     amenityMap.set(record.name, record.id);
   }
-  console.log(`✅ Seeded ${standardAmenities.length} standard amenities.`);
+  console.log(`✅ Seeded ${allAmenities.length} amenities (10 standard + ${ADDITIONAL_AMENITIES.length} extra).`);
 
   // ==========================================
   // 3. SEED MEMBERSHIP PACKAGES & BENEFITS
@@ -406,7 +502,22 @@ async function main() {
 
   // ==========================================
   // 6. SEED REALISTIC PROPERTIES, ROOMS & LISTINGS
+  //    (Cloudinary-hosted images for production-like appearance)
   // ==========================================
+
+  // Cloudinary image URLs (uploaded via Trọ Mate upload API)
+  const IMG = {
+    studio_q5: 'https://res.cloudinary.com/di0mexkyu/image/upload/v1789151947/tro-mate/listings/flh8az9y9jwqut0fd15t.jpg',
+    sleepbox: 'https://res.cloudinary.com/di0mexkyu/image/upload/v1789151948/tro-mate/listings/ydgjfsdkmflmqw3h0o5n.jpg',
+    apartment_q1: 'https://res.cloudinary.com/di0mexkyu/image/upload/v1789151950/tro-mate/listings/x3og2lhhqbr9pzj7b73e.jpg',
+    room_hanoi: 'https://res.cloudinary.com/di0mexkyu/image/upload/v1789151952/tro-mate/listings/drsiockod9ptzid5voea.jpg',
+    room_thuduc: 'https://res.cloudinary.com/di0mexkyu/image/upload/v1789151953/tro-mate/listings/sxnkr9lfcmlcf2ijjvwb.jpg',
+    room_tanbinh: 'https://res.cloudinary.com/di0mexkyu/image/upload/v1789151955/tro-mate/listings/jymfvgnqpxycsv2j7x4l.jpg',
+    kitchen: 'https://res.cloudinary.com/di0mexkyu/image/upload/v1789151957/tro-mate/listings/cojsa8vurzpmy0j1mht4.jpg',
+    bathroom: 'https://res.cloudinary.com/di0mexkyu/image/upload/v1789151958/tro-mate/listings/vpdob7e3hyiqfno9w6en.jpg',
+    building_exterior: 'https://res.cloudinary.com/di0mexkyu/image/upload/v1789151960/tro-mate/listings/sydiuweas1lhtttvikrc.jpg',
+  };
+
   const wifiId = amenityMap.get('Wifi tốc độ cao');
   const acId = amenityMap.get('Điều hòa / Máy lạnh');
   const wcId = amenityMap.get('Vệ sinh khép kín');
@@ -418,12 +529,11 @@ async function main() {
   const parkingId = amenityMap.get('Chỗ để xe máy');
   const camId = amenityMap.get('Camera an ninh 24/7');
 
-  // Helper lấy ID tiện ích an toàn
   const getAmenityConnect = (ids: (string | undefined)[]) => {
     return ids.filter((id): id is string => !!id).map((id) => ({ id }));
   };
 
-  // --- Property 1: Quận 5, TP.HCM (Gần ĐH Sư Phạm, ĐH Sài Gòn) ---
+  // ─── Property 1: Quận 5, TP.HCM (Gần ĐH Sư Phạm, ĐH Sài Gòn) ───
   let prop1 = await prisma.property.findFirst({
     where: { name: 'Trọ Xanh Sài Gòn 01' },
   });
@@ -432,7 +542,7 @@ async function main() {
       data: {
         name: 'Trọ Xanh Sài Gòn 01',
         description:
-          'Khu trọ an ninh sinh viên, giờ giấc tự do, ngay gần ĐH Sư Phạm và ĐH Sài Gòn.',
+          'Khu trọ an ninh sinh viên, giờ giấc tự do, ngay gần ĐH Sư Phạm và ĐH Sài Gòn. Có bảo vệ 24/24, wifi tốc độ cao toàn tòa nhà, chỗ để xe miễn phí.',
         address: '123/45 Đường Nguyễn Tri Phương',
         ward: 'Phường 7',
         district: 'Quận 5',
@@ -445,7 +555,6 @@ async function main() {
     });
   }
 
-  // Room 101 & Listing (Studio Q5)
   let room101 = await prisma.room.findUnique({
     where: {
       propertyId_roomNumber: { propertyId: prop1.id, roomNumber: '101' },
@@ -463,11 +572,7 @@ async function main() {
         rentalType: RentalType.PRIVATE,
         amenities: {
           connect: getAmenityConnect([
-            wifiId,
-            acId,
-            wcId,
-            mezzanineId,
-            parkingId,
+            wifiId, acId, wcId, mezzanineId, parkingId,
           ]),
         },
       },
@@ -484,34 +589,25 @@ async function main() {
         posterId: testOwner.id,
         title: 'Phòng studio full nội thất Quận 5 gần ĐH Sư Phạm, ĐH Sài Gòn',
         description:
-          'Phòng mới sơn sửa, đầy đủ máy lạnh, wifi tốc độ cao, có gác lửng và ban công thoáng mát.',
+          'Phòng mới sơn sửa 2026, đầy đủ máy lạnh Daikin, wifi tốc độ cao 100Mbps, có gác lửng rộng rãi và ban công thoáng mát nhìn ra đường. Điện giá nhà nước 3.500đ/kWh, nước 25.000đ/m³. Giờ giấc tự do, không chung chủ. Cách cổng ĐH Sư Phạm 300m đi bộ.',
         rentalPrice: 3800000,
         deposit: 3800000,
-        availableFrom: new Date('2026-09-15T00:00:00.000Z'),
+        availableFrom: new Date('2026-10-01T00:00:00.000Z'),
         status: ListingStatus.PUBLISHED,
         publishedAt: new Date(),
         isFeatured: true,
         images: {
           create: [
-            {
-              imageUrl:
-                'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=800&q=80',
-              isCover: true,
-              sortOrder: 0,
-            },
-            {
-              imageUrl:
-                'https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?auto=format&fit=crop&w=800&q=80',
-              isCover: false,
-              sortOrder: 1,
-            },
+            { imageUrl: IMG.studio_q5, isCover: true, sortOrder: 0 },
+            { imageUrl: IMG.bathroom, isCover: false, sortOrder: 1 },
+            { imageUrl: IMG.building_exterior, isCover: false, sortOrder: 2 },
           ],
         },
       },
     });
   }
 
-  // --- Property 2: Bình Thạnh, TP.HCM (Gần ĐH Hutech, ĐH Ngoại Thương) ---
+  // ─── Property 2: Bình Thạnh, TP.HCM (Gần ĐH Hutech, Giao thông Vận tải) ───
   let prop2 = await prisma.property.findFirst({
     where: { name: 'The Youth Hub Bình Thạnh' },
   });
@@ -520,7 +616,7 @@ async function main() {
       data: {
         name: 'The Youth Hub Bình Thạnh',
         description:
-          'Ký túc xá cao cấp & Sleepbox riêng tư cho sinh viên Hutech, Giao Thông Vận Tải, Ngoại Thương.',
+          'Ký túc xá cao cấp & Sleepbox riêng tư cho sinh viên Hutech, Giao Thông Vận Tải, Ngoại Thương. Mô hình co-living hiện đại, khóa thẻ từ, bao trọn gói điện nước wifi.',
         address: '475/24 Đường Điện Biên Phủ',
         ward: 'Phường 25',
         district: 'Quận Bình Thạnh',
@@ -550,11 +646,7 @@ async function main() {
         rentalType: RentalType.SHARED,
         amenities: {
           connect: getAmenityConnect([
-            wifiId,
-            acId,
-            smartLockId,
-            washerId,
-            camId,
+            wifiId, acId, smartLockId, washerId, camId,
           ]),
         },
       },
@@ -572,28 +664,23 @@ async function main() {
         title:
           'Sleepbox cao cấp máy lạnh 24/7 kế bên ĐH Hutech, ngã tư Hàng Xanh',
         description:
-          'Mô hình box riêng tư, khóa từ, bao trọn gói điện nước wifi máy giặt. Rất phù hợp sinh viên.',
+          'Mô hình box riêng tư, khóa thẻ từ cá nhân, bao trọn gói điện nước wifi máy giặt. Có kệ sách, đèn đọc, ổ cắm USB. Khu vực chung có bếp, tủ lạnh, máy giặt. Rất phù hợp sinh viên năm nhất tiết kiệm chi phí. Cách cổng Hutech 200m.',
         rentalPrice: 1800000,
         deposit: 1000000,
-        availableFrom: new Date('2026-09-12T00:00:00.000Z'),
+        availableFrom: new Date('2026-09-15T00:00:00.000Z'),
         status: ListingStatus.PUBLISHED,
         publishedAt: new Date(),
         isFeatured: true,
         images: {
           create: [
-            {
-              imageUrl:
-                'https://images.unsplash.com/photo-1595526114035-0d45ed16cfbf?auto=format&fit=crop&w=800&q=80',
-              isCover: true,
-              sortOrder: 0,
-            },
+            { imageUrl: IMG.sleepbox, isCover: true, sortOrder: 0 },
           ],
         },
       },
     });
   }
 
-  // --- Property 3: Quận 1, TP.HCM (Căn hộ mini trung tâm Bùi Viện) ---
+  // ─── Property 3: Quận 1, TP.HCM (Căn hộ mini trung tâm) ───
   let prop3 = await prisma.property.findFirst({
     where: { name: 'Bùi Viện Central Apartments' },
   });
@@ -602,7 +689,7 @@ async function main() {
       data: {
         name: 'Bùi Viện Central Apartments',
         description:
-          'Tòa nhà căn hộ dịch vụ cao cấp ngay trung tâm Quận 1, thang máy, bảo vệ 24/24.',
+          'Tòa nhà căn hộ dịch vụ cao cấp ngay trung tâm Quận 1, thang máy, bảo vệ 24/24. View Bitexco Financial Tower.',
         address: '185/12 Đường Bùi Viện',
         ward: 'Phường Phạm Ngũ Lão',
         district: 'Quận 1',
@@ -632,12 +719,7 @@ async function main() {
         rentalType: RentalType.PRIVATE,
         amenities: {
           connect: getAmenityConnect([
-            wifiId,
-            acId,
-            wcId,
-            elevatorId,
-            fridgeId,
-            smartLockId,
+            wifiId, acId, wcId, elevatorId, fridgeId, smartLockId,
           ]),
         },
       },
@@ -652,30 +734,27 @@ async function main() {
       data: {
         roomId: roomC3.id,
         posterId: testOwner.id,
-        title: 'Căn hộ mini 1 phòng ngủ cao cấp Quận 1 có ban công ngắm phố',
+        title: 'Căn hộ mini 1PN cao cấp Quận 1 view Bitexco — full nội thất',
         description:
-          'Trang bị tivi, tủ lạnh, bếp riêng, thang máy, máy giặt riêng. Khu dân trí cao, an ninh tuyệt đối.',
+          'Trang bị TV Samsung 43 inch, tủ lạnh LG, bếp từ riêng, máy giặt riêng, thang máy. Bao gồm dọn phòng 2 lần/tuần. Khu dân trí cao, an ninh tuyệt đối. Phù hợp cặp đôi hoặc nhóm 2-3 người share phòng. Gần chợ Bến Thành 500m.',
         rentalPrice: 6500000,
         deposit: 6500000,
-        availableFrom: new Date('2026-09-20T00:00:00.000Z'),
+        availableFrom: new Date('2026-10-01T00:00:00.000Z'),
         status: ListingStatus.PUBLISHED,
         publishedAt: new Date(),
         isFeatured: true,
         images: {
           create: [
-            {
-              imageUrl:
-                'https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?auto=format&fit=crop&w=800&q=80',
-              isCover: true,
-              sortOrder: 0,
-            },
+            { imageUrl: IMG.apartment_q1, isCover: true, sortOrder: 0 },
+            { imageUrl: IMG.kitchen, isCover: false, sortOrder: 1 },
+            { imageUrl: IMG.bathroom, isCover: false, sortOrder: 2 },
           ],
         },
       },
     });
   }
 
-  // --- Property 4: Cầu Giấy, Hà Nội (Gần ĐH Quốc Gia HN, Sư Phạm) ---
+  // ─── Property 4: Cầu Giấy, Hà Nội (Gần ĐH Quốc Gia HN) ───
   let prop4 = await prisma.property.findFirst({
     where: { name: 'Nhà trọ Sinh viên Cầu Giấy' },
   });
@@ -684,7 +763,7 @@ async function main() {
       data: {
         name: 'Nhà trọ Sinh viên Cầu Giấy',
         description:
-          'Phòng trọ giá tốt ngõ rộng ô tô vào, gần ĐH Quốc Gia Hà Nội và ĐH Thương Mại.',
+          'Phòng trọ giá tốt ngõ rộng ô tô vào, gần ĐH Quốc Gia Hà Nội và ĐH Thương Mại. Điện nước giá dân, camera an ninh.',
         address: '68/15 Đường Xuân Thủy',
         ward: 'Phường Dịch Vọng Hậu',
         district: 'Quận Cầu Giấy',
@@ -727,23 +806,307 @@ async function main() {
       data: {
         roomId: roomHN.id,
         posterId: testOwner.id,
-        title: 'Phòng trọ khép kín Xuân Thủy Cầu Giấy giá rẻ cho sinh viên',
+        title: 'Phòng trọ khép kín Xuân Thủy — Cầu Giấy, giá sinh viên chỉ 3.2 triệu',
         description:
-          'Vệ sinh khép kín, có điều hòa, bình nóng lạnh, camera an ninh, không chung chủ.',
+          'Vệ sinh khép kín, có điều hòa Panasonic, bình nóng lạnh Ariston, camera an ninh 24/7, không chung chủ. Điện 3.500đ/kWh, nước 30.000đ/m³. Ngõ rộng 5m ô tô vào tận nơi. Cách cổng ĐHQG Hà Nội 400m, gần bến xe buýt Xuân Thủy.',
         rentalPrice: 3200000,
         deposit: 3200000,
-        availableFrom: new Date('2026-09-18T00:00:00.000Z'),
+        availableFrom: new Date('2026-10-01T00:00:00.000Z'),
         status: ListingStatus.PUBLISHED,
         publishedAt: new Date(),
         isFeatured: false,
         images: {
           create: [
-            {
-              imageUrl:
-                'https://images.unsplash.com/photo-1598928506311-c55ded91a20c?auto=format&fit=crop&w=800&q=80',
-              isCover: true,
-              sortOrder: 0,
-            },
+            { imageUrl: IMG.room_hanoi, isCover: true, sortOrder: 0 },
+            { imageUrl: IMG.bathroom, isCover: false, sortOrder: 1 },
+          ],
+        },
+      },
+    });
+  }
+
+  // ─── Property 5: Thủ Đức, TP.HCM (Gần ĐH Bách Khoa, KHTN, KHXH) ───
+  let prop5 = await prisma.property.findFirst({
+    where: { name: 'HomeStay Làng Đại Học Thủ Đức' },
+  });
+  if (!prop5) {
+    prop5 = await prisma.property.create({
+      data: {
+        name: 'HomeStay Làng Đại Học Thủ Đức',
+        description:
+          'Phòng trọ cao cấp ngay Làng Đại Học, thiết kế hiện đại kiểu gác lửng. Gần ĐH Bách Khoa, KHTN, KHXH-NV, Nông Lâm. Có thang máy, máy giặt chung.',
+        address: '12/8 Đường Tô Vĩnh Diện',
+        ward: 'Phường Đông Hòa',
+        district: 'Thành phố Thủ Đức',
+        province: 'Hồ Chí Minh',
+        latitude: 10.8744,
+        longitude: 106.7992,
+        status: PropertyStatus.ACTIVE,
+        ownerId: testOwner.id,
+      },
+    });
+  }
+
+  let roomTD = await prisma.room.findUnique({
+    where: {
+      propertyId_roomNumber: { propertyId: prop5.id, roomNumber: '405' },
+    },
+  });
+  if (!roomTD) {
+    roomTD = await prisma.room.create({
+      data: {
+        propertyId: prop5.id,
+        roomNumber: '405',
+        floor: 4,
+        area: 20.0,
+        maxOccupants: 2,
+        roomType: RoomType.STUDIO,
+        rentalType: RentalType.PRIVATE,
+        amenities: {
+          connect: getAmenityConnect([
+            wifiId, acId, wcId, mezzanineId, elevatorId, parkingId,
+          ]),
+        },
+      },
+    });
+  }
+
+  let listing5 = await prisma.listing.findFirst({
+    where: { roomId: roomTD.id },
+  });
+  if (!listing5) {
+    listing5 = await prisma.listing.create({
+      data: {
+        roomId: roomTD.id,
+        posterId: testOwner.id,
+        title: 'Phòng gác lửng mới xây gần Làng ĐH Thủ Đức — 2.8 triệu có máy lạnh',
+        description:
+          'Phòng mới xây tháng 6/2026, thiết kế gác lửng thoáng cao 3.6m. Có máy lạnh, bình nóng lạnh, WC khép kín. Tầng 4 có thang máy, view thoáng. Điện 3.800đ/kWh, nước 25.000đ/m³. Gần cổng sau ĐH Bách Khoa 500m. Wifi 100Mbps miễn phí.',
+        rentalPrice: 2800000,
+        deposit: 2800000,
+        availableFrom: new Date('2026-09-20T00:00:00.000Z'),
+        status: ListingStatus.PUBLISHED,
+        publishedAt: new Date(),
+        isFeatured: false,
+        images: {
+          create: [
+            { imageUrl: IMG.room_thuduc, isCover: true, sortOrder: 0 },
+            { imageUrl: IMG.bathroom, isCover: false, sortOrder: 1 },
+          ],
+        },
+      },
+    });
+  }
+
+  // ─── Property 6: Tân Bình, TP.HCM (Gần sân bay, ĐH Bách Khoa CS Lý Thường Kiệt) ───
+  let prop6 = await prisma.property.findFirst({
+    where: { name: 'KTX Bách Khoa Tân Bình' },
+  });
+  if (!prop6) {
+    prop6 = await prisma.property.create({
+      data: {
+        name: 'KTX Bách Khoa Tân Bình',
+        description:
+          'Ký túc xá tư nhân cho sinh viên, phòng đôi chia sẻ giá rẻ, gần cơ sở Lý Thường Kiệt ĐH Bách Khoa. Thuận tiện di chuyển bằng xe buýt.',
+        address: '287/5 Đường Hoàng Hoa Thám',
+        ward: 'Phường 6',
+        district: 'Quận Tân Bình',
+        province: 'Hồ Chí Minh',
+        latitude: 10.8023,
+        longitude: 106.6532,
+        status: PropertyStatus.ACTIVE,
+        ownerId: testOwner.id,
+      },
+    });
+  }
+
+  let roomTB = await prisma.room.findUnique({
+    where: {
+      propertyId_roomNumber: { propertyId: prop6.id, roomNumber: 'A201' },
+    },
+  });
+  if (!roomTB) {
+    roomTB = await prisma.room.create({
+      data: {
+        propertyId: prop6.id,
+        roomNumber: 'A201',
+        floor: 2,
+        area: 30.0,
+        maxOccupants: 2,
+        roomType: RoomType.DORMITORY,
+        rentalType: RentalType.SHARED,
+        amenities: {
+          connect: getAmenityConnect([wifiId, acId, washerId, parkingId, camId]),
+        },
+      },
+    });
+  }
+
+  let listing6 = await prisma.listing.findFirst({
+    where: { roomId: roomTB.id },
+  });
+  if (!listing6) {
+    listing6 = await prisma.listing.create({
+      data: {
+        roomId: roomTB.id,
+        posterId: testOwner.id,
+        title: 'Phòng đôi KTX tư nhân Tân Bình — 1.5 triệu/người, bao điện nước wifi',
+        description:
+          'Phòng 2 giường đơn, 2 bàn học, tủ quần áo riêng. Bao trọn gói điện nước wifi máy giặt. Có camera an ninh, bảo vệ. Cách ĐH Bách Khoa (CS Lý Thường Kiệt) 1km, có xe buýt 65 đi thẳng. Phù hợp sinh viên muốn tiết kiệm, ở ghép bạn bè.',
+        rentalPrice: 1500000,
+        deposit: 1500000,
+        availableFrom: new Date('2026-09-15T00:00:00.000Z'),
+        status: ListingStatus.PUBLISHED,
+        publishedAt: new Date(),
+        isFeatured: false,
+        images: {
+          create: [
+            { imageUrl: IMG.room_tanbinh, isCover: true, sortOrder: 0 },
+          ],
+        },
+      },
+    });
+  }
+
+  // ─── Property 7: Gò Vấp, TP.HCM (Gần ĐH Công Nghiệp, ĐH Mở) ───
+  let prop7 = await prisma.property.findFirst({
+    where: { name: 'An Phúc Residence Gò Vấp' },
+  });
+  if (!prop7) {
+    prop7 = await prisma.property.create({
+      data: {
+        name: 'An Phúc Residence Gò Vấp',
+        description:
+          'Nhà trọ mới xây 2025, full nội thất, có bếp riêng. Gần ĐH Công Nghiệp TP.HCM và ĐH Mở. Khu vực an ninh, yên tĩnh.',
+        address: '55/3 Đường Quang Trung',
+        ward: 'Phường 10',
+        district: 'Quận Gò Vấp',
+        province: 'Hồ Chí Minh',
+        latitude: 10.8368,
+        longitude: 106.6499,
+        status: PropertyStatus.ACTIVE,
+        ownerId: testOwner.id,
+      },
+    });
+  }
+
+  let roomGV = await prisma.room.findUnique({
+    where: {
+      propertyId_roomNumber: { propertyId: prop7.id, roomNumber: '302' },
+    },
+  });
+  if (!roomGV) {
+    roomGV = await prisma.room.create({
+      data: {
+        propertyId: prop7.id,
+        roomNumber: '302',
+        floor: 3,
+        area: 28.0,
+        maxOccupants: 2,
+        roomType: RoomType.STUDIO,
+        rentalType: RentalType.PRIVATE,
+        amenities: {
+          connect: getAmenityConnect([
+            wifiId, acId, wcId, fridgeId, parkingId, camId,
+          ]),
+        },
+      },
+    });
+  }
+
+  let listing7 = await prisma.listing.findFirst({
+    where: { roomId: roomGV.id },
+  });
+  if (!listing7) {
+    listing7 = await prisma.listing.create({
+      data: {
+        roomId: roomGV.id,
+        posterId: testOwner.id,
+        title: 'Studio mới xây Gò Vấp có bếp riêng, tủ lạnh — gần ĐH Công Nghiệp',
+        description:
+          'Phòng 28m², trang bị đầy đủ: máy lạnh Daikin, tủ lạnh mini Aqua, bếp riêng kèm hút mùi, WC khép kín nóng lạnh, tủ quần áo. Điện giá nhà nước, nước 20.000đ/m³. Gần chợ Gò Vấp, siêu thị Co.opmart. Cách ĐH Công Nghiệp 1.2km.',
+        rentalPrice: 3500000,
+        deposit: 3500000,
+        availableFrom: new Date('2026-10-01T00:00:00.000Z'),
+        status: ListingStatus.PUBLISHED,
+        publishedAt: new Date(),
+        isFeatured: true,
+        images: {
+          create: [
+            { imageUrl: IMG.studio_q5, isCover: true, sortOrder: 0 },
+            { imageUrl: IMG.kitchen, isCover: false, sortOrder: 1 },
+            { imageUrl: IMG.bathroom, isCover: false, sortOrder: 2 },
+            { imageUrl: IMG.building_exterior, isCover: false, sortOrder: 3 },
+          ],
+        },
+      },
+    });
+  }
+
+  // ─── Property 8: Hà Đông, Hà Nội (Gần ĐH Kiến Trúc, Học viện An ninh) ───
+  let prop8 = await prisma.property.findFirst({
+    where: { name: 'Nhà trọ Thịnh Quang Hà Đông' },
+  });
+  if (!prop8) {
+    prop8 = await prisma.property.create({
+      data: {
+        name: 'Nhà trọ Thịnh Quang Hà Đông',
+        description:
+          'Phòng trọ giá rẻ khu Hà Đông, gần ĐH Kiến Trúc Hà Nội, Học viện An ninh Nhân dân. Ngõ rộng, gần đường lớn.',
+        address: '35 Ngõ 42 Đường Tô Hiệu',
+        ward: 'Phường Hà Cầu',
+        district: 'Quận Hà Đông',
+        province: 'Hà Nội',
+        latitude: 20.9716,
+        longitude: 105.7847,
+        status: PropertyStatus.ACTIVE,
+        ownerId: testOwner.id,
+      },
+    });
+  }
+
+  let roomHD = await prisma.room.findUnique({
+    where: {
+      propertyId_roomNumber: { propertyId: prop8.id, roomNumber: '103' },
+    },
+  });
+  if (!roomHD) {
+    roomHD = await prisma.room.create({
+      data: {
+        propertyId: prop8.id,
+        roomNumber: '103',
+        floor: 1,
+        area: 18.0,
+        maxOccupants: 1,
+        roomType: RoomType.HOUSE,
+        rentalType: RentalType.PRIVATE,
+        amenities: {
+          connect: getAmenityConnect([wifiId, wcId, parkingId]),
+        },
+      },
+    });
+  }
+
+  let listing8 = await prisma.listing.findFirst({
+    where: { roomId: roomHD.id },
+  });
+  if (!listing8) {
+    listing8 = await prisma.listing.create({
+      data: {
+        roomId: roomHD.id,
+        posterId: testOwner.id,
+        title: 'Phòng trọ giá rẻ Hà Đông chỉ 1.8 triệu — gần ĐH Kiến Trúc HN',
+        description:
+          'Phòng 18m² tầng trệt, WC khép kín, wifi miễn phí. Không máy lạnh (phù hợp lắp thêm). Điện 3.500đ/kWh, nước 25.000đ/m³. Ngõ rộng 4m, để xe miễn phí trong sân. Cách ĐH Kiến Trúc Hà Nội 800m, gần bến xe buýt Tô Hiệu.',
+        rentalPrice: 1800000,
+        deposit: 1800000,
+        availableFrom: new Date('2026-09-20T00:00:00.000Z'),
+        status: ListingStatus.PUBLISHED,
+        publishedAt: new Date(),
+        isFeatured: false,
+        images: {
+          create: [
+            { imageUrl: IMG.room_hanoi, isCover: true, sortOrder: 0 },
           ],
         },
       },
@@ -751,8 +1114,120 @@ async function main() {
   }
 
   console.log(
-    `✅ Seeded 4 diverse properties & listings across HCM and Hanoi.`,
+    `✅ Seeded 8 diverse properties & listings across HCM and Hanoi.`,
   );
+
+  // ==========================================
+  // 6b. BULK SEED — ~120 PROPERTIES / ROOMS / LISTINGS
+  //     (Factory pattern via seed-data.ts)
+  // ==========================================
+  const bulkProperties = generateBulkProperties();
+  const allListingIds: string[] = []; // collect for interactions later
+
+  // Include existing listing IDs
+  if (listing1) allListingIds.push(listing1.id);
+  if (listing2) allListingIds.push(listing2.id);
+  if (listing3) allListingIds.push(listing3.id);
+  if (listing4) allListingIds.push(listing4.id);
+  if (listing5) allListingIds.push(listing5.id);
+  if (listing6) allListingIds.push(listing6.id);
+  if (listing7) allListingIds.push(listing7.id);
+  if (listing8) allListingIds.push(listing8.id);
+
+  let bulkPropCount = 0;
+  let bulkRoomCount = 0;
+  let bulkListingCount = 0;
+
+  for (const propData of bulkProperties) {
+    // Create or find property
+    let property = await prisma.property.findFirst({
+      where: { name: propData.name },
+    });
+    if (!property) {
+      property = await prisma.property.create({
+        data: {
+          name: propData.name,
+          description: propData.description,
+          address: propData.address,
+          ward: propData.ward,
+          district: propData.district,
+          province: propData.province,
+          latitude: propData.latitude,
+          longitude: propData.longitude,
+          status: PropertyStatus.ACTIVE,
+          ownerId: ownerIds[propData.ownerIndex % ownerIds.length],
+        },
+      });
+      bulkPropCount++;
+    }
+
+    // Create rooms & listings
+    for (const roomData of propData.rooms) {
+      let room = await prisma.room.findUnique({
+        where: {
+          propertyId_roomNumber: {
+            propertyId: property.id,
+            roomNumber: roomData.roomNumber,
+          },
+        },
+      });
+      if (!room) {
+        const amenityConnect = roomData.amenityNames
+          .map((name) => amenityMap.get(name))
+          .filter((id): id is string => !!id)
+          .map((id) => ({ id }));
+
+        room = await prisma.room.create({
+          data: {
+            propertyId: property.id,
+            roomNumber: roomData.roomNumber,
+            floor: roomData.floor,
+            area: roomData.area,
+            maxOccupants: roomData.maxOccupants,
+            roomType: roomData.roomType,
+            rentalType: roomData.rentalType,
+            amenities: { connect: amenityConnect },
+          },
+        });
+        bulkRoomCount++;
+      }
+
+      // Create listing if room has one
+      if (roomData.listing) {
+        let listing = await prisma.listing.findFirst({
+          where: { roomId: room.id },
+        });
+        if (!listing) {
+          listing = await prisma.listing.create({
+            data: {
+              roomId: room.id,
+              posterId: ownerIds[propData.ownerIndex % ownerIds.length],
+              title: roomData.listing.title,
+              description: roomData.listing.description,
+              rentalPrice: roomData.listing.rentalPrice,
+              deposit: roomData.listing.deposit,
+              availableFrom: roomData.listing.availableFrom,
+              status: roomData.listing.status,
+              publishedAt:
+                roomData.listing.status === ListingStatus.PUBLISHED
+                  ? new Date()
+                  : null,
+              isFeatured: roomData.listing.isFeatured,
+              images: {
+                create: roomData.listing.images,
+              },
+            },
+          });
+          bulkListingCount++;
+        }
+        allListingIds.push(listing.id);
+      }
+    }
+  }
+  console.log(
+    `✅ Bulk seeded: ${bulkPropCount} properties, ${bulkRoomCount} rooms, ${bulkListingCount} listings.`,
+  );
+  console.log(`📊 Total listings in system: ${allListingIds.length}`);
 
   // ==========================================
   // 7. SEED INTERACTION & VIEWING APPOINTMENT (Lịch hẹn mẫu)
@@ -993,6 +1468,118 @@ async function main() {
         },
       });
     }
+  }
+
+  // ==========================================
+  // 8. BULK SEED — INTERACTIONS, FAVORITES,
+  //    RECOMMENDATIONS, LEADS, REPORTS
+  // ==========================================
+  const publishedListingIds = allListingIds; // Use all collected listing IDs
+  if (publishedListingIds.length > 10 && renterIds.length > 5) {
+    const bulkData = generateInteractions(
+      publishedListingIds.length,
+      renterIds.length,
+    );
+
+    // 8.1 Bulk Favorites (~150-200)
+    let favCount = 0;
+    for (const fav of bulkData.favorites) {
+      const userId = renterIds[fav.renterIndex % renterIds.length];
+      const listingId = publishedListingIds[fav.listingIndex % publishedListingIds.length];
+      const existing = await prisma.favorite.findUnique({
+        where: { userId_listingId: { userId, listingId } },
+      });
+      if (!existing) {
+        await prisma.favorite.create({ data: { userId, listingId } });
+        favCount++;
+      }
+    }
+    console.log(`✅ Seeded ${favCount} favorites.`);
+
+    // 8.2 Bulk Interactions (~500-800 views)
+    let intCount = 0;
+    for (const int of bulkData.interactions) {
+      const userId = renterIds[int.renterIndex % renterIds.length];
+      const listingId = publishedListingIds[int.listingIndex % publishedListingIds.length];
+      await prisma.listingInteraction.create({
+        data: {
+          userId,
+          listingId,
+          type: int.type,
+          metadata: JSON.stringify({ source: 'seed-bulk' }),
+        },
+      });
+      intCount++;
+    }
+    console.log(`✅ Seeded ${intCount} listing interactions.`);
+
+    // 8.3 Bulk Recommendations (~60-80)
+    let recCount = 0;
+    for (const rec of bulkData.recommendations) {
+      const userId = renterIds[rec.renterIndex % renterIds.length];
+      const listingId = publishedListingIds[rec.listingIndex % publishedListingIds.length];
+      const existing = await prisma.recommendation.findFirst({
+        where: { userId, listingId },
+      });
+      if (!existing) {
+        await prisma.recommendation.create({
+          data: {
+            userId,
+            listingId,
+            score: rec.score,
+            reason: rec.reason,
+            algorithmVersion: 'seed-v2',
+            status: RecommendationStatus.ACTIVE,
+          },
+        });
+        recCount++;
+      }
+    }
+    console.log(`✅ Seeded ${recCount} recommendations.`);
+
+    // 8.4 Bulk Leads (~30-50)
+    let leadCount = 0;
+    for (const ld of bulkData.leads) {
+      const userId = renterIds[ld.renterIndex % renterIds.length];
+      const listingId = publishedListingIds[ld.listingIndex % publishedListingIds.length];
+      const existing = await prisma.lead.findUnique({
+        where: { userId_listingId: { userId, listingId } },
+      });
+      if (!existing) {
+        await prisma.lead.create({
+          data: {
+            userId,
+            listingId,
+            label: ld.label,
+            note: ld.note,
+          },
+        });
+        leadCount++;
+      }
+    }
+    console.log(`✅ Seeded ${leadCount} leads.`);
+
+    // 8.5 Bulk Reports (~10-15)
+    let reportCount = 0;
+    for (const rpt of bulkData.reports) {
+      const reporterId = renterIds[rpt.renterIndex % renterIds.length];
+      const listingId = publishedListingIds[rpt.listingIndex % publishedListingIds.length];
+      const existing = await prisma.report.findFirst({
+        where: { reporterId, listingId },
+      });
+      if (!existing) {
+        await prisma.report.create({
+          data: {
+            reporterId,
+            listingId,
+            reason: rpt.reason,
+            description: rpt.description,
+          },
+        });
+        reportCount++;
+      }
+    }
+    console.log(`✅ Seeded ${reportCount} reports.`);
   }
 
   console.log('🎉 Database seeding completed successfully and stably!');
