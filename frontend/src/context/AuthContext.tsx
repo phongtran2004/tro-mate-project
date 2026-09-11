@@ -68,6 +68,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         await logoutApi().unwrap().catch(() => {});
       }
     } finally {
+      // Chỉ clear auto-select preference, KHÔNG revoke token
+      // revoke() sẽ buộc Google hiện consent page lần login tiếp → dễ bị Google 500
+      if (typeof window !== "undefined") {
+        const { clearLastGoogleAccessToken } =
+          await import("@/components/auth/AuthModal");
+        clearLastGoogleAccessToken();
+        const google = (window as any).google;
+        if (google?.accounts?.id) {
+          // Xóa auto-select để user phải chủ động chọn tài khoản lần sau
+          google.accounts.id.disableAutoSelect();
+        }
+      }
       dispatch(logoutAction());
     }
   };
