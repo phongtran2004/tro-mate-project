@@ -44,6 +44,22 @@ export class EnvironmentVariables {
   @IsString()
   @IsOptional()
   JWT_REFRESH_EXPIRES_IN: string = '7d';
+
+  @IsString()
+  @IsOptional()
+  PAYOS_CLIENT_ID: string = '';
+
+  @IsString()
+  @IsOptional()
+  PAYOS_API_KEY: string = '';
+
+  @IsString()
+  @IsOptional()
+  PAYOS_CHECKSUM_KEY: string = '';
+
+  @IsString()
+  @IsOptional()
+  PAYOS_MOCK_MODE: string = 'true';
 }
 
 export function validateEnv(config: Record<string, unknown>) {

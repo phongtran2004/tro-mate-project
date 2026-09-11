@@ -622,6 +622,7 @@ model Transaction {
   createdAt                DateTime                @default(now())
   completedAt              DateTime?
 
+  orderCode                BigInt?                 @unique
   walletId                 String
   wallet                   Wallet                  @relation(fields: [walletId], references: [id], onDelete: Restrict)
 
@@ -638,6 +639,7 @@ model Transaction {
   @@index([status])
   @@index([type])
   @@index([referenceCode])
+  @@index([orderCode])
   @@index([subscriptionId])
   @@index([listingPackagePurchaseId])
   @@index([promotionId])
