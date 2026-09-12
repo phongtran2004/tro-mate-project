@@ -48,6 +48,18 @@ export class CreateListingDto {
   @IsBoolean()
   isFeatured?: boolean;
 
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  packageCode?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  durationDays?: number;
+
   @ApiPropertyOptional({ type: [ListingImageDto] })
   @IsOptional()
   @IsArray()

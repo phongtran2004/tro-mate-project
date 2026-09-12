@@ -34,6 +34,9 @@ export function ListingProvider({ children }: { children: React.ReactNode }) {
   // Load listings strictly from Database API and purge old storage
   useEffect(() => {
     localStorage.removeItem("tromate_custom_listings");
+    if (typeof window !== "undefined") {
+      sessionStorage.removeItem("tromate_session_listings");
+    }
   }, []);
 
   // 100% pure Database listings via RTK Query

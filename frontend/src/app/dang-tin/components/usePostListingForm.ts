@@ -2,7 +2,6 @@
 
 import { useState, useCallback, useEffect } from "react";
 import { useAuth } from "@/context/AuthContext";
-import { useListings } from "@/context/ListingContext";
 import {
   PostListingFormData,
   PostListingStep,
@@ -60,7 +59,6 @@ const INITIAL_FORM_DATA: PostListingFormData = {
 
 export function usePostListingForm() {
   const { user, isAuthenticated } = useAuth();
-  const { addListing } = useListings();
 
   const [formData, setFormData] = useState<PostListingFormData>(INITIAL_FORM_DATA);
   const [currentStep, setCurrentStep] = useState<PostListingStep>(1);
@@ -349,6 +347,8 @@ export function usePostListingForm() {
           deposit: formData.deposit,
           availableFrom: new Date(formData.startDate || Date.now()).toISOString(),
           isFeatured: isVip,
+          packageCode: formData.selectedTier,
+          durationDays: formData.durationDays,
           images: listingImages,
         }).unwrap();
       } catch (listingErr: any) {
@@ -361,44 +361,7 @@ export function usePostListingForm() {
         throw new Error("Hệ thống không nhận diện được mã bài đăng vừa tạo. Vui lòng thử lại.");
       }
 
-      // 5. Đồng bộ với ListingContext để bài đăng xuất hiện ngay lập tức trên UI
-      addListing({
-        title: formData.title,
-        description: formData.description,
-        category: formData.category,
-        price: {
-          monthly: formData.monthlyPrice,
-          deposit: formData.deposit,
-          electricity: formData.electricity,
-          water: formData.water,
-          internet: formData.internet,
-        },
-        area: formData.area,
-        floor: formData.floor,
-        images: listingImages.map((img) => img.imageUrl),
-        location: {
-          province: formData.province,
-          district: formData.district,
-          ward: formData.ward,
-          street: formData.street,
-          fullAddress: `${formData.street}, ${formData.ward}, ${formData.district}, ${formData.province}`,
-          coordinates: { lat: 10.7769, lng: 106.7009 },
-        },
-        amenities: formData.amenities,
-        vipTier: formData.selectedTier,
-        isVerified: false,
-        isDirectOwner: true,
-        status: "ACTIVE",
-        expiresAt: new Date(Date.now() + formData.durationDays * 86400000).toISOString(),
-        landlord: {
-          id: user?.id || "user_me",
-          name: formData.contactName,
-          phoneNumber: formData.contactPhone,
-          isVerified: true,
-        },
-      });
-
-      // 6. Mở modal thành công với UUID thực tế từ Database
+      // 5. Mở modal thành công với UUID thực tế từ Database
       setSuccessListing({
         id: realListingId,
         title: formData.title,
