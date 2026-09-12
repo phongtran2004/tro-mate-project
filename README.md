@@ -1,4 +1,4 @@
-﻿# 🏠 Trọ Mate - Nền tảng Tìm kiếm & Quản lý Nhà trọ Thông minh
+# 🏠 Trọ Mate - Nền tảng Tìm kiếm & Quản lý Nhà trọ Thông minh
 
 > **Tài liệu hướng dẫn phát triển, kiến trúc hệ thống và quy chuẩn kỹ thuật cho toàn bộ dự án Trọ Mate.**  
 > *Lưu ý: Tài liệu này là Single Source of Truth (SSOT). Được thiết kế để một lập trình viên mới (kể cả Fresher/chưa biết gì về dự án) có thể đọc, hiểu bức tranh toàn cảnh, tự cài đặt và bắt đầu viết code được ngay.*
@@ -370,7 +370,7 @@ Controller chỉ đảm nhận HTTP routing, validation, authentication/authoriz
 
 ### 📊 Sơ đồ quan hệ thực thể cốt lõi (Core Domain ERD)
 
-Hệ thống sở hữu **26 Models** và **24 Enums** trong Prisma. Dưới đây là sơ đồ quan hệ giữa các thực thể trung tâm:
+Hệ thống sở hữu **26 Models** và **25 Enums** trong Prisma (bao gồm enum `ListingPackageTier`). Dưới đây là sơ đồ quan hệ giữa các thực thể trung tâm:
 
 ```mermaid
 erDiagram
@@ -406,7 +406,7 @@ erDiagram
 4. `Property`: Bất động sản / Nhà trọ (`ownerId` là User chủ nhà, lưu tọa độ `latitude`, `longitude`).
 5. `Room`: Phòng trọ cụ thể trong nhà trọ (Composition từ `Property`).
 6. `Amenity`: Danh mục tiện ích (Wifi, Điều hòa, Thang máy...).
-7. `Listing`: Tin đăng cho thuê phòng (`posterId` là User đăng bài, có thể khác chủ nhà).
+7. `Listing`: Tin đăng cho thuê phòng (`posterId` là User đăng bài, có thể khác chủ nhà; hỗ trợ cờ xác thực `isVerified: Boolean` và `verifiedAt: DateTime?`).
 8. `ListingImage`: Hình ảnh của tin đăng (Composition từ `Listing`).
 9. `Favorite`: Tin đã lưu của người dùng (quan hệ nhiều-nhiều giữa `User` và `Listing`).
 10. `Lead`: Khách hàng tiềm năng thể hiện sự quan tâm đến tin đăng (`UNIQUE(userId, listingId)`).
@@ -420,8 +420,8 @@ erDiagram
 18. `MembershipPackage`: Các gói thành viên / hội viên dành cho chủ trọ.
 19. `MembershipBenefit`: Quyền lợi chi tiết gắn với gói thành viên (Composition từ `MembershipPackage`: `FREE_LISTING`, `LISTING_DISCOUNT`, `VOUCHER`).
 20. `Subscription`: Lịch sử đăng ký và thời hạn kích hoạt gói thành viên của người dùng (`PurchaseStatus`).
-21. `ListingPackage`: Danh mục gói dịch vụ cho từng tin đăng (Đẩy tin nhanh 24h, Ghim tin nổi bật 7 ngày, VIP Banner 30 ngày).
-22. `ListingPackagePurchase`: Lịch sử giao dịch mua gói nâng cấp cho tin đăng cụ thể (`PurchaseStatus`).
+21. `ListingPackage`: Danh mục gói dịch vụ cho từng tin đăng (enum `tier: ListingPackageTier` gồm `NORMAL`, `VIP_SILVER`, `VIP_GOLD`, `VIP_DIAMOND`; đơn giá tính linh hoạt theo ngày `dailyPrice: Decimal`).
+22. `ListingPackagePurchase`: Lịch sử giao dịch mua gói nâng cấp cho tin đăng cụ thể (`PurchaseStatus`, hỗ trợ số ngày mua linh hoạt `daysCount: Int >= 1`).
 23. `Promotion`: Mã giảm giá / khuyến mãi (`code` unique, tỷ lệ giảm, hạn sử dụng).
 24. `Transaction`: Giao dịch tài chính (`DEPOSIT`, `MEMBERSHIP_PAYMENT`, `LISTING_PACKAGE_PAYMENT`, `REFUND`).
 25. `Wallet`: Ví số dư cá nhân của người dùng (1-1 với `User`, `onDelete: Restrict`).
@@ -528,7 +528,7 @@ Sau khi chạy `npm run prisma:seed`, hệ thống có sẵn các tài khoản s
 | `USER` (Chủ trọ) | `chutro.nguyen@tromate.vn` | `0912345678` | `User@123456` | ✅ Có (`PhoneNumber` tồn tại) |
 | `USER` (Người thuê) | `nguoithue.tran@tromate.vn` | `0923456789` | `User@123456` | ✅ Có (`PhoneNumber` tồn tại) |
 
-Seed có tính idempotent và cung cấp dữ liệu liên kết để test Swagger ngay: 10 tiện ích, 2 gói thành viên kèm benefit, 3 gói tin đăng, 2 promotion, 4 property/room/listing, favorite, lead, appointment, interaction, recommendation, notification, search criteria, preference, subscription, listing-package purchase, transaction và report.
+Seed có tính idempotent và cung cấp dữ liệu liên kết để test Swagger ngay: 18 tiện ích, 3 gói thành viên kèm benefit, 4 gói tin đăng theo ngày (`STANDARD_FREE`, `VIP_SILVER`, `VIP_GOLD`, `VIP_DIAMOND`), 2 promotion, 36 property / 126 room / 120 listing (với ~75% tin đăng đã được cấp huy hiệu xác thực `isVerified`), 210 favorite, 13 lead, 766 interaction, 37 recommendation, notification, search criteria, preference, subscription, listing-package purchase, transaction và report.
 
 > 💡 **Mẹo cho người mới**: Khi mở trang web trên trình duyệt, bạn có thể click vào nút **"Đăng nhập"** trên Header, modal sẽ có sẵn mục **"Tài khoản mẫu (1-Click Demo)"** để đăng nhập ngay lập tức mà không cần gõ mật khẩu!
 
@@ -977,6 +977,32 @@ cd frontend && npm run lint && npm run type-check && npm run test
   - ✅ Cập nhật `FeaturedListings.tsx` — Sử dụng API data từ `ListingContext`.
   - ✅ Cấu hình `next.config.ts` — Thêm domain `res.cloudinary.com` cho `next/image`.
   - ✅ Cập nhật `.env.example` — Thêm biến Cloudinary: `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`.
+- **2026-09-12 (Listing Package Tiers, Flexible Daily Pricing & Listing Verification)**:
+  - ✅ **Database & Prisma Schema Migration**:
+    - Bổ sung enum `ListingPackageTier` (`NORMAL`, `VIP_SILVER`, `VIP_GOLD`, `VIP_DIAMOND`).
+    - Cập nhật model `ListingPackage`: thêm `tier: ListingPackageTier @default(NORMAL)` và chuyển đổi cơ chế giá sang đơn giá theo ngày `dailyPrice: Decimal @default(0) @db.Decimal(14, 2)`.
+    - Cập nhật model `ListingPackagePurchase`: thêm `daysCount: Int @default(1)` cho phép chủ trọ tự do chọn thời hạn mua linh hoạt từ 1 ngày trở lên (`daysCount >= 1`), loại bỏ hoàn toàn các gói cứng ngày.
+    - Cập nhật model `Listing`: thêm `isVerified: Boolean @default(false)` và `verifiedAt: DateTime?` làm huy hiệu tin đăng xác thực thực tế, độc lập hoàn toàn với trạng thái xuất bản `ListingStatus (PUBLISHED, HIDDEN, EXPIRED)`.
+    - Đánh chỉ mục tối ưu truy vấn: `@@index([tier])`, `@@index([isVerified])`, `@@index([status])`.
+    - Tạo migration chính thức: `20260912012256_add_listing_package_tier_and_verification`.
+  - ✅ **Backend API & Service**:
+    - DTO Validation: Cập nhật `CreateListingPackageDto` hỗ trợ `tier` và `dailyPrice`.
+    - Query Filter: Thêm tham số lọc `?isVerified=true|false` vào `ListingQueryDto` (sử dụng `@Transform` parse boolean chuẩn).
+    - Service Optimization: Tối ưu query Prisma trong `findAll()` và `findMine()` chỉ join `packagePurchases` đang `ACTIVE` và còn hạn (`endDate >= now`), tránh over-fetching và N+1 query.
+  - ✅ **Frontend Architecture & Clean Code Refactoring**:
+    - Mở rộng `catalogApi.ts` (RTK Query): Thêm endpoint `getListingPackages` kết nối trực tiếp `@Get('catalog/listing-packages')` từ Backend làm Single Source of Truth cho bảng giá.
+    - Tách nhỏ God Component `ListingManager.tsx`: Trích xuất thành 2 sub-components độc lập [UpgradeVipModal.tsx](file:///f:/Tro_Mate_Project/frontend/src/components/dashboard/UpgradeVipModal.tsx) và [PushListingModal.tsx](file:///f:/Tro_Mate_Project/frontend/src/components/dashboard/PushListingModal.tsx).
+    - Chuẩn hóa Constants: Khai báo tập trung [package.constants.ts](file:///f:/Tro_Mate_Project/frontend/src/constants/package.constants.ts) chứa `DURATION_DAY_PRESETS = [1, 3, 7, 15, 30, 60]`, metadata màu sắc và fallback price.
+    - Tính toán chi phí thời gian thực: Cho phép chủ trọ chọn từ 1 ngày hoặc nhập số ngày tùy ý; popup tự động tính `Tổng = Số ngày × Đơn giá gói/ngày - Voucher`.
+    - Bộ lọc tin xác thực: Tích hợp checkbox "Chỉ hiện tin đã xác thực" tại trang danh mục `/phong-tro`, hiển thị huy hiệu tích xanh trên thẻ tin.
+  - ✅ **Seed Data**:
+    - Nạp 4 gói tin theo ngày: `STANDARD_FREE` (0đ), `VIP_SILVER` (5.000đ/ngày), `VIP_GOLD` (15.000đ/ngày), `VIP_DIAMOND` (35.000đ/ngày).
+    - Gán nhãn `isVerified = true` cho ~75% tin đăng mẫu trong hệ thống.
+    - Seed đầy đủ 120 tin đăng, 40 chủ trọ, 41 người thuê và liên kết lịch hẹn xem phòng thực tế.
+  - ✅ **Kiểm thử tự động**:
+    - Backend Unit Tests: 32/32 tests pass (Auth, Billing, Guards, Health).
+    - Frontend Next.js Turbopack: 18 routes biên dịch thành công 0 lỗi.
+
 - **2026-09-12 (Phân hệ Nạp tiền Ví điện tử - PayOS & VietQR Gateway Dual-Mode)**:
   - ✅ **Kiến trúc Dual-Mode linh hoạt**: Hỗ trợ tự động chuyển đổi giữa **Mock/Sandbox Mode** (sinh mã VietQR động qua `vietqr.io` với STK TPBank cá nhân, hỗ trợ nút "Giả lập chuyển khoản" 1 chạm cho môi trường dev/staging) và **Live Mode** (kết nối cổng thanh toán PayOS qua `@payos/node` v2) chỉ qua biến môi trường `PAYOS_CLIENT_ID`, `PAYOS_API_KEY`, `PAYOS_CHECKSUM_KEY` mà không cần sửa code.
   - ✅ **Prisma & Cơ sở dữ liệu**: Bổ sung trường `orderCode BigInt? @unique` và `@@index([orderCode])` vào model `Transaction` trong `schema.prisma` phục vụ việc tra cứu và đối soát giao dịch nạp tiền thời gian thực.
