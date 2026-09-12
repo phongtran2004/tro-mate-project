@@ -5,9 +5,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  PlusCircle,
-  MapPin,
-  Sparkles,
   User,
   Building2,
   Layers,
@@ -64,26 +61,26 @@ export function Header() {
     { label: "Căn hộ mini", href: "/phong-tro?category=CAN_HO_MINI" },
     { label: "KTX & Sleepbox", href: "/phong-tro?category=KTX_SLEEPBOX" },
     { label: "Ở ghép", href: "/phong-tro?category=O_GHEP" },
-    { label: "Bản đồ", href: "/ban-do", icon: <MapPin className="w-3.5 h-3.5" /> },
-    { label: "Trợ lý AI", href: "/tro-mate-ai", icon: <Sparkles className="w-3.5 h-3.5 text-amber-500" /> },
+    { label: "Bản đồ", href: "/ban-do" },
+    { label: "Trợ lý AI", href: "/tro-mate-ai" },
     { label: "Bảng giá", href: "/bang-gia" },
   ];
 
   return (
     <>
       <PhoneVerifiedBanner />
-      <header className="sticky top-0 z-40 bg-white border-b border-slate-200 shadow-xs">
-        {/* Main Navbar */}
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-          {/* Logo & Brand */}
-          <div className="flex items-center gap-8">
-            <Link href="/" className="flex items-center gap-2.5 group">
-              <div className="w-9 h-9 rounded-lg overflow-hidden border border-slate-200 bg-white shrink-0 flex items-center justify-center">
+      <header className="sticky top-0 z-40 bg-white border-b border-slate-200">
+        {/* Main Navbar - Batdongsan Full-Width Edge-to-Edge */}
+        <div className="w-full px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+          {/* Left Group: Logo & Desktop Nav Links */}
+          <div className="flex items-center gap-6 xl:gap-8 min-w-0">
+            <Link href="/" className="flex items-center gap-2.5 shrink-0 group">
+              <div className="w-8 h-8 rounded-lg overflow-hidden border border-slate-200 bg-white shrink-0 flex items-center justify-center">
                 <Image
                   src="/logo.jpg"
                   alt="Trọ Mate Logo"
-                  width={36}
-                  height={36}
+                  width={32}
+                  height={32}
                   className="w-full h-full object-contain"
                 />
               </div>
@@ -91,26 +88,28 @@ export function Header() {
                 <span className="font-bold text-lg tracking-tight text-[#e03c31] leading-none">
                   Trọ<span className="text-slate-900 ml-0.5">Mate</span>
                 </span>
-                <span className="text-[10px] font-semibold text-slate-400 tracking-wider">
+                <span className="text-[9px] font-semibold text-slate-400 tracking-wider">
                   TÌM & QUẢN LÝ PHÒNG TRỌ
                 </span>
               </div>
             </Link>
 
             {/* Desktop Navigation Links */}
-            <nav className="hidden lg:flex items-center gap-1">
+            <nav className="hidden lg:flex items-center gap-5 xl:gap-7">
               {navLinks.map((item, idx) => {
-                const isActive = pathname === item.href || (item.href.includes("category=") && pathname.includes(item.href));
+                const isActive =
+                  pathname === item.href ||
+                  (item.href.includes("category=") && pathname.includes(item.href));
                 return (
                   <Link
                     key={idx}
                     href={item.href}
-                    className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors flex items-center gap-1.5 ${isActive
-                      ? "text-[#e03c31] bg-red-50"
-                      : "text-slate-700 hover:text-[#e03c31] hover:bg-slate-50"
-                      }`}
+                    className={`text-sm transition-colors py-1 whitespace-nowrap ${
+                      isActive
+                        ? "text-[#e03c31] font-bold"
+                        : "text-slate-800 font-medium hover:text-[#e03c31]"
+                    }`}
                   >
-                    {item.icon}
                     {item.label}
                   </Link>
                 );
@@ -119,32 +118,33 @@ export function Header() {
           </div>
 
           {/* Right Actions Header */}
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          <div className="flex items-center gap-3 sm:gap-4 shrink-0">
             {/* Wishlist Dropdown */}
             <SavedDropdown />
 
             {/* Notification Dropdown */}
             <NotificationDropdown />
 
-            {/* User Account / Auth buttons */}
+            {/* User Account Avatar (Flat Batdongsan Style - No Shadow, No Linear Color) */}
             {isMounted && isAuthenticated && user ? (
               <div className="relative">
                 <button
                   type="button"
                   onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
-                  className="flex items-center gap-2 p-1.5 sm:px-3 sm:py-1.5 rounded-lg hover:bg-slate-50 border border-slate-200 transition-colors cursor-pointer select-none"
+                  className="w-8 h-8 rounded-full bg-[#fde8e8] text-[#e03c31] font-semibold text-sm flex items-center justify-center overflow-hidden transition-colors cursor-pointer select-none shrink-0 shadow-none border-0"
+                  title={user.fullName}
                 >
-                  <div className="w-7 h-7 rounded-full bg-red-50 text-[#e03c31] font-bold text-xs flex items-center justify-center overflow-hidden border border-red-100 shrink-0">
-                    {user.avatarUrl ? (
-                      <Image src={user.avatarUrl} alt={user.fullName} width={28} height={28} className="object-cover" />
-                    ) : (
-                      user.fullName.charAt(0)
-                    )}
-                  </div>
-                  <span className="hidden sm:inline text-xs font-bold text-slate-800 max-w-[120px] truncate">
-                    {user.fullName}
-                  </span>
-                  <ChevronDown className="w-3.5 h-3.5 text-slate-500 hidden sm:inline shrink-0" />
+                  {user.avatarUrl ? (
+                    <Image
+                      src={user.avatarUrl}
+                      alt={user.fullName}
+                      width={32}
+                      height={32}
+                      className="object-cover w-full h-full"
+                    />
+                  ) : (
+                    user.fullName.charAt(0).toUpperCase()
+                  )}
                 </button>
 
                 {/* User Dropdown Menu */}
@@ -255,11 +255,11 @@ export function Header() {
                 )}
               </div>
             ) : (
-              <div className="flex items-center text-xs font-semibold text-slate-700 whitespace-nowrap">
+              <div className="flex items-center text-sm font-medium text-slate-800 whitespace-nowrap">
                 <button
                   type="button"
                   onClick={openLogin}
-                  className="hover:text-[#e03c31] px-2 py-1.5 rounded-md hover:bg-slate-50 transition-colors cursor-pointer whitespace-nowrap font-bold"
+                  className="hover:text-[#e03c31] px-2 py-1.5 rounded-md hover:bg-slate-50 transition-colors cursor-pointer whitespace-nowrap"
                 >
                   Đăng nhập
                 </button>
@@ -267,20 +267,19 @@ export function Header() {
                 <button
                   type="button"
                   onClick={openRegister}
-                  className="hover:text-[#e03c31] px-2 py-1.5 rounded-md hover:bg-slate-50 transition-colors cursor-pointer whitespace-nowrap font-bold"
+                  className="hover:text-[#e03c31] px-2 py-1.5 rounded-md hover:bg-slate-50 transition-colors cursor-pointer whitespace-nowrap"
                 >
                   Đăng ký
                 </button>
               </div>
             )}
 
-            {/* Red Post Listing Button matching Batdongsan */}
+            {/* Post Listing Button matching Batdongsan.com.vn */}
             <Link
               href="/dang-tin"
-              className="inline-flex items-center gap-1.5 bg-[#e03c31] hover:bg-[#c82b21] text-white px-3 sm:px-4 py-2 rounded-lg text-xs font-bold shadow-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              className="border border-slate-300 hover:border-[#e03c31] text-slate-800 hover:text-[#e03c31] px-3.5 py-1.5 rounded-lg text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
-              <PlusCircle className="w-4 h-4" />
-              <span>Đăng tin</span>
+              Đăng tin
             </Link>
 
             {/* Mobile Nav Toggle */}
@@ -301,9 +300,8 @@ export function Header() {
                 key={idx}
                 href={item.href}
                 onClick={() => setIsMobileNavOpen(false)}
-                className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-slate-800 hover:bg-slate-50"
+                className="block px-3 py-2 rounded-lg text-sm font-semibold text-slate-800 hover:bg-slate-50"
               >
-                {item.icon}
                 {item.label}
               </Link>
             ))}

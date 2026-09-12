@@ -445,7 +445,7 @@ export class ListingsService {
 
   async findOne(id: string) {
     const listing = await this.prisma.listing.findFirst({
-      where: { id, status: ListingStatus.PUBLISHED },
+      where: { id },
       include: listingInclude,
     });
     if (!listing) throw new NotFoundException('Listing not found');
@@ -481,16 +481,60 @@ export class ListingsService {
     if (!room) throw new NotFoundException('Room not found');
     if (room.property.ownerId !== userId)
       throw new ForbiddenException('You can only list a room in your property');
-    const { images, availableFrom, ...data } = dto;
+    const { images, availableFrom, packageCode, durationDays, ...data } = dto;
     this.validateCoverImages(images);
-    return this.prisma.listing.create({
-      data: {
-        ...data,
-        posterId: userId,
-        availableFrom: new Date(availableFrom),
-        images: images ? { create: images } : undefined,
-      },
-      include: listingInclude,
+
+    const effectiveDuration = durationDays && durationDays > 0 ? durationDays : 30;
+    const now = new Date();
+    const expiredAt = new Date(now.getTime() + effectiveDuration * 24 * 60 * 60 * 1000);
+
+    const isVipTier = packageCode === 'VIP_DIAMOND' || packageCode === 'VIP_GOLD';
+    const isFeatured = dto.isFeatured ?? isVipTier;
+
+    return this.prisma.$transaction(async (tx) => {
+      const listing = await tx.listing.create({
+        data: {
+          ...data,
+          posterId: userId,
+          status: ListingStatus.PUBLISHED,
+          publishedAt: now,
+          expiredAt,
+          isFeatured,
+          availableFrom: new Date(availableFrom),
+          images: images ? { create: images } : undefined,
+        },
+        include: listingInclude,
+      });
+
+      if (packageCode && packageCode !== 'NORMAL') {
+        const pkg = await tx.listingPackage.findFirst({
+          where: {
+            OR: [
+              { code: packageCode },
+              { tier: packageCode as any },
+            ],
+          },
+        });
+
+        if (pkg) {
+          await tx.listingPackagePurchase.create({
+            data: {
+              listingId: listing.id,
+              listingPackageId: pkg.id,
+              daysCount: effectiveDuration,
+              pricePaid: Number(pkg.dailyPrice) * effectiveDuration,
+              startedAt: now,
+              expiredAt,
+              status: 'ACTIVE',
+            },
+          });
+        }
+      }
+
+      return tx.listing.findUniqueOrThrow({
+        where: { id: listing.id },
+        include: listingInclude,
+      });
     });
   }
 
@@ -552,9 +596,17 @@ export class ListingsService {
     }
   }
 
-  private validateCoverImages(images?: { isCover?: boolean }[]) {
-    if (images && images.filter((image) => image.isCover).length > 1)
+  private validateCoverImages(images?: { isCover?: boolean; imageUrl?: string }[]) {
+    if (!images) return;
+    if (images.filter((image) => image.isCover).length > 1)
       throw new BadRequestException('Only one cover image is allowed');
+    for (const image of images) {
+      if (image.imageUrl && image.imageUrl.startsWith('blob:')) {
+        throw new BadRequestException(
+          'Ảnh không được dùng địa chỉ tạm thời (blob:). Phải tải lên máy chủ Cloudinary trước.',
+        );
+      }
+    }
   }
 
   private async assertOwner(id: string, userId: string, role: UserRole) {

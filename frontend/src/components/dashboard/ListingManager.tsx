@@ -19,7 +19,10 @@ import {
   Trash2,
   Edit3,
   ArrowDownCircle,
-  ExternalLink
+  ExternalLink,
+  Crown,
+  Gem,
+  ShieldCheck,
 } from "lucide-react";
 import { useListings } from "@/context/ListingContext";
 import { useAuth } from "@/context/AuthContext";
@@ -35,6 +38,7 @@ import { CustomDropdown } from "@/components/ui/CustomDropdown";
 import { toast } from "sonner";
 import { UpgradeVipModal } from "./UpgradeVipModal";
 import { PushListingModal } from "./PushListingModal";
+import { VerifyListingModal } from "./VerifyListingModal";
 
 export function ListingManager() {
   const { user, isAuthenticated } = useAuth();
@@ -51,33 +55,45 @@ export function ListingManager() {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [menuOpenId, setMenuOpenId] = useState<string | null>(null);
 
-  // Push & Upgrade Modal targets (Clean separation of concerns)
+  // Modal targets (Clean separation of concerns)
   const [pushModalTarget, setPushModalTarget] = useState<{ id: string; title: string } | null>(null);
   const [upgradeModalTarget, setUpgradeModalTarget] = useState<{ id: string; title: string } | null>(null);
+  const [verifyModalTarget, setVerifyModalTarget] = useState<{ id: string; title: string } | null>(null);
+  const [sortBy, setSortBy] = useState<string>("NEWEST");
 
   // Manage landlord's real listings strictly from DB API for this authenticated user
   const landlordListings = React.useMemo(() => {
-    const fromApi = apiMyListings?.items || [];
-    // Include in-session created listings matching current user id
-    const userLocal = user?.id ? userListings.filter((item) => item.landlord.id === user.id) : [];
-    const all = [...userLocal];
-    fromApi.forEach((item) => {
-      if (!all.some((x) => x.id === item.id)) {
-        all.push(item);
+    if (isAuthenticated) {
+      return apiMyListings?.items || [];
+    }
+    return user?.id ? userListings.filter((item) => item.landlord.id === user.id) : [];
+  }, [apiMyListings, userListings, user?.id, isAuthenticated]);
+
+  // Filter and sort listings
+  const filteredListings = React.useMemo(() => {
+    const list = landlordListings.filter((item) => {
+      const matchStatus = activeTab === "ALL" || item.status === activeTab;
+      const matchQuery =
+        !searchQuery ||
+        item.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        item.id.toLowerCase().includes(searchQuery.toLowerCase());
+      return matchStatus && matchQuery;
+    });
+
+    return [...list].sort((a, b) => {
+      switch (sortBy) {
+        case "PRICE_ASC":
+          return (a.price?.monthly || 0) - (b.price?.monthly || 0);
+        case "PRICE_DESC":
+          return (b.price?.monthly || 0) - (a.price?.monthly || 0);
+        case "MOST_VIEWED":
+          return (b.performance?.views || 0) - (a.performance?.views || 0);
+        case "NEWEST":
+        default:
+          return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
       }
     });
-    return all;
-  }, [apiMyListings, userListings, user?.id]);
-
-  // Filter listings
-  const filteredListings = landlordListings.filter((item) => {
-    const matchStatus = activeTab === "ALL" || item.status === activeTab;
-    const matchQuery =
-      !searchQuery ||
-      item.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      item.id.toLowerCase().includes(searchQuery.toLowerCase());
-    return matchStatus && matchQuery;
-  });
+  }, [landlordListings, activeTab, searchQuery, sortBy]);
 
   const handleOpenPushModal = (listingId: string, listingTitle: string) => {
     setPushModalTarget({ id: listingId, title: listingTitle });
@@ -219,15 +235,16 @@ export function ListingManager() {
         <div className="flex items-center gap-2">
           <span className="shrink-0 font-medium">Sắp xếp:</span>
           <CustomDropdown
-            value="NEWEST"
+            value={sortBy}
             options={[
               { label: "Mới nhất", value: "NEWEST" },
               { label: "Lượt xem nhiều nhất", value: "MOST_VIEWED" },
               { label: "Giá tăng dần", value: "PRICE_ASC" },
+              { label: "Giá giảm dần", value: "PRICE_DESC" },
             ]}
-            onChange={() => { }}
+            onChange={(val) => setSortBy(val)}
             variant="filter-white"
-            className="w-40"
+            className="w-44"
           />
         </div>
       </div>
@@ -261,15 +278,23 @@ export function ListingManager() {
 
                   <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-lg overflow-hidden relative bg-slate-100 shrink-0">
                     <Image
-                      src={item.images[0]}
+                      src={
+                        item.images[0] && !item.images[0].startsWith("blob:")
+                          ? item.images[0]
+                          : "/logo.jpg"
+                      }
                       alt={item.title}
                       fill
                       className="object-cover"
+                      unoptimized={item.images[0]?.startsWith("http")}
+                      onError={(e) => {
+                        (e.target as HTMLImageElement).src = "/logo.jpg";
+                      }}
                     />
                   </div>
 
                   <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-1.5 mb-1">
+                    <div className="flex flex-wrap items-center gap-1.5 mb-1">
                       <span
                         className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${
                           item.status === "ACTIVE"
@@ -293,9 +318,32 @@ export function ListingManager() {
                         {item.status === "REJECTED" && "Không duyệt"}
                         {item.status === "HIDDEN" && "Đã hạ"}
                       </span>
+
+                      {/* VIP Badges */}
                       {item.vipTier === "VIP_DIAMOND" && (
-                        <span className="bg-[#e03c31] text-white text-[10px] font-bold px-1.5 py-0.2 rounded">
+                        <span className="inline-flex items-center gap-1 bg-gradient-to-r from-red-600 to-rose-600 text-white text-[10px] font-bold px-2 py-0.5 rounded shadow-xs">
+                          <Gem className="w-3 h-3 text-white" />
                           VIP KIM CƯƠNG
+                        </span>
+                      )}
+                      {item.vipTier === "VIP_GOLD" && (
+                        <span className="inline-flex items-center gap-1 bg-gradient-to-r from-amber-500 to-amber-600 text-white text-[10px] font-bold px-2 py-0.5 rounded shadow-xs">
+                          <Crown className="w-3 h-3 text-white" />
+                          VIP VÀNG
+                        </span>
+                      )}
+                      {item.vipTier === "VIP_SILVER" && (
+                        <span className="inline-flex items-center gap-1 bg-gradient-to-r from-slate-600 to-slate-700 text-white text-[10px] font-bold px-2 py-0.5 rounded shadow-xs">
+                          <ShieldCheck className="w-3 h-3 text-white" />
+                          VIP BẠC
+                        </span>
+                      )}
+
+                      {/* Verified Badge */}
+                      {item.isVerified && (
+                        <span className="inline-flex items-center gap-1 bg-emerald-600 text-white text-[10px] font-bold px-2 py-0.5 rounded shadow-xs">
+                          <CheckCircle2 className="w-3 h-3 text-white" />
+                          ĐÃ XÁC THỰC
                         </span>
                       )}
                     </div>
@@ -323,19 +371,41 @@ export function ListingManager() {
                   {/* Ranking indicator bar */}
                   <div className="p-2.5 bg-slate-50 rounded-lg border border-slate-200 text-xs">
                     <div className="flex items-center justify-between text-[11px] font-semibold text-slate-700">
-                      <span>Trang {item.performance.rankPosition || 4} · Đứng thứ 2</span>
+                      <span>
+                        {item.vipTier === "VIP_DIAMOND" && "Trang 1 · Top 1 đầu trang"}
+                        {item.vipTier === "VIP_GOLD" && "Trang 1 · Vị trí nổi bật"}
+                        {item.vipTier === "VIP_SILVER" && "Trang 2 · Vị trí ưu tiên"}
+                        {(!item.vipTier || item.vipTier === "NORMAL") && "Trang danh sách thường"}
+                      </span>
                       <Link href={`/phong-tro/${item.slug}`} className="text-blue-600 hover:text-blue-700 flex items-center gap-0.5">
                         Xem trên web <ExternalLink className="w-3 h-3" />
                       </Link>
                     </div>
                     {/* Visual meter bar */}
                     <div className="w-full bg-slate-200 h-1.5 rounded-full my-1.5 overflow-hidden flex">
-                      <div className="bg-emerald-500 w-1/4 h-full" />
-                      <div className="bg-amber-400 w-1/3 h-full" />
-                      <div className="bg-red-400 w-1/3 h-full" />
+                      {item.vipTier === "VIP_DIAMOND" ? (
+                        <div className="bg-red-500 w-full h-full" />
+                      ) : item.vipTier === "VIP_GOLD" ? (
+                        <div className="bg-amber-500 w-4/5 h-full" />
+                      ) : item.vipTier === "VIP_SILVER" ? (
+                        <div className="bg-blue-500 w-3/5 h-full" />
+                      ) : (
+                        <div className="bg-slate-400 w-1/3 h-full" />
+                      )}
                     </div>
-                    <span className="text-[10px] text-rose-600 font-medium">
-                      ↘ Tụt 56 hạng so với ngày đăng tin
+                    <span className={`text-[10px] font-medium ${
+                      item.vipTier === "VIP_DIAMOND"
+                        ? "text-red-600"
+                        : item.vipTier === "VIP_GOLD"
+                        ? "text-amber-600"
+                        : item.vipTier === "VIP_SILVER"
+                        ? "text-blue-600"
+                        : "text-slate-500"
+                    }`}>
+                      {item.vipTier === "VIP_DIAMOND" && "🌟 Đang ưu tiên vị trí cao nhất trên toàn hệ thống"}
+                      {item.vipTier === "VIP_GOLD" && "✨ Ưu tiên hiển thị nổi bật trên trang 1 tìm kiếm"}
+                      {item.vipTier === "VIP_SILVER" && "⚡ Ưu tiên tiếp cận trước các bài đăng thường"}
+                      {(!item.vipTier || item.vipTier === "NORMAL") && "💡 Nâng cấp VIP hoặc Đẩy tin để đưa phòng lên trang đầu"}
                     </span>
                   </div>
 
@@ -343,11 +413,11 @@ export function ListingManager() {
                   <div className="flex items-center justify-around py-2 text-xs">
                     <div className="flex items-center gap-1.5 text-slate-600">
                       <Eye className="w-4 h-4 text-slate-400" />
-                      <span>Xem tin: <strong className="text-slate-900 font-bold">{item.performance.views}</strong></span>
+                      <span>Xem tin: <strong className="text-slate-900 font-bold">{item.performance?.views || 0}</strong></span>
                     </div>
                     <div className="flex items-center gap-1.5 text-slate-600">
                       <Users className="w-4 h-4 text-slate-400" />
-                      <span>Khách hàng: <strong className="text-slate-900 font-bold">{item.performance.leadsCount}</strong></span>
+                      <span>Khách hàng: <strong className="text-slate-900 font-bold">{item.performance?.leadsCount || 0}</strong></span>
                     </div>
                   </div>
                 </div>
@@ -369,29 +439,33 @@ export function ListingManager() {
                     <span className="text-[10px] text-slate-500">X1.5 lượt xem</span>
                   </button>
 
-                  {/* Upgrade VIP Button */}
-                  <button
-                    onClick={() => handleOpenUpgradeModal(item.id, item.title)}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 hover:border-amber-400 hover:bg-amber-50 text-xs font-semibold text-slate-800 transition-colors cursor-pointer"
-                  >
-                    <Star className="w-3.5 h-3.5 text-amber-500 fill-current" />
-                    <span>Nâng cấp VIP</span>
-                    <span className="text-[10px] text-slate-500">X30 lượt liên hệ</span>
-                  </button>
+                  {/* Upgrade VIP Button - HIDE IF ALREADY VIP_DIAMOND */}
+                  {item.vipTier !== "VIP_DIAMOND" && (
+                    <button
+                      onClick={() => handleOpenUpgradeModal(item.id, item.title)}
+                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 hover:border-amber-400 hover:bg-amber-50 text-xs font-semibold text-slate-800 transition-colors cursor-pointer"
+                    >
+                      <Star className="w-3.5 h-3.5 text-amber-500 fill-current" />
+                      <span>Nâng cấp VIP</span>
+                      <span className="text-[10px] text-slate-500">X30 lượt liên hệ</span>
+                    </button>
+                  )}
 
-                  {/* Verify listing */}
-                  <button
-                    onClick={() => toast.success("Tin đăng đã đạt chuẩn xác thực thực tế!")}
-                    className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-emerald-50 text-xs font-semibold text-slate-800 transition-colors cursor-pointer"
-                  >
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                    <span>Xác thực tin</span>
-                    <span className="text-[10px] text-emerald-700 bg-emerald-100 px-1 rounded">Miễn phí</span>
-                  </button>
+                  {/* Verify listing button - HIDE IF ALREADY VERIFIED */}
+                  {!item.isVerified && (
+                    <button
+                      onClick={() => setVerifyModalTarget({ id: item.id, title: item.title })}
+                      className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 hover:border-emerald-500 hover:bg-emerald-50 text-xs font-semibold text-slate-800 transition-colors cursor-pointer"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                      <span>Gửi hồ sơ xác minh</span>
+                      <span className="text-[10px] text-emerald-700 bg-emerald-100 px-1 rounded font-bold">Tăng uy tín</span>
+                    </button>
+                  )}
 
                   {/* Auto renew toggle */}
                   <button
-                    onClick={() => toast.info("Đã bật tự động gia hạn khi hết hạn.")}
+                    onClick={() => toast.info("Tính năng tự động gia hạn tin sẽ được hỗ trợ trong phiên bản tới.")}
                     className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-xs text-slate-600 transition-colors cursor-pointer"
                   >
                     <Repeat className="w-3.5 h-3.5 text-slate-400" />
@@ -469,6 +543,18 @@ export function ListingManager() {
           listingTitle={upgradeModalTarget.title}
           onUpgradeSuccess={(tier) => {
             upgradeVIPTier(upgradeModalTarget.id, tier);
+            refetch();
+          }}
+        />
+      )}
+
+      {verifyModalTarget && (
+        <VerifyListingModal
+          isOpen={!!verifyModalTarget}
+          onClose={() => setVerifyModalTarget(null)}
+          listingId={verifyModalTarget.id}
+          listingTitle={verifyModalTarget.title}
+          onSuccess={() => {
             refetch();
           }}
         />

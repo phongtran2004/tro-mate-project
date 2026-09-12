@@ -1,0 +1,307 @@
+"use client";
+
+import React, { useMemo, useState } from "react";
+import {
+  Crown,
+  CheckCircle2,
+  Calendar,
+  Ticket,
+  Wallet,
+  ArrowRight,
+} from "lucide-react";
+import { PostListingFormData, FormErrors } from "./types";
+import {
+  DEFAULT_TIER_CONFIG,
+  DURATION_DAY_PRESETS,
+  TierMeta,
+} from "@/constants/package.constants";
+import { VIPTier } from "@/types/listing";
+import { useGetListingPackagesQuery } from "@/store/api/catalogApi";
+import { useGetWalletMeQuery } from "@/store/api/billingApi";
+import { VoucherModal, VoucherItem } from "@/components/common/VoucherModal";
+import { formatCurrency, cn } from "@/lib/utils";
+import Link from "next/link";
+
+interface Step4Props {
+  formData: PostListingFormData;
+  onChange: <K extends keyof PostListingFormData>(
+    field: K,
+    value: PostListingFormData[K]
+  ) => void;
+  errors: FormErrors;
+}
+
+export const Step4PackagePayment: React.FC<Step4Props> = ({
+  formData,
+  onChange,
+}) => {
+  const [isVoucherModalOpen, setIsVoucherModalOpen] = useState(false);
+
+  const { data: apiPackages } = useGetListingPackagesQuery();
+  const { data: walletData } = useGetWalletMeQuery();
+  const currentWalletBalance = walletData?.balance || 0;
+
+  const tierConfigs = useMemo(() => {
+    const list: (TierMeta & { dailyPrice: number })[] = [];
+    const tiers: VIPTier[] = ["VIP_DIAMOND", "VIP_GOLD", "VIP_SILVER", "NORMAL"];
+
+    tiers.forEach((tier) => {
+      const baseMeta = DEFAULT_TIER_CONFIG[tier];
+      const apiPack = apiPackages?.find((p) => p.tier === tier);
+      const dailyPrice = apiPack ? Number(apiPack.dailyPrice) : baseMeta.defaultDailyPrice;
+
+      list.push({
+        ...baseMeta,
+        dailyPrice,
+      });
+    });
+
+    return list;
+  }, [apiPackages]);
+
+  const selectedTierMeta = useMemo(() => {
+    return (
+      tierConfigs.find((t) => t.tier === formData.selectedTier) ||
+      tierConfigs[tierConfigs.length - 1]
+    );
+  }, [tierConfigs, formData.selectedTier]);
+
+  const calculation = useMemo(() => {
+    const dailyPrice = selectedTierMeta.dailyPrice;
+    const days = formData.durationDays || 1;
+    const baseTotal = dailyPrice * days;
+
+    let durationDiscountPercent = 0;
+    if (days >= 30) durationDiscountPercent = 10;
+    else if (days >= 15) durationDiscountPercent = 5;
+
+    const durationDiscountAmount = (baseTotal * durationDiscountPercent) / 100;
+
+    let voucherDiscountAmount = 0;
+    if (formData.voucher) {
+      if (formData.voucher.discountAmount) {
+        voucherDiscountAmount = formData.voucher.discountAmount;
+      } else if (formData.voucher.discountPercent) {
+        voucherDiscountAmount = (baseTotal * formData.voucher.discountPercent) / 100;
+      }
+    }
+
+    const finalTotal = Math.max(
+      0,
+      baseTotal - durationDiscountAmount - voucherDiscountAmount
+    );
+
+    const isWalletSufficient = currentWalletBalance >= finalTotal;
+    const balanceShortage = Math.max(0, finalTotal - currentWalletBalance);
+
+    return {
+      dailyPrice,
+      days,
+      baseTotal,
+      durationDiscountPercent,
+      durationDiscountAmount,
+      voucherDiscountAmount,
+      finalTotal,
+      isWalletSufficient,
+      balanceShortage,
+    };
+  }, [selectedTierMeta, formData.durationDays, formData.voucher, currentWalletBalance]);
+
+  return (
+    <div className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6 shadow-xs space-y-6">
+      {/* 1. CHỌN GÓI TIN */}
+      <div>
+        <label className="block text-xs font-semibold text-slate-800 mb-3">
+          Chọn gói hiển thị
+        </label>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          {tierConfigs.map((pkg) => {
+            const isSelected = formData.selectedTier === pkg.tier;
+
+            return (
+              <button
+                key={pkg.tier}
+                type="button"
+                onClick={() => onChange("selectedTier", pkg.tier)}
+                className={cn(
+                  "p-3.5 rounded-xl border text-left flex flex-col justify-between transition-all cursor-pointer relative min-h-[120px]",
+                  isSelected
+                    ? "border-[#e03c31] bg-red-50/50 ring-2 ring-red-200 shadow-xs"
+                    : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/70"
+                )}
+              >
+                <div>
+                  <span
+                    className={cn(
+                      "inline-block text-[10px] font-bold px-1.5 py-0.5 rounded uppercase mb-1.5",
+                      pkg.badgeColor
+                    )}
+                  >
+                    {pkg.name}
+                  </span>
+
+                  <div className="text-sm font-bold text-slate-900">
+                    {formatCurrency(pkg.dailyPrice)}
+                    <span className="text-[11px] text-slate-400 font-normal"> /ngày</span>
+                  </div>
+
+                  <p className="text-[11px] text-slate-500 mt-1 line-clamp-2 leading-tight">
+                    {pkg.description}
+                  </p>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* 2. THỜI GIAN & KHUYẾN MÃI */}
+      <div className="pt-4 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label className="block text-xs font-semibold text-slate-800 mb-2">
+            Thời hạn hiển thị
+          </label>
+          <div className="grid grid-cols-5 gap-1.5 pt-1">
+            {DURATION_DAY_PRESETS.slice(0, 5).map((days) => (
+              <button
+                key={days}
+                type="button"
+                onClick={() => onChange("durationDays", days)}
+                className={cn(
+                  "py-2 rounded-lg border text-xs font-semibold transition-all cursor-pointer text-center relative",
+                  formData.durationDays === days
+                    ? "border-[#e03c31] bg-[#e03c31] text-white shadow-xs font-bold"
+                    : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50"
+                )}
+              >
+                {days === 30 && (
+                  <span
+                    className={cn(
+                      "absolute -top-2 left-1/2 -translate-x-1/2 text-[9px] px-1 rounded-full font-bold shadow-2xs whitespace-nowrap",
+                      formData.durationDays === days ? "bg-amber-300 text-slate-900" : "bg-red-500 text-white"
+                    )}
+                  >
+                    -10%
+                  </span>
+                )}
+                {days === 15 && (
+                  <span
+                    className={cn(
+                      "absolute -top-2 left-1/2 -translate-x-1/2 text-[9px] px-1 rounded-full font-bold shadow-2xs whitespace-nowrap",
+                      formData.durationDays === days ? "bg-amber-300 text-slate-900" : "bg-red-500 text-white"
+                    )}
+                  >
+                    -5%
+                  </span>
+                )}
+                <span>{days} ngày</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div>
+          <div className="flex items-center justify-between mb-2">
+            <label className="text-xs font-semibold text-slate-800">
+              Mã giảm giá
+            </label>
+            <button
+              type="button"
+              onClick={() => setIsVoucherModalOpen(true)}
+              className="text-xs font-semibold text-[#e03c31] hover:underline cursor-pointer"
+            >
+              {formData.voucher ? "Đổi mã" : "Chọn voucher"}
+            </button>
+          </div>
+
+          {formData.voucher ? (
+            <div className="p-2 bg-emerald-50 border border-emerald-200 rounded-lg text-xs flex items-center justify-between">
+              <span className="font-semibold text-emerald-800">
+                {formData.voucher.code} (-{formatCurrency(calculation.voucherDiscountAmount)})
+              </span>
+              <button
+                type="button"
+                onClick={() => onChange("voucher", null)}
+                className="text-rose-600 font-medium text-[11px] hover:underline cursor-pointer"
+              >
+                Bỏ
+              </button>
+            </div>
+          ) : (
+            <div
+              onClick={() => setIsVoucherModalOpen(true)}
+              className="p-2 border border-dashed border-slate-200 rounded-lg text-xs text-slate-400 text-center cursor-pointer hover:bg-slate-50"
+            >
+              Bấm để chọn mã giảm giá (nếu có)
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* 3. CHI TIẾT THANH TOÁN */}
+      <div className="pt-4 border-t border-slate-100 space-y-3">
+        <label className="block text-xs font-semibold text-slate-800">
+          Thanh toán
+        </label>
+
+        <div className="space-y-1.5 text-xs text-slate-600">
+          <div className="flex justify-between">
+            <span>{selectedTierMeta.name} ({formatCurrency(calculation.dailyPrice)} × {calculation.days} ngày):</span>
+            <span className="font-semibold text-slate-900">{formatCurrency(calculation.baseTotal)}</span>
+          </div>
+
+          {calculation.voucherDiscountAmount > 0 && (
+            <div className="flex justify-between text-emerald-600 font-medium">
+              <span>Giảm giá voucher:</span>
+              <span>-{formatCurrency(calculation.voucherDiscountAmount)}</span>
+            </div>
+          )}
+
+          <div className="pt-2 border-t border-slate-100 flex justify-between items-center text-sm">
+            <span className="font-bold text-slate-900">Tổng thanh toán:</span>
+            <span className="text-base font-bold text-[#e03c31]">
+              {formatCurrency(calculation.finalTotal)}
+            </span>
+          </div>
+        </div>
+
+        {/* Số dư ví */}
+        <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between text-xs">
+          <div>
+            <span className="text-slate-500 block text-[11px]">Số dư ví Trọ Mate:</span>
+            <span className="font-bold text-slate-800">
+              {formatCurrency(currentWalletBalance)}
+            </span>
+          </div>
+
+          {calculation.finalTotal > 0 && !calculation.isWalletSufficient && (
+            <Link
+              href="/nap-tien"
+              target="_blank"
+              className="px-3 py-1.5 rounded-lg bg-[#e03c31] text-white font-semibold hover:bg-[#c82b21] transition-colors text-xs inline-flex items-center gap-1 shadow-xs"
+            >
+              <span>Nạp tiền ngay</span>
+              <ArrowRight className="w-3 h-3" />
+            </Link>
+          )}
+
+          {calculation.finalTotal > 0 && calculation.isWalletSufficient && (
+            <span className="text-emerald-700 font-medium bg-emerald-100 px-2 py-0.5 rounded text-[11px]">
+              ✓ Số dư đủ thanh toán
+            </span>
+          )}
+        </div>
+      </div>
+
+      <VoucherModal
+        isOpen={isVoucherModalOpen}
+        onClose={() => setIsVoucherModalOpen(false)}
+        onSelectVoucher={(v: VoucherItem) => {
+          onChange("voucher", v);
+          setIsVoucherModalOpen(false);
+        }}
+      />
+    </div>
+  );
+};
