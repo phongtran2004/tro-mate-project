@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
-import { AmenityStatus, PackageStatus, PromotionStatus } from '@prisma/client';
+import { AmenityStatus, PackageStatus, PromotionStatus, ListingPackageTier } from '@prisma/client';
 import { Type } from 'class-transformer';
 import {
   IsEnum,
@@ -50,8 +50,25 @@ export class UpdateMembershipPackageDto extends PartialType(
   @IsEnum(PackageStatus)
   status?: PackageStatus;
 }
-export class CreateListingPackageDto extends CreateMembershipPackageDto {
+export class CreateListingPackageDto {
+  @ApiProperty() @IsString() name!: string;
   @ApiProperty() @IsString() @MaxLength(50) code!: string;
+  @ApiProperty() @IsString() description!: string;
+  @ApiPropertyOptional({ enum: ListingPackageTier })
+  @IsOptional()
+  @IsEnum(ListingPackageTier)
+  tier?: ListingPackageTier;
+  @ApiProperty()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  dailyPrice!: number;
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  priorityLevel?: number;
 }
 export class UpdateListingPackageDto extends PartialType(
   CreateListingPackageDto,

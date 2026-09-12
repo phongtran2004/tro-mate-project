@@ -4,11 +4,12 @@ import React, { useState, useRef, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { X, Send, Bot, Sparkles, ArrowUpRight, Smile } from "lucide-react";
-import { AI_INITIAL_MESSAGES, AI_KNOWLEDGE_BASE, AIChatMessage } from "@/data/mockAI";
-import { MOCK_LISTINGS } from "@/data/mockListings";
+import { AI_INITIAL_MESSAGES, AI_KNOWLEDGE_BASE, AIChatMessage, matchRealListings } from "@/data/aiData";
+import { useListings } from "@/context/ListingContext";
 import { formatPrice } from "@/lib/utils";
 
 export function AIChatPopup() {
+  const { listings } = useListings();
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState<AIChatMessage[]>(AI_INITIAL_MESSAGES);
   const [input, setInput] = useState("");
@@ -39,19 +40,18 @@ export function AIChatPopup() {
     // Simulate AI thinking and smart response
     setTimeout(() => {
       const lower = userText.toLowerCase();
-      let matched = AI_KNOWLEDGE_BASE.find((item) =>
+      const matched = AI_KNOWLEDGE_BASE.find((item) =>
         item.keywords.some((kw) => lower.includes(kw))
       );
 
-      let replyText = "";
-      let matchedListings: string[] = [];
+      const realSuggestions = matchRealListings(userText, listings, 3);
+      const matchedListingIds = realSuggestions.map((l) => l.id);
 
+      let replyText = "";
       if (matched) {
         replyText = matched.response;
-        matchedListings = matched.matchedListings || [];
       } else {
-        replyText = `Mình đã ghi nhận nhu cầu của bạn về "${userText}". Dưới đây là các gợi ý phòng trọ nổi bật có đánh giá cao trên hệ thống Trọ Mate:`;
-        matchedListings = ["tro-101", "tro-103"];
+        replyText = `Mình đã ghi nhận nhu cầu của bạn về "${userText}". Dưới đây là các gợi ý phòng trọ thực tế phù hợp nhất trên hệ thống Trọ Mate:`;
       }
 
       const aiResponse: AIChatMessage = {
@@ -59,7 +59,7 @@ export function AIChatPopup() {
         sender: "ai",
         text: replyText,
         timestamp: new Date().toISOString(),
-        suggestedListings: matchedListings,
+        suggestedListings: matchedListingIds,
         quickReplies: [
           "Xem thêm phòng khu vực lân cận",
           "Giá trên đã bao gồm tiền dịch vụ chưa?",
@@ -134,7 +134,7 @@ export function AIChatPopup() {
                 {msg.suggestedListings && msg.suggestedListings.length > 0 && (
                   <div className="mt-2 w-full space-y-1.5">
                     {msg.suggestedListings.map((listingId) => {
-                      const listing = MOCK_LISTINGS.find((l) => l.id === listingId);
+                      const listing = listings.find((l) => l.id === listingId || l.slug === listingId);
                       if (!listing) return null;
                       return (
                         <Link
@@ -145,10 +145,13 @@ export function AIChatPopup() {
                         >
                           <div className="w-12 h-12 relative rounded-md overflow-hidden shrink-0 bg-slate-100">
                             <Image
-                              src={listing.images[0]}
+                              src={listing.images[0] || "/images/room-fallback.svg"}
                               alt={listing.title}
                               fill
                               className="object-cover"
+                              onError={(e) => {
+                                (e.target as HTMLImageElement).src = "/images/room-fallback.svg";
+                              }}
                             />
                           </div>
                           <div className="flex-1 min-w-0">

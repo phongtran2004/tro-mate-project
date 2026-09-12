@@ -23,6 +23,7 @@ import {
   ReportReason,
   TransactionStatus,
   TransactionType,
+  ListingPackageTier,
 } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import {
@@ -381,6 +382,32 @@ async function main() {
         },
       ],
     },
+    {
+      name: 'Gói Chủ Trọ VIP Kim Cương',
+      description:
+        'Dành cho hệ thống chuỗi căn hộ, KTX quy mô lớn (>30 phòng) với vị trí độc quyền bản đồ và CSKH 1:1',
+      price: 599000,
+      durationDays: 30,
+      priorityLevel: 10,
+      status: PackageStatus.ACTIVE,
+      benefits: [
+        {
+          type: MembershipBenefitType.FREE_LISTING,
+          value: 30,
+          description: 'Được đăng 30 tin cho thuê phòng VIP Kim Cương trong tháng',
+        },
+        {
+          type: MembershipBenefitType.LISTING_DISCOUNT,
+          value: 40,
+          description: 'Giảm giá 40% khi mua các gói đẩy tin / ghim tin',
+        },
+        {
+          type: MembershipBenefitType.VOUCHER,
+          value: 150000,
+          description: 'Tặng voucher 150.000đ trừ trực tiếp vào giao dịch ví',
+        },
+      ],
+    },
   ];
 
   for (const pkg of membershipPackages) {
@@ -424,36 +451,43 @@ async function main() {
   );
 
   // ==========================================
-  // 4. SEED LISTING PACKAGES (Đẩy tin, Ghim tin, VIP)
+  // 4. SEED LISTING PACKAGES (Đơn giá theo ngày x 4 Cấp độ chuẩn)
   // ==========================================
   const listingPackages = [
     {
-      name: 'Gói Đẩy Tin Nhanh 24H',
-      code: 'BOOST_24H',
-      description: 'Làm mới tin và đẩy lên trang đầu tìm kiếm trong 24 giờ',
-      price: 15000,
-      durationDays: 1,
+      name: 'Gói Tin Thường',
+      code: 'STANDARD_FREE',
+      description: 'Gói đăng tin cơ bản miễn phí hiển thị trong danh mục tìm kiếm',
+      tier: ListingPackageTier.NORMAL,
+      dailyPrice: 0,
+      priorityLevel: 0,
+      status: PackageStatus.ACTIVE,
+    },
+    {
+      name: 'Gói VIP Bạc',
+      code: 'VIP_SILVER',
+      description: 'Huy hiệu Bạc nổi bật, ưu tiên hiển thị cao hơn tin thường (x5 lượt tiếp cận)',
+      tier: ListingPackageTier.VIP_SILVER,
+      dailyPrice: 5000,
       priorityLevel: 1,
       status: PackageStatus.ACTIVE,
     },
     {
-      name: 'Gói Ghim Tin Nổi Bật 7 Ngày',
-      code: 'STICKY_7D',
-      description:
-        'Ghim cố định tin đăng ở nhóm đầu danh sách quận/huyện trong 7 ngày',
-      price: 79000,
-      durationDays: 7,
-      priorityLevel: 3,
+      name: 'Gói VIP Vàng',
+      code: 'VIP_GOLD',
+      description: 'Huy hiệu Vàng nổi bật, xuất hiện ở nhóm đầu trang quận/huyện (x15 lượt tiếp cận)',
+      tier: ListingPackageTier.VIP_GOLD,
+      dailyPrice: 15000,
+      priorityLevel: 2,
       status: PackageStatus.ACTIVE,
     },
     {
-      name: 'Gói VIP Toàn Diện 30 Ngày',
-      code: 'VIP_BANNER_30D',
-      description:
-        'Ghim đầu trang chủ, gắn huy hiệu VIP và ưu tiên hiển thị gợi ý AI',
-      price: 249000,
-      durationDays: 30,
-      priorityLevel: 5,
+      name: 'Gói VIP Kim Cương',
+      code: 'VIP_DIAMOND',
+      description: 'Ghim đầu trang chủ và danh mục, viền đỏ nổi bật nhất (x30 lượt tiếp cận)',
+      tier: ListingPackageTier.VIP_DIAMOND,
+      dailyPrice: 35000,
+      priorityLevel: 3,
       status: PackageStatus.ACTIVE,
     },
   ];
@@ -596,6 +630,8 @@ async function main() {
         status: ListingStatus.PUBLISHED,
         publishedAt: new Date(),
         isFeatured: true,
+        isVerified: true,
+        verifiedAt: new Date(),
         images: {
           create: [
             { imageUrl: IMG.studio_q5, isCover: true, sortOrder: 0 },
@@ -671,6 +707,8 @@ async function main() {
         status: ListingStatus.PUBLISHED,
         publishedAt: new Date(),
         isFeatured: true,
+        isVerified: true,
+        verifiedAt: new Date(),
         images: {
           create: [
             { imageUrl: IMG.sleepbox, isCover: true, sortOrder: 0 },
@@ -1213,6 +1251,8 @@ async function main() {
                   ? new Date()
                   : null,
               isFeatured: roomData.listing.isFeatured,
+              isVerified: bulkListingCount % 4 !== 0,
+              verifiedAt: bulkListingCount % 4 !== 0 ? new Date() : null,
               images: {
                 create: roomData.listing.images,
               },
@@ -1228,6 +1268,281 @@ async function main() {
     `✅ Bulk seeded: ${bulkPropCount} properties, ${bulkRoomCount} rooms, ${bulkListingCount} listings.`,
   );
   console.log(`📊 Total listings in system: ${allListingIds.length}`);
+
+  // ==========================================
+  // 6.5 SEED DEMO LISTINGS FOR TRAN PHONG
+  // ==========================================
+  const tranPhongUser = await prisma.user.upsert({
+    where: { email: 'trandiphong004@gmail.com' },
+    update: {
+      fullName: 'Tran Phong',
+      role: UserRole.USER,
+      status: UserStatus.ACTIVE,
+    },
+    create: {
+      email: 'trandiphong004@gmail.com',
+      fullName: 'Tran Phong',
+      role: UserRole.USER,
+      status: UserStatus.ACTIVE,
+    },
+  });
+
+  await prisma.wallet.upsert({
+    where: { userId: tranPhongUser.id },
+    update: { status: WalletStatus.ACTIVE },
+    create: {
+      userId: tranPhongUser.id,
+      balance: 8000000,
+      status: WalletStatus.ACTIVE,
+    },
+  });
+
+  const phongProp = await prisma.property.upsert({
+    where: { id: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890' },
+    update: {},
+    create: {
+      id: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
+      name: 'Nhà Trọ Phong Phú - Căn Hộ Dịch Vụ',
+      description: 'Dãy trọ cao cấp gần Đại học Bách Khoa, đầy đủ tiện nghi, giờ tự do, camera an ninh 24/7.',
+      address: '268 Đường Lý Thường Kiệt',
+      ward: 'Phường 14',
+      district: 'Quận 10',
+      province: 'TP. Hồ Chí Minh',
+      latitude: 10.7725,
+      longitude: 106.6578,
+      status: PropertyStatus.ACTIVE,
+      ownerId: tranPhongUser.id,
+    },
+  });
+
+  // Room 1: VIP Kim Cương (Đang hiển thị)
+  const roomP1 = await prisma.room.upsert({
+    where: { propertyId_roomNumber: { propertyId: phongProp.id, roomNumber: 'P101' } },
+    update: {},
+    create: {
+      propertyId: phongProp.id,
+      roomNumber: 'P101',
+      floor: 1,
+      area: 28,
+      maxOccupants: 2,
+      roomType: RoomType.STUDIO,
+      rentalType: RentalType.PRIVATE,
+      amenities: { connect: getAmenityConnect([wifiId, acId, wcId, smartLockId, parkingId]) },
+    },
+  });
+
+  const listingP1 = await prisma.listing.upsert({
+    where: { id: 'b2c3d4e5-f6a7-8901-bcde-f12345678901' },
+    update: {
+      posterId: tranPhongUser.id,
+      status: ListingStatus.PUBLISHED,
+      isVerified: true,
+      isFeatured: true,
+    },
+    create: {
+      id: 'b2c3d4e5-f6a7-8901-bcde-f12345678901',
+      roomId: roomP1.id,
+      posterId: tranPhongUser.id,
+      title: 'Phòng studio cao cấp full nội thất gần ĐH Bách Khoa Quận 10',
+      description: 'Phòng 28m² tầng 1, ban công thoáng mát, máy lạnh Daikin, wifi riêng từng phòng, khóa vân tay an toàn. Giờ giấc tự do 24/7.',
+      rentalPrice: 4200000,
+      deposit: 4200000,
+      availableFrom: new Date(),
+      status: ListingStatus.PUBLISHED,
+      publishedAt: new Date(),
+      isFeatured: true,
+      isVerified: true,
+      verifiedAt: new Date(),
+      images: {
+        create: [
+          { imageUrl: IMG.studio_q5, isCover: true, sortOrder: 0 },
+          { imageUrl: IMG.bathroom, isCover: false, sortOrder: 1 },
+          { imageUrl: IMG.building_exterior, isCover: false, sortOrder: 2 },
+        ],
+      },
+    },
+  });
+
+  // Room 2: VIP Vàng (Đang hiển thị)
+  const roomP2 = await prisma.room.upsert({
+    where: { propertyId_roomNumber: { propertyId: phongProp.id, roomNumber: 'P202' } },
+    update: {},
+    create: {
+      propertyId: phongProp.id,
+      roomNumber: 'P202',
+      floor: 2,
+      area: 24,
+      maxOccupants: 2,
+      roomType: RoomType.STUDIO,
+      rentalType: RentalType.PRIVATE,
+      amenities: { connect: getAmenityConnect([wifiId, acId, wcId, mezzanineId]) },
+    },
+  });
+
+  const listingP2 = await prisma.listing.upsert({
+    where: { id: 'c3d4e5f6-a7b8-9012-cdef-123456789012' },
+    update: {
+      posterId: tranPhongUser.id,
+      status: ListingStatus.PUBLISHED,
+      isVerified: true,
+      isFeatured: false,
+    },
+    create: {
+      id: 'c3d4e5f6-a7b8-9012-cdef-123456789012',
+      roomId: roomP2.id,
+      posterId: tranPhongUser.id,
+      title: 'Phòng gác lửng đúc 24m² có máy lạnh, toilet riêng Quận 10',
+      description: 'Phòng mới sạch đẹp, gác cao không đụng đầu, nước nóng lạnh năng lượng mặt trời, đồng hồ điện nước riêng biệt.',
+      rentalPrice: 3200000,
+      deposit: 3200000,
+      availableFrom: new Date(),
+      status: ListingStatus.PUBLISHED,
+      publishedAt: new Date(),
+      isFeatured: false,
+      isVerified: true,
+      verifiedAt: new Date(),
+      images: {
+        create: [
+          { imageUrl: IMG.room_tanbinh, isCover: true, sortOrder: 0 },
+          { imageUrl: IMG.bathroom, isCover: false, sortOrder: 1 },
+        ],
+      },
+    },
+  });
+
+  // Room 3: Đã hạ (HIDDEN)
+  const roomP3 = await prisma.room.upsert({
+    where: { propertyId_roomNumber: { propertyId: phongProp.id, roomNumber: 'P303' } },
+    update: {},
+    create: {
+      propertyId: phongProp.id,
+      roomNumber: 'P303',
+      floor: 3,
+      area: 20,
+      maxOccupants: 1,
+      roomType: RoomType.STUDIO,
+      rentalType: RentalType.PRIVATE,
+      amenities: { connect: getAmenityConnect([wifiId, acId, wcId]) },
+    },
+  });
+
+  await prisma.listing.upsert({
+    where: { id: 'd4e5f6a7-b8c9-0123-def1-234567890123' },
+    update: {
+      posterId: tranPhongUser.id,
+      status: ListingStatus.HIDDEN,
+      isVerified: false,
+    },
+    create: {
+      id: 'd4e5f6a7-b8c9-0123-def1-234567890123',
+      roomId: roomP3.id,
+      posterId: tranPhongUser.id,
+      title: 'Phòng đơn 20m² yên tĩnh, phù hợp sinh viên học tập',
+      description: 'Phòng trọ sinh viên lầu 3 thoáng mát, không nấu ăn nhiều, có sẵn nệm và bàn học.',
+      rentalPrice: 2500000,
+      deposit: 2500000,
+      availableFrom: new Date(),
+      status: ListingStatus.HIDDEN,
+      publishedAt: new Date(),
+      isFeatured: false,
+      isVerified: false,
+      images: {
+        create: [
+          { imageUrl: IMG.room_thuduc, isCover: true, sortOrder: 0 },
+        ],
+      },
+    },
+  });
+
+  // Room 4: Hết hạn (EXPIRED)
+  const roomP4 = await prisma.room.upsert({
+    where: { propertyId_roomNumber: { propertyId: phongProp.id, roomNumber: 'P104' } },
+    update: {},
+    create: {
+      propertyId: phongProp.id,
+      roomNumber: 'P104',
+      floor: 1,
+      area: 16,
+      maxOccupants: 1,
+      roomType: RoomType.STUDIO,
+      rentalType: RentalType.PRIVATE,
+      amenities: { connect: getAmenityConnect([wifiId, acId]) },
+    },
+  });
+
+  await prisma.listing.upsert({
+    where: { id: 'e5f6a7b8-c9d0-1234-ef12-345678901234' },
+    update: {
+      posterId: tranPhongUser.id,
+      status: ListingStatus.EXPIRED,
+      isVerified: true,
+    },
+    create: {
+      id: 'e5f6a7b8-c9d0-1234-ef12-345678901234',
+      roomId: roomP4.id,
+      posterId: tranPhongUser.id,
+      title: 'Sleepbox tiện nghi Quận 10 giá rẻ, kế trường Đại học',
+      description: 'Sleepbox riêng tư, có khóa tủ đồ cá nhân, máy lạnh mát rượi cả ngày, bao trọn điện nước.',
+      rentalPrice: 1600000,
+      deposit: 1000000,
+      availableFrom: new Date(),
+      status: ListingStatus.EXPIRED,
+      publishedAt: new Date(Date.now() - 35 * 24 * 60 * 60 * 1000),
+      expiredAt: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000),
+      isFeatured: false,
+      isVerified: true,
+      verifiedAt: new Date(),
+      images: {
+        create: [
+          { imageUrl: IMG.sleepbox, isCover: true, sortOrder: 0 },
+        ],
+      },
+    },
+  });
+
+  // Attach ListingPackagePurchase to listingP1 (VIP_DIAMOND)
+  const diamondPkg = await prisma.listingPackage.findUnique({ where: { code: 'VIP_DIAMOND' } });
+  if (diamondPkg) {
+    const startedAt = new Date();
+    const expiredAt = new Date(startedAt);
+    expiredAt.setDate(expiredAt.getDate() + 30);
+    await prisma.listingPackagePurchase.upsert({
+      where: { id: 'f1a2b3c4-d5e6-7890-abcd-ef0123456789' },
+      update: {},
+      create: {
+        id: 'f1a2b3c4-d5e6-7890-abcd-ef0123456789',
+        listingId: listingP1.id,
+        listingPackageId: diamondPkg.id,
+        daysCount: 30,
+        pricePaid: Number(diamondPkg.dailyPrice) * 30,
+        startedAt,
+        expiredAt,
+        status: PurchaseStatus.ACTIVE,
+      },
+    });
+  }
+
+  // Attach ListingPackagePurchase to listingP2 (VIP_GOLD)
+  const goldPkg = await prisma.listingPackage.findUnique({ where: { code: 'VIP_GOLD' } });
+  if (goldPkg) {
+    const startedAt = new Date();
+    const expiredAt = new Date(startedAt);
+    expiredAt.setDate(expiredAt.getDate() + 15);
+    await prisma.listingPackagePurchase.upsert({
+      where: { id: 'a2b3c4d5-e6f7-8901-bcde-f0123456789a' },
+      update: {},
+      create: {
+        id: 'a2b3c4d5-e6f7-8901-bcde-f0123456789a',
+        listingId: listingP2.id,
+        listingPackageId: goldPkg.id,
+        daysCount: 15,
+        pricePaid: Number(goldPkg.dailyPrice) * 15,
+        startedAt,
+        expiredAt,
+        status: PurchaseStatus.ACTIVE,
+      },
+    });
+  }
 
   // ==========================================
   // 7. SEED INTERACTION & VIEWING APPOINTMENT (Lịch hẹn mẫu)
@@ -1360,6 +1675,22 @@ async function main() {
       });
     }
 
+    const ownerNotification = await prisma.notification.findFirst({
+      where: { userId: testOwner.id, referenceId: listing1.id },
+    });
+    if (!ownerNotification) {
+      await prisma.notification.create({
+        data: {
+          userId: testOwner.id,
+          type: NotificationType.LISTING,
+          title: 'Khách hàng quan tâm phòng trọ của bạn',
+          content: 'Có 1 khách hàng mới vừa hẹn xem phòng tại dãy trọ của bạn.',
+          channel: NotificationChannel.IN_APP,
+          referenceId: listing1.id,
+        },
+      });
+    }
+
     const searchQuery = await prisma.searchQuery.findFirst({
       where: { userId: testRenter.id, rawQuery: 'phòng studio gần đại học' },
     });
@@ -1424,7 +1755,7 @@ async function main() {
     }
 
     const vipPackage = await prisma.listingPackage.findUnique({
-      where: { code: 'STICKY_7D' },
+      where: { code: 'VIP_GOLD' },
     });
     if (vipPackage) {
       let purchase = await prisma.listingPackagePurchase.findFirst({
@@ -1433,12 +1764,14 @@ async function main() {
       if (!purchase) {
         const startedAt = new Date();
         const expiredAt = new Date(startedAt);
-        expiredAt.setDate(expiredAt.getDate() + vipPackage.durationDays);
+        const daysCount = 7;
+        expiredAt.setDate(expiredAt.getDate() + daysCount);
         purchase = await prisma.listingPackagePurchase.create({
           data: {
             listingId: listing1.id,
             listingPackageId: vipPackage.id,
-            pricePaid: vipPackage.price,
+            daysCount: daysCount,
+            pricePaid: Number(vipPackage.dailyPrice) * daysCount,
             startedAt,
             expiredAt,
             status: PurchaseStatus.ACTIVE,
@@ -1497,21 +1830,23 @@ async function main() {
     console.log(`✅ Seeded ${favCount} favorites.`);
 
     // 8.2 Bulk Interactions (~500-800 views)
-    let intCount = 0;
-    for (const int of bulkData.interactions) {
-      const userId = renterIds[int.renterIndex % renterIds.length];
-      const listingId = publishedListingIds[int.listingIndex % publishedListingIds.length];
-      await prisma.listingInteraction.create({
-        data: {
-          userId,
-          listingId,
-          type: int.type,
-          metadata: JSON.stringify({ source: 'seed-bulk' }),
-        },
+    const existingInteractionsCount = await prisma.listingInteraction.count({
+      where: { metadata: { contains: 'seed-bulk' } },
+    });
+    if (existingInteractionsCount === 0) {
+      const interactionRecords = bulkData.interactions.map((int) => ({
+        userId: renterIds[int.renterIndex % renterIds.length],
+        listingId: publishedListingIds[int.listingIndex % publishedListingIds.length],
+        type: int.type,
+        metadata: JSON.stringify({ source: 'seed-bulk' }),
+      }));
+      const res = await prisma.listingInteraction.createMany({
+        data: interactionRecords,
       });
-      intCount++;
+      console.log(`✅ Seeded ${res.count} listing interactions.`);
+    } else {
+      console.log(`ℹ️ Listing interactions already seeded (${existingInteractionsCount} exist), skipping duplicate insertion.`);
     }
-    console.log(`✅ Seeded ${intCount} listing interactions.`);
 
     // 8.3 Bulk Recommendations (~60-80)
     let recCount = 0;

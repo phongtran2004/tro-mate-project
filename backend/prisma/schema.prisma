@@ -155,6 +155,13 @@ enum ListingStatus {
   EXPIRED
 }
 
+enum ListingPackageTier {
+  NORMAL
+  VIP_SILVER
+  VIP_GOLD
+  VIP_DIAMOND
+}
+
 enum RentalType {
   PRIVATE
   SHARED
@@ -298,6 +305,8 @@ model Listing {
   publishedAt     DateTime?
   expiredAt       DateTime?
   isFeatured      Boolean              @default(false)
+  isVerified      Boolean              @default(false)
+  verifiedAt      DateTime?
   createdAt       DateTime             @default(now())
   updatedAt       DateTime             @updatedAt
 
@@ -318,6 +327,7 @@ model Listing {
   @@index([roomId])
   @@index([posterId])
   @@index([status])
+  @@index([isVerified])
   @@index([rentalPrice])
   @@index([publishedAt])
 }
@@ -557,8 +567,8 @@ model ListingPackage {
   name          String                   @unique
   code          String                   @unique
   description   String
-  price         Decimal                  @db.Decimal(14, 2)
-  durationDays  Int
+  tier          ListingPackageTier       @default(NORMAL)
+  dailyPrice    Decimal                  @default(0) @db.Decimal(14, 2)
   priorityLevel Int                      @default(0)
   status        PackageStatus            @default(ACTIVE)
   createdAt     DateTime                 @default(now())
@@ -567,11 +577,13 @@ model ListingPackage {
   purchases     ListingPackagePurchase[]
 
   @@index([code])
+  @@index([tier])
   @@index([status])
 }
 
 model ListingPackagePurchase {
   id               String         @id @default(uuid())
+  daysCount        Int            @default(1)
   pricePaid        Decimal        @db.Decimal(14, 2)
   startedAt        DateTime
   expiredAt        DateTime

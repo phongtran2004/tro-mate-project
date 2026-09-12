@@ -44,14 +44,28 @@ export default function AccountSettingsPage() {
   const [activeTab, setActiveTab] = useState<"PROFILE" | "SECURITY">("PROFILE");
 
   // Profile Form State
-  const [fullName, setFullName] = useState(user?.fullName || "Trần Phong");
+  const [fullName, setFullName] = useState(user?.fullName || "");
   const [taxCode, setTaxCode] = useState(user?.taxCode || "");
-  const [phone] = useState(user?.phoneNumber || "0336329220");
-  const [email, setEmail] = useState(user?.email || "trandiphong004@gmail.com");
-  const [invoiceName, setInvoiceName] = useState(user?.invoiceName || "Trần Phong");
-  const [invoiceEmail, setInvoiceEmail] = useState(user?.invoiceEmail || "trandiphong004@gmail.com");
+  const [phone, setPhone] = useState(user?.phoneNumber || "");
+  const [email, setEmail] = useState(user?.email || "");
+  const [invoiceName, setInvoiceName] = useState(user?.invoiceName || user?.fullName || "");
+  const [invoiceEmail, setInvoiceEmail] = useState(user?.invoiceEmail || user?.email || "");
   const [companyName, setCompanyName] = useState(user?.companyName || "");
-  const [avatar] = useState(user?.avatarUrl || "");
+  const [avatar, setAvatar] = useState(user?.avatarUrl || "");
+
+  // Sync state when authenticated user data is fetched
+  React.useEffect(() => {
+    if (user) {
+      setFullName(user.fullName || "");
+      setTaxCode(user.taxCode || "");
+      setPhone(user.phoneNumber || "");
+      setEmail(user.email || "");
+      setInvoiceName(user.invoiceName || user.fullName || "");
+      setInvoiceEmail(user.invoiceEmail || user.email || "");
+      setCompanyName(user.companyName || "");
+      setAvatar(user.avatarUrl || "");
+    }
+  }, [user]);
 
   // Password Form State
   const [currentPassword, setCurrentPassword] = useState("");
@@ -63,8 +77,8 @@ export default function AccountSettingsPage() {
 
   // Bank Form State
   const [bankId, setBankId] = useState(bankConfig.bankId || "MB");
-  const [accountNumber, setAccountNumber] = useState(bankConfig.accountNumber || "0336329220");
-  const [accountHolderName, setAccountHolderName] = useState(bankConfig.accountHolderName || "TRAN PHONG");
+  const [accountNumber, setAccountNumber] = useState(bankConfig.accountNumber || "");
+  const [accountHolderName, setAccountHolderName] = useState(bankConfig.accountHolderName || user?.fullName?.toUpperCase() || "");
   const [autoQrEnabled, setAutoQrEnabled] = useState(bankConfig.autoQrEnabled ?? true);
 
   // 2FA Security State

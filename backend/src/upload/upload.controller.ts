@@ -1,9 +1,9 @@
+/// <reference types="multer" />
 import {
   Controller,
   Delete,
   HttpCode,
   HttpStatus,
-  Param,
   Post,
   Query,
   UploadedFile,
@@ -11,6 +11,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor, FilesInterceptor } from '@nestjs/platform-express';
+import { Throttle } from '@nestjs/throttler';
 import {
   ApiBearerAuth,
   ApiBody,
@@ -40,6 +41,7 @@ import { UploadService } from './upload.service';
  */
 @ApiTags('Upload')
 @ApiBearerAuth('JWT-auth')
+@Throttle({ default: { limit: 20, ttl: 60000 } })
 @Controller('upload')
 export class UploadController {
   constructor(private readonly uploadService: UploadService) {}

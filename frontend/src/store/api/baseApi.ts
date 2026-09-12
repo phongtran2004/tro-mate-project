@@ -89,6 +89,7 @@ export const baseApi = createApi({
     'Appointment',
     'Wallet',
     'Notification',
+    'Lead',
   ],
   endpoints: (builder) => ({
     getHealth: builder.query<{ success: boolean; data: unknown }, void>({

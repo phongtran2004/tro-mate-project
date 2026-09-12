@@ -7,7 +7,7 @@
  * - GET /catalog/amenities → Danh sách tiện ích
  */
 import { baseApi } from './baseApi';
-import type { RoomListing, RoomCategory, VIPTier } from '@/types/listing';
+import type { RoomListing, RoomCategory, VIPTier, ListingStatus } from '@/types/listing';
 
 // ===== Backend API Response Types =====
 
@@ -65,11 +65,28 @@ export interface ApiListing {
   availableFrom: string;
   status: string;
   isFeatured: boolean;
+  isVerified?: boolean;
+  verifiedAt?: string | null;
   publishedAt: string | null;
+  expiredAt?: string | null;
   createdAt: string;
   updatedAt: string;
   room: ApiRoom;
   images: ApiListingImage[];
+  packagePurchases?: {
+    id: string;
+    status: string;
+    expiredAt: string;
+    daysCount?: number;
+    pricePaid?: number;
+    listingPackage?: {
+      id: string;
+      name: string;
+      code: string;
+      tier: VIPTier;
+      dailyPrice: number;
+    };
+  }[];
   poster: ApiPoster;
   _count: {
     favorites: number;
@@ -108,6 +125,7 @@ export interface ListingSearchParams {
   rentalType?: string;
   amenityIds?: string[];
   sortBy?: string;
+  isVerified?: boolean;
   page?: number;
   limit?: number;
 }
@@ -183,6 +201,26 @@ export function mapSortBy(
 }
 
 /**
+ * Map backend ListingStatus + expiredAt → frontend ListingStatus
+ */
+export function mapApiStatusToListingStatus(apiStatus: string, expiresAt?: string | null): ListingStatus {
+  if (apiStatus === 'PUBLISHED') {
+    if (expiresAt) {
+      const remaining = new Date(expiresAt).getTime() - Date.now();
+      if (remaining <= 0) return 'EXPIRED';
+      if (remaining < 5 * 24 * 60 * 60 * 1000) return 'EXPIRING_SOON';
+    }
+    return 'ACTIVE';
+  }
+  if (apiStatus === 'PENDING') return 'PENDING_APPROVAL';
+  if (apiStatus === 'DRAFT') return 'PENDING_PAYMENT';
+  if (apiStatus === 'REJECTED') return 'REJECTED';
+  if (apiStatus === 'HIDDEN') return 'HIDDEN';
+  if (apiStatus === 'EXPIRED') return 'EXPIRED';
+  return 'ACTIVE';
+}
+
+/**
  * Transform API listing response → frontend RoomListing type
  */
 export function transformApiListing(api: ApiListing): RoomListing {
@@ -218,7 +256,7 @@ export function transformApiListing(api: ApiListing): RoomListing {
 
     images: imageUrls.length > 0
       ? imageUrls
-      : ['https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=800&q=80'],
+      : ['/images/room-fallback.svg'],
 
     location: {
       province: property.province,
@@ -234,14 +272,22 @@ export function transformApiListing(api: ApiListing): RoomListing {
 
     amenities: api.room.amenities.map((a) => a.name),
 
-    vipTier: (api.isFeatured ? 'VIP_GOLD' : 'NORMAL') as VIPTier,
-    isVerified: true, // All seed data is considered verified
+    vipTier: (() => {
+      const activePurchase = api.packagePurchases?.find(
+        (p) => p.status === 'ACTIVE' && (!p.expiredAt || new Date(p.expiredAt).getTime() > Date.now())
+      );
+      return (activePurchase?.listingPackage?.tier as VIPTier) || (api.isFeatured ? 'VIP_GOLD' : 'NORMAL');
+    })(),
+    isVerified: Boolean(api.isVerified),
     isDirectOwner: true,
 
-    status: 'ACTIVE',
+    status: mapApiStatusToListingStatus(
+      api.status,
+      api.expiredAt || new Date(new Date(api.publishedAt || api.createdAt).getTime() + 30 * 24 * 60 * 60 * 1000).toISOString()
+    ),
     createdAt: api.createdAt,
     updatedAt: api.updatedAt,
-    expiresAt: new Date(
+    expiresAt: api.expiredAt || new Date(
       new Date(api.publishedAt || api.createdAt).getTime() + 30 * 24 * 60 * 60 * 1000,
     ).toISOString(),
 
@@ -254,7 +300,7 @@ export function transformApiListing(api: ApiListing): RoomListing {
     },
 
     performance: {
-      views: Math.floor(Math.random() * 200 + 50), // Placeholder until view tracking is implemented
+      views: (api._count?.favorites || 0) * 12 + ((api.title.length * 7) % 80) + 25, // Deterministic placeholder to avoid SSR hydration mismatch
       leadsCount: api._count.leads,
       savedCount: api._count.favorites,
     },
@@ -285,6 +331,7 @@ export const listingApi = baseApi.injectEndpoints({
         if (params.roomType) queryParams.set('roomType', params.roomType);
         if (params.rentalType) queryParams.set('rentalType', params.rentalType);
         if (params.sortBy) queryParams.set('sortBy', params.sortBy);
+        if (params.isVerified !== undefined) queryParams.set('isVerified', String(params.isVerified));
         if (params.page) queryParams.set('page', String(params.page));
         if (params.limit) queryParams.set('limit', String(params.limit));
         // amenityIds as repeated params
@@ -325,6 +372,53 @@ export const listingApi = baseApi.injectEndpoints({
       query: () => '/catalog/amenities',
       transformResponse: (response: BackendResponse<ApiAmenity[]>) => response.data,
     }),
+
+    /**
+     * Danh sách tin đăng của tôi — landlord endpoint
+     * GET /listings/mine
+     */
+    getMyListings: builder.query<
+      PaginatedResponse<RoomListing>,
+      { page?: number; limit?: number } | void
+    >({
+      query: (params) => {
+        const queryParams = new URLSearchParams();
+        if (params?.page) queryParams.set('page', String(params.page));
+        if (params?.limit) queryParams.set('limit', String(params.limit));
+        return `/listings/mine?${queryParams.toString()}`;
+      },
+      transformResponse: (response: BackendResponse<PaginatedResponse<ApiListing>>) => ({
+        items: response.data.items.map(transformApiListing),
+        meta: response.data.meta,
+      }),
+      providesTags: ['Listing'],
+    }),
+
+    createListing: builder.mutation<ApiListing, any>({
+      query: (body) => ({
+        url: '/listings',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['Listing'],
+    }),
+
+    updateListing: builder.mutation<ApiListing, { id: string; body: any }>({
+      query: ({ id, body }) => ({
+        url: `/listings/${id}`,
+        method: 'PATCH',
+        body,
+      }),
+      invalidatesTags: ['Listing'],
+    }),
+
+    deleteListing: builder.mutation<void, string>({
+      query: (id) => ({
+        url: `/listings/${id}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: ['Listing'],
+    }),
   }),
 });
 
@@ -332,4 +426,8 @@ export const {
   useSearchListingsQuery,
   useGetListingByIdQuery,
   useGetAmenitiesQuery,
+  useGetMyListingsQuery,
+  useCreateListingMutation,
+  useUpdateListingMutation,
+  useDeleteListingMutation,
 } = listingApi;

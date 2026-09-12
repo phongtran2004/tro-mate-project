@@ -103,6 +103,7 @@ function SearchContent() {
       rentalType: filters.category === "O_GHEP" ? "SHARED" : undefined,
       amenityIds,
       sortBy: mapSortBy(filters.sortBy),
+      isVerified: filters.isVerifiedOnly ? true : undefined,
       page: currentPage,
       limit: pageSize,
     };
@@ -129,6 +130,7 @@ function SearchContent() {
     filters.maxArea,
     filters.amenities,
     filters.sortBy,
+    filters.isVerifiedOnly,
   ]);
 
   const handleReset = () => {

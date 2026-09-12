@@ -9,6 +9,7 @@ import {
   useAddFavoriteMutation,
   useRemoveFavoriteMutation,
 } from "@/store/api/favoriteApi";
+import { toast } from "sonner";
 
 interface SavedContextType {
   savedListingIds: string[];
@@ -24,56 +25,56 @@ interface SavedContextType {
 const SavedContext = createContext<SavedContextType | undefined>(undefined);
 
 export function SavedProvider({ children }: { children: React.ReactNode }) {
-  const { isAuthenticated } = useAuth();
+  const { user, isAuthenticated, openAuthModal } = useAuth();
   const accessToken = useAppSelector((state) => state.auth.accessToken);
   const isHydrated = useAppSelector((state) => state.auth.isHydrated);
 
-  // Only query API when:
-  // 1. Auth state is hydrated from localStorage
-  // 2. User is actually authenticated with a valid token
+  // Clean up legacy unauthenticated localStorage items
+  useEffect(() => {
+    localStorage.removeItem("tromate_saved_ids");
+    localStorage.removeItem("tromate_history_listings");
+  }, []);
+
+  // Only query API when authenticated
   const shouldQueryApi = isHydrated && isAuthenticated && !!accessToken;
 
   // ── API-backed favorites (when authenticated) ──
   const {
     data: favoritesData,
     isLoading: isFavoritesLoading,
-    error: _favoritesError, // capture error to prevent unhandled rejection
   } = useGetMyFavoritesQuery({ limit: 100 }, { skip: !shouldQueryApi });
 
   const [addFavorite] = useAddFavoriteMutation();
   const [removeFavorite] = useRemoveFavoriteMutation();
 
-  // ── Local storage fallback (when not authenticated) ──
-  const [localSavedIds, setLocalSavedIds] = useState<string[]>([]);
-
-  useEffect(() => {
-    if (!isAuthenticated && typeof window !== 'undefined') {
-      const stored = localStorage.getItem("tromate_saved_ids");
-      if (stored) {
-        try { setLocalSavedIds(JSON.parse(stored)); } catch (_e) { /* ignore */ }
-      }
-    }
-  }, [isAuthenticated]);
-
-  // ── View history (always local) ──
+  // ── View history (strictly for authenticated user, max 20 items) ──
   const [historyListings, setHistoryListings] = useState<RoomListing[]>([]);
 
   useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const stored = localStorage.getItem("tromate_history_listings");
+    if (isAuthenticated && user?.id) {
+      const stored = localStorage.getItem(`tromate_history_${user.id}`);
       if (stored) {
-        try { setHistoryListings(JSON.parse(stored)); } catch (_e) { /* ignore */ }
+        try {
+          const parsed = JSON.parse(stored);
+          setHistoryListings(Array.isArray(parsed) ? parsed.slice(0, 20) : []);
+        } catch {
+          setHistoryListings([]);
+        }
+      } else {
+        setHistoryListings([]);
       }
+    } else {
+      setHistoryListings([]);
     }
-  }, []);
+  }, [isAuthenticated, user?.id]);
 
   // ── Derived values ──
   const savedListingIds = useMemo(() => {
     if (shouldQueryApi && favoritesData) {
       return favoritesData.items.map((item) => item.id);
     }
-    return localSavedIds;
-  }, [shouldQueryApi, favoritesData, localSavedIds]);
+    return [];
+  }, [shouldQueryApi, favoritesData]);
 
   const savedListings = useMemo(() => {
     if (shouldQueryApi && favoritesData) {
@@ -87,78 +88,86 @@ export function SavedProvider({ children }: { children: React.ReactNode }) {
   const [optimisticRemoves, setOptimisticRemoves] = useState<Set<string>>(new Set());
 
   const isSaved = useCallback((listingId: string): boolean => {
+    if (!isAuthenticated) return false;
     if (optimisticAdds.has(listingId)) return true;
     if (optimisticRemoves.has(listingId)) return false;
 
     if (shouldQueryApi && favoritesData) {
       return favoritesData.items.some((item) => item.id === listingId);
     }
-    return localSavedIds.includes(listingId);
-  }, [shouldQueryApi, favoritesData, localSavedIds, optimisticAdds, optimisticRemoves]);
+    return false;
+  }, [isAuthenticated, shouldQueryApi, favoritesData, optimisticAdds, optimisticRemoves]);
 
   const toggleSave = useCallback((listingId: string): boolean => {
+    // 1. Must be logged in to save listing
+    if (!isAuthenticated) {
+      toast.info("Vui lòng đăng nhập để lưu tin đăng phòng trọ!");
+      openAuthModal("LOGIN");
+      return false;
+    }
+
     const currentlySaved = isSaved(listingId);
 
-    if (shouldQueryApi) {
-      if (currentlySaved) {
-        // Optimistic remove
-        setOptimisticRemoves((prev) => new Set(prev).add(listingId));
-        removeFavorite(listingId)
-          .unwrap()
-          .finally(() => {
-            setOptimisticRemoves((prev) => {
-              const next = new Set(prev);
-              next.delete(listingId);
-              return next;
-            });
+    if (currentlySaved) {
+      // Optimistic remove
+      setOptimisticRemoves((prev) => new Set(prev).add(listingId));
+      removeFavorite(listingId)
+        .unwrap()
+        .then(() => {
+          toast.info("Đã bỏ lưu tin đăng phòng trọ");
+        })
+        .catch(() => {
+          toast.error("Không thể bỏ lưu tin, vui lòng thử lại sau");
+        })
+        .finally(() => {
+          setOptimisticRemoves((prev) => {
+            const next = new Set(prev);
+            next.delete(listingId);
+            return next;
           });
-        return false;
-      } else {
-        // Optimistic add
-        setOptimisticAdds((prev) => new Set(prev).add(listingId));
-        addFavorite(listingId)
-          .unwrap()
-          .finally(() => {
-            setOptimisticAdds((prev) => {
-              const next = new Set(prev);
-              next.delete(listingId);
-              return next;
-            });
-          });
-        return true;
-      }
+        });
+      return false;
     } else {
-      // Local storage mode (not authenticated)
-      let isNowSaved = false;
-      setLocalSavedIds((prev) => {
-        let updated: string[];
-        if (prev.includes(listingId)) {
-          updated = prev.filter((id) => id !== listingId);
-          isNowSaved = false;
-        } else {
-          updated = [listingId, ...prev];
-          isNowSaved = true;
-        }
-        localStorage.setItem("tromate_saved_ids", JSON.stringify(updated));
-        return updated;
-      });
-      return isNowSaved;
+      // Optimistic add
+      setOptimisticAdds((prev) => new Set(prev).add(listingId));
+      addFavorite(listingId)
+        .unwrap()
+        .then(() => {
+          toast.success("Đã lưu tin đăng vào danh sách yêu thích!");
+        })
+        .catch(() => {
+          toast.error("Không thể lưu tin, vui lòng thử lại sau");
+        })
+        .finally(() => {
+          setOptimisticAdds((prev) => {
+            const next = new Set(prev);
+            next.delete(listingId);
+            return next;
+          });
+        });
+      return true;
     }
-  }, [shouldQueryApi, isSaved, addFavorite, removeFavorite]);
+  }, [isAuthenticated, isSaved, addFavorite, removeFavorite, openAuthModal]);
 
   const addToHistory = useCallback((listing: RoomListing) => {
+    // Only track viewing history for logged-in users
+    if (!isAuthenticated || !user?.id) return;
+
     setHistoryListings((prev) => {
       const filtered = prev.filter((item) => item.id !== listing.id);
+      // STRICT LIMIT: Maximum 20 most recently viewed listings
       const updated = [listing, ...filtered].slice(0, 20);
-      localStorage.setItem("tromate_history_listings", JSON.stringify(updated));
+      localStorage.setItem(`tromate_history_${user.id}`, JSON.stringify(updated));
       return updated;
     });
-  }, []);
+  }, [isAuthenticated, user?.id]);
 
   const clearHistory = useCallback(() => {
     setHistoryListings([]);
-    localStorage.removeItem("tromate_history_listings");
-  }, []);
+    if (user?.id) {
+      localStorage.removeItem(`tromate_history_${user.id}`);
+    }
+  }, [user?.id]);
 
   return (
     <SavedContext.Provider

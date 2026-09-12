@@ -61,7 +61,26 @@ export class PropertiesService {
         skip: query.skip,
         take: query.limit,
         orderBy: { createdAt: 'desc' },
-        include: { _count: { select: { rooms: true } } },
+        include: {
+          _count: { select: { rooms: true } },
+          rooms: {
+            include: {
+              amenities: true,
+              listings: {
+                select: {
+                  id: true,
+                  title: true,
+                  rentalPrice: true,
+                  deposit: true,
+                  status: true,
+                  isFeatured: true,
+                },
+                take: 1,
+              },
+            },
+            orderBy: { roomNumber: 'asc' },
+          },
+        },
       }),
       this.prisma.property.count({ where }),
     ]);

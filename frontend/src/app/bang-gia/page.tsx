@@ -15,9 +15,9 @@ import {
   ArrowRight,
   Gift
 } from "lucide-react";
-import { MOCK_MEMBERSHIP_PACKAGES } from "@/data/mockPackages";
 import { formatCurrency } from "@/lib/utils";
 import { useAuth } from "@/context/AuthContext";
+import { useGetMembershipPackagesQuery } from "@/store/api/catalogApi";
 import { VoucherModal, VoucherItem } from "@/components/common/VoucherModal";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
@@ -28,6 +28,34 @@ import confetti from "canvas-confetti";
 export default function PricingPage() {
   const { wallet, depositWallet, deductWallet, user } = useAuth();
   const [isDepositModalOpen, setIsDepositModalOpen] = useState(false);
+  const { data: dbPackages, isLoading: isPkgLoading } = useGetMembershipPackagesQuery();
+
+  const packages = React.useMemo(() => {
+    if (dbPackages && dbPackages.length > 0) {
+      return dbPackages.map((pkg) => {
+        const monthlyPrice = Number(pkg.price);
+        const originalPrice = Math.round((monthlyPrice * 1.35) / 10000) * 10000;
+        const discountPercent = Math.round(((originalPrice - monthlyPrice) / originalPrice) * 100);
+        return {
+          id: pkg.id,
+          name: pkg.name,
+          tagline: pkg.description,
+          monthlyPrice,
+          originalPrice,
+          discountPercent,
+          isPopular: pkg.priorityLevel === 5,
+          features: [
+            "Đăng tin nhanh chóng không giới hạn",
+            "Hỗ trợ viết nội dung bằng AI Trọ Mate",
+            "Hỗ trợ gắn vị trí chính xác trên bản đồ",
+            `Độ ưu tiên hiển thị xếp hạng cấp ${pkg.priorityLevel}`,
+          ],
+          benefits: pkg.benefits?.map((b) => b.description) || [],
+        };
+      });
+    }
+    return [];
+  }, [dbPackages]);
   const [depositAmount, setDepositAmount] = useState(500000);
 
   // Buy Package Modal State
@@ -141,11 +169,16 @@ export default function PricingPage() {
       </div>
 
       {/* Membership Packages 3-Cols Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-5 sm:gap-6 items-stretch">
-        {MOCK_MEMBERSHIP_PACKAGES.map((pkg) => {
-          return (
-            <div
-              key={pkg.id}
+      {isPkgLoading ? (
+        <div className="py-16 text-center text-sm text-slate-400">
+          Đang tải danh sách gói hội viên từ hệ thống...
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-5 sm:gap-6 items-stretch">
+          {packages.map((pkg) => {
+            return (
+              <div
+                key={pkg.id}
               className={`bg-white rounded-xl border p-5 sm:p-6 flex flex-col justify-between transition-all duration-150 relative ${pkg.isPopular
                   ? "border-[#e03c31] ring-1 ring-red-200 shadow-sm"
                   : "border-slate-200 shadow-xs hover:border-slate-300"
@@ -230,6 +263,7 @@ export default function PricingPage() {
           );
         })}
       </div>
+      )}
 
       {/* Modal: Buy Package & Apply Voucher */}
       <Modal

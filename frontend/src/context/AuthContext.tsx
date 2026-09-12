@@ -3,7 +3,6 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { UserProfile } from "@/types/user";
 import { UserWallet } from "@/types/package";
-import { MOCK_WALLET } from "@/data/mockPackages";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { logout as logoutAction, updateUser, setCredentials, hydrateFromStorage } from "@/store/authSlice";
 import { useGetMeQuery, useLogoutApiMutation } from "@/store/api/authApi";
@@ -13,6 +12,10 @@ interface AuthContextType {
   wallet: UserWallet;
   isAuthenticated: boolean;
   isPhoneVerified: boolean;
+  isAuthModalOpen: boolean;
+  authModalTab: "LOGIN" | "REGISTER";
+  openAuthModal: (tab?: "LOGIN" | "REGISTER") => void;
+  closeAuthModal: () => void;
   login: (user: UserProfile, accessToken: string, refreshToken?: string) => void;
   logout: () => void;
   updateProfile: (updatedData: Partial<UserProfile>) => void;
@@ -27,6 +30,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const dispatch = useAppDispatch();
   const auth = useAppSelector((state) => state.auth);
   const [logoutApi] = useLogoutApiMutation();
+
+  // Global Auth Modal controls
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const [authModalTab, setAuthModalTab] = useState<"LOGIN" | "REGISTER">("LOGIN");
+
+  const openAuthModal = (tab: "LOGIN" | "REGISTER" = "LOGIN") => {
+    setAuthModalTab(tab);
+    setIsAuthModalOpen(true);
+  };
+
+  const closeAuthModal = () => {
+    setIsAuthModalOpen(false);
+  };
 
   // Hydrate auth state from localStorage on client mount (after SSR hydration)
   useEffect(() => {
@@ -55,7 +71,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         virtualAccountNumber: `TM${(auth.user.id || "00000000").slice(0, 8).toUpperCase()}`,
       };
     }
-    return MOCK_WALLET;
+    return {
+      mainBalance: 0,
+      promoBalance: 0,
+      virtualAccountNumber: "",
+    };
   }, [auth.user]);
 
   const [localWallet, setLocalWallet] = useState<UserWallet>(wallet);
@@ -150,6 +170,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         wallet: localWallet,
         isAuthenticated: auth.isAuthenticated,
         isPhoneVerified: auth.isPhoneVerified,
+        isAuthModalOpen,
+        authModalTab,
+        openAuthModal,
+        closeAuthModal,
         login,
         logout,
         updateProfile: updateProfileData,

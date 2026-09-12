@@ -340,13 +340,13 @@ export function LeadManager() {
                       <div className="flex items-start gap-3">
                         <div className="relative w-16 h-16 sm:w-20 sm:h-20 rounded-lg overflow-hidden shrink-0 border border-slate-200 bg-slate-100">
                           <Image
-                            src={
-                              lead.listingImage ||
-                              "https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=600&q=80"
-                            }
+                            src={lead.listingImage || "/images/room-fallback.svg"}
                             alt={lead.listingTitle}
                             fill
                             className="object-cover hover:scale-105 transition-transform"
+                            onError={(e) => {
+                              (e.target as HTMLImageElement).src = "/images/room-fallback.svg";
+                            }}
                           />
                         </div>
                         <div className="flex-1 min-w-0 space-y-1">
@@ -543,13 +543,13 @@ export function LeadManager() {
                   <div className="flex items-center gap-2.5 bg-slate-50 p-2.5 rounded-lg border border-slate-100">
                     <div className="relative w-12 h-12 rounded-md overflow-hidden shrink-0 border border-slate-200 bg-slate-100">
                       <Image
-                        src={
-                          lead.listingImage ||
-                          "https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=600&q=80"
-                        }
+                        src={lead.listingImage || "/images/room-fallback.svg"}
                         alt={lead.listingTitle}
                         fill
                         className="object-cover"
+                        onError={(e) => {
+                          (e.target as HTMLImageElement).src = "/images/room-fallback.svg";
+                        }}
                       />
                     </div>
                     <p className="text-xs text-slate-700 font-medium line-clamp-2 flex-1">

@@ -51,10 +51,13 @@ export function SavedDropdown() {
                   >
                     <div className="w-14 h-12 rounded-lg overflow-hidden relative bg-slate-100 shrink-0">
                       <Image
-                        src={listing.images[0]}
+                        src={listing.images[0] || "/images/room-fallback.svg"}
                         alt={listing.title}
                         fill
                         className="object-cover"
+                        onError={(e) => {
+                          (e.target as HTMLImageElement).src = "/images/room-fallback.svg";
+                        }}
                       />
                     </div>
                     <div className="flex-1 min-w-0">

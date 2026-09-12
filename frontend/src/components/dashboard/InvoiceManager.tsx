@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -23,6 +23,7 @@ import {
   Copy,
 } from "lucide-react";
 import { useInvoice } from "@/context/InvoiceContext";
+import { useProperty } from "@/context/PropertyContext";
 import { InvoiceItem, InvoiceStatus } from "@/types/invoice";
 import { formatCurrency, formatPrice } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
@@ -43,6 +44,8 @@ export function InvoiceManager() {
     generateVietQrUrl,
   } = useInvoice();
 
+  const { properties } = useProperty();
+
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<InvoiceStatus | "ALL">("ALL");
 
@@ -54,19 +57,26 @@ export function InvoiceManager() {
 
   // New Invoice Modal
   const [isNewInvoiceOpen, setIsNewInvoiceOpen] = useState(false);
-  const [newPropName, setNewPropName] = useState("Trọ Xanh ĐH Tôn Đức Thắng - CS1");
-  const [newRoomNumber, setNewRoomNumber] = useState("P.103");
-  const [newTenantName, setNewTenantName] = useState("Nguyễn Hoàng Long");
-  const [newTenantPhone, setNewTenantPhone] = useState("0945123987");
-  const [newMonthYear, setNewMonthYear] = useState("08/2026");
-  const [newDueDate, setNewDueDate] = useState("2026-08-05");
+  const [newPropName, setNewPropName] = useState(properties[0]?.name || "");
+  const [newRoomNumber, setNewRoomNumber] = useState("");
+  const [newTenantName, setNewTenantName] = useState("");
+  const [newTenantPhone, setNewTenantPhone] = useState("");
+  const [newMonthYear, setNewMonthYear] = useState(`${String(new Date().getMonth() + 1).padStart(2, "0")}/${new Date().getFullYear()}`);
+  const [newDueDate, setNewDueDate] = useState(new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString().split("T")[0]);
   const [newRoomRent, setNewRoomRent] = useState(3500000);
-  const [newElecPrev, setNewElecPrev] = useState(100);
-  const [newElecCur, setNewElecCur] = useState(165);
-  const [newWaterPrev, setNewWaterPrev] = useState(20);
-  const [newWaterCur, setNewWaterCur] = useState(27);
+  const [newElecPrev, setNewElecPrev] = useState(0);
+  const [newElecCur, setNewElecCur] = useState(0);
+  const [newWaterPrev, setNewWaterPrev] = useState(0);
+  const [newWaterCur, setNewWaterCur] = useState(0);
   const [newInternetFee, setNewInternetFee] = useState(100000);
   const [newServiceFee, setNewServiceFee] = useState(50000);
+
+  // Synchronize newPropName when properties load
+  useEffect(() => {
+    if (properties.length > 0 && !newPropName) {
+      setNewPropName(properties[0].name);
+    }
+  }, [properties, newPropName]);
 
   // Filter Invoices
   const filteredInvoices = invoices.filter((inv) => {
@@ -516,11 +526,34 @@ export function InvoiceManager() {
         maxWidth="md"
       >
         <form onSubmit={handleCreateInvoiceSubmit} className="space-y-4">
+          {properties.length > 0 && (
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">Dãy trọ / Tòa nhà *</label>
+              <CustomDropdown
+                value={newPropName}
+                options={properties.map((p) => ({ label: p.name, value: p.name }))}
+                onChange={(val) => {
+                  setNewPropName(val);
+                  const selectedProp = properties.find((p) => p.name === val);
+                  if (selectedProp && selectedProp.rooms.length > 0) {
+                    const firstRoom = selectedProp.rooms[0];
+                    setNewRoomNumber(firstRoom.roomNumber);
+                    setNewTenantName(firstRoom.currentTenant?.fullName || "");
+                    setNewTenantPhone(firstRoom.currentTenant?.phone || "");
+                    setNewRoomRent(firstRoom.basePrice || 3500000);
+                  }
+                }}
+                variant="filter-white"
+              />
+            </div>
+          )}
+
           <div className="grid grid-cols-2 gap-3">
             <Input
               label="Số / Mã phòng *"
               value={newRoomNumber}
               onChange={(e) => setNewRoomNumber(e.target.value)}
+              placeholder="VD: P.101"
               required
             />
             <Input

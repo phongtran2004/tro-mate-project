@@ -3,7 +3,6 @@
 import React, { createContext, useContext, useState, useEffect, useMemo } from "react";
 import { ListingStatus, RoomListing, VIPTier } from "@/types/listing";
 import { useSearchListingsQuery } from "@/store/api/listingApi";
-import { MOCK_LISTINGS } from "@/data/mockListings";
 
 interface ListingContextType {
   /** All listings (API data merged with user-created local ones) */
@@ -32,44 +31,17 @@ export function ListingProvider({ children }: { children: React.ReactNode }) {
     { refetchOnMountOrArgChange: 300 }, // refetch every 5 minutes
   );
 
-  // Local listings (user-created via dashboard - not yet saved to backend)
-  const [localListings, setLocalListings] = useState<RoomListing[]>([]);
-
-  // Load user-created listings from localStorage on mount
+  // Load listings strictly from Database API and purge any stale localStorage
   useEffect(() => {
-    const saved = localStorage.getItem("tromate_custom_listings");
-    if (saved) {
-      try {
-        const parsed: RoomListing[] = JSON.parse(saved);
-        // Only keep user-created listings (IDs starting with 'tro-')
-        const userCreated = parsed.filter((item) => item.id.startsWith("tro-"));
-        setLocalListings(userCreated);
-      } catch {
-        // fallback - ignore corrupted data
-      }
-    }
+    localStorage.removeItem("tromate_custom_listings");
   }, []);
 
-  // Merge API listings with local user-created listings
+  // 100% pure Database listings via RTK Query
   const listings = useMemo(() => {
-    const apiListings = apiData?.items || [];
+    return apiData?.items || [];
+  }, [apiData]);
 
-    // If API returned data, use it as primary source
-    if (apiListings.length > 0) {
-      // Merge: local user-created listings first, then API listings
-      const apiIds = new Set(apiListings.map((l) => l.id));
-      const uniqueLocal = localListings.filter((l) => !apiIds.has(l.id));
-      return [...uniqueLocal, ...apiListings];
-    }
-
-    // Fallback to mock data if API is not available
-    return [...localListings, ...MOCK_LISTINGS];
-  }, [apiData, localListings]);
-
-  const saveLocalToStorage = (data: RoomListing[]) => {
-    setLocalListings(data);
-    localStorage.setItem("tromate_custom_listings", JSON.stringify(data));
-  };
+  const [customListings, setCustomListings] = useState<RoomListing[]>([]);
 
   const addListing = (data: Omit<RoomListing, "id" | "slug" | "createdAt" | "updatedAt" | "performance">): RoomListing => {
     const newId = `tro-${Date.now()}`;
@@ -89,40 +61,29 @@ export function ListingProvider({ children }: { children: React.ReactNode }) {
       },
     };
 
-    const updated = [newListing, ...localListings];
-    saveLocalToStorage(updated);
+    setCustomListings((prev) => [newListing, ...prev]);
     return newListing;
   };
 
   const updateListing = (id: string, partial: Partial<RoomListing>) => {
-    // Only update local listings
-    if (id.startsWith("tro-")) {
-      const updated = localListings.map((item) =>
-        item.id === id ? { ...item, ...partial, updatedAt: new Date().toISOString() } : item
-      );
-      saveLocalToStorage(updated);
-    }
+    setCustomListings((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, ...partial, updatedAt: new Date().toISOString() } : item))
+    );
   };
 
   const deleteListing = (id: string) => {
-    if (id.startsWith("tro-")) {
-      const updated = localListings.filter((item) => item.id !== id);
-      saveLocalToStorage(updated);
-    }
+    setCustomListings((prev) => prev.filter((item) => item.id !== id));
   };
 
   const toggleListingStatus = (id: string, newStatus: ListingStatus) => {
-    if (id.startsWith("tro-")) {
-      const updated = localListings.map((item) =>
-        item.id === id ? { ...item, status: newStatus, updatedAt: new Date().toISOString() } : item
-      );
-      saveLocalToStorage(updated);
-    }
+    setCustomListings((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, status: newStatus, updatedAt: new Date().toISOString() } : item))
+    );
   };
 
   const pushListing = (id: string): boolean => {
-    if (id.startsWith("tro-")) {
-      const updated = localListings.map((item) => {
+    setCustomListings((prev) =>
+      prev.map((item) => {
         if (item.id === id) {
           return {
             ...item,
@@ -134,35 +95,27 @@ export function ListingProvider({ children }: { children: React.ReactNode }) {
           };
         }
         return item;
-      });
-      saveLocalToStorage(updated);
-    }
+      })
+    );
     return true;
   };
 
   const upgradeVIPTier = (id: string, tier: VIPTier): boolean => {
-    if (id.startsWith("tro-")) {
-      const updated = localListings.map((item) => {
-        if (item.id === id) {
-          return {
-            ...item,
-            vipTier: tier,
-            updatedAt: new Date().toISOString(),
-          };
-        }
-        return item;
-      });
-      saveLocalToStorage(updated);
-    }
+    setCustomListings((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, vipTier: tier, updatedAt: new Date().toISOString() } : item))
+    );
     return true;
   };
 
   const getListingBySlug = (slug: string) => {
-    return listings.find((item) => item.slug === slug || item.id === slug);
+    return (
+      listings.find((item) => item.slug === slug || item.id === slug) ||
+      customListings.find((item) => item.slug === slug || item.id === slug)
+    );
   };
 
-  // Listings created by currently logged-in landlord (local only)
-  const userListings = localListings;
+  // Listings created in session by currently logged-in landlord
+  const userListings = customListings;
 
   const errorMessage = apiError
     ? ("status" in apiError ? `API Error: ${apiError.status}` : apiError.message)

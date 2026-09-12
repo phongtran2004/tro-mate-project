@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { Sparkles, Check, RefreshCw, Layers } from "lucide-react";
-import { AI_SAMPLE_TEMPLATES } from "@/data/mockAI";
+import { AI_SAMPLE_TEMPLATES } from "@/data/aiData";
 
 interface AITitleDescModalProps {
   isOpen: boolean;
@@ -24,7 +24,7 @@ export function AITitleDescModal({ isOpen, onClose, initialData, onApply }: AITi
   const [isGenerating, setIsGenerating] = useState(false);
 
   const safeData = {
-    address: initialData.address || "Số 140 Lê Trọng Tấn, Phường Tân Phú, TP. Hồ Chí Minh",
+    address: initialData.address || "Khu vực trung tâm, TP. Hồ Chí Minh",
     area: initialData.area || 30,
     bedrooms: initialData.bedrooms || 2,
     bathrooms: initialData.bathrooms || 2,

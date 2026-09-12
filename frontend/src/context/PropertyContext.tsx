@@ -9,13 +9,15 @@ import {
   ResidentMember,
   UtilityIndex,
 } from "@/types/property";
-import { MOCK_PROPERTIES } from "@/data/mockProperties";
 import { toast } from "sonner";
+import { useAuth } from "@/context/AuthContext";
+import { useGetMyPropertiesQuery } from "@/store/api/propertyApi";
 
 interface PropertyContextType {
   properties: RentalProperty[];
   selectedProperty: RentalProperty | null;
   setSelectedProperty: (prop: RentalProperty | null) => void;
+  isLoading: boolean;
   addProperty: (
     propData: Omit<
       RentalProperty,
@@ -40,35 +42,29 @@ interface PropertyContextType {
 const PropertyContext = createContext<PropertyContextType | undefined>(undefined);
 
 export function PropertyProvider({ children }: { children: React.ReactNode }) {
-  const [properties, setProperties] = useState<RentalProperty[]>(MOCK_PROPERTIES);
-  const [selectedProperty, setSelectedProperty] = useState<RentalProperty | null>(
-    MOCK_PROPERTIES[0] || null
-  );
+  const { isAuthenticated } = useAuth();
+  const { data: apiProperties, isLoading } = useGetMyPropertiesQuery(undefined, {
+    skip: !isAuthenticated,
+  });
 
+  const [properties, setProperties] = useState<RentalProperty[]>([]);
+  const [selectedProperty, setSelectedProperty] = useState<RentalProperty | null>(null);
+
+  // Sync API properties when fetched
   useEffect(() => {
-    const saved = localStorage.getItem("tromate_properties");
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          // Bổ sung các property mới nếu mock có thêm
-          const existingIds = new Set(parsed.map((p: any) => p.id));
-          const missingProps = MOCK_PROPERTIES.filter((p) => !existingIds.has(p.id));
-          const merged = [...parsed, ...missingProps];
-
-          setProperties(merged);
-          if (merged.length > 0) setSelectedProperty(merged[0]);
-          return;
-        }
-      } catch {
-        // ignore
-      }
+    localStorage.removeItem("tromate_properties");
+    if (apiProperties) {
+      setProperties(apiProperties);
+      setSelectedProperty((prev) => {
+        if (!prev) return apiProperties[0] || null;
+        const match = apiProperties.find((p) => p.id === prev.id);
+        return match || apiProperties[0] || null;
+      });
     }
-  }, []);
+  }, [apiProperties]);
 
   const saveProperties = (data: RentalProperty[]) => {
     setProperties(data);
-    localStorage.setItem("tromate_properties", JSON.stringify(data));
   };
 
   const addProperty = (
@@ -295,6 +291,7 @@ export function PropertyProvider({ children }: { children: React.ReactNode }) {
         properties,
         selectedProperty,
         setSelectedProperty,
+        isLoading,
         addProperty,
         updateProperty,
         deleteProperty,

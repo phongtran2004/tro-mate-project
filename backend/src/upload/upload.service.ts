@@ -1,3 +1,4 @@
+/// <reference types="multer" />
 import {
   BadRequestException,
   Injectable,
@@ -113,7 +114,7 @@ export class UploadService implements OnModuleInit {
       files.map((file) => this.uploadToCloudinary(file.buffer, folder)),
     );
 
-    return results.map((result) => ({
+    return results.map((result: UploadApiResponse) => ({
       url: result.secure_url,
       publicId: result.public_id,
     }));
@@ -186,7 +187,7 @@ export class UploadService implements OnModuleInit {
           quality: 'auto',
           fetch_format: 'auto',
         },
-        (error, result) => {
+        (error: any, result: UploadApiResponse | undefined) => {
           if (error || !result) {
             this.logger.error('Cloudinary upload failed', error);
             reject(

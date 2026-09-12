@@ -7,7 +7,6 @@ import {
   DISTRICT_SYNONYMS,
   PROVINCE_SYNONYMS,
   STOP_WORDS,
-  PRICE_TARGET_TOLERANCE,
 } from './search-constants';
 
 /**
@@ -40,9 +39,6 @@ export class QueryParserService implements IQueryParser {
 
     const normalizedQuery = normalizeQuery(rawQuery);
     let workingText = normalizedQuery;
-
-    // Track extracted tokens to remove from remaining text
-    const extractedRanges: Array<{ start: number; end: number }> = [];
 
     // ── 1. Extract Room Type (multi-word patterns first) ──
     const roomTypeResult = this.extractRoomType(workingText);

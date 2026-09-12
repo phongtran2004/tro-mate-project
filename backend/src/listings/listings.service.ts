@@ -25,6 +25,12 @@ import {
 const listingInclude = {
   images: { orderBy: { sortOrder: 'asc' as const } },
   room: { include: { amenities: true, property: true } },
+  packagePurchases: {
+    where: { status: 'ACTIVE' as const, expiredAt: { gt: new Date() } },
+    include: { listingPackage: true },
+    orderBy: { createdAt: 'desc' as const },
+    take: 1,
+  },
   poster: {
     select: {
       id: true,
@@ -177,6 +183,7 @@ export class ListingsService {
 
     const where: Prisma.ListingWhereInput = {
       status: ListingStatus.PUBLISHED,
+      ...(query.isVerified !== undefined && { isVerified: query.isVerified }),
       // Text search IDs filter (if text search was performed)
       ...(searchListingIds && { id: { in: searchListingIds } }),
       // Price hard filter
@@ -231,11 +238,15 @@ export class ListingsService {
       // Intersect: ranked IDs that also pass hard filters (ranked first)
       // + unranked IDs that pass hard filters (after ranked ones)
       const rankedInFilter: string[] = [];
+      const rankedInFilterSet = new Set<string>();
       for (const id of rankingIds) {
-        if (matchingIdSet.has(id)) rankedInFilter.push(id);
+        if (matchingIdSet.has(id)) {
+          rankedInFilter.push(id);
+          rankedInFilterSet.add(id);
+        }
       }
       const unrankedIds = allMatchingIds
-        .filter((l) => !rankedInFilter.includes(l.id))
+        .filter((l) => !rankedInFilterSet.has(l.id))
         .map((l) => l.id);
       const sortedIds = [...rankedInFilter, ...unrankedIds];
 
@@ -444,6 +455,7 @@ export class ListingsService {
   async findMine(userId: string, query: ListingQueryDto) {
     const where: Prisma.ListingWhereInput = {
       posterId: userId,
+      ...(query.isVerified !== undefined && { isVerified: query.isVerified }),
       ...(query.search && {
         title: { contains: query.search, mode: 'insensitive' },
       }),

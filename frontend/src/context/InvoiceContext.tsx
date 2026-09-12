@@ -7,95 +7,10 @@ import { toast } from "sonner";
 const INITIAL_BANK_CONFIG: BankAccountConfig = {
   bankId: "MB",
   bankName: "Ngân hàng TMCP Quân Đội (MB Bank)",
-  accountNumber: "0336329220",
-  accountHolderName: "TRAN PHONG",
+  accountNumber: "",
+  accountHolderName: "",
   autoQrEnabled: true,
 };
-
-const INITIAL_INVOICES: InvoiceItem[] = [
-  {
-    id: "inv-101",
-    code: "HD-2026-08-P101",
-    propertyName: "Trọ Xanh ĐH Tôn Đức Thắng - CS1",
-    roomNumber: "P.101",
-    tenantName: "Nguyễn Văn Hùng",
-    tenantPhone: "0912345678",
-    monthYear: "08/2026",
-    dueDate: "2026-08-05",
-    status: "PAID",
-    paidDate: "2026-08-04",
-    roomRent: 3500000,
-    electricity: { previous: 120, current: 185, unitPrice: 3800, total: 247000 },
-    water: { previous: 45, current: 52, unitPrice: 25000, total: 175000 },
-    internetFee: 100000,
-    serviceFee: 50000,
-    totalAmount: 4072000,
-    zaloSentCount: 1,
-    lastZaloSentAt: "2026-08-01 08:30",
-    paymentRefCode: "TM P101 T8",
-  },
-  {
-    id: "inv-102",
-    code: "HD-2026-08-P102",
-    propertyName: "Trọ Xanh ĐH Tôn Đức Thắng - CS1",
-    roomNumber: "P.102",
-    tenantName: "Lê Thị Mai Anh",
-    tenantPhone: "0987654321",
-    monthYear: "08/2026",
-    dueDate: "2026-08-05",
-    status: "UNPAID",
-    roomRent: 3800000,
-    electricity: { previous: 210, current: 295, unitPrice: 3800, total: 323000 },
-    water: { previous: 80, current: 89, unitPrice: 25000, total: 225000 },
-    internetFee: 100000,
-    serviceFee: 50000,
-    totalAmount: 4498000,
-    zaloSentCount: 2,
-    lastZaloSentAt: "2026-08-03 09:15",
-    paymentRefCode: "TM P102 T8",
-  },
-  {
-    id: "inv-201",
-    code: "HD-2026-08-P201",
-    propertyName: "Trọ Xanh ĐH Tôn Đức Thắng - CS1",
-    roomNumber: "P.201",
-    tenantName: "Trần Minh Quân",
-    tenantPhone: "0909123456",
-    monthYear: "08/2026",
-    dueDate: "2026-08-01",
-    status: "OVERDUE",
-    roomRent: 4200000,
-    electricity: { previous: 310, current: 415, unitPrice: 3800, total: 399000 },
-    water: { previous: 110, current: 122, unitPrice: 25000, total: 300000 },
-    internetFee: 100000,
-    serviceFee: 50000,
-    totalAmount: 5049000,
-    zaloSentCount: 3,
-    lastZaloSentAt: "2026-08-05 17:00",
-    paymentRefCode: "TM P201 T8",
-  },
-  {
-    id: "inv-202",
-    code: "HD-2026-08-P202",
-    propertyName: "Căn hộ Studio Full NT Quận 7",
-    roomNumber: "P.302",
-    tenantName: "Phạm Hồng Nhung",
-    tenantPhone: "0934567890",
-    monthYear: "08/2026",
-    dueDate: "2026-08-10",
-    status: "PAID",
-    paidDate: "2026-08-08",
-    roomRent: 6500000,
-    electricity: { previous: 500, current: 620, unitPrice: 3800, total: 456000 },
-    water: { previous: 150, current: 165, unitPrice: 25000, total: 375000 },
-    internetFee: 100000,
-    serviceFee: 100000,
-    totalAmount: 7531000,
-    zaloSentCount: 1,
-    lastZaloSentAt: "2026-08-01 08:30",
-    paymentRefCode: "TM P302 T8",
-  },
-];
 
 interface InvoiceContextType {
   invoices: InvoiceItem[];
@@ -119,11 +34,11 @@ export function InvoiceProvider({ children }: { children: React.ReactNode }) {
         try {
           return JSON.parse(saved);
         } catch {
-          return INITIAL_INVOICES;
+          return [];
         }
       }
     }
-    return INITIAL_INVOICES;
+    return [];
   });
 
   const [bankConfig, setBankConfig] = useState<BankAccountConfig>(() => {

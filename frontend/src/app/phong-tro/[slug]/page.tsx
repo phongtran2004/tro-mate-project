@@ -50,7 +50,7 @@ export default function ListingDetailPage() {
     { skip: !isUUID },
   );
 
-  // Fallback: try local context (for user-created listings or mock data)
+  // Fallback: try local context (for user-created listings during session)
   const contextListing = getListingBySlug(slug);
 
   // Use API data if available, otherwise fallback to context
@@ -98,9 +98,7 @@ export default function ListingDetailPage() {
   };
 
   const handleToggleSave = () => {
-    const nowSaved = toggleSave(listing.id);
-    if (nowSaved) toast.success("Đã lưu vào danh sách yêu thích!");
-    else toast.info("Đã bỏ lưu tin");
+    toggleSave(listing.id);
   };
 
   const relatedListings = listings
@@ -135,13 +133,13 @@ export default function ListingDetailPage() {
             {/* Main Stage Image */}
             <div className="relative aspect-[16/10] sm:aspect-[16/9] w-full bg-slate-900 flex items-center justify-center">
               <Image
-                src={listing.images[activePhotoIdx] || "https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=1000&q=80"}
+                src={listing.images[activePhotoIdx] || "/images/room-fallback.svg"}
                 alt={listing.title}
                 fill
                 priority
                 className="object-contain"
                 onError={(e) => {
-                  (e.target as HTMLImageElement).src = "https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=1000&q=80";
+                  (e.target as HTMLImageElement).src = "/images/room-fallback.svg";
                 }}
               />
 
@@ -185,7 +183,7 @@ export default function ListingDetailPage() {
                       fill
                       className="object-cover"
                       onError={(e) => {
-                        (e.target as HTMLImageElement).src = "https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=300&q=80";
+                        (e.target as HTMLImageElement).src = "/images/room-fallback.svg";
                       }}
                     />
                   </button>
@@ -331,7 +329,7 @@ export default function ListingDetailPage() {
             <h2 className="text-base sm:text-lg font-bold text-slate-900">Đặc điểm & Tiện ích phòng</h2>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
               {AMENITIES_LIST.map((amenity) => {
-                // Match by ID (mock data) or by partial name match (API data)
+                // Match by ID or by partial name match from database API
                 const hasAmenity = listing.amenities.includes(amenity.id) ||
                   listing.amenities.some((a) =>
                     a.toLowerCase().includes(amenity.name.toLowerCase()) ||
@@ -387,10 +385,13 @@ export default function ListingDetailPage() {
             <div className="flex items-center gap-3 pb-3 border-b border-slate-100">
               <div className="w-12 h-12 rounded-full overflow-hidden relative bg-slate-100 border border-slate-200 shrink-0">
                 <Image
-                  src={listing.landlord.avatar || "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=200&q=80"}
+                  src={listing.landlord.avatar || "/images/avatar-fallback.svg"}
                   alt={listing.landlord.name}
                   fill
                   className="object-cover"
+                  onError={(e) => {
+                    (e.target as HTMLImageElement).src = "/images/avatar-fallback.svg";
+                  }}
                 />
               </div>
               <div className="flex-1 min-w-0">

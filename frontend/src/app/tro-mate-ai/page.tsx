@@ -4,12 +4,13 @@ import React, { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { Bot, Sparkles, Send, ArrowRight } from "lucide-react";
-import { AI_INITIAL_MESSAGES, AI_KNOWLEDGE_BASE, AIChatMessage } from "@/data/mockAI";
-import { MOCK_LISTINGS } from "@/data/mockListings";
+import { AI_INITIAL_MESSAGES, AI_KNOWLEDGE_BASE, AIChatMessage, matchRealListings } from "@/data/aiData";
+import { useListings } from "@/context/ListingContext";
 import { formatPrice } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
 
 export default function TroMateAIPage() {
+  const { listings } = useListings();
   const [messages, setMessages] = useState<AIChatMessage[]>(AI_INITIAL_MESSAGES);
   const [input, setInput] = useState("");
   const [isTyping, setIsTyping] = useState(false);
@@ -31,19 +32,18 @@ export default function TroMateAIPage() {
 
     setTimeout(() => {
       const lower = userText.toLowerCase();
-      let matched = AI_KNOWLEDGE_BASE.find((item) =>
+      const matched = AI_KNOWLEDGE_BASE.find((item) =>
         item.keywords.some((kw) => lower.includes(kw))
       );
 
-      let replyText = "";
-      let matchedListings: string[] = [];
+      const realSuggestions = matchRealListings(userText, listings, 3);
+      const matchedListingIds = realSuggestions.map((l) => l.id);
 
+      let replyText = "";
       if (matched) {
         replyText = matched.response;
-        matchedListings = matched.matchedListings || [];
       } else {
-        replyText = `Trợ lý AI Trọ Mate đã phân tích yêu cầu "${userText}". Dưới đây là các gợi ý phòng trọ phù hợp nhất trên hệ thống:`;
-        matchedListings = ["tro-101", "tro-102", "tro-103"];
+        replyText = `Trợ lý AI Trọ Mate đã phân tích yêu cầu "${userText}". Dưới đây là các gợi ý phòng trọ thực tế phù hợp nhất trên hệ thống:`;
       }
 
       const aiResponse: AIChatMessage = {
@@ -51,7 +51,7 @@ export default function TroMateAIPage() {
         sender: "ai",
         text: replyText,
         timestamp: new Date().toISOString(),
-        suggestedListings: matchedListings,
+        suggestedListings: matchedListingIds,
         quickReplies: [
           "So sánh giá điện nước giữa các khu vực",
           "Kinh nghiệm làm hợp đồng thuê trọ",
@@ -126,7 +126,7 @@ export default function TroMateAIPage() {
                 {msg.suggestedListings && msg.suggestedListings.length > 0 && (
                   <div className="mt-2.5 w-full space-y-2 max-w-xl">
                     {msg.suggestedListings.map((id) => {
-                      const item = MOCK_LISTINGS.find((l) => l.id === id);
+                      const item = listings.find((l) => l.id === id || l.slug === id);
                       if (!item) return null;
                       return (
                         <Link
@@ -135,7 +135,15 @@ export default function TroMateAIPage() {
                           className="flex items-center gap-3 bg-white p-3 rounded-lg border border-slate-200 hover:border-red-400 hover:shadow-xs transition-colors group"
                         >
                           <div className="w-14 h-14 rounded-md overflow-hidden relative bg-slate-100 shrink-0">
-                            <Image src={item.images[0]} alt={item.title} fill className="object-cover" />
+                            <Image
+                              src={item.images[0] || "/images/room-fallback.svg"}
+                              alt={item.title}
+                              fill
+                              className="object-cover"
+                              onError={(e) => {
+                                (e.target as HTMLImageElement).src = "/images/room-fallback.svg";
+                              }}
+                            />
                           </div>
                           <div className="flex-1 min-w-0">
                             <h4 className="font-bold text-xs text-slate-900 group-hover:text-[#e03c31] truncate">

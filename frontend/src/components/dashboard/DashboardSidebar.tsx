@@ -122,8 +122,8 @@ export function DashboardSidebar() {
                 key={idx}
                 href={item.href}
                 className={`flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold transition-colors ${isActive
-                    ? "bg-red-50 text-[#e03c31]"
-                    : "text-slate-700 hover:bg-slate-50 hover:text-slate-900"
+                  ? "bg-red-50 text-[#e03c31]"
+                  : "text-slate-700 hover:bg-slate-50 hover:text-slate-900"
                   }`}
               >
                 <div className="flex items-center gap-2.5">

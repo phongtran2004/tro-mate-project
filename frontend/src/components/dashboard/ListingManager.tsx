@@ -22,30 +22,55 @@ import {
   ExternalLink
 } from "lucide-react";
 import { useListings } from "@/context/ListingContext";
+import { useAuth } from "@/context/AuthContext";
+import {
+  useGetMyListingsQuery,
+  useDeleteListingMutation,
+  useUpdateListingMutation,
+} from "@/store/api/listingApi";
 import { ListingStatus, VIPTier } from "@/types/listing";
 import { formatCurrency, formatPrice } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
-import { Modal } from "@/components/ui/Modal";
 import { CustomDropdown } from "@/components/ui/CustomDropdown";
-import { VoucherModal, VoucherItem } from "@/components/common/VoucherModal";
 import { toast } from "sonner";
-import confetti from "canvas-confetti";
+import { UpgradeVipModal } from "./UpgradeVipModal";
+import { PushListingModal } from "./PushListingModal";
 
 export function ListingManager() {
-  const { listings, pushListing, upgradeVIPTier, toggleListingStatus, deleteListing } = useListings();
+  const { user, isAuthenticated } = useAuth();
+  const { userListings, pushListing, upgradeVIPTier, toggleListingStatus, deleteListing } = useListings();
+  const { data: apiMyListings, isLoading: isMyListingsLoading, refetch } = useGetMyListingsQuery(
+    undefined,
+    { skip: !isAuthenticated }
+  );
+  const [deleteListingApi] = useDeleteListingMutation();
+  const [updateListingApi] = useUpdateListingMutation();
+
   const [activeTab, setActiveTab] = useState<ListingStatus>("ALL");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [menuOpenId, setMenuOpenId] = useState<string | null>(null);
 
-  // Push & Upgrade Modal states
-  const [actionModal, setActionModal] = useState<{ type: "PUSH" | "UPGRADE"; listingId: string; listingTitle: string } | null>(null);
-  const [appliedVoucher, setAppliedVoucher] = useState<VoucherItem | null>(null);
-  const [isVoucherModalOpen, setIsVoucherModalOpen] = useState(false);
-  const [selectedTier, setSelectedTier] = useState<VIPTier>("VIP_DIAMOND");
+  // Push & Upgrade Modal targets (Clean separation of concerns)
+  const [pushModalTarget, setPushModalTarget] = useState<{ id: string; title: string } | null>(null);
+  const [upgradeModalTarget, setUpgradeModalTarget] = useState<{ id: string; title: string } | null>(null);
+
+  // Manage landlord's real listings strictly from DB API for this authenticated user
+  const landlordListings = React.useMemo(() => {
+    const fromApi = apiMyListings?.items || [];
+    // Include in-session created listings matching current user id
+    const userLocal = user?.id ? userListings.filter((item) => item.landlord.id === user.id) : [];
+    const all = [...userLocal];
+    fromApi.forEach((item) => {
+      if (!all.some((x) => x.id === item.id)) {
+        all.push(item);
+      }
+    });
+    return all;
+  }, [apiMyListings, userListings, user?.id]);
 
   // Filter listings
-  const filteredListings = listings.filter((item) => {
+  const filteredListings = landlordListings.filter((item) => {
     const matchStatus = activeTab === "ALL" || item.status === activeTab;
     const matchQuery =
       !searchQuery ||
@@ -55,61 +80,35 @@ export function ListingManager() {
   });
 
   const handleOpenPushModal = (listingId: string, listingTitle: string) => {
-    setActionModal({ type: "PUSH", listingId, listingTitle });
-    setAppliedVoucher({
-      code: "VOUCHER_PUSH_10K",
-      title: "Giảm 10.000 đ / Lượt Đẩy Tin",
-      description: "Đưa tin đăng lên đầu trang tìm kiếm tức thì",
-      discountAmount: 10000,
-      remainingCount: 15,
-      expiresAt: "30 ngày",
-      type: "PUSH",
-    });
+    setPushModalTarget({ id: listingId, title: listingTitle });
   };
 
   const handleOpenUpgradeModal = (listingId: string, listingTitle: string) => {
-    setActionModal({ type: "UPGRADE", listingId, listingTitle });
-    setAppliedVoucher({
-      code: "VOUCHER_VIP_400K",
-      title: "Giảm 400.000 đ / Gói VIP Vàng & Kim Cương",
-      description: "Áp dụng khi nâng cấp gói VIP hoặc mua hội viên",
-      discountAmount: 400000,
-      minOrder: 1000000,
-      remainingCount: 1,
-      expiresAt: "15 ngày",
-      type: "VIP",
-    });
+    setUpgradeModalTarget({ id: listingId, title: listingTitle });
   };
 
-  const handleConfirmAction = () => {
-    if (!actionModal) return;
-    if (actionModal.type === "PUSH") {
-      pushListing(actionModal.listingId);
-      confetti({ particleCount: 70, spread: 60, origin: { y: 0.7 } });
-      toast.success(
-        `Đẩy tin thành công!${appliedVoucher ? ` Đã áp dụng voucher ${appliedVoucher.code} (Miễn phí đẩy tin).` : ""}`
-      );
-    } else {
-      upgradeVIPTier(actionModal.listingId, selectedTier);
-      confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } });
-      toast.success(
-        `Nâng cấp ${selectedTier === "VIP_DIAMOND" ? "VIP Kim Cương" : "VIP Vàng"} thành công!${appliedVoucher ? ` Đã áp dụng voucher ${appliedVoucher.code}.` : ""
-        }`
-      );
-    }
-    setActionModal(null);
-  };
-
-  const handleToggleStatus = (listingId: string, currentStatus: ListingStatus) => {
+  const handleToggleStatus = async (listingId: string, currentStatus: ListingStatus) => {
     const newStatus = currentStatus === "ACTIVE" ? "HIDDEN" : "ACTIVE";
-    toggleListingStatus(listingId, newStatus);
-    toast.info(`Đã ${newStatus === "ACTIVE" ? "kích hoạt hiển thị" : "hạ ẩn"} tin đăng thành công.`);
+    try {
+      await updateListingApi({ id: listingId, body: { status: newStatus } }).unwrap();
+      toast.info(`Đã ${newStatus === "ACTIVE" ? "kích hoạt hiển thị" : "hạ ẩn"} tin đăng thành công.`);
+      refetch();
+    } catch {
+      toggleListingStatus(listingId, newStatus);
+      toast.info(`Đã ${newStatus === "ACTIVE" ? "kích hoạt hiển thị" : "hạ ẩn"} tin đăng.`);
+    }
   };
 
-  const handleDelete = (listingId: string) => {
+  const handleDelete = async (listingId: string) => {
     if (confirm("Bạn có chắc chắn muốn xóa tin đăng này?")) {
-      deleteListing(listingId);
-      toast.success("Đã xóa tin đăng.");
+      try {
+        await deleteListingApi(listingId).unwrap();
+        toast.success("Đã xóa tin đăng thành công khỏi hệ thống!");
+        refetch();
+      } catch {
+        deleteListing(listingId);
+        toast.success("Đã xóa tin đăng.");
+      }
     }
   };
 
@@ -118,14 +117,14 @@ export function ListingManager() {
   };
 
   const tabsConfig: { id: ListingStatus; label: string; count: number }[] = [
-    { id: "ALL", label: "Tất cả", count: listings.length },
-    { id: "EXPIRED", label: "Hết hạn", count: 0 },
-    { id: "EXPIRING_SOON", label: "Sắp hết hạn", count: 0 },
-    { id: "ACTIVE", label: "Đang hiển thị", count: listings.filter((l) => l.status === "ACTIVE").length },
-    { id: "PENDING_APPROVAL", label: "Chờ duyệt", count: 0 },
-    { id: "PENDING_PAYMENT", label: "Chờ thanh toán", count: 0 },
-    { id: "REJECTED", label: "Không duyệt", count: 0 },
-    { id: "HIDDEN", label: "Đã hạ", count: listings.filter((l) => l.status === "HIDDEN").length },
+    { id: "ALL", label: "Tất cả", count: landlordListings.length },
+    { id: "EXPIRED", label: "Hết hạn", count: landlordListings.filter((l) => l.status === "EXPIRED").length },
+    { id: "EXPIRING_SOON", label: "Sắp hết hạn", count: landlordListings.filter((l) => l.status === "EXPIRING_SOON").length },
+    { id: "ACTIVE", label: "Đang hiển thị", count: landlordListings.filter((l) => l.status === "ACTIVE").length },
+    { id: "PENDING_APPROVAL", label: "Chờ duyệt", count: landlordListings.filter((l) => l.status === "PENDING_APPROVAL").length },
+    { id: "PENDING_PAYMENT", label: "Chờ thanh toán", count: landlordListings.filter((l) => l.status === "PENDING_PAYMENT").length },
+    { id: "REJECTED", label: "Không duyệt", count: landlordListings.filter((l) => l.status === "REJECTED").length },
+    { id: "HIDDEN", label: "Đã hạ", count: landlordListings.filter((l) => l.status === "HIDDEN").length },
   ];
 
   return (
@@ -272,12 +271,27 @@ export function ListingManager() {
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-1.5 mb-1">
                       <span
-                        className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${item.status === "ACTIVE"
-                          ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
-                          : "bg-slate-100 text-slate-700"
-                          }`}
+                        className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${
+                          item.status === "ACTIVE"
+                            ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
+                            : item.status === "EXPIRING_SOON"
+                            ? "bg-amber-50 text-amber-800 border border-amber-200"
+                            : item.status === "EXPIRED"
+                            ? "bg-rose-50 text-rose-800 border border-rose-200"
+                            : item.status === "PENDING_APPROVAL"
+                            ? "bg-blue-50 text-blue-800 border border-blue-200"
+                            : item.status === "REJECTED"
+                            ? "bg-red-50 text-red-800 border border-red-200"
+                            : "bg-slate-100 text-slate-700"
+                        }`}
                       >
-                        {item.status === "ACTIVE" ? "Đang hiển thị" : "Đã hạ"}
+                        {item.status === "ACTIVE" && "Đang hiển thị"}
+                        {item.status === "EXPIRING_SOON" && "Sắp hết hạn"}
+                        {item.status === "EXPIRED" && "Đã hết hạn"}
+                        {item.status === "PENDING_APPROVAL" && "Chờ duyệt"}
+                        {item.status === "PENDING_PAYMENT" && "Chờ thanh toán"}
+                        {item.status === "REJECTED" && "Không duyệt"}
+                        {item.status === "HIDDEN" && "Đã hạ"}
                       </span>
                       {item.vipTier === "VIP_DIAMOND" && (
                         <span className="bg-[#e03c31] text-white text-[10px] font-bold px-1.5 py-0.2 rounded">
@@ -298,8 +312,8 @@ export function ListingManager() {
 
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-400 mt-2">
                       <span>Mã tin: <strong className="text-slate-700">{item.id.replace("tro-", "#")}</strong></span>
-                      <span>Ngày đăng: <strong className="text-slate-700">15/08/2026</strong></span>
-                      <span>Hết hạn: <strong className="text-slate-700">30/08/2026 (Còn 5 ngày)</strong></span>
+                      <span>Ngày đăng: <strong className="text-slate-700">{new Date(item.createdAt).toLocaleDateString('vi-VN')}</strong></span>
+                      <span>Hết hạn: <strong className="text-slate-700">{new Date(item.expiresAt).toLocaleDateString('vi-VN')}</strong></span>
                     </div>
                   </div>
                 </div>
@@ -433,128 +447,32 @@ export function ListingManager() {
         )}
       </div>
 
-      {/* Action Modal (Push / Upgrade VIP with Voucher) */}
-      <Modal
-        isOpen={!!actionModal}
-        onClose={() => setActionModal(null)}
-        title={actionModal?.type === "PUSH" ? "Đẩy tin đăng lên đầu trang" : "Nâng cấp gói hiển thị VIP"}
-        description={actionModal?.listingTitle}
-      >
-        {actionModal && (
-          <div className="space-y-4">
-            {actionModal.type === "PUSH" ? (
-              <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-2 text-xs">
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Phí đẩy tin chuẩn:</span>
-                  <span className="font-bold text-slate-900 line-through">10.000 đ</span>
-                </div>
-                {appliedVoucher && (
-                  <div className="flex justify-between text-emerald-600 font-bold">
-                    <span>Voucher áp dụng ({appliedVoucher.code}):</span>
-                    <span>- {formatCurrency(appliedVoucher.discountAmount || 10000)}</span>
-                  </div>
-                )}
-                <div className="pt-2 border-t border-slate-200 flex justify-between items-baseline">
-                  <span className="font-bold text-slate-900">Chi phí thực tế:</span>
-                  <span className="text-base font-bold text-emerald-600">
-                    {appliedVoucher ? "0 đ (Miễn phí)" : "10.000 đ"}
-                  </span>
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setSelectedTier("VIP_DIAMOND")}
-                    className={`p-3 rounded-xl border text-left text-xs transition-colors cursor-pointer ${selectedTier === "VIP_DIAMOND"
-                        ? "border-[#e03c31] bg-red-50 text-[#e03c31] font-bold"
-                        : "border-slate-200 bg-white text-slate-700"
-                      }`}
-                  >
-                    <p className="font-bold">VIP Kim Cương</p>
-                    <p className="text-[11px] font-normal text-slate-500 mt-0.5">Top 1 trang chủ & bản đồ</p>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedTier("VIP_GOLD")}
-                    className={`p-3 rounded-xl border text-left text-xs transition-colors cursor-pointer ${selectedTier === "VIP_GOLD"
-                        ? "border-amber-500 bg-amber-50 text-amber-700 font-bold"
-                        : "border-slate-200 bg-white text-slate-700"
-                      }`}
-                  >
-                    <p className="font-bold">VIP Vàng</p>
-                    <p className="text-[11px] font-normal text-slate-500 mt-0.5">Ưu tiên trang danh mục</p>
-                  </button>
-                </div>
+      {/* Decoupled Sub-components for Push & VIP Upgrade */}
+      {pushModalTarget && (
+        <PushListingModal
+          isOpen={!!pushModalTarget}
+          onClose={() => setPushModalTarget(null)}
+          listingId={pushModalTarget.id}
+          listingTitle={pushModalTarget.title}
+          onPushSuccess={() => {
+            pushListing(pushModalTarget.id);
+            refetch();
+          }}
+        />
+      )}
 
-                <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-2 text-xs">
-                  <div className="flex justify-between">
-                    <span className="text-slate-500">Giá nâng cấp:</span>
-                    <span className="font-bold text-slate-900 line-through">400.000 đ</span>
-                  </div>
-                  {appliedVoucher && (
-                    <div className="flex justify-between text-emerald-600 font-bold">
-                      <span>Voucher áp dụng ({appliedVoucher.code}):</span>
-                      <span>- {formatCurrency(appliedVoucher.discountAmount || 400000)}</span>
-                    </div>
-                  )}
-                  <div className="pt-2 border-t border-slate-200 flex justify-between items-baseline">
-                    <span className="font-bold text-slate-900">Tổng thanh toán:</span>
-                    <span className="text-base font-bold text-emerald-600">
-                      {appliedVoucher ? "0 đ (Miễn phí)" : "400.000 đ"}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* Voucher Box */}
-            <div className="p-3 rounded-xl border border-dashed border-red-200 bg-red-50/50 flex items-center justify-between gap-3 text-xs">
-              <div className="flex items-center gap-2">
-                <span className="font-mono font-bold text-[#e03c31]">
-                  {appliedVoucher ? appliedVoucher.code : "Chọn Voucher"}
-                </span>
-                <span className="text-slate-500">
-                  {appliedVoucher ? `(${appliedVoucher.title})` : "Áp dụng voucher để miễn phí"}
-                </span>
-              </div>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setIsVoucherModalOpen(true)}
-                className="text-xs border-[#e03c31] text-[#e03c31] hover:bg-red-50"
-              >
-                {appliedVoucher ? "Đổi mã" : "Chọn voucher"}
-              </Button>
-            </div>
-
-            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
-              <Button variant="secondary" size="sm" onClick={() => setActionModal(null)}>
-                Hủy
-              </Button>
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={handleConfirmAction}
-                className="bg-[#e03c31] hover:bg-[#c82b21] font-bold"
-              >
-                Xác nhận thực hiện
-              </Button>
-            </div>
-          </div>
-        )}
-      </Modal>
-
-      {/* Voucher Selector Modal */}
-      <VoucherModal
-        isOpen={isVoucherModalOpen}
-        onClose={() => setIsVoucherModalOpen(false)}
-        onSelectVoucher={(v) => setAppliedVoucher(v)}
-        selectedVoucherCode={appliedVoucher?.code}
-        filterType={actionModal?.type === "PUSH" ? "PUSH" : "VIP"}
-      />
+      {upgradeModalTarget && (
+        <UpgradeVipModal
+          isOpen={!!upgradeModalTarget}
+          onClose={() => setUpgradeModalTarget(null)}
+          listingId={upgradeModalTarget.id}
+          listingTitle={upgradeModalTarget.title}
+          onUpgradeSuccess={(tier) => {
+            upgradeVIPTier(upgradeModalTarget.id, tier);
+            refetch();
+          }}
+        />
+      )}
     </div>
   );
 }

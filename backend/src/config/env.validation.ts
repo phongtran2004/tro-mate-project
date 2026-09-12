@@ -56,6 +56,9 @@ export class EnvironmentVariables {
   @IsString()
   @IsOptional()
   CLOUDINARY_API_SECRET?: string;
+
+  @IsString()
+  @IsOptional()
   PAYOS_CLIENT_ID: string = '';
 
   @IsString()

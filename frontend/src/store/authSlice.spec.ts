@@ -37,6 +37,7 @@ describe('authSlice Redux Reducer', () => {
       refreshToken: null,
       isAuthenticated: false,
       isPhoneVerified: false,
+      isHydrated: true,
     };
 
     const nextState = authReducer(
@@ -65,6 +66,7 @@ describe('authSlice Redux Reducer', () => {
       refreshToken: 'refresh',
       isAuthenticated: true,
       isPhoneVerified: true,
+      isHydrated: true,
     };
 
     const nextState = authReducer(
@@ -83,6 +85,7 @@ describe('authSlice Redux Reducer', () => {
       refreshToken: 'refresh',
       isAuthenticated: true,
       isPhoneVerified: true,
+      isHydrated: true,
     };
 
     const nextState = authReducer(initialState, logout());

@@ -679,15 +679,15 @@ export function generateBulkProperties(): PropertySeed[] {
 
         const listing: ListingSeed | undefined = hasListing
           ? {
-              title: generateTitle(rng, roomType, area, rentalPrice, dist.district, dist.landmarks),
-              description: generateDescription(rng, roomType, area, floor, rentalPrice, amenityNames, dist.landmarks),
-              rentalPrice,
-              deposit: rentalPrice,
-              availableFrom,
-              status,
-              isFeatured: isFeatured && status === ListingStatus.PUBLISHED,
-              images: getImagesForRoom(rng, roomType),
-            }
+            title: generateTitle(rng, roomType, area, rentalPrice, dist.district, dist.landmarks),
+            description: generateDescription(rng, roomType, area, floor, rentalPrice, amenityNames, dist.landmarks),
+            rentalPrice,
+            deposit: rentalPrice,
+            availableFrom,
+            status,
+            isFeatured: isFeatured && status === ListingStatus.PUBLISHED,
+            images: getImagesForRoom(rng, roomType),
+          }
           : undefined;
 
         rooms.push({

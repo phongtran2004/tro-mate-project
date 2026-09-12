@@ -23,12 +23,7 @@ export function ListingCard({ listing, layout = "grid" }: ListingCardProps) {
   const handleHeartClick = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    const isNowSaved = toggleSave(listing.id);
-    if (isNowSaved) {
-      toast.success("Đã lưu tin vào danh sách yêu thích!");
-    } else {
-      toast.info("Đã bỏ lưu tin");
-    }
+    toggleSave(listing.id);
   };
 
   const handleReportClick = (e: React.MouseEvent) => {
@@ -53,11 +48,14 @@ export function ListingCard({ listing, layout = "grid" }: ListingCardProps) {
             }`}
         >
           <Image
-            src={listing.images[0] || "https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=800&q=80"}
+            src={listing.images[0] || "/images/room-fallback.svg"}
             alt={listing.title}
             fill
             sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
             className="object-cover group-hover:scale-105 transition-transform duration-200"
+            onError={(e) => {
+              (e.target as HTMLImageElement).src = "/images/room-fallback.svg";
+            }}
           />
 
           {/* Top Badges */}

@@ -32,11 +32,18 @@ import { formatCurrency } from "@/lib/utils";
 
 export function Header() {
   const pathname = usePathname();
-  const { user, wallet, isAuthenticated, logout } = useAuth();
+  const {
+    user,
+    wallet,
+    isAuthenticated,
+    logout,
+    isAuthModalOpen,
+    authModalTab,
+    openAuthModal,
+    closeAuthModal,
+  } = useAuth();
   const [isMounted, setIsMounted] = useState(false);
-  const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [isDepositModalOpen, setIsDepositModalOpen] = useState(false);
-  const [authTab, setAuthTab] = useState<"LOGIN" | "REGISTER">("LOGIN");
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
 
@@ -45,13 +52,11 @@ export function Header() {
   }, []);
 
   const openLogin = () => {
-    setAuthTab("LOGIN");
-    setIsAuthOpen(true);
+    openAuthModal("LOGIN");
   };
 
   const openRegister = () => {
-    setAuthTab("REGISTER");
-    setIsAuthOpen(true);
+    openAuthModal("REGISTER");
   };
 
   const navLinks = [
@@ -101,8 +106,8 @@ export function Header() {
                     key={idx}
                     href={item.href}
                     className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors flex items-center gap-1.5 ${isActive
-                        ? "text-[#e03c31] bg-red-50"
-                        : "text-slate-700 hover:text-[#e03c31] hover:bg-slate-50"
+                      ? "text-[#e03c31] bg-red-50"
+                      : "text-slate-700 hover:text-[#e03c31] hover:bg-slate-50"
                       }`}
                   >
                     {item.icon}
@@ -308,9 +313,9 @@ export function Header() {
 
       {/* Global Auth Modal */}
       <AuthModal
-        isOpen={isAuthOpen}
-        onClose={() => setIsAuthOpen(false)}
-        initialTab={authTab}
+        isOpen={isAuthModalOpen}
+        onClose={closeAuthModal}
+        initialTab={authModalTab}
       />
 
       {/* Global Deposit Wallet Modal */}

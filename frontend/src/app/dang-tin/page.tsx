@@ -46,31 +46,23 @@ export default function PostListingPage() {
   const [category, setCategory] = useState<RoomCategory>("PHONG_TRO");
   const [province, setProvince] = useState("TP. Hồ Chí Minh");
   const [district, setDistrict] = useState("Quận Tân Phú");
-  const [ward, setWard] = useState("Phường Tây Thạnh");
-  const [street, setStreet] = useState("Số 140 Lê Trọng Tấn");
+  const [ward, setWard] = useState("");
+  const [street, setStreet] = useState("");
 
-  const [title, setTitle] = useState("Cho thuê nhà trọ 2PN, 2WC, 30m2 tại Lê Trọng Tấn, Phú Trung, giá thỏa thuận");
-  const [description, setDescription] = useState(`Nơi này là căn nhà trọ 2 tầng, nằm ngay tại Số 140, đường Lê Trọng Tấn, phường Tân Phú, Hồ Chí Minh.
-+ 2 phòng ngủ riêng biệt, 2 WC khép kín
-+ Gác lửng đúc kiên cố, hướng cửa Đông Bắc
-+ Đầy đủ điều hòa, tủ lạnh, giường đệm, bàn ghế
-+ Khu vực an ninh, giờ giấc tự do, gần ĐH Công Thương TP.HCM.`);
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
 
   const [monthlyPrice, setMonthlyPrice] = useState(3500000);
   const [deposit, setDeposit] = useState(3500000);
   const [electricity, setElectricity] = useState(3500);
   const [water, setWater] = useState(80000);
   const [internet, setInternet] = useState(80000);
-  const [area, setArea] = useState(30);
-  const [bedrooms, setBedrooms] = useState(2);
-  const [bathrooms, setBathrooms] = useState(2);
-  const [selectedAmenities, setSelectedAmenities] = useState<string[]>(["gac-lung", "dieu-hoa", "tu-lanh", "wc-rieng"]);
+  const [area, setArea] = useState(25);
+  const [bedrooms, setBedrooms] = useState(1);
+  const [bathrooms, setBathrooms] = useState(1);
+  const [selectedAmenities, setSelectedAmenities] = useState<string[]>(["dieu-hoa", "wc-rieng"]);
 
-  const [images, setImages] = useState<string[]>([
-    "https://images.unsplash.com/photo-1513694203232-719a280e022f?auto=format&fit=crop&w=1000&q=80",
-    "https://images.unsplash.com/photo-1540518614846-7ede433c4550?auto=format&fit=crop&w=1000&q=80",
-    "https://images.unsplash.com/photo-1586023492125-27b2c045efd7?auto=format&fit=crop&w=1000&q=80",
-  ]);
+  const [images, setImages] = useState<string[]>([]);
 
   const [vipTier, setVipTier] = useState<VIPTier>("VIP_GOLD");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -133,12 +125,12 @@ export default function PostListingPage() {
         status: "ACTIVE",
         expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
         landlord: {
-          id: user?.id || "landlord-02",
-          name: user?.fullName || "Trần Phong",
+          id: user?.id || `owner-${Date.now()}`,
+          name: user?.fullName || "Chủ trọ Trọ Mate",
           avatar: user?.avatarUrl || undefined,
-          phoneNumber: user?.phoneNumber || "0336329220",
-          isVerified: true,
-          activeListingsCount: 9,
+          phoneNumber: user?.phoneNumber || "",
+          isVerified: Boolean(user?.isPhoneVerified),
+          activeListingsCount: 1,
           responseRate: 100,
         },
       });

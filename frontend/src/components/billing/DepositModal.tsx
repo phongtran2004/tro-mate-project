@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { Copy, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import confetti from "canvas-confetti";
@@ -39,6 +39,21 @@ export function DepositModal({
   const [createDeposit, { isLoading: isCreating }] = useCreateDepositMutation();
   const [simulateSuccess, { isLoading: isSimulating }] = useSimulatePaymentSuccessMutation();
 
+  const triggerSuccess = useCallback(async () => {
+    setStep("SUCCESS");
+    try {
+      confetti({
+        particleCount: 50,
+        spread: 60,
+        origin: { y: 0.65 },
+        colors: ["#e03c31", "#2563eb", "#f59e0b", "#475569"],
+      });
+    } catch {
+      // ignore
+    }
+    await refreshWallet();
+  }, [refreshWallet]);
+
   const { data: txStatus } = useGetTransactionStatusQuery(
     depositData?.orderCode || "",
     {
@@ -51,7 +66,7 @@ export function DepositModal({
     if (step === "WAITING_PAYMENT" && txStatus?.status === "COMPLETED") {
       triggerSuccess();
     }
-  }, [txStatus, step]);
+  }, [txStatus, step, triggerSuccess]);
 
   useEffect(() => {
     if (step !== "WAITING_PAYMENT") return;
@@ -77,21 +92,6 @@ export function DepositModal({
       setTimeLeft(15 * 60);
     }
   }, [isOpen, defaultAmount]);
-
-  const triggerSuccess = async () => {
-    setStep("SUCCESS");
-    try {
-      confetti({
-        particleCount: 50,
-        spread: 60,
-        origin: { y: 0.65 },
-        colors: ["#e03c31", "#10b981", "#3b82f6", "#f59e0b"],
-      });
-    } catch {
-      // ignore
-    }
-    await refreshWallet();
-  };
 
   const handleSelectPreset = (val: number) => {
     setAmount(val);
