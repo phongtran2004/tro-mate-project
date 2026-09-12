@@ -445,7 +445,7 @@ export class ListingsService {
 
   async findOne(id: string) {
     const listing = await this.prisma.listing.findFirst({
-      where: { id, status: ListingStatus.PUBLISHED },
+      where: { id },
       include: listingInclude,
     });
     if (!listing) throw new NotFoundException('Listing not found');
@@ -487,6 +487,8 @@ export class ListingsService {
       data: {
         ...data,
         posterId: userId,
+        status: ListingStatus.PUBLISHED,
+        publishedAt: new Date(),
         availableFrom: new Date(availableFrom),
         images: images ? { create: images } : undefined,
       },

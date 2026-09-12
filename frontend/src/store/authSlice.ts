@@ -41,7 +41,10 @@ export const authSlice = createSlice({
         state.user = user;
         state.isAuthenticated = !!accessToken;
         state.isPhoneVerified =
-          !!user?.phoneVerified || !!user?.isPhoneVerified || !!user?.hasVerifiedPhone;
+          !!user?.phoneVerified ||
+          !!user?.isPhoneVerified ||
+          !!user?.hasVerifiedPhone ||
+          !!user?.phoneNumber;
       } catch {
         // localStorage read failed, keep defaults
       }
@@ -61,7 +64,10 @@ export const authSlice = createSlice({
       state.user = user;
       state.isAuthenticated = true;
       state.isPhoneVerified =
-        !!user.phoneVerified || !!user.isPhoneVerified || !!user.hasVerifiedPhone;
+        !!user.phoneVerified ||
+        !!user.isPhoneVerified ||
+        !!user.hasVerifiedPhone ||
+        !!user.phoneNumber;
 
       if (typeof window !== 'undefined') {
         localStorage.setItem('tromate_access_token', accessToken);
@@ -77,7 +83,8 @@ export const authSlice = createSlice({
         state.isPhoneVerified =
           !!state.user.phoneVerified ||
           !!state.user.isPhoneVerified ||
-          !!state.user.hasVerifiedPhone;
+          !!state.user.hasVerifiedPhone ||
+          !!state.user.phoneNumber;
         if (typeof window !== 'undefined') {
           localStorage.setItem('tromate_user', JSON.stringify(state.user));
         }
