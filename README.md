@@ -179,6 +179,38 @@ sequenceDiagram
 
 ---
 
+### 📸 2.4. Kiến trúc Tải ảnh Trì hoãn (Deferred Upload Pattern to Cloudinary)
+
+Trong quy trình đăng tin phòng trọ (`/dang-tin`), hệ thống áp dụng triết lý **Deferred Upload (Trì hoãn tải ảnh lên mạng cho đến khi người dùng hoàn tất bài đăng)**:
+
+```mermaid
+flowchart TD
+    subgraph Step3 ["Bước 3: Nội dung & Hình ảnh (Client-Side Preview)"]
+        DropFiles[Người dùng chọn / kéo thả ảnh] --> CreateBlob[Tạo URL.createObjectURL trong RAM trình duyệt]
+        CreateBlob --> InstantPreview[Hiển thị xem trước tức thì - 0ms Lag]
+        InstantPreview --> EditMedia[Người dùng chọn ảnh bìa / Xóa ảnh không ưng]
+        EditMedia -.->|KHÔNG gọi Cloudinary| NoNetwork[Không phát sinh request mạng & rác CDN]
+    end
+
+    subgraph Step4 ["Bước 4: Gói tin & Xuất bản (Atomic Batch Upload)"]
+        ClickSubmit[Bấm Đăng tin ngay] --> BatchUpload[Gửi batch File objects lên /api/v1/upload/multiple]
+        BatchUpload --> CloudinaryCDN[Backend ký signed upload lên Cloudinary CDN]
+        CloudinaryCDN --> GetCdnUrls[Nhận về danh sách https://res.cloudinary.com/...]
+        GetCdnUrls --> BackendGuard{Kiểm duyệt Backend}
+        BackendGuard -->|Chứa blob: hoặc không phải HTTP| Reject[Từ chối HTTP 400]
+        BackendGuard -->|100% Cloudinary CDN| SaveDB[(Lưu ListingImage vào PostgreSQL)]
+    end
+
+    Step3 --> Step4
+```
+
+- **Lợi ích kiến trúc**:
+  1. **Tránh lãng phí tài nguyên (Zero Orphaned Assets)**: Người dùng chọn 10 ảnh rồi đóng tab/hủy form sẽ không để lại hàng trăm megabyte rác trên Cloudinary.
+  2. **Trải nghiệm mượt mà (0ms UX)**: Kéo thả, đổi ảnh bìa, xóa ảnh diễn ra tức thì trong RAM trình duyệt.
+  3. **Toàn vẹn dữ liệu (Data Integrity)**: Database chỉ lưu URL Cloudinary chính thức (`https://res.cloudinary.com/...`), tuyệt đối không cho phép URL tạm (`blob:`) tồn tại trong cơ sở dữ liệu.
+
+---
+
 ## 🛠️ 3. Công nghệ sử dụng & Vai trò
 
 ### 🎨 Frontend
@@ -872,6 +904,13 @@ Dành riêng cho lập trình viên mới khi gặp lỗi trong quá trình kh�
 - **Nguyên nhân**: Firebase reCAPTCHA yêu cầu domain hợp lệ.
 - **Cách xử lý**: Trong môi trường local, nếu chưa cấu hình Firebase, bạn có thể kiểm tra console log của Backend hoặc sử dụng trực tiếp **Nút 1-Click Demo** trên Modal đăng nhập để test với các tài khoản mẫu có sẵn.
 
+#### 6. Ảnh bài đăng hiển thị icon vỡ hoặc placeholder "Hình ảnh đang cập nhật"
+- **Nguyên nhân**: Ở phiên bản cũ, URL tạm thời dạng `blob:http://localhost:3000/...` (vốn chỉ tồn tại trong bộ nhớ RAM của một tab trình duyệt) bị gửi lên lưu vào database khi người dùng submit nhanh trước khi upload hoàn tất. Khi mở tab mới hoặc tải lại trang, trình duyệt giải phóng (revoke) URL blob đó khiến thẻ `<img>` không thể tải được ảnh.
+- **Cách khắc phục**:
+  - Hệ thống đã áp dụng mô hình **Deferred Upload**: Kéo thả ảnh ở Bước 3 chỉ preview trong RAM (0ms lag); chỉ khi bấm "Đăng tin ngay" ở Bước cuối thì hệ thống mới batch upload các file lên Cloudinary CDN (`https://res.cloudinary.com/...`) rồi mới lưu vào database.
+  - Backend tích hợp guard kiểm tra trong `validateCoverImages()` chặn đứng mọi URL bắt đầu bằng `blob:` hoặc không phải HTTP/HTTPS.
+  - Toàn bộ ảnh trong database đã được chuẩn hóa về link Cloudinary CDN vĩnh viễn (0 ảnh blob).
+
 ---
 
 ## 🤝 13. Quy chuẩn làm việc nhóm & Git Workflow
@@ -906,6 +945,30 @@ cd frontend && npm run lint && npm run type-check && npm run test
 
 ## 📝 14. Nhật ký cập nhật kiến trúc (Changelog)
 
+
+- **2026-09-12 (Tối ưu Quản lý Tin đăng, Cơ chế Deferred Upload Cloudinary & Layout Header Batdongsan.com.vn)**:
+  - ✅ **Tái cấu trúc Header & Sidebar chuẩn Batdongsan.com.vn**:
+    - Header mở rộng sát 2 mép màn hình (Edge-to-Edge `w-full px-4 sm:px-6`), loại bỏ hoàn toàn việc bị bó hẹp trong container trung tâm (`max-w-7xl`).
+    - Tinh giản navigation links, loại bỏ các icon cồng kềnh giúp menu thông thoáng, không bị rớt dòng trên mọi độ phân giải màn hình desktop.
+    - Avatar người dùng phẳng (Flat circle `#fde8e8`, chữ đỏ `#e03c31`), loại bỏ toàn bộ hiệu ứng shadow, ring viền, và linear gradient.
+    - Nút "Đăng tin" dạng outline viền mảnh tinh tế chuẩn phong cách Batdongsan.
+    - Đồng bộ avatar phẳng không shadow trên cả [DashboardSidebar.tsx](file:///f:/Tro_Mate_Project/frontend/src/components/dashboard/DashboardSidebar.tsx).
+  - ✅ **Kiến trúc Deferred Upload ảnh lên Cloudinary**:
+    - **Bước 3 (Xem trước tức thì)**: Kéo/thả ảnh chỉ tạo `URL.createObjectURL(file)` trong RAM client; không gửi request mạng lên Cloudinary; cho phép đổi ảnh bìa, xóa ảnh với độ trễ 0ms; xóa ảnh tự động gọi `URL.revokeObjectURL()` giải phóng bộ nhớ.
+    - **Bước 4 (Xuất bản an toàn)**: Khi bấm "Đăng tin ngay", hệ thống mới gom toàn bộ các `File` gửi lên `/api/v1/upload/multiple` để batch upload lên Cloudinary CDN; lấy về các URL `https://res.cloudinary.com/...` chính thức và chỉ gửi các URL này vào database.
+    - **Backend Protection**: Hàm `validateCoverImages()` trong `listings.service.ts` chặn tuyệt đối không cho phép bất kỳ URL nào bắt đầu bằng `blob:` hoặc không phải HTTP/HTTPS ghi vào database.
+    - **Dọn dẹp DB**: Quét và chuẩn hóa toàn bộ ảnh trong database về link Cloudinary CDN xịn 100% (482/482 ảnh, 0 ảnh blob).
+  - ✅ **Trang Quản lý Tin đăng (`ListingManager.tsx`) & Loại bỏ Mock Data**:
+    - Xóa bỏ triệt để các số liệu hardcode ("Trang 4 · Đứng thứ 2", "↘ Tụt 56 hạng so với ngày đăng tin"); thay thế bằng thanh đo hiệu quả động theo cấp độ VIP (`vipTier`).
+    - Tích hợp bộ lọc sắp xếp hoạt động thực tế: Mới nhất, Xem nhiều nhất, Giá tăng/giảm dần.
+    - Bổ sung huy hiệu VIP Bạc (`VIP_SILVER`), Vàng (`VIP_GOLD`), Kim Cương (`VIP_DIAMOND`).
+    - Tin VIP Kim Cương tự động ẩn nút "Nâng cấp VIP".
+    - Tin đã xác thực (`isVerified === true`) hiển thị huy hiệu "ĐÃ XÁC THỰC" và ẩn nút gửi hồ sơ xác minh.
+    - Tin chưa xác thực hiển thị nút "Gửi hồ sơ xác minh" mở modal [VerifyListingModal.tsx](file:///f:/Tro_Mate_Project/frontend/src/components/dashboard/VerifyListingModal.tsx) hướng dẫn 3 tiêu chí minh bạch.
+    - Bổ sung fallback an toàn `onError` cho thumbnail: không bao giờ render icon lỗi ảnh vỡ trên màn hình.
+  - ✅ **Sửa lỗi nhân đôi bài đăng (Dual-Write Bug)**:
+    - Loại bỏ việc ghi kép tin đăng vào cả API backend và `ListingContext` (sessionStorage). Chuyển toàn bộ dữ liệu tin đăng sang Single Source of Truth (Database qua RTK Query).
+    - Dọn dẹp các tin mẫu của tài khoản test `trandiphong004@gmail.com` trong seed và database, giữ lại tài khoản và số dư ví (8.000.000 VNĐ) để kiểm thử thực tế.
 
 - **2026-09-12 (Milestone 8 - Tích hợp API Lưu tin yêu thích & Refactor SavedContext)**:
   - ✅ Tạo mới `frontend/src/store/api/favoriteApi.ts` — RTK Query API slice kết nối Backend Favorites:
