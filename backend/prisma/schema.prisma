@@ -304,7 +304,9 @@ model Listing {
   rejectionReason String?
   publishedAt     DateTime?
   expiredAt       DateTime?
-  isFeatured      Boolean              @default(false)
+  priorityLevel    Int                  @default(0)
+  vipTier          ListingPackageTier   @default(NORMAL)
+  packageExpiredAt DateTime?
   isVerified      Boolean              @default(false)
   verifiedAt      DateTime?
   createdAt       DateTime             @default(now())
@@ -327,6 +329,9 @@ model Listing {
   @@index([roomId])
   @@index([posterId])
   @@index([status])
+  @@index([status, priorityLevel(sort: Desc), isVerified(sort: Desc), publishedAt(sort: Desc)])
+  @@index([priorityLevel])
+  @@index([vipTier])
   @@index([isVerified])
   @@index([rentalPrice])
   @@index([publishedAt])

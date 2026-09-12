@@ -31,6 +31,10 @@ export const RELEVANCE_WEIGHTS = {
   ADDRESS: 4,
   AMENITY: 7,
   DESCRIPTION: 2,
+  VIP_DIAMOND_BOOST: 20,
+  VIP_GOLD_BOOST: 12,
+  VIP_SILVER_BOOST: 6,
+  VERIFIED_BOOST: 10,
 } as const;
 
 // ═══════════════════════════════════════════════════

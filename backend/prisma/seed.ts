@@ -629,7 +629,9 @@ async function main() {
         availableFrom: new Date('2026-10-01T00:00:00.000Z'),
         status: ListingStatus.PUBLISHED,
         publishedAt: new Date(),
-        isFeatured: true,
+        priorityLevel: 3,
+        vipTier: ListingPackageTier.VIP_DIAMOND,
+        packageExpiredAt: new Date(Date.now() + 30 * 86400000),
         isVerified: true,
         verifiedAt: new Date(),
         images: {
@@ -706,9 +708,10 @@ async function main() {
         availableFrom: new Date('2026-09-15T00:00:00.000Z'),
         status: ListingStatus.PUBLISHED,
         publishedAt: new Date(),
-        isFeatured: true,
-        isVerified: true,
-        verifiedAt: new Date(),
+        priorityLevel: 3,
+        vipTier: ListingPackageTier.VIP_DIAMOND,
+        packageExpiredAt: new Date(Date.now() + 30 * 86400000),
+        isVerified: false,
         images: {
           create: [
             { imageUrl: IMG.sleepbox, isCover: true, sortOrder: 0 },
@@ -780,7 +783,11 @@ async function main() {
         availableFrom: new Date('2026-10-01T00:00:00.000Z'),
         status: ListingStatus.PUBLISHED,
         publishedAt: new Date(),
-        isFeatured: true,
+        priorityLevel: 2,
+        vipTier: ListingPackageTier.VIP_GOLD,
+        packageExpiredAt: new Date(Date.now() + 30 * 86400000),
+        isVerified: true,
+        verifiedAt: new Date(),
         images: {
           create: [
             { imageUrl: IMG.apartment_q1, isCover: true, sortOrder: 0 },
@@ -852,7 +859,10 @@ async function main() {
         availableFrom: new Date('2026-10-01T00:00:00.000Z'),
         status: ListingStatus.PUBLISHED,
         publishedAt: new Date(),
-        isFeatured: false,
+        priorityLevel: 2,
+        vipTier: ListingPackageTier.VIP_GOLD,
+        packageExpiredAt: new Date(Date.now() + 30 * 86400000),
+        isVerified: false,
         images: {
           create: [
             { imageUrl: IMG.room_hanoi, isCover: true, sortOrder: 0 },
@@ -925,7 +935,11 @@ async function main() {
         availableFrom: new Date('2026-09-20T00:00:00.000Z'),
         status: ListingStatus.PUBLISHED,
         publishedAt: new Date(),
-        isFeatured: false,
+        priorityLevel: 1,
+        vipTier: ListingPackageTier.VIP_SILVER,
+        packageExpiredAt: new Date(Date.now() + 30 * 86400000),
+        isVerified: true,
+        verifiedAt: new Date(),
         images: {
           create: [
             { imageUrl: IMG.room_thuduc, isCover: true, sortOrder: 0 },
@@ -996,7 +1010,10 @@ async function main() {
         availableFrom: new Date('2026-09-15T00:00:00.000Z'),
         status: ListingStatus.PUBLISHED,
         publishedAt: new Date(),
-        isFeatured: false,
+        priorityLevel: 1,
+        vipTier: ListingPackageTier.VIP_SILVER,
+        packageExpiredAt: new Date(Date.now() + 30 * 86400000),
+        isVerified: false,
         images: {
           create: [
             { imageUrl: IMG.room_tanbinh, isCover: true, sortOrder: 0 },
@@ -1068,7 +1085,10 @@ async function main() {
         availableFrom: new Date('2026-10-01T00:00:00.000Z'),
         status: ListingStatus.PUBLISHED,
         publishedAt: new Date(),
-        isFeatured: true,
+        priorityLevel: 0,
+        vipTier: ListingPackageTier.NORMAL,
+        isVerified: true,
+        verifiedAt: new Date(),
         images: {
           create: [
             { imageUrl: IMG.studio_q5, isCover: true, sortOrder: 0 },
@@ -1141,7 +1161,9 @@ async function main() {
         availableFrom: new Date('2026-09-20T00:00:00.000Z'),
         status: ListingStatus.PUBLISHED,
         publishedAt: new Date(),
-        isFeatured: false,
+        priorityLevel: 0,
+        vipTier: ListingPackageTier.NORMAL,
+        isVerified: false,
         images: {
           create: [
             { imageUrl: IMG.room_hanoi, isCover: true, sortOrder: 0 },
@@ -1154,6 +1176,98 @@ async function main() {
   console.log(
     `✅ Seeded 8 diverse properties & listings across HCM and Hanoi.`,
   );
+
+  // Attach active VIP purchases for showcase listings 1-6
+  const diamondPkg = await prisma.listingPackage.findUnique({ where: { code: 'VIP_DIAMOND' } });
+  const goldPkg = await prisma.listingPackage.findUnique({ where: { code: 'VIP_GOLD' } });
+  const silverPkg = await prisma.listingPackage.findUnique({ where: { code: 'VIP_SILVER' } });
+  const purchaseNow = new Date();
+  const purchaseExp = new Date(Date.now() + 30 * 86400000);
+
+  if (diamondPkg) {
+    if (listing1) {
+      await prisma.listingPackagePurchase.create({
+        data: {
+          listingId: listing1.id,
+          listingPackageId: diamondPkg.id,
+          daysCount: 30,
+          pricePaid: Number(diamondPkg.dailyPrice) * 30,
+          startedAt: purchaseNow,
+          expiredAt: purchaseExp,
+          status: 'ACTIVE',
+        },
+      });
+    }
+    if (listing2) {
+      await prisma.listingPackagePurchase.create({
+        data: {
+          listingId: listing2.id,
+          listingPackageId: diamondPkg.id,
+          daysCount: 30,
+          pricePaid: Number(diamondPkg.dailyPrice) * 30,
+          startedAt: purchaseNow,
+          expiredAt: purchaseExp,
+          status: 'ACTIVE',
+        },
+      });
+    }
+  }
+  if (goldPkg) {
+    if (listing3) {
+      await prisma.listingPackagePurchase.create({
+        data: {
+          listingId: listing3.id,
+          listingPackageId: goldPkg.id,
+          daysCount: 30,
+          pricePaid: Number(goldPkg.dailyPrice) * 30,
+          startedAt: purchaseNow,
+          expiredAt: purchaseExp,
+          status: 'ACTIVE',
+        },
+      });
+    }
+    if (listing4) {
+      await prisma.listingPackagePurchase.create({
+        data: {
+          listingId: listing4.id,
+          listingPackageId: goldPkg.id,
+          daysCount: 30,
+          pricePaid: Number(goldPkg.dailyPrice) * 30,
+          startedAt: purchaseNow,
+          expiredAt: purchaseExp,
+          status: 'ACTIVE',
+        },
+      });
+    }
+  }
+  if (silverPkg) {
+    if (listing5) {
+      await prisma.listingPackagePurchase.create({
+        data: {
+          listingId: listing5.id,
+          listingPackageId: silverPkg.id,
+          daysCount: 30,
+          pricePaid: Number(silverPkg.dailyPrice) * 30,
+          startedAt: purchaseNow,
+          expiredAt: purchaseExp,
+          status: 'ACTIVE',
+        },
+      });
+    }
+    if (listing6) {
+      await prisma.listingPackagePurchase.create({
+        data: {
+          listingId: listing6.id,
+          listingPackageId: silverPkg.id,
+          daysCount: 30,
+          pricePaid: Number(silverPkg.dailyPrice) * 30,
+          startedAt: purchaseNow,
+          expiredAt: purchaseExp,
+          status: 'ACTIVE',
+        },
+      });
+    }
+  }
 
   // ==========================================
   // 6b. BULK SEED — ~120 PROPERTIES / ROOMS / LISTINGS
@@ -1250,7 +1364,9 @@ async function main() {
                 roomData.listing.status === ListingStatus.PUBLISHED
                   ? new Date()
                   : null,
-              isFeatured: roomData.listing.isFeatured,
+              priorityLevel: roomData.listing.priorityLevel,
+              vipTier: roomData.listing.vipTier,
+              packageExpiredAt: roomData.listing.packageExpiredAt,
               isVerified: bulkListingCount % 4 !== 0,
               verifiedAt: bulkListingCount % 4 !== 0 ? new Date() : null,
               images: {

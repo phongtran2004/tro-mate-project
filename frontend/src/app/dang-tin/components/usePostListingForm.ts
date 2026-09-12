@@ -386,7 +386,7 @@ export function usePostListingForm() {
           rentalPrice: formData.monthlyPrice,
           deposit: formData.deposit,
           availableFrom: new Date(formData.startDate || Date.now()).toISOString(),
-          isFeatured: isVip,
+          vipTier: formData.selectedTier,
           packageCode: formData.selectedTier,
           durationDays: formData.durationDays,
           images: listingImages,

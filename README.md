@@ -438,7 +438,7 @@ erDiagram
 4. `Property`: Bất động sản / Nhà trọ (`ownerId` là User chủ nhà, lưu tọa độ `latitude`, `longitude`).
 5. `Room`: Phòng trọ cụ thể trong nhà trọ (Composition từ `Property`).
 6. `Amenity`: Danh mục tiện ích (Wifi, Điều hòa, Thang máy...).
-7. `Listing`: Tin đăng cho thuê phòng (`posterId` là User đăng bài, có thể khác chủ nhà; hỗ trợ cờ xác thực `isVerified: Boolean` và `verifiedAt: DateTime?`).
+7. `Listing`: Tin đăng cho thuê phòng (`posterId` là User đăng bài, có thể khác chủ nhà; hỗ trợ phân tầng ưu tiên `priorityLevel: Int (3: Kim Cương, 2: Vàng, 1: Bạc, 0: Thường)`, `vipTier: ListingPackageTier`, `packageExpiredAt: DateTime?`, cờ xác thực uy tín `isVerified: Boolean` và `verifiedAt: DateTime?`; đánh PostgreSQL Composite Index `(status, priorityLevel DESC, isVerified DESC, publishedAt DESC)` phục vụ phân trang tốc độ cao).
 8. `ListingImage`: Hình ảnh của tin đăng (Composition từ `Listing`).
 9. `Favorite`: Tin đã lưu của người dùng (quan hệ nhiều-nhiều giữa `User` và `Listing`).
 10. `Lead`: Khách hàng tiềm năng thể hiện sự quan tâm đến tin đăng (`UNIQUE(userId, listingId)`).
@@ -1128,6 +1128,21 @@ cd frontend && npm run lint && npm run type-check && npm run test
     - Frontend Playwright E2E: 3/3 tests passed (Home page, Modal Auth, Demo login).
     - Next.js build: 18 routes biên dịch thành công 0 lỗi.
     - NestJS build: 0 lỗi.
+
+- **2026-09-12 (Milestone 5 - Phân tầng Ưu tiên Tin đăng VIP & Tăng hạng Xác thực - Senior Architecture)**:
+  - ✅ Chuẩn hóa mô hình `Listing`:
+    - Thêm `priorityLevel: Int (3: VIP_DIAMOND, 2: VIP_GOLD, 1: VIP_SILVER, 0: NORMAL)` phục vụ phân tầng ưu tiên và phân trang sub-10ms.
+    - Thêm `vipTier: ListingPackageTier` để frontend render trực tiếp không cần parse chuỗi.
+    - Thêm `packageExpiredAt: DateTime?` hỗ trợ lazy sweep tự động hạ cấp gói VIP khi hết hạn.
+    - Loại bỏ trường dư thừa `isFeatured: Boolean` theo nguyên tắc Single Source of Truth (SSOT).
+    - Tạo PostgreSQL Composite Index: `(status, priorityLevel DESC, isVerified DESC, publishedAt DESC)`.
+  - ✅ Triển khai thuật toán sắp xếp đa tầng chuẩn BĐS chuyên nghiệp:
+    - Cấp 1: `priorityLevel DESC` (Kim Cương ➔ Vàng ➔ Bạc ➔ Thường).
+    - Cấp 2: `isVerified DESC` (Trong cùng cấp, tin **Đã xác thực** luôn xếp TRÊN tin **Chưa xác thực**).
+    - Cấp 3: `publishedAt DESC` (Tin mới hơn xếp trước).
+  - ✅ Nâng cấp Full-Text Search Relevance Scoring: Tự động cộng điểm thưởng (boost) cho VIP (+20, +12, +6) và Xác thực (+10) trong câu Raw SQL.
+  - ✅ Cập nhật toàn diện dữ liệu mẫu `seed.ts` và `seed-data.ts`: Phủ đủ 8 ma trận kiểm thử (4 cấp VIP × 2 trạng thái xác thực), kèm bản ghi `ListingPackagePurchase` cho các tin VIP.
+  - ✅ Vượt qua 100% kiểm thử Type-Check và xác minh thứ tự hiển thị bằng script kiểm toán dữ liệu thực tế.
 
 - **2026-09-10 (Milestone 4 - Phân hệ Membership & Listing Package theo Class Diagram mới)**:
   - ✅ Nâng cấp mô hình dữ liệu lên **26 Models** và **24 Enums** bám sát Class Diagram & Enums mới nhất.

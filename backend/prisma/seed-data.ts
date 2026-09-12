@@ -13,6 +13,8 @@ import {
   RentalType,
   ListingStatus,
   InteractionType,
+  UserRole,
+  ListingPackageTier,
   RecommendationStatus,
   ReportReason,
 } from '@prisma/client';
@@ -40,7 +42,9 @@ export interface ListingSeed {
   deposit: number;
   availableFrom: Date;
   status: ListingStatus;
-  isFeatured: boolean;
+  vipTier: ListingPackageTier;
+  priorityLevel: number;
+  packageExpiredAt?: Date;
   images: ImageSeed[];
 }
 
@@ -662,7 +666,6 @@ export function generateBulkProperties(): PropertySeed[] {
 
         // ~85% rooms have a listing, ~15% DRAFT/empty
         const hasListing = rng.next() < 0.88;
-        const isFeatured = rng.next() < 0.25;
 
         // Status: 80% PUBLISHED, 8% DRAFT, 5% PENDING, 4% HIDDEN, 3% EXPIRED
         let status: ListingStatus;
@@ -672,6 +675,32 @@ export function generateBulkProperties(): PropertySeed[] {
         else if (statusRoll < 0.93) status = ListingStatus.PENDING;
         else if (statusRoll < 0.97) status = ListingStatus.HIDDEN;
         else status = ListingStatus.EXPIRED;
+
+        // VIP Tier distribution for published listings:
+        // ~6% Diamond (priority 3), ~14% Gold (priority 2), ~25% Silver (priority 1), ~55% Normal (priority 0)
+        let vipTier: ListingPackageTier = ListingPackageTier.NORMAL;
+        let priorityLevel = 0;
+        let packageExpiredAt: Date | undefined;
+
+        if (status === ListingStatus.PUBLISHED) {
+          const tierRoll = rng.next();
+          const expDate = new Date();
+          expDate.setDate(expDate.getDate() + rng.int(7, 30));
+
+          if (tierRoll < 0.06) {
+            vipTier = ListingPackageTier.VIP_DIAMOND;
+            priorityLevel = 3;
+            packageExpiredAt = expDate;
+          } else if (tierRoll < 0.20) {
+            vipTier = ListingPackageTier.VIP_GOLD;
+            priorityLevel = 2;
+            packageExpiredAt = expDate;
+          } else if (tierRoll < 0.45) {
+            vipTier = ListingPackageTier.VIP_SILVER;
+            priorityLevel = 1;
+            packageExpiredAt = expDate;
+          }
+        }
 
         const daysOffset = rng.int(-10, 30);
         const availableFrom = new Date();
@@ -685,7 +714,9 @@ export function generateBulkProperties(): PropertySeed[] {
             deposit: rentalPrice,
             availableFrom,
             status,
-            isFeatured: isFeatured && status === ListingStatus.PUBLISHED,
+            vipTier,
+            priorityLevel,
+            packageExpiredAt,
             images: getImagesForRoom(rng, roomType),
           }
           : undefined;

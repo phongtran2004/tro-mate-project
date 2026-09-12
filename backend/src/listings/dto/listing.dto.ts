@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
-import { ListingStatus, RentalType, RoomType } from '@prisma/client';
+import { ListingPackageTier, ListingStatus, RentalType, RoomType } from '@prisma/client';
 import { Type, Transform } from 'class-transformer';
 import {
   IsArray,
@@ -43,10 +43,10 @@ export class CreateListingDto {
   @Min(0)
   deposit!: number;
   @ApiProperty() @IsDateString() availableFrom!: string;
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({ enum: ListingPackageTier })
   @IsOptional()
-  @IsBoolean()
-  isFeatured?: boolean;
+  @IsEnum(ListingPackageTier)
+  vipTier?: ListingPackageTier;
 
   @ApiPropertyOptional()
   @IsOptional()
@@ -117,6 +117,10 @@ export class ListingQueryDto extends PaginationQueryDto {
   @Transform(({ value }) => value === 'true' || value === true)
   @IsBoolean()
   isVerified?: boolean;
+  @ApiPropertyOptional({ enum: ListingPackageTier })
+  @IsOptional()
+  @IsEnum(ListingPackageTier)
+  vipTier?: ListingPackageTier;
   @ApiPropertyOptional({
     enum: ['newest', 'price_asc', 'price_desc', 'area_asc', 'area_desc'],
     description: 'Sort order for results',

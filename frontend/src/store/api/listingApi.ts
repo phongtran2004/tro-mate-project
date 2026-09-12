@@ -64,7 +64,9 @@ export interface ApiListing {
   deposit: number;
   availableFrom: string;
   status: string;
-  isFeatured: boolean;
+  vipTier?: VIPTier;
+  priorityLevel?: number;
+  isFeatured?: boolean;
   isVerified?: boolean;
   verifiedAt?: string | null;
   publishedAt: string | null;
@@ -273,10 +275,15 @@ export function transformApiListing(api: ApiListing): RoomListing {
     amenities: api.room.amenities.map((a) => a.name),
 
     vipTier: (() => {
+      if (api.vipTier) return api.vipTier as VIPTier;
       const activePurchase = api.packagePurchases?.find(
         (p) => p.status === 'ACTIVE' && (!p.expiredAt || new Date(p.expiredAt).getTime() > Date.now())
       );
-      return (activePurchase?.listingPackage?.tier as VIPTier) || (api.isFeatured ? 'VIP_GOLD' : 'NORMAL');
+      if (activePurchase?.listingPackage?.tier) return activePurchase.listingPackage.tier as VIPTier;
+      if (api.priorityLevel === 3) return 'VIP_DIAMOND';
+      if (api.priorityLevel === 2) return 'VIP_GOLD';
+      if (api.priorityLevel === 1) return 'VIP_SILVER';
+      return 'NORMAL';
     })(),
     isVerified: Boolean(api.isVerified),
     isDirectOwner: true,

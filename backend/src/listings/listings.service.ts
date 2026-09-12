@@ -5,7 +5,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { ListingStatus, Prisma, UserRole } from '@prisma/client';
+import { ListingPackageTier, ListingStatus, Prisma, UserRole } from '@prisma/client';
 import { paginate } from '../common/interfaces/paginated-result.interface';
 import { rethrowPrismaError } from '../common/prisma-error.util';
 import { PrismaService } from '../prisma/prisma.service';
@@ -58,6 +58,9 @@ export class ListingsService {
       query.minPrice > query.maxPrice
     )
       throw new BadRequestException('minPrice must not exceed maxPrice');
+
+    // Sweep expired VIP packages to ensure consistent priority scores
+    await this.syncExpiredPackages();
 
     // ══════════════════════════════════════════════
     //  STEP 1: Parse keyword → structured query
@@ -184,6 +187,7 @@ export class ListingsService {
     const where: Prisma.ListingWhereInput = {
       status: ListingStatus.PUBLISHED,
       ...(query.isVerified !== undefined && { isVerified: query.isVerified }),
+      ...(query.vipTier && { vipTier: query.vipTier }),
       // Text search IDs filter (if text search was performed)
       ...(searchListingIds && { id: { in: searchListingIds } }),
       // Price hard filter
@@ -325,6 +329,12 @@ export class ListingsService {
             WHERE ar."B" = r.id AND immutable_unaccent(LOWER(a.name)) LIKE '%' || immutable_unaccent(LOWER($1)) || '%'
           ) THEN ${RELEVANCE_WEIGHTS.AMENITY} ELSE 0 END)
         + (CASE WHEN immutable_unaccent(LOWER(l.description)) LIKE '%' || immutable_unaccent(LOWER($1)) || '%' THEN ${RELEVANCE_WEIGHTS.DESCRIPTION} ELSE 0 END)
+        + (CASE
+            WHEN l."priorityLevel" = 3 THEN ${RELEVANCE_WEIGHTS.VIP_DIAMOND_BOOST}
+            WHEN l."priorityLevel" = 2 THEN ${RELEVANCE_WEIGHTS.VIP_GOLD_BOOST}
+            WHEN l."priorityLevel" = 1 THEN ${RELEVANCE_WEIGHTS.VIP_SILVER_BOOST}
+            ELSE 0 END)
+        + (CASE WHEN l."isVerified" = true THEN ${RELEVANCE_WEIGHTS.VERIFIED_BOOST} ELSE 0 END)
       ) as relevance
       FROM "Listing" l
       JOIN "Room" r ON l."roomId" = r.id
@@ -397,7 +407,15 @@ export class ListingsService {
         .join(' + ');
 
       const sql = `
-        SELECT l.id, (${relevanceTerms}) as relevance
+        SELECT l.id, (
+          (${relevanceTerms})
+          + (CASE
+              WHEN l."priorityLevel" = 3 THEN ${RELEVANCE_WEIGHTS.VIP_DIAMOND_BOOST}
+              WHEN l."priorityLevel" = 2 THEN ${RELEVANCE_WEIGHTS.VIP_GOLD_BOOST}
+              WHEN l."priorityLevel" = 1 THEN ${RELEVANCE_WEIGHTS.VIP_SILVER_BOOST}
+              ELSE 0 END)
+          + (CASE WHEN l."isVerified" = true THEN ${RELEVANCE_WEIGHTS.VERIFIED_BOOST} ELSE 0 END)
+        ) as relevance
         FROM "Listing" l
         JOIN "Room" r ON l."roomId" = r.id
         JOIN "Property" p ON r."propertyId" = p.id
@@ -488,8 +506,30 @@ export class ListingsService {
     const now = new Date();
     const expiredAt = new Date(now.getTime() + effectiveDuration * 24 * 60 * 60 * 1000);
 
-    const isVipTier = packageCode === 'VIP_DIAMOND' || packageCode === 'VIP_GOLD';
-    const isFeatured = dto.isFeatured ?? isVipTier;
+    let resolvedTier: ListingPackageTier = dto.vipTier || ListingPackageTier.NORMAL;
+    let resolvedPriority = 0;
+    let pkgExpiredAt: Date | null = null;
+
+    if (packageCode && packageCode !== 'NORMAL') {
+      if (packageCode === 'VIP_DIAMOND' || packageCode === 'Gói VIP Kim Cương') {
+        resolvedTier = ListingPackageTier.VIP_DIAMOND;
+        resolvedPriority = 3;
+        pkgExpiredAt = expiredAt;
+      } else if (packageCode === 'VIP_GOLD' || packageCode === 'Gói VIP Vàng') {
+        resolvedTier = ListingPackageTier.VIP_GOLD;
+        resolvedPriority = 2;
+        pkgExpiredAt = expiredAt;
+      } else if (packageCode === 'VIP_SILVER' || packageCode === 'Gói VIP Bạc') {
+        resolvedTier = ListingPackageTier.VIP_SILVER;
+        resolvedPriority = 1;
+        pkgExpiredAt = expiredAt;
+      }
+    } else if (resolvedTier !== ListingPackageTier.NORMAL) {
+      if (resolvedTier === ListingPackageTier.VIP_DIAMOND) resolvedPriority = 3;
+      else if (resolvedTier === ListingPackageTier.VIP_GOLD) resolvedPriority = 2;
+      else if (resolvedTier === ListingPackageTier.VIP_SILVER) resolvedPriority = 1;
+      pkgExpiredAt = expiredAt;
+    }
 
     return this.prisma.$transaction(async (tx) => {
       const listing = await tx.listing.create({
@@ -499,7 +539,9 @@ export class ListingsService {
           status: ListingStatus.PUBLISHED,
           publishedAt: now,
           expiredAt,
-          isFeatured,
+          priorityLevel: resolvedPriority,
+          vipTier: resolvedTier,
+          packageExpiredAt: pkgExpiredAt,
           availableFrom: new Date(availableFrom),
           images: images ? { create: images } : undefined,
         },
@@ -624,16 +666,58 @@ export class ListingsService {
   ): Prisma.ListingOrderByWithRelationInput[] {
     switch (sortBy) {
       case 'price_asc':
-        return [{ rentalPrice: 'asc' }];
+        return [
+          { priorityLevel: 'desc' },
+          { rentalPrice: 'asc' },
+          { isVerified: 'desc' },
+          { publishedAt: 'desc' },
+        ];
       case 'price_desc':
-        return [{ rentalPrice: 'desc' }];
+        return [
+          { priorityLevel: 'desc' },
+          { rentalPrice: 'desc' },
+          { isVerified: 'desc' },
+          { publishedAt: 'desc' },
+        ];
       case 'area_asc':
-        return [{ room: { area: 'asc' } }];
+        return [
+          { priorityLevel: 'desc' },
+          { room: { area: 'asc' } },
+          { isVerified: 'desc' },
+          { publishedAt: 'desc' },
+        ];
       case 'area_desc':
-        return [{ room: { area: 'desc' } }];
+        return [
+          { priorityLevel: 'desc' },
+          { room: { area: 'desc' } },
+          { isVerified: 'desc' },
+          { publishedAt: 'desc' },
+        ];
       case 'newest':
       default:
-        return [{ isFeatured: 'desc' }, { publishedAt: 'desc' }];
+        return [
+          { priorityLevel: 'desc' },
+          { isVerified: 'desc' },
+          { publishedAt: 'desc' },
+        ];
+    }
+  }
+
+  /**
+   * Lazily sweep expired VIP packages: demote expired listings to NORMAL tier.
+   */
+  private async syncExpiredPackages(): Promise<void> {
+    try {
+      await this.prisma.$executeRaw`
+        UPDATE "Listing"
+        SET "priorityLevel" = 0, "vipTier" = 'NORMAL'::"ListingPackageTier"
+        WHERE "status" = 'PUBLISHED'
+          AND "priorityLevel" > 0
+          AND "packageExpiredAt" IS NOT NULL
+          AND "packageExpiredAt" < NOW();
+      `;
+    } catch (err: any) {
+      this.logger.warn(`Failed to sync expired packages: ${err?.message || err}`);
     }
   }
 }

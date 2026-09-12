@@ -17,7 +17,10 @@ export interface ApiPropertyRoom {
     rentalPrice: number;
     deposit: number;
     status: string;
-    isFeatured: boolean;
+    vipTier?: string;
+    priorityLevel?: number;
+    isVerified?: boolean;
+    isFeatured?: boolean;
   } | null;
   listings?: Array<{
     id: string;
@@ -25,7 +28,10 @@ export interface ApiPropertyRoom {
     rentalPrice: number;
     deposit: number;
     status: string;
-    isFeatured: boolean;
+    vipTier?: string;
+    priorityLevel?: number;
+    isVerified?: boolean;
+    isFeatured?: boolean;
   }>;
 }
 
