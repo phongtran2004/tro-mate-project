@@ -596,9 +596,17 @@ export class ListingsService {
     }
   }
 
-  private validateCoverImages(images?: { isCover?: boolean }[]) {
-    if (images && images.filter((image) => image.isCover).length > 1)
+  private validateCoverImages(images?: { isCover?: boolean; imageUrl?: string }[]) {
+    if (!images) return;
+    if (images.filter((image) => image.isCover).length > 1)
       throw new BadRequestException('Only one cover image is allowed');
+    for (const image of images) {
+      if (image.imageUrl && image.imageUrl.startsWith('blob:')) {
+        throw new BadRequestException(
+          'Ảnh không được dùng địa chỉ tạm thời (blob:). Phải tải lên máy chủ Cloudinary trước.',
+        );
+      }
+    }
   }
 
   private async assertOwner(id: string, userId: string, role: UserRole) {

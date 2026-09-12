@@ -14,6 +14,7 @@ import {
   useCreateRoomMutation,
 } from "@/store/api/propertyApi";
 import { useCreateListingMutation } from "@/store/api/listingApi";
+import { uploadImages } from "@/lib/cloudinary";
 import { VIPTier } from "@/types/listing";
 import { toast } from "sonner";
 
@@ -324,15 +325,54 @@ export function usePostListingForm() {
         throw new Error("Không thể liên kết phòng trọ. Vui lòng kiểm tra lại thông tin phòng.");
       }
 
-      // 3. Chuẩn bị danh sách ảnh
-      const listingImages = formData.images.map((img, index) => ({
-        imageUrl:
-          img.cloudinaryUrl ||
-          img.previewUrl ||
-          "https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=800&q=80",
-        isCover: img.isCover,
-        sortOrder: index,
-      }));
+      // 3. Chuẩn bị danh sách ảnh và Upload lên Cloudinary (Deferred Upload)
+      const imagesToUpload = formData.images.filter((img) => img.file && !img.cloudinaryUrl);
+      const uploadedMap = new Map<string, string>();
+
+      if (imagesToUpload.length > 0) {
+        toast.loading(`Đang tối ưu & tải ${imagesToUpload.length} ảnh lên máy chủ...`, { id: "post-upload" });
+        try {
+          const files = imagesToUpload.map((img) => img.file as File);
+          const uploadResults = await uploadImages(files, "tro-mate/listings");
+
+          if (!uploadResults || uploadResults.length === 0) {
+            throw new Error("Không nhận được kết quả từ máy chủ tải ảnh Cloudinary.");
+          }
+
+          imagesToUpload.forEach((img, idx) => {
+            if (uploadResults[idx]?.url) {
+              uploadedMap.set(img.id, uploadResults[idx].url);
+            }
+          });
+          toast.success("Tải ảnh thực tế thành công!", { id: "post-upload" });
+        } catch (uploadErr: any) {
+          toast.dismiss("post-upload");
+          const errMsg = uploadErr?.message || "Tải ảnh lên Cloudinary thất bại. Vui lòng kiểm tra lại kết nối mạng.";
+          throw new Error(errMsg);
+        }
+      }
+
+      // Đảm bảo URL gửi lên Backend là Cloudinary URL thực tế, tuyệt đối không dùng blob URL
+      const listingImages: { imageUrl: string; isCover: boolean; sortOrder: number }[] = [];
+      formData.images.forEach((img, index) => {
+        const finalUrl = uploadedMap.get(img.id) || img.cloudinaryUrl;
+        if (finalUrl && !finalUrl.startsWith("blob:")) {
+          listingImages.push({
+            imageUrl: finalUrl,
+            isCover: img.isCover,
+            sortOrder: index,
+          });
+        }
+      });
+
+      if (listingImages.length === 0) {
+        throw new Error("Vui lòng tải lên ít nhất 1 ảnh phòng trọ hợp lệ trước khi hoàn tất đăng tin.");
+      }
+
+      // Đảm bảo có ít nhất 1 ảnh bìa
+      if (!listingImages.some((img) => img.isCover)) {
+        listingImages[0].isCover = true;
+      }
 
       // 4. Gửi request tạo Listing lên Backend
       const isVip = formData.selectedTier === "VIP_DIAMOND" || formData.selectedTier === "VIP_GOLD";

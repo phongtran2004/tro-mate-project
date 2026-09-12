@@ -14,7 +14,6 @@ import {
 } from "lucide-react";
 import { PostListingFormData, FormErrors, UploadedImageItem } from "./types";
 import { AITitleDescModal } from "@/components/ai/AITitleDescModal";
-import { uploadImages, deleteImage } from "@/lib/cloudinary";
 import { formatPrice, cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/Input";
@@ -34,7 +33,6 @@ export const Step3ContentMedia: React.FC<Step3Props> = ({
   errors,
 }) => {
   const [isAIModalOpen, setIsAIModalOpen] = useState(false);
-  const [isUploading, setIsUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const cleanAddress = useMemo(() => {
@@ -63,7 +61,7 @@ export const Step3ContentMedia: React.FC<Step3Props> = ({
     toast.success("Đã áp dụng nội dung AI!");
   };
 
-  const handleFilesSelect = async (files: FileList | null) => {
+  const handleFilesSelect = (files: FileList | null) => {
     if (!files || files.length === 0) return;
 
     const fileArray = Array.from(files);
@@ -73,53 +71,18 @@ export const Step3ContentMedia: React.FC<Step3Props> = ({
       return;
     }
 
-    const tempItems: UploadedImageItem[] = fileArray.map((file, idx) => ({
-      id: `${Date.now()}_${idx}`,
+    const newItems: UploadedImageItem[] = fileArray.map((file, idx) => ({
+      id: `${Date.now()}_${idx}_${Math.random().toString(36).substring(2, 7)}`,
       file,
       previewUrl: URL.createObjectURL(file),
       isCover: currentCount === 0 && idx === 0,
-      isUploading: true,
+      isUploading: false,
       isUploaded: false,
     }));
 
-    const updatedImages = [...formData.images, ...tempItems];
-    onChange("images", updatedImages);
-
-    setIsUploading(true);
-    try {
-      const uploadResults = (await uploadImages(fileArray, "tro-mate/listings")) || [];
-
-      const finalizedImages = updatedImages.map((item) => {
-        const foundIdx = tempItems.findIndex((t) => t.id === item.id);
-        if (foundIdx !== -1 && uploadResults && uploadResults[foundIdx]) {
-          return {
-            ...item,
-            cloudinaryUrl: uploadResults[foundIdx].url,
-            publicId: uploadResults[foundIdx].publicId,
-            isUploading: false,
-            isUploaded: true,
-          };
-        }
-        return item;
-      });
-
-      onChange("images", finalizedImages);
-      if (uploadResults.length > 0) {
-        toast.success(`Đã tải lên ${uploadResults.length} ảnh!`);
-      }
-    } catch (err: any) {
-      console.error("Upload error:", err);
-      toast.error(err.message || "Tải ảnh thất bại.");
-      const rollbackImages = updatedImages.map((item) => ({
-        ...item,
-        isUploading: false,
-      }));
-      onChange("images", rollbackImages);
-    } finally {
-      setIsUploading(false);
-      if (fileInputRef.current) {
-        fileInputRef.current.value = "";
-      }
+    onChange("images", [...formData.images, ...newItems]);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
     }
   };
 
@@ -131,7 +94,7 @@ export const Step3ContentMedia: React.FC<Step3Props> = ({
     onChange("images", updated);
   };
 
-  const handleRemoveImage = async (id: string) => {
+  const handleRemoveImage = (id: string) => {
     const imgToRemove = formData.images.find((img) => img.id === id);
     const updated = formData.images.filter((img) => img.id !== id);
 
@@ -140,11 +103,11 @@ export const Step3ContentMedia: React.FC<Step3Props> = ({
     }
     onChange("images", updated);
 
-    if (imgToRemove?.publicId) {
+    if (imgToRemove?.previewUrl && imgToRemove.previewUrl.startsWith("blob:")) {
       try {
-        await deleteImage(imgToRemove.publicId);
-      } catch (e) {
-        console.warn("Could not delete image:", e);
+        URL.revokeObjectURL(imgToRemove.previewUrl);
+      } catch {
+        // ignore
       }
     }
   };
@@ -230,12 +193,7 @@ export const Step3ContentMedia: React.FC<Step3Props> = ({
             e.preventDefault();
             handleFilesSelect(e.dataTransfer.files);
           }}
-          className={cn(
-            "border-2 border-dashed rounded-lg p-4 text-center cursor-pointer transition-colors",
-            isUploading
-              ? "border-[#e03c31] bg-red-50/20"
-              : "border-slate-200 hover:border-[#e03c31] hover:bg-slate-50"
-          )}
+          className="border-2 border-dashed border-slate-200 hover:border-[#e03c31] hover:bg-slate-50 rounded-lg p-4 text-center cursor-pointer transition-colors"
         >
           <input
             type="file"
@@ -246,17 +204,10 @@ export const Step3ContentMedia: React.FC<Step3Props> = ({
             className="hidden"
           />
 
-          {isUploading ? (
-            <div className="flex items-center justify-center gap-2 text-xs text-slate-600 py-1">
-              <Loader2 className="w-4 h-4 text-[#e03c31] animate-spin" />
-              <span>Đang tải ảnh...</span>
-            </div>
-          ) : (
-            <div className="flex items-center justify-center gap-2 text-xs text-slate-600 py-1">
-              <Upload className="w-4 h-4 text-slate-400" />
-              <span>Bấm hoặc kéo thả để tải ảnh lên</span>
-            </div>
-          )}
+          <div className="flex items-center justify-center gap-2 text-xs text-slate-600 py-1">
+            <Upload className="w-4 h-4 text-slate-400" />
+            <span>Bấm hoặc kéo thả ảnh vào đây (Xem trước tức thì, ảnh tải lên khi đăng tin)</span>
+          </div>
         </div>
 
         {errors.images && (
@@ -282,12 +233,6 @@ export const Step3ContentMedia: React.FC<Step3Props> = ({
                 {img.isCover && (
                   <div className="absolute top-1 left-1 bg-[#e03c31] text-white text-[9px] font-semibold px-1.5 py-0.2 rounded">
                     Ảnh bìa
-                  </div>
-                )}
-
-                {img.isUploading && (
-                  <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
-                    <Loader2 className="w-5 h-5 text-white animate-spin" />
                   </div>
                 )}
 

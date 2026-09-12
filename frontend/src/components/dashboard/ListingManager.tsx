@@ -278,10 +278,18 @@ export function ListingManager() {
 
                   <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-lg overflow-hidden relative bg-slate-100 shrink-0">
                     <Image
-                      src={item.images[0]}
+                      src={
+                        item.images[0] && !item.images[0].startsWith("blob:")
+                          ? item.images[0]
+                          : "/logo.jpg"
+                      }
                       alt={item.title}
                       fill
                       className="object-cover"
+                      unoptimized={item.images[0]?.startsWith("http")}
+                      onError={(e) => {
+                        (e.target as HTMLImageElement).src = "/logo.jpg";
+                      }}
                     />
                   </div>
 
