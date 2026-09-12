@@ -147,6 +147,16 @@ export const propertyApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: ['Property'],
     }),
+
+    createRoom: builder.mutation<any, { propertyId: string; body: any }>({
+      query: ({ propertyId, body }) => ({
+        url: `/properties/${propertyId}/rooms`,
+        method: 'POST',
+        body,
+      }),
+      transformResponse: (response: any) => response?.data || response,
+      invalidatesTags: ['Property'],
+    }),
   }),
 });
 
@@ -155,4 +165,5 @@ export const {
   useCreatePropertyMutation,
   useUpdatePropertyMutation,
   useDeletePropertyMutation,
+  useCreateRoomMutation,
 } = propertyApi;

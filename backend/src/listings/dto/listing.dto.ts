@@ -43,6 +43,23 @@ export class CreateListingDto {
   @Min(0)
   deposit!: number;
   @ApiProperty() @IsDateString() availableFrom!: string;
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  isFeatured?: boolean;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  packageCode?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  durationDays?: number;
+
   @ApiPropertyOptional({ type: [ListingImageDto] })
   @IsOptional()
   @IsArray()

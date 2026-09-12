@@ -400,6 +400,7 @@ export const listingApi = baseApi.injectEndpoints({
         method: 'POST',
         body,
       }),
+      transformResponse: (response: any) => response?.data || response,
       invalidatesTags: ['Listing'],
     }),
 
@@ -409,6 +410,7 @@ export const listingApi = baseApi.injectEndpoints({
         method: 'PATCH',
         body,
       }),
+      transformResponse: (response: any) => response?.data || response,
       invalidatesTags: ['Listing'],
     }),
 

@@ -59,7 +59,9 @@ export interface OptimizeOptions {
 
 function getAuthHeaders(): HeadersInit {
   if (typeof window === 'undefined') return {};
-  const token = localStorage.getItem('accessToken');
+  const token =
+    localStorage.getItem('accessToken') ||
+    localStorage.getItem('tromate_access_token');
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
@@ -98,7 +100,8 @@ export async function uploadImage(
     throw new Error(error.message || `Upload failed: ${response.status}`);
   }
 
-  return response.json();
+  const resData = await response.json();
+  return resData.data || resData;
 }
 
 /**
@@ -134,8 +137,11 @@ export async function uploadImages(
     throw new Error(error.message || `Upload failed: ${response.status}`);
   }
 
-  const data = await response.json();
-  return data.images;
+  const resData = await response.json();
+  const payload = resData.data || resData;
+  if (Array.isArray(payload)) return payload;
+  if (Array.isArray(payload?.images)) return payload.images;
+  return [];
 }
 
 /**

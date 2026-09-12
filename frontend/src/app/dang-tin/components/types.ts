@@ -1,0 +1,58 @@
+import { RoomCategory, VIPTier } from "@/types/listing";
+import { VoucherItem } from "@/components/common/VoucherModal";
+
+export type PostListingStep = 1 | 2 | 3 | 4;
+
+export interface UploadedImageItem {
+  id: string;
+  file?: File;
+  previewUrl: string;
+  isCover: boolean;
+  isUploading?: boolean;
+  isUploaded?: boolean;
+  cloudinaryUrl?: string;
+  publicId?: string;
+  error?: string;
+}
+
+export interface PostListingFormData {
+  // Step 1: Vị trí & Nhà trọ
+  propertyMode: "EXISTING_PROPERTY" | "NEW_PROPERTY";
+  selectedPropertyId: string;
+  selectedRoomId: string;
+  newPropertyName: string;
+  category: RoomCategory;
+  province: string;
+  district: string;
+  ward: string;
+  street: string;
+  roomNumber: string;
+  floor: number;
+
+  // Step 2: Giá & Tiện ích
+  monthlyPrice: number;
+  deposit: number;
+  electricity: number;
+  water: number;
+  internet: number;
+  area: number;
+  amenities: string[];
+
+  // Step 3: Nội dung & Hình ảnh
+  title: string;
+  description: string;
+  images: UploadedImageItem[];
+  contactName: string;
+  contactPhone: string;
+  contactEmail: string;
+
+  // Step 4: Gói tin & Thanh toán
+  selectedTier: VIPTier;
+  durationDays: number;
+  startDate: string;
+  voucher: VoucherItem | null;
+}
+
+export interface FormErrors {
+  [key: string]: string | undefined;
+}
