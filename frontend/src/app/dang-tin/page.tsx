@@ -19,7 +19,7 @@ import { PostListingSuccessModal } from "./components/PostListingSuccessModal";
 import { AuthGateRequired } from "./components/AuthGateRequired";
 import { usePostListingForm } from "./components/usePostListingForm";
 import { useAuth } from "@/context/AuthContext";
-import { useGetListingByIdQuery } from "@/store/api/listingApi";
+import { useGetListingByIdForOwnerQuery } from "@/store/api/listingApi";
 import { Button } from "@/components/ui/Button";
 
 export default function PostListingPage() {
@@ -28,9 +28,9 @@ export default function PostListingPage() {
   const searchParams = useSearchParams();
   const editId = searchParams.get("edit");
 
-  // Fetch existing listing if in edit mode
+  // Fetch existing listing if in edit mode (owner endpoint — works for any status)
   const { data: existingListing, isLoading: isLoadingListing } =
-    useGetListingByIdQuery(editId!, { skip: !editId });
+    useGetListingByIdForOwnerQuery(editId!, { skip: !editId });
 
   const {
     formData,

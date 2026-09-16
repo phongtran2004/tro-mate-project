@@ -207,23 +207,16 @@ export function mapSortBy(
 }
 
 /**
- * Map backend ListingStatus + expiredAt → frontend ListingStatus
+ * Map backend ListingStatus → frontend ListingStatus (1:1 với DB)
  */
-export function mapApiStatusToListingStatus(apiStatus: string, expiresAt?: string | null): ListingStatus {
-  if (apiStatus === 'PUBLISHED') {
-    if (expiresAt) {
-      const remaining = new Date(expiresAt).getTime() - Date.now();
-      if (remaining <= 0) return 'EXPIRED';
-      if (remaining < 5 * 24 * 60 * 60 * 1000) return 'EXPIRING_SOON';
-    }
-    return 'ACTIVE';
-  }
-  if (apiStatus === 'PENDING') return 'PENDING_APPROVAL';
-  if (apiStatus === 'DRAFT') return 'PENDING_PAYMENT';
+export function mapApiStatusToListingStatus(apiStatus: string, _expiresAt?: string | null): ListingStatus {
+  if (apiStatus === 'PUBLISHED') return 'PUBLISHED';
+  if (apiStatus === 'PENDING') return 'PENDING';
+  if (apiStatus === 'DRAFT') return 'DRAFT';
   if (apiStatus === 'REJECTED') return 'REJECTED';
   if (apiStatus === 'HIDDEN') return 'HIDDEN';
   if (apiStatus === 'EXPIRED') return 'EXPIRED';
-  return 'ACTIVE';
+  return 'PUBLISHED';
 }
 
 /**
@@ -386,6 +379,16 @@ export const listingApi = baseApi.injectEndpoints({
     }),
 
     /**
+     * Chi tiết 1 listing cho chủ tin/admin — authenticated endpoint (mọi status)
+     * GET /listings/:id/owner
+     */
+    getListingByIdForOwner: builder.query<RoomListing, string>({
+      query: (id) => `/listings/${id}/owner`,
+      transformResponse: (response: BackendResponse<ApiListing>) => transformApiListing(response.data),
+      providesTags: (_result, _error, id) => [{ type: 'Listing', id }],
+    }),
+
+    /**
      * Danh sách tiện ích — public endpoint
      * GET /catalog/amenities
      */
@@ -510,6 +513,7 @@ export const listingApi = baseApi.injectEndpoints({
 export const {
   useSearchListingsQuery,
   useGetListingByIdQuery,
+  useGetListingByIdForOwnerQuery,
   useGetAmenitiesQuery,
   useGetMyListingsQuery,
   useCreateListingMutation,

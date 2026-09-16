@@ -45,6 +45,14 @@ export class ListingsController {
   findOne(@Param() params: IdParamDto) {
     return this.service.findOne(params.id);
   }
+  @Get(':id/owner')
+  @ApiOperation({ summary: 'Get listing details for owner/admin (any status)' })
+  findOneForOwner(
+    @Param() params: IdParamDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.service.findOneForOwner(params.id, user.id, user.role);
+  }
   @RequirePhoneVerification()
   @Post()
   @ApiOperation({ summary: 'Create a draft listing for my room' })

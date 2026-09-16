@@ -25,7 +25,7 @@ export default function DashboardOverviewPage() {
 
   const totalViews = userListings.reduce((acc, curr) => acc + curr.performance.views, 0);
   const totalLeads = leads.length;
-  const activeListingsCount = userListings.filter((l) => l.status === "ACTIVE").length;
+  const activeListingsCount = userListings.filter((l) => l.status === "PUBLISHED").length;
   const totalRooms = properties.reduce((acc, curr) => acc + curr.rooms.length, 0);
   const occupiedRooms = properties.reduce((acc, curr) => acc + curr.occupiedRoomsCount, 0);
 

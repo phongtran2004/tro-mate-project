@@ -481,6 +481,27 @@ export class ListingsService {
       include: listingInclude,
     });
     if (!listing) throw new NotFoundException('Listing not found');
+
+    // Chỉ cho phép xem công khai tin đang PUBLISHED
+    if (listing.status !== ListingStatus.PUBLISHED) {
+      throw new NotFoundException('Tin đăng hiện không khả dụng');
+    }
+
+    return listing;
+  }
+
+  /**
+   * Lấy chi tiết tin đăng cho chủ tin hoặc admin (không giới hạn status)
+   */
+  async findOneForOwner(id: string, userId: string, role: UserRole) {
+    const listing = await this.prisma.listing.findFirst({
+      where: { id },
+      include: listingInclude,
+    });
+    if (!listing) throw new NotFoundException('Listing not found');
+    if (listing.posterId !== userId && role !== UserRole.ADMIN) {
+      throw new ForbiddenException('You do not own this listing');
+    }
     return listing;
   }
 
@@ -601,13 +622,13 @@ export class ListingsService {
     dto: UpdateListingDto,
   ) {
     await this.assertOwner(id, userId, role);
-    const { images, availableFrom, roomId, ...data } = dto;
+    const { images, availableFrom, roomId, durationDays, packageCode, vipTier, ...data } = dto;
     if (roomId) throw new BadRequestException('roomId cannot be changed');
     const userStatuses: ListingStatus[] = [
       ListingStatus.DRAFT,
       ListingStatus.PENDING,
       ListingStatus.HIDDEN,
-      ListingStatus.PUBLISHED, // Cho phép user Hiển thị lại (HIDDEN → PUBLISHED)
+      ListingStatus.PUBLISHED, // Cho phép user Đăng lại (HIDDEN → PUBLISHED)
     ];
     if (
       role !== UserRole.ADMIN &&
@@ -619,6 +640,24 @@ export class ListingsService {
       );
     }
     this.validateCoverImages(images);
+
+    // Khi đăng lại (HIDDEN/EXPIRED → PUBLISHED): reset thời hạn
+    const isRepublishing = data.status === ListingStatus.PUBLISHED;
+    const now = new Date();
+    let republishData: any = {};
+    if (isRepublishing) {
+      const effectiveDuration = durationDays && durationDays > 0 ? durationDays : 30;
+      const expiredAt = new Date(now.getTime() + effectiveDuration * 24 * 60 * 60 * 1000);
+      republishData = {
+        publishedAt: now,
+        expiredAt,
+        // Reset VIP về NORMAL khi đăng lại (nâng cấp VIP sẽ qua endpoint riêng)
+        vipTier: 'NORMAL',
+        priorityLevel: 0,
+        packageExpiredAt: null,
+      };
+    }
+
     try {
       return await this.prisma.$transaction(async (tx) => {
         if (images) {
@@ -631,9 +670,8 @@ export class ListingsService {
           where: { id },
           data: {
             ...data,
+            ...republishData,
             availableFrom: availableFrom ? new Date(availableFrom) : undefined,
-            publishedAt:
-              data.status === ListingStatus.PUBLISHED ? new Date() : undefined,
           },
           include: listingInclude,
         });

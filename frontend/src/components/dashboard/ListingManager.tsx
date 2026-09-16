@@ -23,6 +23,7 @@ import {
   Crown,
   Gem,
   ShieldCheck,
+  RefreshCw,
 } from "lucide-react";
 import { useListings } from "@/context/ListingContext";
 import { useAuth } from "@/context/AuthContext";
@@ -41,6 +42,8 @@ import { PushListingModal } from "./PushListingModal";
 import { VerifyListingModal } from "./VerifyListingModal";
 import { AutoRepostModal } from "./AutoRepostModal";
 import { DeleteConfirmModal } from "./DeleteConfirmModal";
+import { HideConfirmModal } from "./HideConfirmModal";
+import { RelistModal } from "./RelistModal";
 
 export function ListingManager() {
   const { user, isAuthenticated } = useAuth();
@@ -70,6 +73,9 @@ export function ListingManager() {
   } | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; title: string } | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [hideTarget, setHideTarget] = useState<{ id: string; title: string } | null>(null);
+  const [isHiding, setIsHiding] = useState(false);
+  const [relistTarget, setRelistTarget] = useState<{ id: string; title: string } | null>(null);
   const [sortBy, setSortBy] = useState<string>("NEWEST");
 
   // Manage landlord's real listings strictly from DB API for this authenticated user
@@ -114,15 +120,18 @@ export function ListingManager() {
     setUpgradeModalTarget({ id: listingId, title: listingTitle, currentTier });
   };
 
-  const handleToggleStatus = async (listingId: string, currentStatus: ListingStatus) => {
-    const isCurrentlyActive = currentStatus === "ACTIVE" || currentStatus === "EXPIRING_SOON";
-    const newBackendStatus = isCurrentlyActive ? "HIDDEN" : "PUBLISHED";
+  const handleHideConfirm = async () => {
+    if (!hideTarget) return;
+    setIsHiding(true);
     try {
-      await updateListingApi({ id: listingId, body: { status: newBackendStatus } }).unwrap();
-      toast.success(isCurrentlyActive ? "Đã hạ tin thành công" : "Đã hiển thị lại tin đăng");
+      await updateListingApi({ id: hideTarget.id, body: { status: "HIDDEN" } }).unwrap();
+      toast.success("Đã hạ tin thành công");
+      setHideTarget(null);
       refetch();
     } catch (err: any) {
-      toast.error(err?.data?.message || "Không thể cập nhật trạng thái tin");
+      toast.error(err?.data?.message || "Không thể hạ tin. Vui lòng thử lại.");
+    } finally {
+      setIsHiding(false);
     }
   };
 
@@ -147,11 +156,10 @@ export function ListingManager() {
 
   const tabsConfig: { id: ListingStatus; label: string; count: number }[] = [
     { id: "ALL", label: "Tất cả", count: landlordListings.length },
+    { id: "PUBLISHED", label: "Đang hiển thị", count: landlordListings.filter((l) => l.status === "PUBLISHED").length },
     { id: "EXPIRED", label: "Hết hạn", count: landlordListings.filter((l) => l.status === "EXPIRED").length },
-    { id: "EXPIRING_SOON", label: "Sắp hết hạn", count: landlordListings.filter((l) => l.status === "EXPIRING_SOON").length },
-    { id: "ACTIVE", label: "Đang hiển thị", count: landlordListings.filter((l) => l.status === "ACTIVE").length },
-    { id: "PENDING_APPROVAL", label: "Chờ duyệt", count: landlordListings.filter((l) => l.status === "PENDING_APPROVAL").length },
-    { id: "PENDING_PAYMENT", label: "Chờ thanh toán", count: landlordListings.filter((l) => l.status === "PENDING_PAYMENT").length },
+    { id: "PENDING", label: "Chờ duyệt", count: landlordListings.filter((l) => l.status === "PENDING").length },
+    { id: "DRAFT", label: "Nháp", count: landlordListings.filter((l) => l.status === "DRAFT").length },
     { id: "REJECTED", label: "Không duyệt", count: landlordListings.filter((l) => l.status === "REJECTED").length },
     { id: "HIDDEN", label: "Đã hạ", count: landlordListings.filter((l) => l.status === "HIDDEN").length },
   ];
@@ -309,27 +317,25 @@ export function ListingManager() {
                   <div className="flex-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-1.5 mb-1">
                       <span
-                        className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${
-                          item.status === "ACTIVE"
+                        className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${item.status === "PUBLISHED"
                             ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
-                            : item.status === "EXPIRING_SOON"
-                            ? "bg-amber-50 text-amber-800 border border-amber-200"
                             : item.status === "EXPIRED"
-                            ? "bg-rose-50 text-rose-800 border border-rose-200"
-                            : item.status === "PENDING_APPROVAL"
-                            ? "bg-blue-50 text-blue-800 border border-blue-200"
-                            : item.status === "REJECTED"
-                            ? "bg-red-50 text-red-800 border border-red-200"
-                            : item.status === "HIDDEN"
-                            ? "bg-slate-800 text-white"
-                            : "bg-slate-100 text-slate-700"
-                        }`}
+                              ? "bg-rose-50 text-rose-800 border border-rose-200"
+                              : item.status === "PENDING"
+                                ? "bg-blue-50 text-blue-800 border border-blue-200"
+                                : item.status === "DRAFT"
+                                  ? "bg-slate-100 text-slate-700 border border-slate-200"
+                                  : item.status === "REJECTED"
+                                    ? "bg-red-50 text-red-800 border border-red-200"
+                                    : item.status === "HIDDEN"
+                                      ? "bg-slate-800 text-white"
+                                      : "bg-slate-100 text-slate-700"
+                          }`}
                       >
-                        {item.status === "ACTIVE" && "Đang hiển thị"}
-                        {item.status === "EXPIRING_SOON" && "Sắp hết hạn"}
+                        {item.status === "PUBLISHED" && "Đang hiển thị"}
                         {item.status === "EXPIRED" && "Đã hết hạn"}
-                        {item.status === "PENDING_APPROVAL" && "Chờ duyệt"}
-                        {item.status === "PENDING_PAYMENT" && "Chờ thanh toán"}
+                        {item.status === "PENDING" && "Chờ duyệt"}
+                        {item.status === "DRAFT" && "Nháp"}
                         {item.status === "REJECTED" && "Không duyệt"}
                         {item.status === "HIDDEN" && "Đã hạ"}
                       </span>
@@ -408,15 +414,14 @@ export function ListingManager() {
                         <div className="bg-slate-400 w-1/3 h-full" />
                       )}
                     </div>
-                    <span className={`text-[10px] font-medium ${
-                      item.vipTier === "VIP_DIAMOND"
+                    <span className={`text-[10px] font-medium ${item.vipTier === "VIP_DIAMOND"
                         ? "text-red-600"
                         : item.vipTier === "VIP_GOLD"
-                        ? "text-amber-600"
-                        : item.vipTier === "VIP_SILVER"
-                        ? "text-blue-600"
-                        : "text-slate-500"
-                    }`}>
+                          ? "text-amber-600"
+                          : item.vipTier === "VIP_SILVER"
+                            ? "text-blue-600"
+                            : "text-slate-500"
+                      }`}>
                       {item.vipTier === "VIP_DIAMOND" && "🌟 Đang ưu tiên vị trí cao nhất trên toàn hệ thống"}
                       {item.vipTier === "VIP_GOLD" && "✨ Ưu tiên hiển thị nổi bật trên trang 1 tìm kiếm"}
                       {item.vipTier === "VIP_SILVER" && "⚡ Ưu tiên tiếp cận trước các bài đăng thường"}
@@ -487,11 +492,10 @@ export function ListingManager() {
                       count: item.autoRepostCount || null,
                       expiresAt: item.expiresAt,
                     })}
-                    className={`hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-lg border transition-colors cursor-pointer ${
-                      item.autoRepostEnabled && item.autoRepostCount
+                    className={`hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-lg border transition-colors cursor-pointer ${item.autoRepostEnabled && item.autoRepostCount
                         ? "border-blue-300 bg-blue-50 text-blue-700"
                         : "border-slate-300 hover:bg-slate-50 text-slate-600"
-                    } text-xs`}
+                      } text-xs`}
                   >
                     <Repeat className={`w-3.5 h-3.5 ${item.autoRepostEnabled && item.autoRepostCount ? "text-blue-600" : "text-slate-400"}`} />
                     <span>
@@ -521,23 +525,27 @@ export function ListingManager() {
                         >
                           <Edit3 className="w-3.5 h-3.5" /> Chỉnh sửa tin
                         </Link>
-                        <button
-                          onClick={() => {
-                            handleToggleStatus(item.id, item.status);
-                            setMenuOpenId(null);
-                          }}
-                          className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-slate-50 font-medium text-slate-700 text-left cursor-pointer"
-                        >
-                          {(item.status === "ACTIVE" || item.status === "EXPIRING_SOON") ? (
-                            <>
-                              <ArrowDownCircle className="w-3.5 h-3.5" /> Hạ tin
-                            </>
-                          ) : (
-                            <>
-                              <Eye className="w-3.5 h-3.5" /> Hiển thị lại
-                            </>
-                          )}
-                        </button>
+                        {item.status === "PUBLISHED" ? (
+                          <button
+                            onClick={() => {
+                              setHideTarget({ id: item.id, title: item.title });
+                              setMenuOpenId(null);
+                            }}
+                            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-amber-50 font-medium text-slate-700 text-left cursor-pointer"
+                          >
+                            <ArrowDownCircle className="w-3.5 h-3.5" /> Hạ tin
+                          </button>
+                        ) : (
+                          <button
+                            onClick={() => {
+                              setRelistTarget({ id: item.id, title: item.title });
+                              setMenuOpenId(null);
+                            }}
+                            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-emerald-50 font-medium text-emerald-700 text-left cursor-pointer"
+                          >
+                            <RefreshCw className="w-3.5 h-3.5" /> Đăng lại
+                          </button>
+                        )}
                         {(item.status === "HIDDEN" || item.status === "EXPIRED") ? (
                           <button
                             onClick={() => {
@@ -551,7 +559,7 @@ export function ListingManager() {
                         ) : (
                           <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg font-medium text-slate-400 text-left cursor-not-allowed opacity-60">
                             <Trash2 className="w-3.5 h-3.5" /> Xóa tin
-                            <span className="text-[9px] text-slate-400">(Cần hạ tin trước)</span>
+                            <span className="text-[9px] text-slate-400"></span>
                           </div>
                         )}
                       </div>
@@ -625,6 +633,26 @@ export function ListingManager() {
         isLoading={isDeleting}
         listingTitle={deleteTarget?.title}
       />
+
+      <HideConfirmModal
+        isOpen={!!hideTarget}
+        onClose={() => setHideTarget(null)}
+        onConfirm={handleHideConfirm}
+        isLoading={isHiding}
+        listingTitle={hideTarget?.title}
+      />
+
+      {relistTarget && (
+        <RelistModal
+          isOpen={!!relistTarget}
+          onClose={() => setRelistTarget(null)}
+          listingId={relistTarget.id}
+          listingTitle={relistTarget.title}
+          onSuccess={() => {
+            refetch();
+          }}
+        />
+      )}
     </div>
   );
 }
