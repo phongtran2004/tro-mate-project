@@ -7,8 +7,11 @@ import { VoucherModal, VoucherItem } from "@/components/common/VoucherModal";
 import { formatCurrency } from "@/lib/utils";
 import { VIPTier } from "@/types/listing";
 import { useGetListingPackagesQuery } from "@/store/api/catalogApi";
+import { useUpgradeListingVipMutation } from "@/store/api/listingApi";
+import { useGetWalletMeQuery } from "@/store/api/billingApi";
 import { DEFAULT_TIER_CONFIG, DURATION_DAY_PRESETS } from "@/constants/package.constants";
-import { Crown, Gem, ShieldCheck, Check } from "lucide-react";
+import { Crown, Gem, ShieldCheck, Check, Loader2, AlertCircle, Wallet } from "lucide-react";
+import { useAuth } from "@/context/AuthContext";
 import { toast } from "sonner";
 
 interface UpgradeVipModalProps {
@@ -16,32 +19,64 @@ interface UpgradeVipModalProps {
   onClose: () => void;
   listingId: string;
   listingTitle: string;
+  currentTier: VIPTier;
   onUpgradeSuccess?: (tier: VIPTier, days: number) => void;
 }
 
-const VIP_SELECTABLE_TIERS: VIPTier[] = ["VIP_DIAMOND", "VIP_GOLD", "VIP_SILVER"];
+/** Thứ tự hạng VIP từ thấp đến cao */
+const TIER_ORDER: VIPTier[] = ["NORMAL", "VIP_SILVER", "VIP_GOLD", "VIP_DIAMOND"];
+const TIER_PRIORITY: Record<VIPTier, number> = {
+  NORMAL: 0,
+  VIP_SILVER: 1,
+  VIP_GOLD: 2,
+  VIP_DIAMOND: 3,
+};
 
 export const UpgradeVipModal: React.FC<UpgradeVipModalProps> = ({
   isOpen,
   onClose,
   listingId,
   listingTitle,
+  currentTier,
   onUpgradeSuccess,
 }) => {
   const { data: dbPackages } = useGetListingPackagesQuery();
-
-  const [selectedTier, setSelectedTier] = useState<VIPTier>("VIP_DIAMOND");
-  const [selectedDays, setSelectedDays] = useState<number>(7);
-  const [appliedVoucher, setAppliedVoucher] = useState<VoucherItem | null>({
-    code: "VOUCHER_VIP_400K",
-    title: "Giảm 400.000 đ / Gói VIP Vàng & Kim Cương",
-    description: "Áp dụng cho gói VIP từ 7 ngày trở lên",
-    discountAmount: 400000,
-    remainingCount: 5,
-    expiresAt: "15 ngày",
-    type: "VIP",
+  const { data: walletData, refetch: refetchWallet } = useGetWalletMeQuery(undefined, {
+    skip: !isOpen,
+    refetchOnMountOrArgChange: true,
   });
+  const [upgradeVip, { isLoading: isUpgrading }] = useUpgradeListingVipMutation();
+  const { refreshWallet } = useAuth();
+
+  // Chỉ hiển thị các hạng cao hơn hạng hiện tại
+  const availableTiers = useMemo(() => {
+    const currentPriority = TIER_PRIORITY[currentTier];
+    return TIER_ORDER.filter(
+      (tier) => TIER_PRIORITY[tier] > currentPriority && tier !== "NORMAL"
+    ) as VIPTier[];
+  }, [currentTier]);
+
+  // Mặc định chọn hạng cao nhất có thể
+  const [selectedTier, setSelectedTier] = useState<VIPTier>(
+    availableTiers.length > 0 ? availableTiers[availableTiers.length - 1] : "VIP_DIAMOND"
+  );
+  const [selectedDays, setSelectedDays] = useState<number>(7);
+  const [appliedVoucher, setAppliedVoucher] = useState<VoucherItem | null>(null);
   const [isVoucherModalOpen, setIsVoucherModalOpen] = useState(false);
+
+  // Ensure selectedTier is valid when availableTiers change
+  React.useEffect(() => {
+    if (availableTiers.length > 0 && !availableTiers.includes(selectedTier)) {
+      setSelectedTier(availableTiers[availableTiers.length - 1]);
+    }
+  }, [availableTiers, selectedTier]);
+
+  // Refetch wallet balance every time modal opens
+  React.useEffect(() => {
+    if (isOpen) {
+      refetchWallet();
+    }
+  }, [isOpen, refetchWallet]);
 
   // Derive daily price dynamically from DB catalog API with fallback to config constants
   const tierPricing = useMemo(() => {
@@ -65,15 +100,38 @@ export const UpgradeVipModal: React.FC<UpgradeVipModalProps> = ({
 
   const unitPrice = tierPricing[selectedTier] ?? DEFAULT_TIER_CONFIG[selectedTier].defaultDailyPrice;
   const rawSubtotal = unitPrice * selectedDays;
-  const discountAmount = appliedVoucher?.discountAmount || 0;
+  // Hỗ trợ cả giảm theo số tiền cố định (discountAmount) và phần trăm (discountPercent)
+  const discountAmount = appliedVoucher
+    ? (appliedVoucher.discountAmount || 0) + Math.round(rawSubtotal * ((appliedVoucher.discountPercent || 0) / 100))
+    : 0;
   const finalTotal = Math.max(0, rawSubtotal - discountAmount);
+  const walletBalance = walletData?.balance ?? 0;
+  // Backend chưa xử lý voucher — kiểm tra số dư dựa trên giá thực tế (rawSubtotal)
+  const isInsufficientBalance = walletBalance < rawSubtotal;
 
-  const handleConfirm = () => {
-    toast.success(
-      `Đã nâng cấp "${listingTitle}" lên gói ${DEFAULT_TIER_CONFIG[selectedTier].name} (${selectedDays} ngày) thành công!`
-    );
-    onUpgradeSuccess?.(selectedTier, selectedDays);
-    onClose();
+  const handleConfirm = async () => {
+    if (isUpgrading) return;
+
+    try {
+      const result = await upgradeVip({
+        id: listingId,
+        targetTier: selectedTier,
+        durationDays: selectedDays,
+        voucherCode: appliedVoucher?.code,
+      }).unwrap();
+
+      toast.success(
+        `Đã nâng cấp "${listingTitle}" lên gói ${DEFAULT_TIER_CONFIG[selectedTier].name} (${selectedDays} ngày) thành công! Số dư ví: ${formatCurrency(result.wallet.newBalance)}`
+      );
+      // Cập nhật số dư ví realtime trên toàn app (header, sidebar...)
+      await refreshWallet();
+      onUpgradeSuccess?.(selectedTier, selectedDays);
+      onClose();
+    } catch (err: any) {
+      const message =
+        err?.data?.message || err?.data?.data?.message || "Nâng cấp VIP thất bại. Vui lòng thử lại.";
+      toast.error(message);
+    }
   };
 
   const getTierIcon = (tier: VIPTier) => {
@@ -89,6 +147,31 @@ export const UpgradeVipModal: React.FC<UpgradeVipModalProps> = ({
     }
   };
 
+  // Nếu không còn hạng nào cao hơn → không render gì
+  if (availableTiers.length === 0) {
+    return (
+      <Modal
+        isOpen={isOpen}
+        onClose={onClose}
+        title="Nâng cấp gói hiển thị VIP"
+        description={listingTitle}
+      >
+        <div className="py-8 text-center">
+          <Gem className="w-12 h-12 mx-auto text-red-500 mb-3" />
+          <p className="text-sm font-semibold text-slate-900">
+            Tin đăng đã ở hạng VIP cao nhất (Kim Cương)!
+          </p>
+          <p className="text-xs text-slate-500 mt-1">
+            Không có hạng VIP nào cao hơn để nâng cấp.
+          </p>
+          <Button variant="secondary" size="sm" onClick={onClose} className="mt-4">
+            Đóng
+          </Button>
+        </div>
+      </Modal>
+    );
+  }
+
   return (
     <>
       <Modal
@@ -98,9 +181,18 @@ export const UpgradeVipModal: React.FC<UpgradeVipModalProps> = ({
         description={listingTitle}
       >
         <div className="space-y-4">
-          {/* 3 VIP Tiers Selection */}
-          <div className="grid grid-cols-3 gap-2">
-            {VIP_SELECTABLE_TIERS.map((tier) => {
+          {/* Current tier indicator */}
+          <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-slate-100 border border-slate-200 text-xs">
+            <span className="text-slate-500">Hạng hiện tại:</span>
+            <span className={`font-bold ${DEFAULT_TIER_CONFIG[currentTier].textColor}`}>
+              {DEFAULT_TIER_CONFIG[currentTier].name}
+            </span>
+            <span className="text-slate-400 ml-auto">→ Chọn hạng muốn nâng cấp</span>
+          </div>
+
+          {/* VIP Tiers Selection — chỉ hiện hạng cao hơn hiện tại */}
+          <div className={`grid gap-2 ${availableTiers.length === 1 ? "grid-cols-1" : availableTiers.length === 2 ? "grid-cols-2" : "grid-cols-3"}`}>
+            {availableTiers.map((tier) => {
               const meta = DEFAULT_TIER_CONFIG[tier];
               const daily = tierPricing[tier];
               const isSelected = selectedTier === tier;
@@ -176,6 +268,22 @@ export const UpgradeVipModal: React.FC<UpgradeVipModalProps> = ({
             </div>
           </div>
 
+          {/* Wallet Balance Info */}
+          <div className={`p-3 rounded-xl border text-xs flex items-center gap-2 ${
+            isInsufficientBalance
+              ? "border-red-200 bg-red-50 text-red-700"
+              : "border-emerald-200 bg-emerald-50 text-emerald-700"
+          }`}>
+            <Wallet className="w-4 h-4 flex-shrink-0" />
+            <span>Số dư ví: <strong>{formatCurrency(walletBalance)}</strong></span>
+            {isInsufficientBalance && (
+              <span className="ml-auto flex items-center gap-1 text-red-600 font-semibold">
+                <AlertCircle className="w-3.5 h-3.5" />
+                Không đủ số dư
+              </span>
+            )}
+          </div>
+
           {/* Price Breakdown Calculation */}
           <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-2 text-xs">
             <div className="flex justify-between text-slate-600">
@@ -226,16 +334,24 @@ export const UpgradeVipModal: React.FC<UpgradeVipModalProps> = ({
           </div>
 
           <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
-            <Button variant="secondary" size="sm" onClick={onClose}>
+            <Button variant="secondary" size="sm" onClick={onClose} disabled={isUpgrading}>
               Hủy
             </Button>
             <Button
               variant="primary"
               size="sm"
               onClick={handleConfirm}
-              className="bg-[#e03c31] hover:bg-[#c82b21] font-bold"
+              disabled={isUpgrading || isInsufficientBalance}
+              className="bg-[#e03c31] hover:bg-[#c82b21] font-bold disabled:opacity-50"
             >
-              Xác nhận thanh toán
+              {isUpgrading ? (
+                <span className="flex items-center gap-2">
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  Đang xử lý...
+                </span>
+              ) : (
+                "Xác nhận thanh toán"
+              )}
             </Button>
           </div>
         </div>

@@ -5,7 +5,17 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { ListingPackageTier, ListingStatus, Prisma, UserRole } from '@prisma/client';
+import {
+  ListingPackageTier,
+  ListingStatus,
+  PaymentMethod,
+  Prisma,
+  TransactionStatus,
+  TransactionType,
+  UserRole,
+  WalletStatus,
+} from '@prisma/client';
+import { UpgradeListingDto } from './dto/upgrade-listing.dto';
 import { paginate } from '../common/interfaces/paginated-result.interface';
 import { rethrowPrismaError } from '../common/prisma-error.util';
 import { PrismaService } from '../prisma/prisma.service';
@@ -636,6 +646,209 @@ export class ListingsService {
     } catch (error) {
       rethrowPrismaError(error, 'Listing');
     }
+  }
+
+  // ══════════════════════════════════════════════════
+  //  VIP UPGRADE — Wallet-based tier upgrade
+  // ══════════════════════════════════════════════════
+
+  /** Map tier → numeric priority level */
+  private static readonly TIER_PRIORITY: Record<ListingPackageTier, number> = {
+    [ListingPackageTier.NORMAL]: 0,
+    [ListingPackageTier.VIP_SILVER]: 1,
+    [ListingPackageTier.VIP_GOLD]: 2,
+    [ListingPackageTier.VIP_DIAMOND]: 3,
+  };
+
+  /** All tiers ordered from low to high */
+  private static readonly TIER_ORDER: ListingPackageTier[] = [
+    ListingPackageTier.NORMAL,
+    ListingPackageTier.VIP_SILVER,
+    ListingPackageTier.VIP_GOLD,
+    ListingPackageTier.VIP_DIAMOND,
+  ];
+
+  /**
+   * Nâng cấp VIP cho tin đăng — trừ tiền ví trực tiếp
+   */
+  async upgradeListing(listingId: string, userId: string, dto: UpgradeListingDto) {
+    // 1. Validate listing ownership & status
+    const listing = await this.prisma.listing.findUnique({
+      where: { id: listingId },
+      select: { id: true, posterId: true, status: true, vipTier: true, priorityLevel: true, title: true },
+    });
+    if (!listing) throw new NotFoundException('Tin đăng không tồn tại');
+    if (listing.posterId !== userId) throw new ForbiddenException('Bạn không sở hữu tin đăng này');
+    if (listing.status !== ListingStatus.PUBLISHED) {
+      throw new BadRequestException('Chỉ có thể nâng cấp VIP cho tin đang hiển thị (PUBLISHED)');
+    }
+
+    // 2. Validate target tier is higher than current
+    const currentPriority = ListingsService.TIER_PRIORITY[listing.vipTier];
+    const targetPriority = ListingsService.TIER_PRIORITY[dto.targetTier];
+
+    if (dto.targetTier === ListingPackageTier.NORMAL) {
+      throw new BadRequestException('Không thể nâng cấp lên hạng NORMAL');
+    }
+    if (targetPriority <= currentPriority) {
+      throw new BadRequestException(
+        `Hạng VIP mới (${dto.targetTier}) phải cao hơn hạng hiện tại (${listing.vipTier})`,
+      );
+    }
+
+    // 3. Find the ListingPackage for the target tier
+    const listingPackage = await this.prisma.listingPackage.findFirst({
+      where: { tier: dto.targetTier, status: 'ACTIVE' },
+    });
+    if (!listingPackage) {
+      throw new NotFoundException(`Không tìm thấy gói VIP cho hạng ${dto.targetTier}`);
+    }
+
+    // 4. Calculate total price
+    const dailyPrice = Number(listingPackage.dailyPrice);
+    const totalPrice = dailyPrice * dto.durationDays;
+
+    // 5. Verify wallet balance
+    const wallet = await this.prisma.wallet.findUnique({ where: { userId } });
+    if (!wallet) throw new NotFoundException('Ví người dùng không tồn tại');
+    if (wallet.status !== WalletStatus.ACTIVE) {
+      throw new BadRequestException('Ví của bạn đang bị khóa, không thể thực hiện giao dịch');
+    }
+    if (Number(wallet.balance) < totalPrice) {
+      throw new BadRequestException(
+        `Số dư ví không đủ. Cần ${totalPrice.toLocaleString('vi-VN')} đ, hiện có ${Number(wallet.balance).toLocaleString('vi-VN')} đ`,
+      );
+    }
+
+    // 6. Execute everything in a single transaction
+    const now = new Date();
+    const packageExpiredAt = new Date(now.getTime() + dto.durationDays * 24 * 60 * 60 * 1000);
+
+    // Generate unique reference code & order code
+    const timestampSuffix = Date.now().toString().slice(-6);
+    const randomSuffix = Math.floor(1000 + Math.random() * 9000).toString();
+    const orderCodeNum = Number(`${timestampSuffix}${randomSuffix}`);
+    const referenceCode = `VIP-${orderCodeNum}`;
+
+    const result = await this.prisma.$transaction(async (tx) => {
+      // 6a. Deduct wallet balance
+      await tx.wallet.update({
+        where: { id: wallet.id },
+        data: { balance: { decrement: totalPrice } },
+      });
+
+      // 6b. Create ListingPackagePurchase
+      const purchase = await tx.listingPackagePurchase.create({
+        data: {
+          listingId,
+          listingPackageId: listingPackage.id,
+          daysCount: dto.durationDays,
+          pricePaid: totalPrice,
+          startedAt: now,
+          expiredAt: packageExpiredAt,
+          status: 'ACTIVE',
+        },
+      });
+
+      // 6c. Create Transaction record
+      const transaction = await tx.transaction.create({
+        data: {
+          walletId: wallet.id,
+          amount: totalPrice,
+          type: TransactionType.LISTING_PACKAGE_PAYMENT,
+          status: TransactionStatus.COMPLETED,
+          paymentMethod: PaymentMethod.QR_PAYMENT,
+          referenceCode,
+          orderCode: BigInt(orderCodeNum),
+          completedAt: now,
+          listingPackagePurchaseId: purchase.id,
+        },
+      });
+
+      // 6d. Update Listing tier & priority
+      const updatedListing = await tx.listing.update({
+        where: { id: listingId },
+        data: {
+          vipTier: dto.targetTier,
+          priorityLevel: targetPriority,
+          packageExpiredAt,
+        },
+        include: listingInclude,
+      });
+
+      return { listing: updatedListing, transaction, purchase };
+    });
+
+    // Get updated wallet balance
+    const updatedWallet = await this.prisma.wallet.findUnique({ where: { id: wallet.id } });
+
+    this.logger.log(
+      `✅ VIP Upgrade: Listing "${listing.title}" → ${dto.targetTier} (${dto.durationDays} days, -${totalPrice} VNĐ)`,
+    );
+
+    return {
+      listing: result.listing,
+      transaction: {
+        id: result.transaction.id,
+        referenceCode: result.transaction.referenceCode,
+        amount: Number(result.transaction.amount),
+        orderCode: orderCodeNum.toString(),
+      },
+      purchase: {
+        id: result.purchase.id,
+        daysCount: result.purchase.daysCount,
+        pricePaid: Number(result.purchase.pricePaid),
+        startedAt: result.purchase.startedAt,
+        expiredAt: result.purchase.expiredAt,
+      },
+      wallet: {
+        newBalance: Number(updatedWallet?.balance || 0),
+      },
+    };
+  }
+
+  /**
+   * Lấy danh sách hạng VIP có thể nâng cấp cho listing
+   * Nếu đã VIP_DIAMOND → trả mảng rỗng
+   */
+  async getUpgradeOptions(listingId: string, userId: string) {
+    const listing = await this.prisma.listing.findUnique({
+      where: { id: listingId },
+      select: { id: true, posterId: true, vipTier: true },
+    });
+    if (!listing) throw new NotFoundException('Tin đăng không tồn tại');
+    if (listing.posterId !== userId) throw new ForbiddenException('Bạn không sở hữu tin đăng này');
+
+    const currentPriority = ListingsService.TIER_PRIORITY[listing.vipTier];
+
+    // Filter tiers higher than current
+    const availableTiers = ListingsService.TIER_ORDER.filter(
+      (tier) => ListingsService.TIER_PRIORITY[tier] > currentPriority,
+    );
+
+    if (availableTiers.length === 0) {
+      return { currentTier: listing.vipTier, options: [] };
+    }
+
+    // Get pricing from DB
+    const packages = await this.prisma.listingPackage.findMany({
+      where: { tier: { in: availableTiers }, status: 'ACTIVE' },
+      orderBy: { priorityLevel: 'asc' },
+    });
+
+    const options = availableTiers.map((tier) => {
+      const pkg = packages.find((p) => p.tier === tier);
+      return {
+        tier,
+        priorityLevel: ListingsService.TIER_PRIORITY[tier],
+        name: pkg?.name || tier,
+        dailyPrice: pkg ? Number(pkg.dailyPrice) : 0,
+        description: pkg?.description || '',
+        packageId: pkg?.id || null,
+      };
+    });
+
+    return { currentTier: listing.vipTier, options };
   }
 
   private validateCoverImages(images?: { isCover?: boolean; imageUrl?: string }[]) {

@@ -42,7 +42,7 @@ import { VerifyListingModal } from "./VerifyListingModal";
 
 export function ListingManager() {
   const { user, isAuthenticated } = useAuth();
-  const { userListings, pushListing, upgradeVIPTier, toggleListingStatus, deleteListing } = useListings();
+  const { userListings, pushListing, toggleListingStatus, deleteListing } = useListings();
   const { data: apiMyListings, isLoading: isMyListingsLoading, refetch } = useGetMyListingsQuery(
     undefined,
     { skip: !isAuthenticated }
@@ -57,7 +57,7 @@ export function ListingManager() {
 
   // Modal targets (Clean separation of concerns)
   const [pushModalTarget, setPushModalTarget] = useState<{ id: string; title: string } | null>(null);
-  const [upgradeModalTarget, setUpgradeModalTarget] = useState<{ id: string; title: string } | null>(null);
+  const [upgradeModalTarget, setUpgradeModalTarget] = useState<{ id: string; title: string; currentTier: string } | null>(null);
   const [verifyModalTarget, setVerifyModalTarget] = useState<{ id: string; title: string } | null>(null);
   const [sortBy, setSortBy] = useState<string>("NEWEST");
 
@@ -99,8 +99,8 @@ export function ListingManager() {
     setPushModalTarget({ id: listingId, title: listingTitle });
   };
 
-  const handleOpenUpgradeModal = (listingId: string, listingTitle: string) => {
-    setUpgradeModalTarget({ id: listingId, title: listingTitle });
+  const handleOpenUpgradeModal = (listingId: string, listingTitle: string, currentTier: string) => {
+    setUpgradeModalTarget({ id: listingId, title: listingTitle, currentTier });
   };
 
   const handleToggleStatus = async (listingId: string, currentStatus: ListingStatus) => {
@@ -442,7 +442,7 @@ export function ListingManager() {
                   {/* Upgrade VIP Button - HIDE IF ALREADY VIP_DIAMOND */}
                   {item.vipTier !== "VIP_DIAMOND" && (
                     <button
-                      onClick={() => handleOpenUpgradeModal(item.id, item.title)}
+                      onClick={() => handleOpenUpgradeModal(item.id, item.title, item.vipTier)}
                       className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 hover:border-amber-400 hover:bg-amber-50 text-xs font-semibold text-slate-800 transition-colors cursor-pointer"
                     >
                       <Star className="w-3.5 h-3.5 text-amber-500 fill-current" />
@@ -541,8 +541,8 @@ export function ListingManager() {
           onClose={() => setUpgradeModalTarget(null)}
           listingId={upgradeModalTarget.id}
           listingTitle={upgradeModalTarget.title}
-          onUpgradeSuccess={(tier) => {
-            upgradeVIPTier(upgradeModalTarget.id, tier);
+          currentTier={upgradeModalTarget.currentTier as any}
+          onUpgradeSuccess={() => {
             refetch();
           }}
         />

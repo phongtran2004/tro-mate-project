@@ -428,6 +428,51 @@ export const listingApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: ['Listing'],
     }),
+
+    /**
+     * Nâng cấp VIP cho tin đăng — trừ tiền ví trực tiếp
+     * POST /listings/:id/upgrade
+     */
+    upgradeListingVip: builder.mutation<
+      {
+        listing: ApiListing;
+        transaction: { id: string; referenceCode: string; amount: number; orderCode: string };
+        purchase: { id: string; daysCount: number; pricePaid: number; startedAt: string; expiredAt: string };
+        wallet: { newBalance: number };
+      },
+      { id: string; targetTier: VIPTier; durationDays: number; voucherCode?: string }
+    >({
+      query: ({ id, ...body }) => ({
+        url: `/listings/${id}/upgrade`,
+        method: 'POST',
+        body,
+      }),
+      transformResponse: (response: any) => response?.data || response,
+      invalidatesTags: ['Listing', 'Wallet'],
+    }),
+
+    /**
+     * Lấy danh sách hạng VIP có thể nâng cấp
+     * GET /listings/:id/upgrade-options
+     */
+    getUpgradeOptions: builder.query<
+      {
+        currentTier: VIPTier;
+        options: {
+          tier: VIPTier;
+          priorityLevel: number;
+          name: string;
+          dailyPrice: number;
+          description: string;
+          packageId: string | null;
+        }[];
+      },
+      string
+    >({
+      query: (id) => `/listings/${id}/upgrade-options`,
+      transformResponse: (response: any) => response?.data || response,
+      providesTags: (_result, _error, id) => [{ type: 'Listing', id }],
+    }),
   }),
 });
 
@@ -439,4 +484,7 @@ export const {
   useCreateListingMutation,
   useUpdateListingMutation,
   useDeleteListingMutation,
+  useUpgradeListingVipMutation,
+  useGetUpgradeOptionsQuery,
 } = listingApi;
+
