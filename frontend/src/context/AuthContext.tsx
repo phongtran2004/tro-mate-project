@@ -6,6 +6,7 @@ import { UserWallet } from "@/types/package";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { logout as logoutAction, updateUser, setCredentials, hydrateFromStorage } from "@/store/authSlice";
 import { useGetMeQuery, useLogoutApiMutation } from "@/store/api/authApi";
+import { useGetWalletMeQuery } from "@/store/api/billingApi";
 
 interface AuthContextType {
   user: UserProfile | null;
@@ -55,6 +56,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     refetchOnMountOrArgChange: true,
   });
 
+  // ═══ Realtime Wallet Sync via RTK Query ═══
+  // This query auto-refetches when any mutation invalidates the 'Wallet' tag
+  // (e.g., upgradeListingVip, depositWallet, createListing with VIP, etc.)
+  const { data: walletData } = useGetWalletMeQuery(undefined, {
+    skip: !auth.accessToken,
+  });
+
   // Keep Redux user profile updated when getMe returns
   useEffect(() => {
     if (meData?.data) {
@@ -62,24 +70,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [meData, dispatch]);
 
-  // Derived wallet data from backend user.wallet or fallback
+  // Derive wallet from RTK Query walletData (realtime) → fallback to auth.user.wallet
   const wallet: UserWallet = useMemo(() => {
-    if (auth.user?.wallet) {
-      return {
-        mainBalance: Number(auth.user.wallet.balance) || 0,
-        promoBalance: 0,
-        virtualAccountNumber: `TM${(auth.user.id || "00000000").slice(0, 8).toUpperCase()}`,
-      };
-    }
+    const balance = walletData?.balance ?? (auth.user?.wallet ? Number(auth.user.wallet.balance) : 0);
     return {
-      mainBalance: 0,
+      mainBalance: balance || 0,
       promoBalance: 0,
-      virtualAccountNumber: "",
+      virtualAccountNumber: `TM${(auth.user?.id || "00000000").slice(0, 8).toUpperCase()}`,
     };
-  }, [auth.user]);
+  }, [walletData, auth.user]);
 
   const [localWallet, setLocalWallet] = useState<UserWallet>(wallet);
 
+  // Sync localWallet whenever wallet (from RTK Query or auth) changes
   useEffect(() => {
     setLocalWallet(wallet);
   }, [wallet]);
@@ -192,4 +195,3 @@ export function useAuth() {
   if (!context) throw new Error("useAuth must be used within an AuthProvider");
   return context;
 }
-

@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { HeroSearch } from "@/components/home/HeroSearch";
@@ -11,11 +11,12 @@ import { Sparkles, ShieldCheck, Zap, Bot, ArrowRight, Building, Award, CheckCirc
 
 export default function HomePage() {
   const { listings, isLoading } = useListings();
+  const [activeCategory, setActiveCategory] = useState("ALL");
 
   return (
     <div className="space-y-6">
       {/* 1. Hero Search Red Banner */}
-      <HeroSearch />
+      <HeroSearch onCategoryChange={setActiveCategory} />
 
       {/* 2. AI & Value Highlights Banner */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-2 sm:pt-4">
@@ -58,8 +59,8 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* 3. Featured Listings ("Bất động sản dành cho bạn") */}
-      <FeaturedListings listings={listings} isLoading={isLoading} />
+      {/* 3. Featured Listings - filtered by hero tab */}
+      <FeaturedListings listings={listings} isLoading={isLoading} activeCategory={activeCategory} />
 
       {/* 4. Banner Kêu gọi Chủ trọ - Nền phẳng sang trọng */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 sm:py-4">

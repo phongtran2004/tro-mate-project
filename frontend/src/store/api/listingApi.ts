@@ -444,7 +444,10 @@ export const listingApi = baseApi.injectEndpoints({
         body,
       }),
       transformResponse: (response: any) => response?.data || response,
-      invalidatesTags: ['Listing'],
+      invalidatesTags: (_result, _error, { id }) => [
+        { type: 'Listing', id },
+        'Listing',
+      ],
     }),
 
     deleteListing: builder.mutation<void, string>({
@@ -452,7 +455,10 @@ export const listingApi = baseApi.injectEndpoints({
         url: `/listings/${id}`,
         method: 'DELETE',
       }),
-      invalidatesTags: ['Listing'],
+      invalidatesTags: (_result, _error, id) => [
+        { type: 'Listing', id },
+        'Listing',
+      ],
     }),
 
     /**
@@ -474,7 +480,12 @@ export const listingApi = baseApi.injectEndpoints({
         body,
       }),
       transformResponse: (response: any) => response?.data || response,
-      invalidatesTags: ['Listing', 'Wallet'],
+      invalidatesTags: (_result, _error, { id }) => [
+        { type: 'Listing', id },
+        { type: 'Listing', id: 'SEARCH' },
+        'Listing',
+        'Wallet',
+      ],
     }),
 
     /**

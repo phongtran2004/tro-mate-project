@@ -14,7 +14,11 @@ const TYPEWRITER_PHRASES = [
   "HÀNG NGÀN PHÒNG TRỌ XÁC THỰC",
 ];
 
-export function HeroSearch() {
+interface HeroSearchProps {
+  onCategoryChange?: (category: string) => void;
+}
+
+export function HeroSearch({ onCategoryChange }: HeroSearchProps) {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<string>("ALL");
   const [keyword, setKeyword] = useState("");
@@ -108,10 +112,7 @@ export function HeroSearch() {
               type="button"
               onClick={() => {
                 setActiveTab("ALL");
-                const params = new URLSearchParams();
-                if (selectedProvince) params.set("province", selectedProvince);
-                if (selectedDistrict) params.set("district", selectedDistrict);
-                router.push(`/phong-tro?${params.toString()}`);
+                onCategoryChange?.("ALL");
               }}
               className={`pb-2 px-3 border-b-2 transition-colors cursor-pointer whitespace-nowrap ${activeTab === "ALL"
                 ? "border-[#e03c31] text-white font-bold"
@@ -126,11 +127,7 @@ export function HeroSearch() {
                 type="button"
                 onClick={() => {
                   setActiveTab(cat.id);
-                  const params = new URLSearchParams();
-                  params.set("category", cat.id);
-                  if (selectedProvince) params.set("province", selectedProvince);
-                  if (selectedDistrict) params.set("district", selectedDistrict);
-                  router.push(`/phong-tro?${params.toString()}`);
+                  onCategoryChange?.(cat.id);
                 }}
                 className={`pb-2 px-3 border-b-2 transition-colors cursor-pointer whitespace-nowrap ${activeTab === cat.id
                   ? "border-[#e03c31] text-white font-bold"

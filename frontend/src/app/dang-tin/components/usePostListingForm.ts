@@ -14,7 +14,7 @@ import {
   useCreateRoomMutation,
   useUpdateRoomMutation,
 } from "@/store/api/propertyApi";
-import { useCreateListingMutation, useUpdateListingMutation, useGetAmenitiesQuery } from "@/store/api/listingApi";
+import { useCreateListingMutation, useUpdateListingMutation, useUpgradeListingVipMutation, useGetAmenitiesQuery } from "@/store/api/listingApi";
 import { uploadImages } from "@/lib/cloudinary";
 import { VIPTier, RoomListing } from "@/types/listing";
 import { toast } from "sonner";
@@ -65,7 +65,7 @@ const INITIAL_FORM_DATA: PostListingFormData = {
 export function usePostListingForm(options?: UsePostListingFormOptions) {
   const { editListingId, existingListing } = options || {};
   const isEditMode = !!editListingId;
-  const { user, isAuthenticated } = useAuth();
+  const { user, isAuthenticated, refreshWallet } = useAuth();
 
   const [formData, setFormData] = useState<PostListingFormData>(INITIAL_FORM_DATA);
   const [currentStep, setCurrentStep] = useState<PostListingStep>(1);
@@ -90,6 +90,7 @@ export function usePostListingForm(options?: UsePostListingFormOptions) {
   const [updateRoomApi] = useUpdateRoomMutation();
   const [createListing] = useCreateListingMutation();
   const [updateListingApi] = useUpdateListingMutation();
+  const [upgradeVipApi] = useUpgradeListingVipMutation();
   const { data: allAmenities = [] } = useGetAmenitiesQuery();
 
   // Populate form from existing listing data (edit mode)
@@ -384,6 +385,19 @@ export function usePostListingForm(options?: UsePostListingFormOptions) {
           }).unwrap();
         }
 
+        // Upgrade VIP tier if changed (requires wallet payment)
+        const currentTier = existingListing?.vipTier || "NORMAL";
+        const newTier = formData.selectedTier;
+        if (newTier !== currentTier && newTier !== "NORMAL") {
+          await upgradeVipApi({
+            id: editListingId,
+            targetTier: newTier,
+            durationDays: formData.durationDays || 30,
+          }).unwrap();
+          // Refresh wallet balance in header after payment
+          await refreshWallet();
+        }
+
         setSuccessListing({
           id: editListingId,
           title: formData.title,
@@ -547,6 +561,11 @@ export function usePostListingForm(options?: UsePostListingFormOptions) {
       const realListingId = createdListing?.id || createdListing?.data?.id;
       if (!realListingId) {
         throw new Error("Hệ thống không nhận diện được mã bài đăng vừa tạo. Vui lòng thử lại.");
+      }
+
+      // Refresh wallet balance if VIP tier was purchased
+      if (formData.selectedTier !== "NORMAL") {
+        await refreshWallet();
       }
 
       // 5. Mở modal thành công với UUID thực tế từ Database

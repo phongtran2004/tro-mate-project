@@ -150,6 +150,12 @@ export class ListingsService {
       if (searchListingIds.length === 0 && !hasStructuredFilters) {
         return paginate([], 0, query.page, query.limit);
       }
+
+      // Text search returned nothing but we have structured filters →
+      // clear the IDs so structured filters can work independently
+      if (searchListingIds.length === 0 && hasStructuredFilters) {
+        searchListingIds = undefined;
+      }
     } else if (query.search?.trim() && !hasStructuredFilters) {
       // Query was provided but parser extracted nothing AND no structured fields
       // This means it's gibberish or unknown → return 0 results
