@@ -21,13 +21,10 @@ import {
   Heart,
   Share2,
   Sparkles,
-  Key,
-  Home,
   Filter,
   MoreVertical,
 } from "lucide-react";
 import { useLeads } from "@/context/LeadContext";
-import { useProperty } from "@/context/PropertyContext";
 import { CustomerLead, LeadStatus, AppointmentStatus, InteractionLogItem } from "@/types/lead";
 import { Button } from "@/components/ui/Button";
 import { CustomDropdown } from "@/components/ui/CustomDropdown";
@@ -55,8 +52,6 @@ export function LeadManager() {
     deleteLead,
   } = useLeads();
 
-  const { properties, assignTenant } = useProperty();
-
   const [mainView, setMainView] = useState<"ALL_LEADS" | "APPOINTMENTS">("ALL_LEADS");
   const [activeTab, setActiveTab] = useState<LeadStatus | "ALL">("ALL");
   const [appointmentFilter, setAppointmentFilter] = useState<AppointmentStatus | "ALL">("ALL");
@@ -72,13 +67,11 @@ export function LeadManager() {
   const openReschedule = (lead: CustomerLead) => {
     setRescheduleLead(lead);
 
-    // 1. Lấy ngày hẹn hiện tại của khách (nếu có), mặc định là ngày mai
     const tomorrowStr = new Date(Date.now() + 86400000).toISOString().split("T")[0];
     const currentDate = lead.appointmentScheduledAt
       ? new Date(lead.appointmentScheduledAt).toISOString().split("T")[0]
       : tomorrowStr;
 
-    // 2. Lấy giờ hẹn hiện tại của khách nếu hợp lệ trong danh sách slot chuẩn, ngược lại lấy slot đầu tiên
     const currentTime = lead.appointmentTime?.split(" ")[0] || "";
     const validTime = STANDARD_TIME_SLOTS.includes(currentTime)
       ? currentTime
@@ -87,13 +80,6 @@ export function LeadManager() {
     setNewDate(currentDate);
     setNewTime(validTime);
   };
-
-  // Rent Room Modal State
-  const [rentingLead, setRentingLead] = useState<CustomerLead | null>(null);
-  const [selectedPropertyId, setSelectedPropertyId] = useState<string>(properties[0]?.id || "");
-  const [selectedRoomId, setSelectedRoomId] = useState<string>("");
-  const [rentStartDate, setRentStartDate] = useState(new Date().toISOString().split("T")[0]);
-  const [rentDepositAmount, setRentDepositAmount] = useState(3500000);
 
   // Filter Leads
   const filteredLeads = leads.filter((lead) => {
@@ -118,10 +104,6 @@ export function LeadManager() {
       lead.listingTitle.toLowerCase().includes(searchQuery.toLowerCase());
     return hasAppt && matchesStatus && matchesSearch;
   });
-
-  // Vacant rooms
-  const targetProp = properties.find((p) => p.id === selectedPropertyId) || properties[0];
-  const vacantRooms = targetProp?.rooms.filter((r) => r.status === "VACANT") || [];
 
   const handleSaveNotes = (id: string) => {
     updateLeadNotes(id, notesDraft);
@@ -158,43 +140,6 @@ export function LeadManager() {
 
     rescheduleAppointment(rescheduleLead.id, formattedVi, scheduledDate.toISOString());
     setRescheduleLead(null);
-  };
-
-  const handleOpenRentModal = (lead: CustomerLead) => {
-    setRentingLead(lead);
-    setRentDepositAmount(lead.listingPrice || 3500000);
-    if (properties.length > 0) {
-      setSelectedPropertyId(properties[0].id);
-      const firstVacant = properties[0].rooms.find((r) => r.status === "VACANT");
-      if (firstVacant) setSelectedRoomId(firstVacant.id);
-    }
-  };
-
-  const handleConfirmRentSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!rentingLead || !selectedPropertyId || !selectedRoomId) {
-      toast.error("Vui lòng chọn phòng trống để bàn giao!");
-      return;
-    }
-
-    const room = targetProp?.rooms.find((r) => r.id === selectedRoomId);
-
-    assignTenant(selectedPropertyId, selectedRoomId, {
-      id: `tenant-${Date.now()}`,
-      fullName: rentingLead.customerName,
-      phone: rentingLead.phoneNumber,
-      startDate: rentStartDate,
-      depositAmount: rentDepositAmount,
-      monthlyRent: room?.basePrice || rentDepositAmount,
-      numberOfResidents: 1,
-    });
-
-    updateLeadStatus(rentingLead.id, "RENTED");
-
-    toast.success(
-      `Đã chốt hợp đồng và bàn giao phòng ${room?.roomNumber} cho khách ${rentingLead.customerName} thành công!`
-    );
-    setRentingLead(null);
   };
 
   return (
@@ -366,18 +311,12 @@ export function LeadManager() {
                           { label: "Mới liên hệ", value: "NEW" },
                           { label: "Đã tư vấn", value: "CONTACTED" },
                           { label: "Đã hẹn xem", value: "APPOINTMENT" },
-                          { label: "Đã chốt thuê (Bàn giao phòng)", value: "RENTED" },
+                          { label: "Đã chốt thuê", value: "RENTED" },
                           { label: "Không phù hợp / Hủy", value: "REJECTED" },
                         ]}
-                        onChange={(val) => {
-                          if (val === "RENTED") {
-                            handleOpenRentModal(lead);
-                          } else {
-                            updateLeadStatus(lead.id, val as LeadStatus);
-                          }
-                        }}
+                        onChange={(val) => updateLeadStatus(lead.id, val as LeadStatus)}
                         variant="filter-white"
-                        className="w-48 text-xs"
+                        className="w-44 text-xs"
                       />
                     </div>
                   </div>
@@ -516,26 +455,6 @@ export function LeadManager() {
                         <MessageSquare className="w-3.5 h-3.5 text-blue-600" /> Nhắn Zalo
                       </a>
                     </div>
-
-                    <div>
-                      {!isRented ? (
-                        <Button
-                          variant="primary"
-                          size="sm"
-                          onClick={() => handleOpenRentModal(lead)}
-                          className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs h-8"
-                        >
-                          <Key className="w-3.5 h-3.5 mr-1" /> Chốt hợp đồng & Bàn giao phòng
-                        </Button>
-                      ) : (
-                        <Link
-                          href="/quan-ly/day-tro"
-                          className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 rounded-lg border border-emerald-300 transition-colors"
-                        >
-                          <Home className="w-3.5 h-3.5 text-emerald-600" /> Đã chốt thuê · Xem sơ đồ phòng ➔
-                        </Link>
-                      )}
-                    </div>
                   </div>
                 </div>
               );
@@ -647,17 +566,6 @@ export function LeadManager() {
                         className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold h-8 cursor-pointer"
                       >
                         <Check className="w-3.5 h-3.5 mr-1" /> Đã xem phòng
-                      </Button>
-                    )}
-
-                    {lead.appointmentStatus === "COMPLETED" && (
-                      <Button
-                        variant="primary"
-                        size="sm"
-                        onClick={() => handleOpenRentModal(lead)}
-                        className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold h-8 cursor-pointer"
-                      >
-                        <Key className="w-3.5 h-3.5 mr-1" /> Bàn giao phòng
                       </Button>
                     )}
 
@@ -792,99 +700,6 @@ export function LeadManager() {
               </Button>
               <Button type="submit" variant="primary" size="sm" className="bg-[#e03c31] hover:bg-[#c93228] font-bold">
                 Lưu lịch hẹn mới
-              </Button>
-            </div>
-          </form>
-        )}
-      </Modal>
-
-      {/* Modal Rent Assignment */}
-      <Modal
-        isOpen={!!rentingLead}
-        onClose={() => setRentingLead(null)}
-        title="Bàn Giao & Chốt Hợp Đồng Thuê Phòng"
-        maxWidth="md"
-      >
-        {rentingLead && (
-          <form onSubmit={handleConfirmRentSubmit} className="space-y-4">
-            <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 text-xs">
-              <p className="font-bold text-slate-900">
-                Khách thuê: {rentingLead.customerName} ({rentingLead.phoneNumber})
-              </p>
-              <p className="text-slate-500 mt-0.5 line-clamp-1">
-                Quan tâm: {rentingLead.listingTitle}
-              </p>
-            </div>
-
-            <div className="space-y-3">
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  1. Chọn Dãy trọ / Tòa nhà *
-                </label>
-                <CustomDropdown
-                  value={selectedPropertyId}
-                  options={properties.map((p) => ({ label: p.name, value: p.id }))}
-                  onChange={(val) => {
-                    setSelectedPropertyId(val);
-                    const prop = properties.find((p) => p.id === val);
-                    const firstVacant = prop?.rooms.find((r) => r.status === "VACANT");
-                    if (firstVacant) setSelectedRoomId(firstVacant.id);
-                  }}
-                  variant="filter-white"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  2. Chọn Phòng trống để bàn giao *
-                </label>
-                {vacantRooms.length === 0 ? (
-                  <p className="text-xs text-rose-600 font-bold bg-rose-50 p-2.5 rounded-lg border border-rose-200">
-                    Dãy trọ này hiện không còn phòng trống! Vui lòng chọn dãy trọ khác.
-                  </p>
-                ) : (
-                  <CustomDropdown
-                    value={selectedRoomId}
-                    options={vacantRooms.map((r) => ({
-                      label: `${r.roomNumber} (Tầng ${r.floor} · ${formatPrice(r.basePrice)})`,
-                      value: r.id,
-                    }))}
-                    onChange={(val) => setSelectedRoomId(val)}
-                    variant="filter-white"
-                  />
-                )}
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <Input
-                  label="Ngày bắt đầu ở"
-                  type="date"
-                  value={rentStartDate}
-                  onChange={(e) => setRentStartDate(e.target.value)}
-                  required
-                />
-                <Input
-                  label="Tiền cọc giữ phòng (VNĐ)"
-                  type="number"
-                  value={rentDepositAmount}
-                  onChange={(e) => setRentDepositAmount(Number(e.target.value))}
-                  required
-                />
-              </div>
-            </div>
-
-            <div className="flex justify-end gap-2 pt-2">
-              <Button variant="secondary" size="sm" onClick={() => setRentingLead(null)}>
-                Hủy
-              </Button>
-              <Button
-                type="submit"
-                disabled={vacantRooms.length === 0}
-                variant="primary"
-                size="sm"
-                className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
-              >
-                <Key className="w-3.5 h-3.5 mr-1" /> Xác nhận bàn giao phòng
               </Button>
             </div>
           </form>
