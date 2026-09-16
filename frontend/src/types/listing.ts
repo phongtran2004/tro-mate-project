@@ -95,6 +95,8 @@ export interface RoomListing {
   updatedAt: string;
   expiresAt: string;
   autoRenew?: boolean;
+  autoRepostEnabled?: boolean;
+  autoRepostCount?: number | null;
   
   landlord: LandlordContact;
   performance: ListingPerformance;

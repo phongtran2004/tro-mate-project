@@ -937,4 +937,105 @@ export class ListingsService {
       this.logger.warn(`Failed to sync expired packages: ${err?.message || err}`);
     }
   }
+
+  /**
+   * Cập nhật cài đặt tự động đăng lại cho listing
+   * Model: user chọn SỐ LẦN đăng lại. Mỗi khi tin hết hạn → tự đăng lại 1 lần, trừ 1 count.
+   */
+  async updateAutoRepost(
+    listingId: string,
+    userId: string,
+    enabled: boolean,
+    count?: number,
+  ) {
+    const listing = await this.prisma.listing.findUnique({
+      where: { id: listingId },
+      select: { id: true, posterId: true, status: true, title: true, expiredAt: true },
+    });
+
+    if (!listing) {
+      throw new NotFoundException('Không tìm thấy tin đăng');
+    }
+    if (listing.posterId !== userId) {
+      throw new ForbiddenException('Bạn không có quyền chỉnh sửa tin đăng này');
+    }
+    if (listing.status !== ListingStatus.PUBLISHED) {
+      throw new BadRequestException(
+        'Chỉ tin đang hiển thị mới có thể bật tự động đăng lại',
+      );
+    }
+
+    if (enabled && (!count || count < 1 || count > 10)) {
+      throw new BadRequestException('Số lần đăng lại phải từ 1 đến 10');
+    }
+
+    const updated = await this.prisma.listing.update({
+      where: { id: listingId },
+      data: {
+        autoRepostEnabled: enabled,
+        autoRepostCount: enabled ? count : null,
+        lastRepostedAt: enabled ? new Date() : null,
+      },
+    });
+
+    this.logger.log(
+      `🔄 Auto-repost ${enabled ? 'ENABLED' : 'DISABLED'} for listing "${listing.title}" (${listingId})${enabled ? ` — ${count} time(s)` : ''}`,
+    );
+
+    return {
+      id: updated.id,
+      autoRepostEnabled: updated.autoRepostEnabled,
+      autoRepostCount: updated.autoRepostCount,
+      lastRepostedAt: updated.lastRepostedAt,
+      expiredAt: listing.expiredAt,
+    };
+  }
+
+  /**
+   * Cron job: Tự động đăng lại các tin ĐÃ HẾT HẠN có bật auto-repost
+   * Logic giống Batdongsan: khi tin hết hạn → gia hạn thêm 30 ngày, đẩy lên đầu
+   */
+  async processAutoReposts(): Promise<number> {
+    const now = new Date();
+
+    const listings = await this.prisma.listing.findMany({
+      where: {
+        autoRepostEnabled: true,
+        autoRepostCount: { gt: 0 },
+        status: ListingStatus.PUBLISHED,
+        expiredAt: { lte: now },
+      },
+      select: {
+        id: true,
+        title: true,
+        autoRepostCount: true,
+        expiredAt: true,
+      },
+    });
+
+    let repostedCount = 0;
+
+    for (const listing of listings) {
+      const remainingCount = listing.autoRepostCount! - 1;
+      const newExpiredAt = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
+
+      await this.prisma.listing.update({
+        where: { id: listing.id },
+        data: {
+          publishedAt: now,
+          expiredAt: newExpiredAt,
+          lastRepostedAt: now,
+          autoRepostCount: remainingCount,
+          autoRepostEnabled: remainingCount > 0,
+        },
+      });
+
+      repostedCount++;
+      this.logger.log(
+        `♻️ Auto-reposted: "${listing.title}" (${listing.id}) — ${remainingCount} repost(s) remaining`,
+      );
+    }
+
+    return repostedCount;
+  }
 }

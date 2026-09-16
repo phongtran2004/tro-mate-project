@@ -39,6 +39,7 @@ import { toast } from "sonner";
 import { UpgradeVipModal } from "./UpgradeVipModal";
 import { PushListingModal } from "./PushListingModal";
 import { VerifyListingModal } from "./VerifyListingModal";
+import { AutoRepostModal } from "./AutoRepostModal";
 
 export function ListingManager() {
   const { user, isAuthenticated } = useAuth();
@@ -59,6 +60,13 @@ export function ListingManager() {
   const [pushModalTarget, setPushModalTarget] = useState<{ id: string; title: string } | null>(null);
   const [upgradeModalTarget, setUpgradeModalTarget] = useState<{ id: string; title: string; currentTier: string } | null>(null);
   const [verifyModalTarget, setVerifyModalTarget] = useState<{ id: string; title: string } | null>(null);
+  const [autoRepostTarget, setAutoRepostTarget] = useState<{
+    id: string;
+    title: string;
+    enabled: boolean;
+    count: number | null;
+    expiresAt: string;
+  } | null>(null);
   const [sortBy, setSortBy] = useState<string>("NEWEST");
 
   // Manage landlord's real listings strictly from DB API for this authenticated user
@@ -465,11 +473,25 @@ export function ListingManager() {
 
                   {/* Auto renew toggle */}
                   <button
-                    onClick={() => toast.info("Tính năng tự động gia hạn tin sẽ được hỗ trợ trong phiên bản tới.")}
-                    className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-xs text-slate-600 transition-colors cursor-pointer"
+                    onClick={() => setAutoRepostTarget({
+                      id: item.id,
+                      title: item.title,
+                      enabled: item.autoRepostEnabled || false,
+                      count: item.autoRepostCount || null,
+                      expiresAt: item.expiresAt,
+                    })}
+                    className={`hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-lg border transition-colors cursor-pointer ${
+                      item.autoRepostEnabled && item.autoRepostCount
+                        ? "border-blue-300 bg-blue-50 text-blue-700"
+                        : "border-slate-300 hover:bg-slate-50 text-slate-600"
+                    } text-xs`}
                   >
-                    <Repeat className="w-3.5 h-3.5 text-slate-400" />
-                    <span>Tự động đăng lại: Chưa bật</span>
+                    <Repeat className={`w-3.5 h-3.5 ${item.autoRepostEnabled && item.autoRepostCount ? "text-blue-600" : "text-slate-400"}`} />
+                    <span>
+                      {item.autoRepostEnabled && item.autoRepostCount
+                        ? `Tự động đăng lại: ${item.autoRepostCount} lần`
+                        : "Tự động đăng lại: Chưa bật"}
+                    </span>
                   </button>
                 </div>
 
@@ -554,6 +576,21 @@ export function ListingManager() {
           onClose={() => setVerifyModalTarget(null)}
           listingId={verifyModalTarget.id}
           listingTitle={verifyModalTarget.title}
+          onSuccess={() => {
+            refetch();
+          }}
+        />
+      )}
+
+      {autoRepostTarget && (
+        <AutoRepostModal
+          isOpen={!!autoRepostTarget}
+          onClose={() => setAutoRepostTarget(null)}
+          listingId={autoRepostTarget.id}
+          listingTitle={autoRepostTarget.title}
+          currentEnabled={autoRepostTarget.enabled}
+          currentCount={autoRepostTarget.count}
+          expiresAt={autoRepostTarget.expiresAt}
           onSuccess={() => {
             refetch();
           }}

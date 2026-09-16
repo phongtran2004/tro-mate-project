@@ -86,4 +86,20 @@ export class ListingsController {
   ) {
     return this.service.getUpgradeOptions(params.id, userId);
   }
+
+  @RequirePhoneVerification()
+  @Patch(':id/auto-repost')
+  @ApiOperation({ summary: 'Cài đặt tự động đăng lại tin' })
+  updateAutoRepost(
+    @Param() params: IdParamDto,
+    @CurrentUser('id') userId: string,
+    @Body() body: { enabled: boolean; count?: number },
+  ) {
+    return this.service.updateAutoRepost(
+      params.id,
+      userId,
+      body.enabled,
+      body.count,
+    );
+  }
 }

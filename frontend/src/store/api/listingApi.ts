@@ -90,6 +90,10 @@ export interface ApiListing {
     };
   }[];
   poster: ApiPoster;
+  // Auto-repost settings
+  autoRepostEnabled?: boolean;
+  autoRepostCount?: number | null;
+  lastRepostedAt?: string | null;
   _count: {
     favorites: number;
     leads: number;
@@ -311,6 +315,10 @@ export function transformApiListing(api: ApiListing): RoomListing {
       leadsCount: api._count.leads,
       savedCount: api._count.favorites,
     },
+
+    // Auto-repost settings
+    autoRepostEnabled: Boolean(api.autoRepostEnabled),
+    autoRepostCount: api.autoRepostCount ?? null,
   };
 }
 
@@ -473,6 +481,23 @@ export const listingApi = baseApi.injectEndpoints({
       transformResponse: (response: any) => response?.data || response,
       providesTags: (_result, _error, id) => [{ type: 'Listing', id }],
     }),
+
+    /**
+     * Cài đặt tự động đăng lại tin
+     * PATCH /listings/:id/auto-repost
+     */
+    updateAutoRepost: builder.mutation<
+      { id: string; autoRepostEnabled: boolean; autoRepostCount: number | null; lastRepostedAt: string | null },
+      { id: string; enabled: boolean; count?: number }
+    >({
+      query: ({ id, ...body }) => ({
+        url: `/listings/${id}/auto-repost`,
+        method: 'PATCH',
+        body,
+      }),
+      transformResponse: (response: any) => response?.data || response,
+      invalidatesTags: (_result, _error, { id }) => [{ type: 'Listing', id }, 'Listing'],
+    }),
   }),
 });
 
@@ -486,5 +511,6 @@ export const {
   useDeleteListingMutation,
   useUpgradeListingVipMutation,
   useGetUpgradeOptionsQuery,
+  useUpdateAutoRepostMutation,
 } = listingApi;
 
