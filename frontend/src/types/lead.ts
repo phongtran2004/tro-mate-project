@@ -47,7 +47,10 @@ export interface CustomerLead {
   moveInDate?: string;
   appointmentTime?: string;
   appointmentStatus?: AppointmentStatus;
+  appointmentId?: string;
+  appointmentScheduledAt?: string;
   interactionLogs: InteractionLogItem[];
   createdAt: string;
   updatedAt: string;
 }
+

@@ -58,6 +58,7 @@ export default function ListingDetailPage() {
 
   const [activePhotoIdx, setActivePhotoIdx] = useState(0);
   const [isContactModalOpen, setIsContactModalOpen] = useState(false);
+  const [contactModalTab, setContactModalTab] = useState<"PHONE" | "APPOINTMENT" | "ZALO">("PHONE");
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
   const [isPhoneRevealed, setIsPhoneRevealed] = useState(false);
 
@@ -423,6 +424,7 @@ export default function ListingDetailPage() {
               <button
                 onClick={() => {
                   setIsPhoneRevealed(true);
+                  setContactModalTab("PHONE");
                   setIsContactModalOpen(true);
                 }}
                 className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-[#00897b] hover:bg-[#00796b] text-white font-bold text-sm shadow-xs transition-colors cursor-pointer"
@@ -439,8 +441,11 @@ export default function ListingDetailPage() {
               <Button
                 variant="outline"
                 size="md"
-                onClick={() => setIsContactModalOpen(true)}
-                className="w-full text-xs font-semibold border-slate-300 py-2"
+                onClick={() => {
+                  setContactModalTab("APPOINTMENT");
+                  setIsContactModalOpen(true);
+                }}
+                className="w-full text-xs font-semibold border-slate-300 py-2 cursor-pointer"
               >
                 <Calendar className="w-3.5 h-3.5 mr-1 text-[#e03c31]" /> Đặt lịch hẹn xem phòng
               </Button>
@@ -517,6 +522,7 @@ export default function ListingDetailPage() {
         landlord={listing.landlord}
         listingTitle={listing.title}
         listingId={listing.id}
+        initialTab={contactModalTab}
       />
 
       <ReportModal

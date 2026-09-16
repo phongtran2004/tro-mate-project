@@ -110,8 +110,25 @@ export function LeadManager() {
       toast.error("Vui lòng chọn ngày hẹn mới!");
       return;
     }
-    const combined = `${newDate} ${newTime}`;
-    rescheduleAppointment(rescheduleLead.id, combined);
+
+    const [year, month, day] = newDate.split("-").map(Number);
+    const [hour, minute] = (newTime || "18:00").split(":").map(Number);
+    const scheduledDate = new Date(year, month - 1, day, hour || 0, minute || 0);
+
+    if (isNaN(scheduledDate.getTime()) || scheduledDate.getTime() <= Date.now()) {
+      toast.error("Thời gian hẹn mới phải ở thời điểm tương lai!");
+      return;
+    }
+
+    const formattedVi = scheduledDate.toLocaleDateString("vi-VN", {
+      hour: "2-digit",
+      minute: "2-digit",
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+    });
+
+    rescheduleAppointment(rescheduleLead.id, formattedVi, scheduledDate.toISOString());
     setRescheduleLead(null);
   };
 
@@ -524,6 +541,8 @@ export function LeadManager() {
                           ? "bg-blue-50 text-blue-700 border border-blue-200"
                           : lead.appointmentStatus === "COMPLETED"
                           ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                          : lead.appointmentStatus === "CANCELLED"
+                          ? "bg-slate-100 text-slate-600 border border-slate-200"
                           : "bg-amber-50 text-amber-700 border border-amber-200"
                       }`}
                     >
@@ -531,6 +550,8 @@ export function LeadManager() {
                         ? "ĐÃ XÁC NHẬN"
                         : lead.appointmentStatus === "COMPLETED"
                         ? "ĐÃ XEM PHÒNG"
+                        : lead.appointmentStatus === "CANCELLED"
+                        ? "ĐÃ HỦY HẸN"
                         : "CHỜ XÁC NHẬN"}
                     </span>
                   </div>
@@ -578,27 +599,64 @@ export function LeadManager() {
                     </a>
                   </div>
 
-                  <div className="flex items-center gap-1.5">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => {
-                        setRescheduleLead(lead);
-                        setNewDate(lead.appointmentTime?.split(" ")[0] || "");
-                        setNewTime(lead.appointmentTime?.split(" ")[1] || "18:00");
-                      }}
-                      className="text-xs h-8"
-                    >
-                      Đổi lịch
-                    </Button>
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      onClick={() => updateAppointmentStatus(lead.id, "COMPLETED")}
-                      className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold h-8"
-                    >
-                      <Check className="w-3.5 h-3.5 mr-1" /> Đã xem phòng
-                    </Button>
+                  <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                    {lead.appointmentStatus === "PENDING_CONFIRM" && (
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        onClick={() => updateAppointmentStatus(lead.id, "CONFIRMED")}
+                        className="bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold h-8 cursor-pointer"
+                      >
+                        <Check className="w-3.5 h-3.5 mr-1" /> Xác nhận lịch
+                      </Button>
+                    )}
+
+                    {lead.appointmentStatus === "CONFIRMED" && (
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        onClick={() => updateAppointmentStatus(lead.id, "COMPLETED")}
+                        className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold h-8 cursor-pointer"
+                      >
+                        <Check className="w-3.5 h-3.5 mr-1" /> Đã xem phòng
+                      </Button>
+                    )}
+
+                    {lead.appointmentStatus === "COMPLETED" && (
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        onClick={() => handleOpenRentModal(lead)}
+                        className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold h-8 cursor-pointer"
+                      >
+                        <Key className="w-3.5 h-3.5 mr-1" /> Bàn giao phòng
+                      </Button>
+                    )}
+
+                    {lead.appointmentStatus !== "COMPLETED" && lead.appointmentStatus !== "CANCELLED" && (
+                      <>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            setRescheduleLead(lead);
+                            setNewDate(new Date().toISOString().split("T")[0]);
+                            setNewTime("18:00");
+                          }}
+                          className="text-xs h-8 cursor-pointer"
+                        >
+                          Đổi lịch
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => updateAppointmentStatus(lead.id, "CANCELLED")}
+                          className="text-xs h-8 text-rose-600 hover:bg-rose-50 border-rose-200 cursor-pointer"
+                        >
+                          Hủy hẹn
+                        </Button>
+                      </>
+                    )}
                   </div>
                 </div>
               </div>
@@ -624,6 +682,7 @@ export function LeadManager() {
               <Input
                 label="Ngày hẹn mới *"
                 type="date"
+                min={new Date().toISOString().split("T")[0]}
                 value={newDate}
                 onChange={(e) => setNewDate(e.target.value)}
                 required

@@ -59,8 +59,8 @@ export class ListingsService {
     )
       throw new BadRequestException('minPrice must not exceed maxPrice');
 
-    // Sweep expired VIP packages to ensure consistent priority scores
-    await this.syncExpiredPackages();
+    // Sweep expired listings to ensure only active, paid listings appear on public search
+    await this.syncExpiredListings();
 
     // ══════════════════════════════════════════════
     //  STEP 1: Parse keyword → structured query
@@ -704,20 +704,22 @@ export class ListingsService {
   }
 
   /**
-   * Lazily sweep expired VIP packages: demote expired listings to NORMAL tier.
+   * Lazily sweep expired listings: transition expired listings to EXPIRED status.
+   * Ensures that expired listings (both normal and VIP) are automatically hidden from public search.
    */
-  private async syncExpiredPackages(): Promise<void> {
+  private async syncExpiredListings(): Promise<void> {
     try {
       await this.prisma.$executeRaw`
         UPDATE "Listing"
-        SET "priorityLevel" = 0, "vipTier" = 'NORMAL'::"ListingPackageTier"
+        SET "status" = 'EXPIRED'::"ListingStatus"
         WHERE "status" = 'PUBLISHED'
-          AND "priorityLevel" > 0
-          AND "packageExpiredAt" IS NOT NULL
-          AND "packageExpiredAt" < NOW();
+          AND (
+            ("expiredAt" IS NOT NULL AND "expiredAt" < NOW())
+            OR ("packageExpiredAt" IS NOT NULL AND "packageExpiredAt" < NOW())
+          );
       `;
     } catch (err: any) {
-      this.logger.warn(`Failed to sync expired packages: ${err?.message || err}`);
+      this.logger.warn(`Failed to sync expired listings: ${err?.message || err}`);
     }
   }
 }

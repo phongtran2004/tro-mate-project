@@ -11,6 +11,12 @@ export interface ApiLeadItem {
   lastInteractionAt: string;
   createdAt: string;
   updatedAt: string;
+  user?: {
+    id: string;
+    fullName: string;
+    avatarUrl?: string | null;
+    phoneNumber?: { number: string } | null;
+  } | null;
   listing?: {
     id: string;
     title: string;
@@ -36,8 +42,12 @@ export function transformApiLeadToCustomerLead(api: ApiLeadItem, idx: number): C
   const appointment = api.appointments?.[0];
   let appointmentStatus: AppointmentStatus | undefined = undefined;
   let appointmentTime: string | undefined = undefined;
+  let appointmentId: string | undefined = undefined;
+  let appointmentScheduledAt: string | undefined = undefined;
 
   if (appointment) {
+    appointmentId = appointment.id;
+    appointmentScheduledAt = appointment.scheduledAt;
     appointmentTime = new Date(appointment.scheduledAt).toLocaleDateString('vi-VN', {
       hour: '2-digit',
       minute: '2-digit',
@@ -86,8 +96,8 @@ export function transformApiLeadToCustomerLead(api: ApiLeadItem, idx: number): C
 
   return {
     id: api.id,
-    customerName: api.label || `Khách thuê #${idx + 1}`,
-    phoneNumber: `09${String(10000000 + (idx * 31337) % 90000000)}`,
+    customerName: api.label || api.user?.fullName || `Khách thuê #${idx + 1}`,
+    phoneNumber: api.user?.phoneNumber?.number || `09${String(10000000 + (idx * 31337) % 90000000)}`,
     listingId: api.listingId,
     listingTitle: api.listing?.title || 'Phòng trọ cao cấp',
     listingImage: coverImage,
@@ -96,12 +106,15 @@ export function transformApiLeadToCustomerLead(api: ApiLeadItem, idx: number): C
     status,
     appointmentStatus,
     appointmentTime,
+    appointmentId,
+    appointmentScheduledAt,
     notes: api.note || '',
     interactionLogs: logs,
     createdAt: api.createdAt,
     updatedAt: api.updatedAt,
   };
 }
+
 
 export const leadApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
@@ -134,6 +147,48 @@ export const leadApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: ['Lead'],
     }),
+
+    getMyAppointments: builder.query<
+      { items: any[]; total: number },
+      { page?: number; limit?: number } | void
+    >({
+      query: (params) => ({
+        url: '/appointments',
+        params: params || { page: 1, limit: 50 },
+      }),
+      transformResponse: (response: any) => {
+        const data = response?.data || response;
+        return {
+          items: data?.items || [],
+          total: data?.meta?.total || data?.total || 0,
+        };
+      },
+      providesTags: ['Appointment'],
+    }),
+
+    createAppointment: builder.mutation<
+      any,
+      { leadId: string; scheduledAt: string; note?: string }
+    >({
+      query: (body) => ({
+        url: '/appointments',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['Appointment', 'Lead'],
+    }),
+
+    updateAppointment: builder.mutation<
+      any,
+      { id: string; status?: string; scheduledAt?: string; note?: string }
+    >({
+      query: ({ id, ...body }) => ({
+        url: `/appointments/${id}`,
+        method: 'PATCH',
+        body,
+      }),
+      invalidatesTags: ['Appointment', 'Lead'],
+    }),
   }),
 });
 
@@ -141,4 +196,8 @@ export const {
   useGetMyLeadsQuery,
   useCreateLeadMutation,
   useUpdateLeadMutation,
+  useGetMyAppointmentsQuery,
+  useCreateAppointmentMutation,
+  useUpdateAppointmentMutation,
 } = leadApi;
+

@@ -1475,6 +1475,97 @@ async function main() {
       );
     }
 
+    // 7.2b Seed diverse leads & appointments for Nguyễn Văn Chủ Trọ (Owner)
+    const sampleLeadsConfig = [
+      {
+        listing: listing2,
+        renterIdx: 1,
+        label: 'Sinh viên ĐH Hutech',
+        note: 'Muốn thuê sleepbox ở ngay đầu tháng sau.',
+        status: ViewingAppointmentStatus.CONFIRMED,
+        hoursOffset: 24,
+        apptNote: 'Chủ trọ đã xác nhận, hẹn đón ở sảnh tầng trệt.',
+      },
+      {
+        listing: listing3,
+        renterIdx: 2,
+        label: 'Chuyên viên tài chính Q1',
+        note: 'Tìm căn hộ 1PN cao cấp gần trung tâm.',
+        status: ViewingAppointmentStatus.COMPLETED,
+        hoursOffset: -48,
+        apptNote: 'Khách đã xem phòng thực tế, rất hài lòng về nội thất.',
+      },
+      {
+        listing: listing4,
+        renterIdx: 3,
+        label: 'Sinh viên ĐH Quốc Gia HN',
+        note: 'Phòng khép kín sạch sẽ, có máy giặt riêng.',
+        status: ViewingAppointmentStatus.PENDING,
+        hoursOffset: 48,
+        apptNote: 'Hẹn xem vào chiều thứ 7 lúc 16h.',
+      },
+      {
+        listing: listing5,
+        renterIdx: 4,
+        label: 'Kỹ sư phần mềm Q9 / Thủ Đức',
+        note: 'Cần phòng gác lửng thoáng mát có chỗ đậu xe máy.',
+        status: ViewingAppointmentStatus.CONFIRMED,
+        hoursOffset: 14,
+        apptNote: 'Hẹn gặp lúc 10h sáng mai tại khu trọ.',
+      },
+      {
+        listing: listing6,
+        renterIdx: 5,
+        label: 'Nhân viên dịch vụ sân bay Tân Sơn Nhất',
+        note: 'Tìm chỗ ở sạch sẽ, an ninh 24/7 gần Tân Bình.',
+        status: ViewingAppointmentStatus.CANCELLED,
+        hoursOffset: -24,
+        apptNote: 'Khách bận lịch bay đột xuất nên báo hủy hẹn.',
+      },
+    ];
+
+    for (const item of sampleLeadsConfig) {
+      if (!item.listing) continue;
+      const rId = renterIds[item.renterIdx % renterIds.length];
+      const ownerLead = await prisma.lead.upsert({
+        where: {
+          userId_listingId: {
+            userId: rId,
+            listingId: item.listing.id,
+          },
+        },
+        update: {
+          label: item.label,
+          note: item.note,
+          lastInteractionAt: new Date(),
+        },
+        create: {
+          userId: rId,
+          listingId: item.listing.id,
+          label: item.label,
+          note: item.note,
+        },
+      });
+
+      const apptExists = await prisma.viewingAppointment.findFirst({
+        where: { leadId: ownerLead.id },
+      });
+
+      if (!apptExists) {
+        const apptDate = new Date(Date.now() + item.hoursOffset * 3600000);
+        await prisma.viewingAppointment.create({
+          data: {
+            leadId: ownerLead.id,
+            scheduledAt: apptDate,
+            status: item.status,
+            note: item.apptNote,
+          },
+        });
+      }
+    }
+    console.log(`✅ Seeded ${sampleLeadsConfig.length} rich customer leads & appointments for Landlord Nguyễn Văn Chủ Trọ.`);
+
+
     // 7.3 Remaining domain samples make every read API immediately testable in Swagger.
     await prisma.userPreference.upsert({
       where: { userId: testRenter.id },

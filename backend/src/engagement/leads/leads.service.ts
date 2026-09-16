@@ -19,14 +19,33 @@ import {
 export class LeadsService {
   constructor(private readonly prisma: PrismaService) {}
   async findAll(userId: string, query: EngagementQueryDto) {
-    const where = { userId };
+    const hasListings = await this.prisma.listing.count({
+      where: { posterId: userId },
+    });
+
+    // If user is a landlord with listings, show incoming renter inquiries for their properties.
+    // Otherwise show outgoing inquiries submitted by this user as a renter.
+    const where: Prisma.LeadWhereInput =
+      hasListings > 0 ? { listing: { posterId: userId } } : { userId };
+
     const [items, total] = await this.prisma.$transaction([
       this.prisma.lead.findMany({
         where,
         skip: query.skip,
         take: query.limit,
         orderBy: { lastInteractionAt: 'desc' },
-        include: { listing: { include: { images: true } }, appointments: true },
+        include: {
+          listing: { include: { images: true } },
+          appointments: { orderBy: { scheduledAt: 'desc' } },
+          user: {
+            select: {
+              id: true,
+              fullName: true,
+              avatarUrl: true,
+              phoneNumber: { select: { number: true } },
+            },
+          },
+        },
       }),
       this.prisma.lead.count({ where }),
     ]);
