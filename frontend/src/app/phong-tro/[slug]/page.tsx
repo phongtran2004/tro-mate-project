@@ -419,28 +419,27 @@ export default function ListingDetailPage() {
 
             {/* Action Contact Buttons for Renters OR Owner Management Panel */}
             {isOwner ? (
-              <div className="p-4 bg-amber-50/80 rounded-xl border border-amber-200/90 space-y-3 shadow-2xs">
-                <div className="flex items-center gap-2 text-amber-900 font-bold text-xs">
-                  <ShieldCheck className="w-4 h-4 text-amber-600 shrink-0" />
-                  <span>Đây là bài đăng của bạn</span>
+              <div className="space-y-2.5">
+                <div className="py-2 px-3 rounded-lg bg-slate-50 border border-slate-200/80 flex items-center justify-center gap-2 text-xs font-bold text-slate-800">
+                  <ShieldCheck className="w-4 h-4 text-slate-700 shrink-0" />
+                  <span>Tin đăng của bạn</span>
                 </div>
-                <p className="text-[11px] text-slate-600 leading-relaxed">
-                  Bạn đang xem bài đăng với tư cách <strong>Chủ nhà</strong>. Bạn có thể quản lý tin đăng hoặc theo dõi khách hẹn xem phòng tại bảng quản trị.
-                </p>
-                <div className="space-y-2 pt-1">
-                  <Link
-                    href="/quan-ly/tin-dang"
-                    className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs shadow-xs transition-colors"
-                  >
-                    <Settings className="w-3.5 h-3.5" /> Quản lý tin đăng này
-                  </Link>
-                  <Link
-                    href="/quan-ly/khach-hang"
-                    className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg border border-slate-300 hover:border-[#e03c31] hover:text-[#e03c31] bg-white text-slate-800 font-bold text-xs transition-colors shadow-2xs"
-                  >
-                    <Calendar className="w-3.5 h-3.5 text-[#e03c31]" /> Xem danh sách khách hẹn (CRM)
-                  </Link>
-                </div>
+
+                <Link
+                  href="/quan-ly/tin-dang"
+                  className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm shadow-xs transition-colors"
+                >
+                  <Settings className="w-4 h-4" />
+                  <span>Quản lý tin đăng</span>
+                </Link>
+
+                <Link
+                  href="/quan-ly/khach-hang"
+                  className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-[#e03c31] hover:bg-[#c93228] text-white font-bold text-sm shadow-xs transition-colors"
+                >
+                  <Calendar className="w-4 h-4" />
+                  <span>Xem khách hẹn (CRM)</span>
+                </Link>
               </div>
             ) : (
               <div className="space-y-2.5">
