@@ -15,6 +15,7 @@ import {
   Send,
   ExternalLink,
   ShieldAlert,
+  ShieldCheck,
   LogIn,
   Clock,
 } from "lucide-react";
@@ -23,6 +24,8 @@ import { useAuth } from "@/context/AuthContext";
 import {
   useCreateLeadMutation,
   useCreateAppointmentMutation,
+  useGetMyLeadsQuery,
+  useGetBusySlotsQuery,
 } from "@/store/api/leadApi";
 import { toast } from "sonner";
 
@@ -35,7 +38,13 @@ interface ContactLandlordModalProps {
   initialTab?: "PHONE" | "APPOINTMENT" | "ZALO";
 }
 
-const TIME_PRESETS = ["09:00", "11:30", "14:00", "17:30", "19:00"];
+const MORNING_SLOTS = [
+  "08:30", "09:00", "09:30", "10:00", "10:30", "11:00", "11:30",
+];
+const AFTERNOON_SLOTS = [
+  "14:00", "14:30", "15:00", "15:30", "16:00", "16:30",
+  "17:00", "17:30", "18:00", "18:30", "19:00", "19:30",
+];
 
 export function ContactLandlordModal({
   isOpen,
@@ -49,13 +58,64 @@ export function ContactLandlordModal({
   const [createLead] = useCreateLeadMutation();
   const [createAppointment] = useCreateAppointmentMutation();
 
+  // Check if current user is the owner of this listing
+  const isOwner = Boolean(
+    user && (
+      user.id === landlord?.id ||
+      (user.phoneNumber && landlord?.phoneNumber && user.phoneNumber === landlord.phoneNumber)
+    )
+  );
+
+  // Query existing leads for the current user as a renter to detect active appointments
+  const { data: myLeads } = useGetMyLeadsQuery(
+    { scope: "renter" },
+    { skip: !isAuthenticated || isOwner }
+  );
+  const myLeadForThisRoom = myLeads?.find(
+    (l) => l.listingId === listingId && (!l.userId || l.userId === user?.id)
+  );
+  const isPendingAppointment =
+    myLeadForThisRoom?.appointmentStatus === "PENDING_CONFIRM";
+  const isConfirmedAppointment =
+    myLeadForThisRoom?.appointmentStatus === "CONFIRMED";
+
   const [tab, setTab] = useState<"PHONE" | "APPOINTMENT" | "ZALO">(initialTab);
   const [customerName, setCustomerName] = useState("");
   const [phoneNumber, setPhoneNumber] = useState("");
   const [appointmentDate, setAppointmentDate] = useState("");
-  const [appointmentTime, setAppointmentTime] = useState("18:00");
+  const [appointmentTime, setAppointmentTime] = useState("09:00");
   const [notes, setNotes] = useState("Tôi muốn hẹn xem phòng trực tiếp.");
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Query busy slots for the selected date on this listing
+  const { data: busyData } = useGetBusySlotsQuery(
+    { listingId, date: appointmentDate },
+    { skip: !appointmentDate },
+  );
+  const busyTimes = busyData?.busyTimes || [];
+
+  // Check if a time slot is within ±30 minutes of any confirmed busy slot
+  const isSlotBusy = (timeStr: string) => {
+    if (!appointmentDate || busyTimes.length === 0) return false;
+    const [h, m] = timeStr.split(":").map(Number);
+    const candidateMinutes = h * 60 + m;
+    return busyTimes.some((btStr: string) => {
+      const bt = new Date(btStr);
+      const busyMinutes = bt.getHours() * 60 + bt.getMinutes();
+      return Math.abs(candidateMinutes - busyMinutes) < 30;
+    });
+  };
+
+  // Check if time slot is in the past if selected date is today
+  const isSlotInPast = (timeStr: string) => {
+    if (!appointmentDate) return false;
+    const todayStr = new Date().toISOString().split("T")[0];
+    if (appointmentDate !== todayStr) return false;
+    const [h, m] = timeStr.split(":").map(Number);
+    const now = new Date();
+    const nowMinutes = now.getHours() * 60 + now.getMinutes();
+    return h * 60 + m <= nowMinutes + 15;
+  };
 
   // Sync initialTab whenever modal opens
   useEffect(() => {
@@ -118,7 +178,14 @@ export function ContactLandlordModal({
 
     if (!isPhoneVerified) {
       toast.error(
-        "Tài khoản chưa xác thực số điện thoại. Vui lòng xác thực SĐT trong trang cá nhân để đặt lịch!"
+        "Tài khoản chưa xác thực số điện thoại. Vui lòng xác thực SĐT trong trang cá nhân để đặt lịch!",
+      );
+      return;
+    }
+
+    if (isConfirmedAppointment) {
+      toast.error(
+        "Lịch hẹn của bạn đã được chủ nhà xác nhận. Vui lòng liên hệ chủ nhà để đổi giờ hoặc hủy lịch cũ trước khi đặt lại.",
       );
       return;
     }
@@ -143,6 +210,14 @@ export function ContactLandlordModal({
       return;
     }
 
+    // Kiểm tra xung đột khung giờ ngay ở Client trước khi submit
+    if (isSlotBusy(appointmentTime)) {
+      toast.error(
+        "Khung giờ này chủ nhà đã có lịch hẹn được xác nhận với khách khác. Vui lòng chọn khung giờ cách ít nhất 30 phút!",
+      );
+      return;
+    }
+
     setIsSubmitting(true);
     try {
       // 1. Tạo hoặc cập nhật lead (quan tâm) phía Backend
@@ -157,16 +232,22 @@ export function ContactLandlordModal({
         throw new Error("Không thể khởi tạo thông tin khách hàng tiềm năng");
       }
 
-      // 2. Tạo lịch hẹn (ViewingAppointment) phía Backend
+      // 2. Tạo hoặc Cập nhật dời lịch hẹn (ViewingAppointment) phía Backend
       await createAppointment({
         leadId,
         scheduledAt: scheduledDate.toISOString(),
         note: notes.trim() || undefined,
       }).unwrap();
 
-      toast.success(
-        "🎉 Đặt lịch hẹn xem phòng thành công! Chủ nhà sẽ sớm xác nhận qua điện thoại."
-      );
+      if (isPendingAppointment) {
+        toast.success(
+          "🎉 Đã cập nhật ngày giờ hẹn xem phòng mới thành công! Chủ nhà sẽ nhận được thông báo.",
+        );
+      } else {
+        toast.success(
+          "🎉 Đặt lịch hẹn xem phòng thành công! Chủ nhà sẽ sớm xác nhận qua điện thoại.",
+        );
+      }
       onClose();
     } catch (err: any) {
       console.error("Lỗi khi đặt lịch hẹn xem phòng:", err);
@@ -216,19 +297,49 @@ export function ContactLandlordModal({
           </div>
         </div>
 
-        {/* Tab switcher */}
-        <div className="grid grid-cols-3 gap-1.5 p-1 bg-slate-100 rounded-lg text-xs font-semibold">
-          <button
-            type="button"
-            onClick={() => setTab("PHONE")}
-            className={`py-1.5 rounded-md transition-colors flex items-center justify-center gap-1 cursor-pointer ${
-              tab === "PHONE"
-                ? "bg-white text-teal-700 shadow-xs font-bold"
-                : "text-slate-600 hover:text-slate-900"
-            }`}
-          >
-            <Phone className="w-3.5 h-3.5" /> Gọi điện
-          </button>
+        {isOwner ? (
+          <div className="p-6 text-center bg-amber-50/70 border border-amber-200 rounded-xl space-y-3">
+            <div className="w-12 h-12 bg-amber-100 text-amber-600 rounded-full flex items-center justify-center mx-auto">
+              <ShieldCheck className="w-6 h-6" />
+            </div>
+            <div>
+              <h5 className="font-bold text-sm text-slate-900">Đây là bài đăng của bạn</h5>
+              <p className="text-xs text-slate-600 mt-1 max-w-sm mx-auto leading-relaxed">
+                Bạn đang đăng nhập bằng tài khoản chủ nhà của tin đăng này. Bạn không thể tự gửi liên hệ hoặc đặt lịch hẹn với chính mình.
+              </p>
+            </div>
+            <div className="flex justify-center gap-2.5 pt-2">
+              <Link
+                href="/quan-ly/tin-dang"
+                onClick={onClose}
+                className="inline-flex items-center gap-1.5 px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-lg transition-colors"
+              >
+                Quản lý tin đăng
+              </Link>
+              <Link
+                href="/quan-ly/khach-hang"
+                onClick={onClose}
+                className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#e03c31] hover:bg-[#c93228] text-white text-xs font-bold rounded-lg transition-colors"
+              >
+                Xem khách hẹn (CRM)
+              </Link>
+            </div>
+          </div>
+        ) : (
+          <>
+            {/* Tab switcher */}
+            <div className="grid grid-cols-3 gap-1.5 p-1 bg-slate-100 rounded-lg text-xs font-semibold">
+              <button
+                type="button"
+                onClick={() => setTab("PHONE")}
+                className={`py-1.5 rounded-md transition-colors flex items-center justify-center gap-1 cursor-pointer ${
+                  tab === "PHONE"
+                    ? "bg-white text-teal-700 shadow-xs font-bold"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                <Phone className="w-3.5 h-3.5" /> Gọi điện
+              </button>
           <button
             type="button"
             onClick={() => setTab("ZALO")}
@@ -336,6 +447,23 @@ export function ContactLandlordModal({
               </div>
             ) : null}
 
+            {/* Active Appointment Status Banners */}
+            {isConfirmedAppointment ? (
+              <div className="p-2.5 bg-emerald-50 border border-emerald-200 rounded-lg text-xs text-emerald-800 flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>
+                  Lịch hẹn đã được xác nhận: <strong>{myLeadForThisRoom?.appointmentTime}</strong>. Vui lòng gọi hoặc nhắn Zalo nếu cần đổi giờ.
+                </span>
+              </div>
+            ) : isPendingAppointment ? (
+              <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-700 flex items-center gap-2">
+                <Clock className="w-4 h-4 text-slate-500 shrink-0" />
+                <span>
+                  Lịch hẹn hiện tại: <strong>{myLeadForThisRoom?.appointmentTime}</strong> (Chờ xác nhận). Chọn giờ mới bên dưới để dời lịch.
+                </span>
+              </div>
+            ) : null}
+
             <form onSubmit={handleAppointmentSubmit} className="space-y-3">
               <Input
                 label="Họ và tên của bạn *"
@@ -346,65 +474,128 @@ export function ContactLandlordModal({
               />
 
               <Input
-                label="Số điện thoại Zalo của bạn *"
+                label="Số điện thoại liên hệ *"
                 placeholder="0987654321"
                 value={phoneNumber}
                 onChange={(e) => setPhoneNumber(e.target.value)}
                 required
               />
 
-              <div className="grid grid-cols-2 gap-2">
-                <Input
-                  label="Ngày xem phòng *"
-                  type="date"
-                  min={minDateStr}
-                  value={appointmentDate}
-                  onChange={(e) => setAppointmentDate(e.target.value)}
-                  required
-                />
-                <Input
-                  label="Khung giờ xem *"
-                  type="time"
-                  value={appointmentTime}
-                  onChange={(e) => setAppointmentTime(e.target.value)}
-                  required
-                />
-              </div>
+              <Input
+                label="Ngày xem phòng *"
+                type="date"
+                min={minDateStr}
+                value={appointmentDate}
+                onChange={(e) => setAppointmentDate(e.target.value)}
+                required
+              />
 
-              {/* Time Presets */}
+              {/* Lưới chọn khung giờ chẵn 30 phút */}
               <div>
-                <div className="flex items-center gap-1 text-[11px] text-slate-500 mb-1.5">
-                  <Clock className="w-3 h-3" />
-                  <span>Khung giờ gợi ý:</span>
+                <div className="flex items-center justify-between text-xs font-semibold text-slate-700 mb-1.5">
+                  <span>
+                    Khung giờ xem phòng: <strong className="text-[#e03c31] ml-1">{appointmentTime}</strong>
+                  </span>
+                  {busyTimes.length > 0 && (
+                    <span className="text-[11px] text-slate-400 font-normal">
+                      (Chủ nhà có lịch bận trong ngày)
+                    </span>
+                  )}
                 </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {TIME_PRESETS.map((preset) => (
-                    <button
-                      key={preset}
-                      type="button"
-                      onClick={() => setAppointmentTime(preset)}
-                      className={`text-[11px] px-2 py-0.5 rounded border transition-colors cursor-pointer ${
-                        appointmentTime === preset
-                          ? "bg-rose-50 border-[#e03c31] text-[#e03c31] font-bold"
-                          : "bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100"
-                      }`}
-                    >
-                      {preset}
-                    </button>
-                  ))}
+
+                <div className="space-y-2 p-2.5 bg-slate-50 rounded-lg border border-slate-200">
+                  {/* Buổi Sáng */}
+                  <div>
+                    <span className="text-[11px] font-medium text-slate-500 block mb-1">
+                      Buổi Sáng:
+                    </span>
+                    <div className="grid grid-cols-4 sm:grid-cols-7 gap-1">
+                      {MORNING_SLOTS.map((slot) => {
+                        const busy = isSlotBusy(slot);
+                        const past = isSlotInPast(slot);
+                        const disabled = busy || past;
+                        const isSelected = appointmentTime === slot;
+
+                        return (
+                          <button
+                            key={slot}
+                            type="button"
+                            disabled={disabled}
+                            onClick={() => setAppointmentTime(slot)}
+                            title={
+                              busy
+                                ? "Chủ nhà đã có lịch hẹn ở khung giờ này (±30p)"
+                                : past
+                                ? "Khung giờ đã qua"
+                                : undefined
+                            }
+                            className={`py-1 rounded text-xs font-semibold transition-colors text-center border ${
+                              disabled
+                                ? "bg-slate-100 border-slate-200 text-slate-400 line-through cursor-not-allowed opacity-50"
+                                : isSelected
+                                ? "bg-[#e03c31] border-[#e03c31] text-white shadow-xs cursor-pointer"
+                                : "bg-white border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer"
+                            }`}
+                          >
+                            {slot}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Buổi Chiều & Tối */}
+                  <div>
+                    <span className="text-[11px] font-medium text-slate-500 block mb-1">
+                      Buổi Chiều & Tối:
+                    </span>
+                    <div className="grid grid-cols-4 sm:grid-cols-6 gap-1">
+                      {AFTERNOON_SLOTS.map((slot) => {
+                        const busy = isSlotBusy(slot);
+                        const past = isSlotInPast(slot);
+                        const disabled = busy || past;
+                        const isSelected = appointmentTime === slot;
+
+                        return (
+                          <button
+                            key={slot}
+                            type="button"
+                            disabled={disabled}
+                            onClick={() => setAppointmentTime(slot)}
+                            title={
+                              busy
+                                ? "Chủ nhà đã có lịch hẹn ở khung giờ này (±30p)"
+                                : past
+                                ? "Khung giờ đã qua"
+                                : undefined
+                            }
+                            className={`py-1 rounded text-xs font-semibold transition-colors text-center border ${
+                              disabled
+                                ? "bg-slate-100 border-slate-200 text-slate-400 line-through cursor-not-allowed opacity-50"
+                                : isSelected
+                                ? "bg-[#e03c31] border-[#e03c31] text-white shadow-xs cursor-pointer"
+                                : "bg-white border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer"
+                            }`}
+                          >
+                            {slot}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
                 </div>
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Ghi chú thêm cho chủ trọ:
+                  Ghi chú thêm (không bắt buộc):
                 </label>
                 <textarea
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  placeholder="VD: Mình muốn xem phòng vào buổi chiều sau giờ làm..."
+                  placeholder="VD: Mình muốn xem phòng sau giờ tan làm..."
                   rows={2}
-                  className="w-full text-xs p-2.5 rounded-lg border border-slate-300 focus:border-[#e03c31] outline-none"
+                  className="w-full text-xs p-2 rounded-lg border border-slate-300 focus:border-[#e03c31] outline-none"
                 />
               </div>
 
@@ -414,12 +605,19 @@ export function ContactLandlordModal({
                 size="md"
                 className="w-full bg-[#e03c31] hover:bg-rose-700 font-bold text-xs mt-2 cursor-pointer shadow-xs"
                 isLoading={isSubmitting}
-                disabled={!isAuthenticated || !isPhoneVerified}
+                disabled={!isAuthenticated || !isPhoneVerified || isConfirmedAppointment}
               >
-                <Send className="w-4 h-4 mr-1.5" /> Xác nhận Đặt lịch xem phòng
+                <Send className="w-4 h-4 mr-1.5" />
+                {isConfirmedAppointment
+                  ? "Lịch hẹn đã được xác nhận"
+                  : isPendingAppointment
+                  ? "Cập nhật ngày giờ hẹn xem phòng"
+                  : "Xác nhận Đặt lịch xem phòng"}
               </Button>
             </form>
           </div>
+        )}
+          </>
         )}
 
         <div className="p-3 bg-amber-50 rounded-xl border border-amber-200/80 flex items-start gap-2 text-amber-900 text-[11px] leading-relaxed">

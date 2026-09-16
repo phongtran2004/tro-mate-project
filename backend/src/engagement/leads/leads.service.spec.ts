@@ -3,7 +3,7 @@ import {
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
-import { UserRole, ViewingAppointmentStatus } from '@prisma/client';
+import { LeadStatus, UserRole, ViewingAppointmentStatus } from '@prisma/client';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { LeadsService } from './leads.service';
 
@@ -22,6 +22,7 @@ describe('LeadsService - Viewing Appointments', () => {
       },
       viewingAppointment: {
         create: vi.fn(),
+        findFirst: vi.fn(),
         findUnique: vi.fn(),
         findMany: vi.fn(),
         count: vi.fn(),
@@ -35,6 +36,7 @@ describe('LeadsService - Viewing Appointments', () => {
   describe('createAppointment', () => {
     const userId = 'renter-uuid-1';
     const leadId = 'lead-uuid-1';
+    const listingId = 'listing-uuid-1';
 
     it('should throw NotFoundException if lead does not exist', async () => {
       prisma.lead.findUnique.mockResolvedValue(null);
@@ -51,6 +53,8 @@ describe('LeadsService - Viewing Appointments', () => {
       prisma.lead.findUnique.mockResolvedValue({
         id: leadId,
         userId: 'different-user-uuid',
+        listingId,
+        appointments: [],
       });
 
       await expect(
@@ -65,6 +69,8 @@ describe('LeadsService - Viewing Appointments', () => {
       prisma.lead.findUnique.mockResolvedValue({
         id: leadId,
         userId,
+        listingId,
+        appointments: [],
       });
 
       const pastDate = new Date(Date.now() - 3600000).toISOString();
@@ -77,11 +83,105 @@ describe('LeadsService - Viewing Appointments', () => {
       ).rejects.toThrow(BadRequestException);
     });
 
-    it('should create viewing appointment successfully when scheduled in the future', async () => {
+    it('should throw BadRequestException if conflicting with another confirmed appointment within ±30 mins', async () => {
       prisma.lead.findUnique.mockResolvedValue({
         id: leadId,
         userId,
+        listingId,
+        appointments: [],
       });
+
+      const targetTime = new Date(Date.now() + 86400000);
+      prisma.viewingAppointment.findFirst.mockResolvedValue({
+        id: 'other-confirmed-apt',
+        scheduledAt: new Date(targetTime.getTime() + 15 * 60000), // 15 mins later
+        status: ViewingAppointmentStatus.CONFIRMED,
+      });
+
+      await expect(
+        service.createAppointment(userId, {
+          leadId,
+          scheduledAt: targetTime.toISOString(),
+        }),
+      ).rejects.toThrow(
+        'Khung giờ này chủ nhà đã có lịch hẹn được xác nhận với khách khác. Vui lòng chọn khung giờ cách ít nhất 30 phút.',
+      );
+    });
+
+    it('should throw BadRequestException if user already has a CONFIRMED appointment', async () => {
+      prisma.lead.findUnique.mockResolvedValue({
+        id: leadId,
+        userId,
+        listingId,
+        appointments: [
+          {
+            id: 'my-confirmed-apt',
+            status: ViewingAppointmentStatus.CONFIRMED,
+            scheduledAt: new Date(Date.now() + 86400000),
+          },
+        ],
+      });
+      prisma.viewingAppointment.findFirst.mockResolvedValue(null);
+
+      await expect(
+        service.createAppointment(userId, {
+          leadId,
+          scheduledAt: new Date(Date.now() + 90000000).toISOString(),
+        }),
+      ).rejects.toThrow(
+        'Lịch hẹn của bạn đã được chủ nhà xác nhận. Vui lòng liên hệ chủ nhà hoặc hủy lịch cũ nếu muốn đặt lại.',
+      );
+    });
+
+    it('should auto-update existing PENDING appointment instead of creating a duplicate (anti-spam)', async () => {
+      const existingPending = {
+        id: 'existing-pending-apt',
+        status: ViewingAppointmentStatus.PENDING,
+        scheduledAt: new Date(Date.now() + 86400000),
+        note: 'Ghi chú ban đầu',
+      };
+
+      prisma.lead.findUnique.mockResolvedValue({
+        id: leadId,
+        userId,
+        listingId,
+        appointments: [existingPending],
+      });
+      prisma.viewingAppointment.findFirst.mockResolvedValue(null);
+
+      const newDate = new Date(Date.now() + 90000000);
+      const updatedPending = {
+        ...existingPending,
+        scheduledAt: newDate,
+        note: 'Đổi sang giờ mới',
+      };
+      prisma.viewingAppointment.update.mockResolvedValue(updatedPending);
+
+      const result = await service.createAppointment(userId, {
+        leadId,
+        scheduledAt: newDate.toISOString(),
+        note: 'Đổi sang giờ mới',
+      });
+
+      expect(result).toEqual(updatedPending);
+      expect(prisma.viewingAppointment.update).toHaveBeenCalledWith({
+        where: { id: existingPending.id },
+        data: expect.objectContaining({
+          scheduledAt: newDate,
+          note: 'Đổi sang giờ mới',
+        }),
+      });
+      expect(prisma.viewingAppointment.create).not.toHaveBeenCalled();
+    });
+
+    it('should create viewing appointment successfully when no existing active appointments', async () => {
+      prisma.lead.findUnique.mockResolvedValue({
+        id: leadId,
+        userId,
+        listingId,
+        appointments: [],
+      });
+      prisma.viewingAppointment.findFirst.mockResolvedValue(null);
 
       const futureDate = new Date(Date.now() + 86400000);
       const mockCreated = {
@@ -106,6 +206,42 @@ describe('LeadsService - Viewing Appointments', () => {
           scheduledAt: futureDate,
           note: 'Xem phòng chiều mai',
         },
+      });
+    });
+  });
+
+  describe('getBusySlots', () => {
+    it('should throw BadRequestException if date is invalid', async () => {
+      await expect(
+        service.getBusySlots('listing-1', 'invalid-date'),
+      ).rejects.toThrow('Định dạng ngày không hợp lệ (YYYY-MM-DD)');
+    });
+
+    it('should return confirmed busy times for a listing on a date', async () => {
+      const busyDate = new Date('2026-09-20T10:00:00.000Z');
+      prisma.viewingAppointment.findMany.mockResolvedValue([
+        { id: 'apt-1', scheduledAt: busyDate },
+      ]);
+
+      const result = await service.getBusySlots('listing-1', '2026-09-20');
+
+      expect(result).toEqual({
+        busyTimes: [busyDate.toISOString()],
+      });
+      expect(prisma.viewingAppointment.findMany).toHaveBeenCalledWith({
+        where: {
+          lead: { listingId: 'listing-1' },
+          status: ViewingAppointmentStatus.CONFIRMED,
+          scheduledAt: {
+            gte: new Date('2026-09-20T00:00:00.000Z'),
+            lte: new Date('2026-09-20T23:59:59.999Z'),
+          },
+        },
+        select: {
+          id: true,
+          scheduledAt: true,
+        },
+        orderBy: { scheduledAt: 'asc' },
       });
     });
   });
@@ -194,4 +330,135 @@ describe('LeadsService - Viewing Appointments', () => {
       expect(res.status).toBe(ViewingAppointmentStatus.CONFIRMED);
     });
   });
+
+  describe('update Lead', () => {
+    const leadId = 'lead-uuid-1';
+    const renterId = 'renter-uuid';
+    const landlordId = 'landlord-uuid';
+    const strangerId = 'stranger-uuid';
+
+    const mockLead = {
+      id: leadId,
+      userId: renterId,
+      status: LeadStatus.NEW,
+      note: 'Old note',
+      listing: {
+        posterId: landlordId,
+      },
+      appointments: [
+        {
+          id: 'apt-1',
+          status: ViewingAppointmentStatus.PENDING,
+          scheduledAt: new Date(),
+        },
+      ],
+    };
+
+    it('should throw NotFoundException if lead not found', async () => {
+      prisma.lead.findUnique.mockResolvedValue(null);
+
+      await expect(
+        service.update(leadId, landlordId, { status: LeadStatus.CONTACTED }),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('should throw ForbiddenException if user is stranger', async () => {
+      prisma.lead.findUnique.mockResolvedValue(mockLead);
+
+      await expect(
+        service.update(leadId, strangerId, { status: LeadStatus.CONTACTED }),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('should allow landlord to update lead status to CONTACTED', async () => {
+      prisma.lead.findUnique.mockResolvedValue(mockLead);
+      prisma.lead.update.mockResolvedValue({
+        ...mockLead,
+        status: LeadStatus.CONTACTED,
+      });
+
+      const res = await service.update(leadId, landlordId, {
+        status: LeadStatus.CONTACTED,
+      });
+
+      expect(res.status).toBe(LeadStatus.CONTACTED);
+      expect(prisma.lead.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: leadId },
+          data: { status: LeadStatus.CONTACTED },
+        }),
+      );
+    });
+
+    it('should sync pending appointment to CONFIRMED when status updated to APPOINTMENT', async () => {
+      prisma.lead.findUnique.mockResolvedValue(mockLead);
+      prisma.viewingAppointment.update.mockResolvedValue({
+        id: 'apt-1',
+        status: ViewingAppointmentStatus.CONFIRMED,
+      });
+      prisma.lead.update.mockResolvedValue({
+        ...mockLead,
+        status: LeadStatus.APPOINTMENT,
+      });
+
+      const res = await service.update(leadId, landlordId, {
+        status: LeadStatus.APPOINTMENT,
+      });
+
+      expect(prisma.viewingAppointment.update).toHaveBeenCalledWith({
+        where: { id: 'apt-1' },
+        data: { status: ViewingAppointmentStatus.CONFIRMED },
+      });
+      expect(res.status).toBe(LeadStatus.APPOINTMENT);
+    });
+
+    it('should sync appointment to CANCELLED when status updated to REJECTED', async () => {
+      prisma.lead.findUnique.mockResolvedValue(mockLead);
+      prisma.viewingAppointment.update.mockResolvedValue({
+        id: 'apt-1',
+        status: ViewingAppointmentStatus.CANCELLED,
+      });
+      prisma.lead.update.mockResolvedValue({
+        ...mockLead,
+        status: LeadStatus.REJECTED,
+      });
+
+      const res = await service.update(leadId, landlordId, {
+        status: LeadStatus.REJECTED,
+      });
+
+      expect(prisma.viewingAppointment.update).toHaveBeenCalledWith({
+        where: { id: 'apt-1' },
+        data: { status: ViewingAppointmentStatus.CANCELLED },
+      });
+      expect(res.status).toBe(LeadStatus.REJECTED);
+    });
+  });
+
+  describe('findAll', () => {
+    it('should query only by userId when scope is renter', async () => {
+      prisma.$transaction.mockResolvedValue([[], 0]);
+
+      await service.findAll('user-123', { scope: 'renter', skip: 0, limit: 10 } as any);
+
+      expect(prisma.lead.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { userId: 'user-123' },
+        }),
+      );
+    });
+
+    it('should query only by listing posterId when scope is landlord', async () => {
+      prisma.$transaction.mockResolvedValue([[], 0]);
+
+      await service.findAll('user-123', { scope: 'landlord', skip: 0, limit: 10 } as any);
+
+      expect(prisma.lead.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { listing: { posterId: 'user-123' } },
+        }),
+      );
+    });
+  });
 });
+

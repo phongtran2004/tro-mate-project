@@ -14,7 +14,7 @@ interface LeadContextType {
   leads: CustomerLead[];
   isLoading: boolean;
   addLead: (lead: Omit<CustomerLead, "id" | "createdAt" | "updatedAt" | "interactionLogs">) => void;
-  updateLeadStatus: (id: string, status: LeadStatus) => void;
+  updateLeadStatus: (id: string, status: LeadStatus) => Promise<void> | void;
   updateAppointmentStatus: (id: string, appointmentStatus: AppointmentStatus) => Promise<void> | void;
   rescheduleAppointment: (id: string, newTime: string, newIsoDate?: string) => Promise<void> | void;
   addInteractionLog: (leadId: string, log: Omit<InteractionLogItem, "id">) => void;
@@ -69,12 +69,36 @@ export function LeadProvider({ children }: { children: React.ReactNode }) {
     toast.success(`Đã thêm khách hàng tiềm năng: ${leadData.customerName}`);
   };
 
-  const updateLeadStatus = (id: string, status: LeadStatus) => {
+  const updateLeadStatus = async (id: string, status: LeadStatus) => {
+    const targetLead = leads.find((l) => l.id === id);
+    let nextAppointmentStatus = targetLead?.appointmentStatus;
+    if (status === 'APPOINTMENT') {
+      nextAppointmentStatus = 'CONFIRMED';
+    } else if (status === 'RENTED') {
+      nextAppointmentStatus = 'COMPLETED';
+    } else if (status === 'REJECTED') {
+      nextAppointmentStatus = 'CANCELLED';
+    }
+
     const updated = leads.map((l) =>
-      l.id === id ? { ...l, status, updatedAt: new Date().toISOString() } : l
+      l.id === id
+        ? {
+            ...l,
+            status,
+            appointmentStatus: nextAppointmentStatus,
+            updatedAt: new Date().toISOString(),
+          }
+        : l
     );
     saveLeads(updated);
-    toast.success("Đã cập nhật trạng thái khách hàng!");
+
+    try {
+      await updateLeadApi({ id, status }).unwrap();
+      toast.success("Đã cập nhật trạng thái khách hàng!");
+    } catch (err: any) {
+      console.error("Failed to update lead status on backend:", err);
+      toast.error(err?.data?.message || "Không thể cập nhật trạng thái khách hàng!");
+    }
   };
 
   const updateAppointmentStatus = async (id: string, appointmentStatus: AppointmentStatus) => {

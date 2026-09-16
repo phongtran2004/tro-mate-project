@@ -36,6 +36,15 @@ import { Input } from "@/components/ui/Input";
 import { formatPrice } from "@/lib/utils";
 import { toast } from "sonner";
 
+const MORNING_SLOTS = [
+  "08:00", "08:30", "09:00", "09:30", "10:00", "10:30", "11:00", "11:30",
+];
+const AFTERNOON_SLOTS = [
+  "13:30", "14:00", "14:30", "15:00", "15:30", "16:00", "16:30",
+  "17:00", "17:30", "18:00", "18:30", "19:00", "19:30", "20:00",
+];
+const STANDARD_TIME_SLOTS = [...MORNING_SLOTS, ...AFTERNOON_SLOTS];
+
 export function LeadManager() {
   const {
     leads,
@@ -58,7 +67,26 @@ export function LeadManager() {
   // Reschedule Modal State
   const [rescheduleLead, setRescheduleLead] = useState<CustomerLead | null>(null);
   const [newDate, setNewDate] = useState("");
-  const [newTime, setNewTime] = useState("18:00");
+  const [newTime, setNewTime] = useState(STANDARD_TIME_SLOTS[0]);
+
+  const openReschedule = (lead: CustomerLead) => {
+    setRescheduleLead(lead);
+
+    // 1. Lấy ngày hẹn hiện tại của khách (nếu có), mặc định là ngày mai
+    const tomorrowStr = new Date(Date.now() + 86400000).toISOString().split("T")[0];
+    const currentDate = lead.appointmentScheduledAt
+      ? new Date(lead.appointmentScheduledAt).toISOString().split("T")[0]
+      : tomorrowStr;
+
+    // 2. Lấy giờ hẹn hiện tại của khách nếu hợp lệ trong danh sách slot chuẩn, ngược lại lấy slot đầu tiên
+    const currentTime = lead.appointmentTime?.split(" ")[0] || "";
+    const validTime = STANDARD_TIME_SLOTS.includes(currentTime)
+      ? currentTime
+      : STANDARD_TIME_SLOTS[0];
+
+    setNewDate(currentDate);
+    setNewTime(validTime);
+  };
 
   // Rent Room Modal State
   const [rentingLead, setRentingLead] = useState<CustomerLead | null>(null);
@@ -460,12 +488,8 @@ export function LeadManager() {
                             Hẹn xem: {lead.appointmentTime}
                           </span>
                           <button
-                            onClick={() => {
-                              setRescheduleLead(lead);
-                              setNewDate(lead.appointmentTime?.split(" ")[0] || "");
-                              setNewTime(lead.appointmentTime?.split(" ")[1] || "18:00");
-                            }}
-                            className="text-amber-800 hover:underline"
+                            onClick={() => openReschedule(lead)}
+                            className="text-amber-800 hover:underline cursor-pointer"
                           >
                             Đổi lịch
                           </button>
@@ -642,11 +666,7 @@ export function LeadManager() {
                         <Button
                           variant="outline"
                           size="sm"
-                          onClick={() => {
-                            setRescheduleLead(lead);
-                            setNewDate(new Date().toISOString().split("T")[0]);
-                            setNewTime("18:00");
-                          }}
+                          onClick={() => openReschedule(lead)}
                           className="text-xs h-8 cursor-pointer"
                         >
                           Đổi lịch
@@ -674,15 +694,22 @@ export function LeadManager() {
         isOpen={!!rescheduleLead}
         onClose={() => setRescheduleLead(null)}
         title="Đổi Lịch Hẹn Xem Phòng"
-        maxWidth="sm"
+        maxWidth="md"
       >
         {rescheduleLead && (
           <form onSubmit={handleRescheduleSubmit} className="space-y-4">
-            <p className="text-xs text-slate-600">
-              Khách hàng: <strong className="text-slate-900">{rescheduleLead.customerName}</strong> ({rescheduleLead.phoneNumber})
-            </p>
+            <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 text-xs">
+              <p className="text-slate-600">
+                Khách hàng: <strong className="text-slate-900">{rescheduleLead.customerName}</strong> ({rescheduleLead.phoneNumber})
+              </p>
+              {rescheduleLead.listingTitle && (
+                <p className="text-slate-500 mt-1 truncate">
+                  Phòng: <span className="font-medium text-slate-700">{rescheduleLead.listingTitle}</span>
+                </p>
+              )}
+            </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div>
               <Input
                 label="Ngày hẹn mới *"
                 type="date"
@@ -691,20 +718,79 @@ export function LeadManager() {
                 onChange={(e) => setNewDate(e.target.value)}
                 required
               />
-              <Input
-                label="Giờ hẹn *"
-                type="time"
-                value={newTime}
-                onChange={(e) => setNewTime(e.target.value)}
-                required
-              />
             </div>
 
-            <div className="flex justify-end gap-2 pt-2">
+            {/* Lưới chọn khung giờ chẵn 30 phút đồng bộ hệ thống */}
+            <div>
+              <div className="flex items-center justify-between text-xs font-semibold text-slate-700 mb-1.5">
+                <span>
+                  Khung giờ hẹn mới: <strong className="text-[#e03c31] ml-1 text-sm">{newTime}</strong>
+                </span>
+                <span className="text-[11px] text-slate-400 font-normal">
+                  (Khung giờ 30 phút chuẩn hóa)
+                </span>
+              </div>
+
+              <div className="space-y-2.5 p-3 bg-slate-50 rounded-xl border border-slate-200">
+                {/* Buổi Sáng */}
+                <div>
+                  <span className="text-[11px] font-semibold text-slate-500 block mb-1.5">
+                    Buổi Sáng:
+                  </span>
+                  <div className="grid grid-cols-4 sm:grid-cols-8 gap-1.5">
+                    {MORNING_SLOTS.map((slot) => {
+                      const isSelected = newTime === slot;
+                      return (
+                        <button
+                          key={slot}
+                          type="button"
+                          onClick={() => setNewTime(slot)}
+                          className={`py-1.5 rounded-lg text-xs font-semibold transition-all text-center border cursor-pointer ${
+                            isSelected
+                              ? "bg-[#e03c31] border-[#e03c31] text-white shadow-xs font-bold"
+                              : "bg-white border-slate-200 text-slate-700 hover:border-slate-300 hover:bg-slate-100"
+                          }`}
+                        >
+                          {slot}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Buổi Chiều & Tối */}
+                <div>
+                  <span className="text-[11px] font-semibold text-slate-500 block mb-1.5">
+                    Buổi Chiều & Tối:
+                  </span>
+                  <div className="grid grid-cols-4 sm:grid-cols-7 gap-1.5">
+                    {AFTERNOON_SLOTS.map((slot) => {
+                      const isSelected = newTime === slot;
+                      return (
+                        <button
+                          key={slot}
+                          type="button"
+                          onClick={() => setNewTime(slot)}
+                          className={`py-1.5 rounded-lg text-xs font-semibold transition-all text-center border cursor-pointer ${
+                            isSelected
+                              ? "bg-[#e03c31] border-[#e03c31] text-white shadow-xs font-bold"
+                              : "bg-white border-slate-200 text-slate-700 hover:border-slate-300 hover:bg-slate-100"
+                          }`}
+                        >
+                          {slot}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
               <Button variant="secondary" size="sm" onClick={() => setRescheduleLead(null)}>
                 Hủy
               </Button>
-              <Button type="submit" variant="primary" size="sm" className="bg-[#e03c31] font-bold">
+              <Button type="submit" variant="primary" size="sm" className="bg-[#e03c31] hover:bg-[#c93228] font-bold">
                 Lưu lịch hẹn mới
               </Button>
             </div>

@@ -4,13 +4,19 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma, UserRole, ViewingAppointmentStatus } from '@prisma/client';
+import {
+  LeadStatus,
+  Prisma,
+  UserRole,
+  ViewingAppointmentStatus,
+} from '@prisma/client';
 import { paginate } from '../../common/interfaces/paginated-result.interface';
 import { PrismaService } from '../../prisma/prisma.service';
 import {
   CreateAppointmentDto,
   CreateLeadDto,
   EngagementQueryDto,
+  LeadQueryDto,
   UpdateAppointmentDto,
   UpdateLeadDto,
 } from '../dto/engagement.dto';
@@ -18,15 +24,18 @@ import {
 @Injectable()
 export class LeadsService {
   constructor(private readonly prisma: PrismaService) {}
-  async findAll(userId: string, query: EngagementQueryDto) {
-    const hasListings = await this.prisma.listing.count({
-      where: { posterId: userId },
-    });
-
-    // If user is a landlord with listings, show incoming renter inquiries for their properties.
-    // Otherwise show outgoing inquiries submitted by this user as a renter.
-    const where: Prisma.LeadWhereInput =
-      hasListings > 0 ? { listing: { posterId: userId } } : { userId };
+  async findAll(userId: string, query: LeadQueryDto) {
+    let where: Prisma.LeadWhereInput;
+    if (query.scope === 'renter') {
+      where = { userId };
+    } else if (query.scope === 'landlord') {
+      where = { listing: { posterId: userId } };
+    } else {
+      const hasListings = await this.prisma.listing.count({
+        where: { posterId: userId },
+      });
+      where = hasListings > 0 ? { listing: { posterId: userId } } : { userId };
+    }
 
     const [items, total] = await this.prisma.$transaction([
       this.prisma.lead.findMany({
@@ -51,40 +60,193 @@ export class LeadsService {
     ]);
     return paginate(items, total, query.page, query.limit);
   }
-  create(userId: string, dto: CreateLeadDto) {
+  async create(userId: string, dto: CreateLeadDto) {
+    const listing = await this.prisma.listing.findUnique({
+      where: { id: dto.listingId },
+      select: { posterId: true },
+    });
+    if (!listing) throw new NotFoundException('Tin đăng không tồn tại');
+    if (listing.posterId === userId) {
+      throw new BadRequestException(
+        'Bạn không thể tự gửi yêu cầu liên hệ trên bài đăng của chính mình',
+      );
+    }
+
     return this.prisma.lead.upsert({
       where: { userId_listingId: { userId, listingId: dto.listingId } },
       create: { ...dto, userId },
       update: {
         label: dto.label,
         note: dto.note,
+        status: dto.status,
         lastInteractionAt: new Date(),
       },
       include: { appointments: true },
     });
   }
   async update(id: string, userId: string, dto: UpdateLeadDto) {
-    const lead = await this.prisma.lead.findUnique({ where: { id } });
+    const lead = await this.prisma.lead.findUnique({
+      where: { id },
+      include: {
+        listing: { select: { posterId: true } },
+        appointments: { orderBy: { scheduledAt: 'desc' }, take: 1 },
+      },
+    });
     if (!lead) throw new NotFoundException('Lead not found');
-    if (lead.userId !== userId)
+    if (lead.userId !== userId && lead.listing.posterId !== userId) {
       throw new ForbiddenException('You do not own this lead');
-    return this.prisma.lead.update({ where: { id }, data: dto });
+    }
+
+    // 2-way sync with viewing appointment if exists
+    if (dto.status && lead.appointments.length > 0) {
+      const latestAppt = lead.appointments[0];
+      if (
+        dto.status === LeadStatus.APPOINTMENT &&
+        latestAppt.status === ViewingAppointmentStatus.PENDING
+      ) {
+        await this.prisma.viewingAppointment.update({
+          where: { id: latestAppt.id },
+          data: { status: ViewingAppointmentStatus.CONFIRMED },
+        });
+      } else if (
+        dto.status === LeadStatus.RENTED &&
+        latestAppt.status !== ViewingAppointmentStatus.COMPLETED
+      ) {
+        await this.prisma.viewingAppointment.update({
+          where: { id: latestAppt.id },
+          data: { status: ViewingAppointmentStatus.COMPLETED },
+        });
+      } else if (
+        dto.status === LeadStatus.REJECTED &&
+        (latestAppt.status === ViewingAppointmentStatus.PENDING ||
+          latestAppt.status === ViewingAppointmentStatus.CONFIRMED)
+      ) {
+        await this.prisma.viewingAppointment.update({
+          where: { id: latestAppt.id },
+          data: { status: ViewingAppointmentStatus.CANCELLED },
+        });
+      }
+    }
+
+    return this.prisma.lead.update({
+      where: { id },
+      data: dto,
+      include: {
+        appointments: { orderBy: { scheduledAt: 'desc' } },
+        listing: { include: { images: true } },
+        user: {
+          select: {
+            id: true,
+            fullName: true,
+            avatarUrl: true,
+            phoneNumber: { select: { number: true } },
+          },
+        },
+      },
+    });
   }
   async createAppointment(userId: string, dto: CreateAppointmentDto) {
     const lead = await this.prisma.lead.findUnique({
       where: { id: dto.leadId },
+      include: {
+        listing: { select: { posterId: true } },
+        appointments: {
+          orderBy: { createdAt: 'desc' },
+        },
+      },
     });
     if (!lead) throw new NotFoundException('Lead not found');
     if (lead.userId !== userId)
       throw new ForbiddenException('You do not own this lead');
-    const scheduledAt = new Date(dto.scheduledAt);
-    if (scheduledAt <= new Date())
+    if (lead.listing?.posterId === userId)
       throw new BadRequestException(
-        'Appointment must be scheduled in the future',
+        'Chủ nhà không thể tự đặt lịch xem phòng trên bài đăng của chính mình',
       );
+
+    const scheduledAt = new Date(dto.scheduledAt);
+    if (isNaN(scheduledAt.getTime()) || scheduledAt <= new Date())
+      throw new BadRequestException(
+        'Thời gian hẹn xem phòng phải ở thời điểm tương lai',
+      );
+
+    // 1. Chống đụng lịch: Kiểm tra xem có lịch CONFIRMED của khách khác trong khoảng ±30 phút không
+    const bufferMs = 30 * 60 * 1000;
+    const rangeStart = new Date(scheduledAt.getTime() - bufferMs);
+    const rangeEnd = new Date(scheduledAt.getTime() + bufferMs);
+
+    const conflicting = await this.prisma.viewingAppointment.findFirst({
+      where: {
+        lead: { listingId: lead.listingId },
+        status: ViewingAppointmentStatus.CONFIRMED,
+        scheduledAt: { gte: rangeStart, lte: rangeEnd },
+        leadId: { not: lead.id },
+      },
+    });
+
+    if (conflicting) {
+      throw new BadRequestException(
+        'Khung giờ này chủ nhà đã có lịch hẹn được xác nhận với khách khác. Vui lòng chọn khung giờ cách ít nhất 30 phút.',
+      );
+    }
+
+    // 2. Chống spam & Tự động đổi giờ cho cùng 1 khách (Same User)
+    const existingConfirmed = lead.appointments.find(
+      (a) => a.status === ViewingAppointmentStatus.CONFIRMED,
+    );
+    if (existingConfirmed) {
+      throw new BadRequestException(
+        'Lịch hẹn của bạn đã được chủ nhà xác nhận. Vui lòng liên hệ chủ nhà hoặc hủy lịch cũ nếu muốn đặt lại.',
+      );
+    }
+
+    const existingPending = lead.appointments.find(
+      (a) => a.status === ViewingAppointmentStatus.PENDING,
+    );
+
+    if (existingPending) {
+      // Tự động Cập nhật lịch PENDING hiện tại thay vì tạo bản ghi trùng lặp
+      return this.prisma.viewingAppointment.update({
+        where: { id: existingPending.id },
+        data: {
+          scheduledAt,
+          note: dto.note !== undefined ? dto.note : existingPending.note,
+          updatedAt: new Date(),
+        },
+      });
+    }
+
+    // 3. Nếu chưa có lịch thì tạo mới
     return this.prisma.viewingAppointment.create({
       data: { ...dto, scheduledAt },
     });
+  }
+
+  async getBusySlots(listingId: string, dateStr: string) {
+    const startOfDay = new Date(`${dateStr}T00:00:00.000Z`);
+    const endOfDay = new Date(`${dateStr}T23:59:59.999Z`);
+
+    if (isNaN(startOfDay.getTime())) {
+      throw new BadRequestException('Định dạng ngày không hợp lệ (YYYY-MM-DD)');
+    }
+
+    const confirmedAppointments = await this.prisma.viewingAppointment.findMany({
+      where: {
+        lead: { listingId },
+        status: ViewingAppointmentStatus.CONFIRMED,
+        scheduledAt: { gte: startOfDay, lte: endOfDay },
+      },
+      select: {
+        id: true,
+        scheduledAt: true,
+      },
+      orderBy: { scheduledAt: 'asc' },
+    });
+
+    return {
+      busyTimes: confirmedAppointments.map((item) =>
+        item.scheduledAt.toISOString(),
+      ),
+    };
   }
   async appointments(
     userId: string,
@@ -140,12 +302,35 @@ export class LeadsService {
       dto.status !== ViewingAppointmentStatus.CANCELLED
     )
       throw new ForbiddenException('Renter can only cancel an appointment');
-    return this.prisma.viewingAppointment.update({
+    const updated = await this.prisma.viewingAppointment.update({
       where: { id },
       data: {
         ...dto,
         scheduledAt: dto.scheduledAt ? new Date(dto.scheduledAt) : undefined,
       },
     });
+
+    if (dto.status) {
+      let leadStatus: LeadStatus | undefined = undefined;
+      if (dto.status === ViewingAppointmentStatus.CONFIRMED) {
+        leadStatus = LeadStatus.APPOINTMENT;
+      } else if (dto.status === ViewingAppointmentStatus.COMPLETED) {
+        leadStatus = LeadStatus.RENTED;
+      } else if (
+        dto.status === ViewingAppointmentStatus.CANCELLED ||
+        dto.status === ViewingAppointmentStatus.REJECTED
+      ) {
+        leadStatus = LeadStatus.REJECTED;
+      }
+
+      if (leadStatus) {
+        await this.prisma.lead.update({
+          where: { id: item.leadId },
+          data: { status: leadStatus },
+        });
+      }
+    }
+
+    return updated;
   }
 }

@@ -27,7 +27,7 @@ export function FeaturedListings({ listings, isLoading }: FeaturedListingsProps)
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div>
           <h2 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
-            Bất động sản phòng trọ dành cho bạn
+            Phòng trọ phù hợp dành cho bạn
           </h2>
           <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
             Tin đăng mới nhất được cập nhật liên tục và xác thực bởi Trọ Mate

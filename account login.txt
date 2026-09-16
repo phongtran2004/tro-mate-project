@@ -1,1 +1,89 @@
-0912345678 / User@123456
+================================================================================
+                    DANH SÁCH TÀI KHOẢN TEST HỆ THỐNG TRỌ MATE
+================================================================================
+(Tất cả tài khoản người dùng có mật khẩu mặc định: User@123456)
+(Tài khoản Quản trị viên Admin có mật khẩu: Admin@123456)
+================================================================================
+
+--------------------------------------------------------------------------------
+1. QUẢN TRỊ VIÊN (ADMIN)
+--------------------------------------------------------------------------------
+- Số điện thoại: 0901234567
+- Mật khẩu:      Admin@123456
+- Họ tên:        Trọ Mate Administrator
+- Email:         admin@tromate.vn
+- Mục đích:      Quản trị hệ thống, duyệt bài, quản lý báo cáo vi phạm, cấu hình gói VIP.
+
+--------------------------------------------------------------------------------
+2. CHỦ TRỌ TEST CHÍNH (LANDLORD - ĐANG QUẢN LÝ TIN ĐĂNG & CRM KHÁCH HÀNG)
+--------------------------------------------------------------------------------
+- Số điện thoại: 0912345678
+- Mật khẩu:      User@123456
+- Họ tên:        Nguyễn Văn Chủ Trọ
+- Email:         chutro.nguyen@tromate.vn
+- Mục đích:      Quản lý tin đăng, đổi lịch hẹn xem phòng, bàn giao phòng & chốt hợp đồng thuê, quản lý CRM khách hàng.
+
+--------------------------------------------------------------------------------
+3. KHÁCH THUÊ TEST CHÍNH (RENTER / TENANT)
+--------------------------------------------------------------------------------
+- Số điện thoại: 0923456789
+- Mật khẩu:      User@123456
+- Họ tên:        Trần Thị Thuê Trọ
+- Email:         nguoithue.tran@tromate.vn
+- Mục đích:      Tìm kiếm phòng trọ, xem số điện thoại, đặt lịch hẹn xem phòng mới.
+
+--------------------------------------------------------------------------------
+4. CÁC KHÁCH THUÊ ĐÃ CÓ LỊCH HẸN TRONG CRM CỦA CHỦ TRỌ (DÙNG ĐỂ TEST CHÉO LUỒNG)
+--------------------------------------------------------------------------------
+* Đăng nhập các tài khoản này để test góc nhìn của Người thuê khi đã đặt lịch:
+
+- Khách 1: Phạm Thùy Dung (Lịch hẹn 15:00 18/09/2026 - Đã xác nhận)
+  + SĐT:      0394567890
+  + Mật khẩu: User@123456
+  + Email:    dung.pham@student.vn
+
+- Khách 2: Đặng Văn Hải (Lịch hẹn 17:30 16/09/2026)
+  + SĐT:      0705678901
+  + Mật khẩu: User@123456
+  + Email:    hai.dang@student.vn
+
+- Khách 3: Lê Hoàng Long (Lịch hẹn 16:00 19/09/2026 - Chờ xác nhận)
+  + SĐT:      0383456789
+  + Mật khẩu: User@123456
+  + Email:    long.le@student.vn
+
+- Khách 4: Trần Thị Hương (Đã xem phòng xong)
+  + SĐT:      0372345678
+  + Mật khẩu: User@123456
+  + Email:    huong.tran@student.vn
+
+- Khách 5: Nguyễn Minh Phúc (Khách mới liên hệ)
+  + SĐT:      0361234567
+  + Mật khẩu: User@123456
+  + Email:    phuc.nguyen@student.vn
+
+--------------------------------------------------------------------------------
+5. CÁC CHỦ NHÀ KHÁC TRÊN HỆ THỐNG (ADDITIONAL OWNERS)
+--------------------------------------------------------------------------------
+* Dùng để test việc Chủ nhà này đi xem bài đăng của Chủ nhà khác:
+
+- Lê Minh Tuấn:
+  + SĐT:      0934567891
+  + Mật khẩu: User@123456
+  + Email:    le.tuan@tromate.vn
+
+- Phạm Thị Hồng:
+  + SĐT:      0945678902
+  + Mật khẩu: User@123456
+  + Email:    pham.hong@tromate.vn
+
+- Trần Đức Anh:
+  + SĐT:      0956789013
+  + Mật khẩu: User@123456
+  + Email:    tran.anh@tromate.vn
+
+- Nguyễn Hải Yến:
+  + SĐT:      0967890124
+  + Mật khẩu: User@123456
+  + Email:    nguyen.yen@tromate.vn
+================================================================================

@@ -24,11 +24,13 @@ import {
   AlertCircle,
   Eye,
   Check,
-  Loader2
+  Loader2,
+  Settings,
 } from "lucide-react";
 import { useGetListingByIdQuery } from "@/store/api/listingApi";
 import { useListings } from "@/context/ListingContext";
 import { useSaved } from "@/context/SavedContext";
+import { useAuth } from "@/context/AuthContext";
 import { AMENITIES_LIST, VIP_TIER_CONFIG } from "@/lib/constants";
 import { formatArea, formatCurrency, formatPrice, timeAgo } from "@/lib/utils";
 import { ContactLandlordModal } from "@/components/listing/ContactLandlordModal";
@@ -42,6 +44,7 @@ export default function ListingDetailPage() {
   const slug = params?.slug as string;
   const { getListingBySlug, listings } = useListings();
   const { isSaved, toggleSave, addToHistory } = useSaved();
+  const { user } = useAuth();
 
   // Try fetching from API (slug is the listing UUID)
   const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(slug);
@@ -55,6 +58,13 @@ export default function ListingDetailPage() {
 
   // Use API data if available, otherwise fallback to context
   const listing = apiListing || contextListing;
+
+  const isOwner = Boolean(
+    user && listing?.landlord && (
+      user.id === listing.landlord.id ||
+      (user.phoneNumber && listing.landlord.phoneNumber && user.phoneNumber === listing.landlord.phoneNumber)
+    )
+  );
 
   const [activePhotoIdx, setActivePhotoIdx] = useState(0);
   const [isContactModalOpen, setIsContactModalOpen] = useState(false);
@@ -256,13 +266,15 @@ export default function ListingDetailPage() {
                 >
                   <Share2 className="w-4 h-4" />
                 </button>
-                <button
-                  onClick={() => setIsReportModalOpen(true)}
-                  className="p-2 rounded-lg border border-slate-200 hover:bg-rose-50 hover:text-rose-600 text-slate-700 transition-colors"
-                  title="Báo cáo tin đăng"
-                >
-                  <AlertTriangle className="w-4 h-4" />
-                </button>
+                {!isOwner && (
+                  <button
+                    onClick={() => setIsReportModalOpen(true)}
+                    className="p-2 rounded-lg border border-slate-200 hover:bg-rose-50 hover:text-rose-600 text-slate-700 transition-colors"
+                    title="Báo cáo tin đăng"
+                  >
+                    <AlertTriangle className="w-4 h-4" />
+                  </button>
+                )}
                 <button
                   onClick={handleToggleSave}
                   className={`p-2 rounded-lg border transition-colors ${saved ? "bg-red-50 border-red-200 text-[#e03c31]" : "border-slate-200 hover:bg-slate-50 text-slate-700"
@@ -405,51 +417,77 @@ export default function ListingDetailPage() {
               </div>
             </div>
 
-            {/* Action Contact Buttons matching Batdongsan */}
-            <div className="space-y-2.5">
-              {/* Chat via Zalo button */}
-              <a
-                href={`https://zalo.me/${listing.landlord.zaloNumber || listing.landlord.phoneNumber}`}
-                target="_blank"
-                rel="noreferrer"
-                className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg border border-slate-300 hover:border-blue-500 hover:bg-blue-50/50 text-slate-800 font-bold text-sm transition-colors shadow-xs"
-              >
-                <div className="w-4 h-4 rounded-full bg-blue-600 text-white flex items-center justify-center text-[9px] font-bold">
-                  Z
+            {/* Action Contact Buttons for Renters OR Owner Management Panel */}
+            {isOwner ? (
+              <div className="p-4 bg-amber-50/80 rounded-xl border border-amber-200/90 space-y-3 shadow-2xs">
+                <div className="flex items-center gap-2 text-amber-900 font-bold text-xs">
+                  <ShieldCheck className="w-4 h-4 text-amber-600 shrink-0" />
+                  <span>Đây là bài đăng của bạn</span>
                 </div>
-                <span>Chat qua Zalo</span>
-              </a>
+                <p className="text-[11px] text-slate-600 leading-relaxed">
+                  Bạn đang xem bài đăng với tư cách <strong>Chủ nhà</strong>. Bạn có thể quản lý tin đăng hoặc theo dõi khách hẹn xem phòng tại bảng quản trị.
+                </p>
+                <div className="space-y-2 pt-1">
+                  <Link
+                    href="/quan-ly/tin-dang"
+                    className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs shadow-xs transition-colors"
+                  >
+                    <Settings className="w-3.5 h-3.5" /> Quản lý tin đăng này
+                  </Link>
+                  <Link
+                    href="/quan-ly/khach-hang"
+                    className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg border border-slate-300 hover:border-[#e03c31] hover:text-[#e03c31] bg-white text-slate-800 font-bold text-xs transition-colors shadow-2xs"
+                  >
+                    <Calendar className="w-3.5 h-3.5 text-[#e03c31]" /> Xem danh sách khách hẹn (CRM)
+                  </Link>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                {/* Chat via Zalo button */}
+                <a
+                  href={`https://zalo.me/${listing.landlord.zaloNumber || listing.landlord.phoneNumber}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg border border-slate-300 hover:border-blue-500 hover:bg-blue-50/50 text-slate-800 font-bold text-sm transition-colors shadow-xs"
+                >
+                  <div className="w-4 h-4 rounded-full bg-blue-600 text-white flex items-center justify-center text-[9px] font-bold">
+                    Z
+                  </div>
+                  <span>Chat qua Zalo</span>
+                </a>
 
-              {/* Reveal Phone Number Teal Button */}
-              <button
-                onClick={() => {
-                  setIsPhoneRevealed(true);
-                  setContactModalTab("PHONE");
-                  setIsContactModalOpen(true);
-                }}
-                className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-[#00897b] hover:bg-[#00796b] text-white font-bold text-sm shadow-xs transition-colors cursor-pointer"
-              >
-                <Phone className="w-4 h-4" />
-                <span>
-                  {isPhoneRevealed
-                    ? listing.landlord.phoneNumber
-                    : `${listing.landlord.phoneNumber.slice(0, 4)} ${listing.landlord.phoneNumber.slice(4, 7)} *** · Hiện số`}
-                </span>
-              </button>
+                {/* Reveal Phone Number Teal Button */}
+                <button
+                  onClick={() => {
+                    setIsPhoneRevealed(true);
+                    setContactModalTab("PHONE");
+                    setIsContactModalOpen(true);
+                  }}
+                  className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-[#00897b] hover:bg-[#00796b] text-white font-bold text-sm shadow-xs transition-colors cursor-pointer"
+                >
+                  <Phone className="w-4 h-4" />
+                  <span>
+                    {isPhoneRevealed
+                      ? listing.landlord.phoneNumber
+                      : `${listing.landlord.phoneNumber.slice(0, 4)} ${listing.landlord.phoneNumber.slice(4, 7)} *** · Hiện số`}
+                  </span>
+                </button>
 
-              {/* Book appointment button */}
-              <Button
-                variant="outline"
-                size="md"
-                onClick={() => {
-                  setContactModalTab("APPOINTMENT");
-                  setIsContactModalOpen(true);
-                }}
-                className="w-full text-xs font-semibold border-slate-300 py-2 cursor-pointer"
-              >
-                <Calendar className="w-3.5 h-3.5 mr-1 text-[#e03c31]" /> Đặt lịch hẹn xem phòng
-              </Button>
-            </div>
+                {/* Book appointment button */}
+                <Button
+                  variant="outline"
+                  size="md"
+                  onClick={() => {
+                    setContactModalTab("APPOINTMENT");
+                    setIsContactModalOpen(true);
+                  }}
+                  className="w-full text-xs font-semibold border-slate-300 py-2 cursor-pointer"
+                >
+                  <Calendar className="w-3.5 h-3.5 mr-1 text-[#e03c31]" /> Đặt lịch hẹn xem phòng
+                </Button>
+              </div>
+            )}
 
             {/* Pro broker promotion badge */}
             <div className="p-3 bg-teal-50/70 rounded-lg border border-teal-100 text-teal-900 text-xs flex items-center justify-between">

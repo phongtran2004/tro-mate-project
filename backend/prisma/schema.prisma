@@ -26,6 +26,14 @@ enum ViewingAppointmentStatus {
   COMPLETED
 }
 
+enum LeadStatus {
+  NEW
+  CONTACTED
+  APPOINTMENT
+  RENTED
+  REJECTED
+}
+
 enum PromotionStatus {
   ACTIVE
   EXPIRED
@@ -369,6 +377,7 @@ model Favorite {
 model Lead {
   id                 String               @id @default(uuid())
   label              String?
+  status             LeadStatus           @default(NEW)
   firstInteractionAt DateTime             @default(now())
   lastInteractionAt  DateTime             @default(now())
   note               String?
@@ -386,6 +395,7 @@ model Lead {
   @@unique([userId, listingId])
   @@index([userId])
   @@index([listingId])
+  @@index([status])
   @@index([lastInteractionAt])
 }
 

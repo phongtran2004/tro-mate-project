@@ -6,6 +6,7 @@ export interface ApiLeadItem {
   userId: string;
   listingId: string;
   label?: string | null;
+  status?: LeadStatus;
   note?: string | null;
   firstInteractionAt: string;
   lastInteractionAt: string;
@@ -90,21 +91,28 @@ export function transformApiLeadToCustomerLead(api: ApiLeadItem, idx: number): C
     },
   ];
 
-  let status: LeadStatus = 'NEW';
-  if (appointmentStatus === 'COMPLETED') {
-    status = 'RENTED';
-  } else if (appointmentStatus === 'CONFIRMED') {
-    status = 'APPOINTMENT';
-  } else if (appointmentStatus === 'CANCELLED') {
-    status = 'REJECTED';
-  } else {
-    // Khách mới bấm xem số hoặc mới gửi form đặt lịch (PENDING_CONFIRM) -> MỚI LIÊN HỆ
-    status = 'NEW';
+  let status: LeadStatus = api.status || 'NEW';
+  if (!api.status) {
+    if (appointmentStatus === 'COMPLETED') {
+      status = 'RENTED';
+    } else if (appointmentStatus === 'CONFIRMED') {
+      status = 'APPOINTMENT';
+    } else if (appointmentStatus === 'CANCELLED') {
+      status = 'REJECTED';
+    } else {
+      status = 'NEW';
+    }
   }
+
+  const customerName = api.user?.fullName || api.label || `Khách thuê #${idx + 1}`;
+  const displayNotes = api.note
+    ? (api.label && api.label !== customerName ? `[${api.label}] ${api.note}` : api.note)
+    : (api.label && api.label !== customerName ? api.label : '');
 
   return {
     id: api.id,
-    customerName: api.label || api.user?.fullName || `Khách thuê #${idx + 1}`,
+    userId: api.userId,
+    customerName,
     phoneNumber: api.user?.phoneNumber?.number || `09${String(10000000 + (idx * 31337) % 90000000)}`,
     listingId: api.listingId,
     listingTitle: api.listing?.title || 'Phòng trọ cao cấp',
@@ -116,7 +124,7 @@ export function transformApiLeadToCustomerLead(api: ApiLeadItem, idx: number): C
     appointmentTime,
     appointmentId,
     appointmentScheduledAt,
-    notes: api.note || '',
+    notes: displayNotes,
     interactionLogs: logs,
     createdAt: api.createdAt,
     updatedAt: api.updatedAt,
@@ -126,7 +134,10 @@ export function transformApiLeadToCustomerLead(api: ApiLeadItem, idx: number): C
 
 export const leadApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
-    getMyLeads: builder.query<CustomerLead[], { page?: number; limit?: number } | void>({
+    getMyLeads: builder.query<
+      CustomerLead[],
+      { page?: number; limit?: number; scope?: 'landlord' | 'renter' } | void
+    >({
       query: (params) => ({
         url: '/leads',
         params: params || { page: 1, limit: 100 },
@@ -138,7 +149,7 @@ export const leadApi = baseApi.injectEndpoints({
       providesTags: ['Lead'],
     }),
 
-    createLead: builder.mutation<any, { listingId: string; label?: string; note?: string }>({
+    createLead: builder.mutation<any, { listingId: string; label?: string; note?: string; status?: LeadStatus }>({
       query: (body) => ({
         url: '/leads',
         method: 'POST',
@@ -147,13 +158,13 @@ export const leadApi = baseApi.injectEndpoints({
       invalidatesTags: ['Lead'],
     }),
 
-    updateLead: builder.mutation<any, { id: string; label?: string; note?: string }>({
+    updateLead: builder.mutation<any, { id: string; status?: LeadStatus; label?: string; note?: string }>({
       query: ({ id, ...body }) => ({
         url: `/leads/${id}`,
         method: 'PATCH',
         body,
       }),
-      invalidatesTags: ['Lead'],
+      invalidatesTags: ['Lead', 'Appointment'],
     }),
 
     getMyAppointments: builder.query<
@@ -197,6 +208,18 @@ export const leadApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: ['Appointment', 'Lead'],
     }),
+
+    getBusySlots: builder.query<
+      { busyTimes: string[] },
+      { listingId: string; date: string }
+    >({
+      query: ({ listingId, date }) =>
+        `/listings/${listingId}/busy-slots?date=${date}`,
+      transformResponse: (response: any) => response?.data || response,
+      providesTags: (_res, _err, { listingId }) => [
+        { type: 'Appointment', id: `BUSY_${listingId}` },
+      ],
+    }),
   }),
 });
 
@@ -207,5 +230,6 @@ export const {
   useGetMyAppointmentsQuery,
   useCreateAppointmentMutation,
   useUpdateAppointmentMutation,
+  useGetBusySlotsQuery,
 } = leadApi;
 

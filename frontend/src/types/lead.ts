@@ -33,6 +33,7 @@ export interface InteractionLogItem {
 
 export interface CustomerLead {
   id: string;
+  userId?: string;
   customerName: string;
   phoneNumber: string;
   email?: string;
