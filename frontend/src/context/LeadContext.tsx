@@ -114,8 +114,19 @@ export function LeadProvider({ children }: { children: React.ReactNode }) {
           },
           ...l.interactionLogs,
         ];
+
+        let nextStatus = l.status;
+        if (appointmentStatus === 'CONFIRMED') {
+          nextStatus = 'APPOINTMENT';
+        } else if (appointmentStatus === 'COMPLETED') {
+          nextStatus = 'RENTED';
+        } else if (appointmentStatus === 'CANCELLED') {
+          nextStatus = 'REJECTED';
+        }
+
         return {
           ...l,
+          status: nextStatus,
           appointmentStatus,
           interactionLogs: newLogs,
           updatedAt: new Date().toISOString(),
@@ -157,6 +168,7 @@ export function LeadProvider({ children }: { children: React.ReactNode }) {
         ];
         return {
           ...l,
+          status: l.status === 'NEW' ? 'APPOINTMENT' : l.status,
           appointmentTime: newTime,
           appointmentScheduledAt: newIsoDate || l.appointmentScheduledAt,
           appointmentStatus: "CONFIRMED" as AppointmentStatus,

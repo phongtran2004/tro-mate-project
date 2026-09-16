@@ -1,4 +1,8 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { Prisma, ReportStatus, UserRole } from '@prisma/client';
 import { paginate } from '../../common/interfaces/paginated-result.interface';
 import { rethrowPrismaError } from '../../common/prisma-error.util';
@@ -12,9 +16,43 @@ import {
 @Injectable()
 export class ReportsService {
   constructor(private readonly prisma: PrismaService) {}
-  create(userId: string, dto: CreateReportDto) {
+
+  async create(userId: string, dto: CreateReportDto) {
+    const listing = await this.prisma.listing.findUnique({
+      where: { id: dto.listingId },
+      select: { id: true, posterId: true },
+    });
+
+    if (!listing) {
+      throw new NotFoundException('Tin đăng không tồn tại hoặc đã bị xóa');
+    }
+
+    if (listing.posterId === userId) {
+      throw new BadRequestException('Bạn không thể tự báo cáo tin đăng của chính mình');
+    }
+
+    const existingPending = await this.prisma.report.findFirst({
+      where: {
+        reporterId: userId,
+        listingId: dto.listingId,
+        status: ReportStatus.PENDING,
+      },
+    });
+
+    if (existingPending) {
+      throw new BadRequestException(
+        'Bạn đã gửi một báo cáo cho tin đăng này và đang chờ ban quản trị xử lý',
+      );
+    }
+
     return this.prisma.report
-      .create({ data: { ...dto, reporterId: userId } })
+      .create({
+        data: {
+          ...dto,
+          description: dto.description?.trim() || '',
+          reporterId: userId,
+        },
+      })
       .catch((e) => rethrowPrismaError(e, 'Report'));
   }
   async findAll(userId: string, role: UserRole, query: ReportQueryDto) {

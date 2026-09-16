@@ -150,6 +150,7 @@ export function ListingCard({ listing, layout = "grid" }: ListingCardProps) {
         onClose={() => setIsReportOpen(false)}
         listingId={listing.id}
         listingTitle={listing.title}
+        posterId={listing.landlord?.id}
       />
     </>
   );

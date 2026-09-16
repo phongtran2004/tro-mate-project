@@ -91,8 +91,16 @@ export function transformApiLeadToCustomerLead(api: ApiLeadItem, idx: number): C
   ];
 
   let status: LeadStatus = 'NEW';
-  if (appointmentStatus === 'COMPLETED') status = 'RENTED';
-  else if (appointmentStatus === 'CONFIRMED' || appointmentStatus === 'PENDING_CONFIRM') status = 'CONTACTED';
+  if (appointmentStatus === 'COMPLETED') {
+    status = 'RENTED';
+  } else if (appointmentStatus === 'CONFIRMED') {
+    status = 'APPOINTMENT';
+  } else if (appointmentStatus === 'CANCELLED') {
+    status = 'REJECTED';
+  } else {
+    // Khách mới bấm xem số hoặc mới gửi form đặt lịch (PENDING_CONFIRM) -> MỚI LIÊN HỆ
+    status = 'NEW';
+  }
 
   return {
     id: api.id,

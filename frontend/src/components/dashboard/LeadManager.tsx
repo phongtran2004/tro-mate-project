@@ -230,6 +230,7 @@ export function LeadManager() {
           {[
             { id: "ALL", label: "Tất cả", count: leads.length },
             { id: "NEW", label: "Mới liên hệ", count: leads.filter((l) => l.status === "NEW").length },
+            { id: "CONTACTED", label: "Đã tư vấn", count: leads.filter((l) => l.status === "CONTACTED").length },
             { id: "APPOINTMENT", label: "Đã hẹn xem", count: leads.filter((l) => l.status === "APPOINTMENT").length },
             { id: "RENTED", label: "Đã chốt thuê", count: leads.filter((l) => l.status === "RENTED").length },
             { id: "REJECTED", label: "Hủy / Từ chối", count: leads.filter((l) => l.status === "REJECTED").length },
@@ -282,6 +283,7 @@ export function LeadManager() {
             filteredLeads.map((lead) => {
               const isRented = lead.status === "RENTED";
               const isAppointment = lead.status === "APPOINTMENT";
+              const isContacted = lead.status === "CONTACTED";
               const isNew = lead.status === "NEW";
 
               return (
@@ -304,18 +306,20 @@ export function LeadManager() {
                             className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full ${
                               isNew
                                 ? "bg-blue-50 text-blue-700 border border-blue-200"
+                                : isContacted
+                                ? "bg-indigo-50 text-indigo-700 border border-indigo-200"
                                 : isAppointment
                                 ? "bg-amber-50 text-amber-800 border border-amber-200"
                                 : isRented
                                 ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
-                                : "bg-slate-100 text-slate-600"
+                                : "bg-slate-100 text-slate-600 border border-slate-200"
                             }`}
                           >
                             {lead.status === "NEW" && "MỚI LIÊN HỆ"}
                             {lead.status === "CONTACTED" && "ĐÃ TƯ VẤN"}
                             {lead.status === "APPOINTMENT" && "ĐÃ HẸN XEM"}
                             {lead.status === "RENTED" && "ĐÃ CHỐT THUÊ"}
-                            {lead.status === "REJECTED" && "KHÔNG PHÙ HỢP"}
+                            {lead.status === "REJECTED" && "HỦY / KHÔNG PHÙ HỢP"}
                           </span>
                         </div>
                         <div className="flex items-center gap-3 text-xs text-slate-500 mt-0.5">

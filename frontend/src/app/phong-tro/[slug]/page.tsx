@@ -530,6 +530,7 @@ export default function ListingDetailPage() {
         onClose={() => setIsReportModalOpen(false)}
         listingId={listing.id}
         listingTitle={listing.title}
+        posterId={listing.landlord?.id}
       />
     </div>
   );
