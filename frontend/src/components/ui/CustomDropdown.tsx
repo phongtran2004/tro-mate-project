@@ -112,21 +112,22 @@ export function CustomDropdown({
         disabled={disabled}
         onClick={() => setIsOpen(!isOpen)}
         className={cn(
-          "w-full flex items-center justify-between gap-2 rounded-lg border transition-all cursor-pointer select-none text-left",
+          "w-full flex items-center justify-between gap-2 rounded-lg border transition-all select-none text-left",
           isForm
             ? "px-3.5 py-2 min-h-[40px] text-xs sm:text-sm bg-white shadow-xs"
             : "px-3 py-2 text-xs font-medium",
           disabled
-            ? "opacity-60 cursor-not-allowed bg-slate-100 border-slate-200 text-slate-400"
-            : isHero
-            ? "bg-white text-slate-900 border-slate-200 hover:border-slate-300 shadow-xs focus:ring-1 focus:ring-red-200"
-            : isForm
-            ? cn(
-                "bg-white border-slate-300 text-slate-800 hover:border-slate-400",
-                isPlaceholder && "text-slate-400 font-normal",
-                error && "border-rose-500 focus:border-rose-500"
-              )
-            : "bg-slate-50 hover:bg-slate-100/80 text-slate-800 border-slate-300 focus:border-[#e03c31] focus:bg-white shadow-2xs",
+            ? "cursor-not-allowed"
+            : "cursor-pointer",
+          isHero
+          ? "bg-white text-slate-900 border-slate-200 hover:border-slate-300 shadow-xs focus:ring-1 focus:ring-red-200"
+          : isForm
+          ? cn(
+              "bg-white border-slate-300 text-slate-800 hover:border-slate-400",
+              isPlaceholder && "text-slate-400 font-normal",
+              error && "border-rose-500 focus:border-rose-500"
+            )
+          : "bg-slate-50 hover:bg-slate-100/80 text-slate-800 border-slate-300 focus:border-[#e03c31] focus:bg-white shadow-2xs",
           isOpen && "ring-1 ring-[#e03c31] border-[#e03c31]"
         )}
       >

@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Heart, MapPin, CheckCircle2, Gem, Crown, Camera, AlertTriangle } from "lucide-react";
+import { Heart, MapPin, CheckCircle2, Gem, Crown, ShieldCheck, Camera, AlertTriangle } from "lucide-react";
 import { RoomListing } from "@/types/listing";
 import { formatArea, formatPrice, timeAgo } from "@/lib/utils";
 import { useSaved } from "@/context/SavedContext";
@@ -34,12 +34,14 @@ export function ListingCard({ listing, layout = "grid" }: ListingCardProps) {
 
   const isDiamond = listing.vipTier === "VIP_DIAMOND";
   const isGold = listing.vipTier === "VIP_GOLD";
+  const isSilver = listing.vipTier === "VIP_SILVER";
+  const isVip = isDiamond || isGold || isSilver;
 
   return (
     <>
       <div
         className={`group bg-white rounded-xl border transition-all duration-150 hover:shadow-sm overflow-hidden flex ${layout === "grid" ? "flex-col" : "flex-col sm:flex-row"
-          } ${isDiamond ? "border-red-200" : "border-slate-200"}`}
+          } ${isDiamond ? "border-red-200" : isGold ? "border-amber-200" : "border-slate-200"}`}
       >
         {/* Image Container */}
         <Link
@@ -59,7 +61,7 @@ export function ListingCard({ listing, layout = "grid" }: ListingCardProps) {
           />
 
           {/* Top Badges */}
-          <div className="absolute top-2 left-2 flex flex-wrap gap-1 z-10">
+          <div className="absolute top-2 left-2 flex gap-1 z-10">
             {listing.isVerified && (
               <span className="inline-flex items-center gap-1 bg-[#10b981] text-white text-[10px] font-bold px-1.5 py-0.5 rounded shadow-xs">
                 <CheckCircle2 className="w-3 h-3" /> XÁC THỰC
@@ -73,6 +75,11 @@ export function ListingCard({ listing, layout = "grid" }: ListingCardProps) {
             {isGold && (
               <span className="inline-flex items-center gap-1 bg-amber-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded shadow-xs">
                 <Crown className="w-3 h-3" /> VIP VÀNG
+              </span>
+            )}
+            {isSilver && (
+              <span className="inline-flex items-center gap-1 bg-slate-600 text-white text-[10px] font-bold px-1.5 py-0.5 rounded shadow-xs">
+                <ShieldCheck className="w-3 h-3" /> VIP BẠC
               </span>
             )}
           </div>

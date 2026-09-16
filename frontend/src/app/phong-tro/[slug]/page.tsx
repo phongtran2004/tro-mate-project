@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { useParams, notFound } from "next/navigation";
+import { useParams } from "next/navigation";
 import {
   MapPin,
   Heart,
@@ -24,7 +24,9 @@ import {
   AlertCircle,
   Eye,
   Check,
-  Loader2
+  Loader2,
+  Search,
+  Home
 } from "lucide-react";
 import { useGetListingByIdQuery } from "@/store/api/listingApi";
 import { useListings } from "@/context/ListingContext";
@@ -80,7 +82,34 @@ export default function ListingDetailPage() {
   }
 
   if (!listing) {
-    return notFound();
+    return (
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20">
+        <div className="flex flex-col items-center justify-center text-center">
+          <div className="w-20 h-20 rounded-full bg-slate-100 flex items-center justify-center mb-5">
+            <Search className="w-9 h-9 text-slate-400" />
+          </div>
+          <h2 className="text-xl font-bold text-slate-900 mb-2">Không tìm thấy tin đăng</h2>
+          <p className="text-sm text-slate-500 mb-6 max-w-lg">
+            Tin đăng này có thể đã bị xóa, hết hạn hoặc đường dẫn không chính xác.
+          </p>
+          <div className="flex items-center gap-3">
+            <Link
+              href="/"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#e03c31] hover:bg-[#c82b21] text-white text-sm font-bold transition-colors shadow-xs"
+            >
+              <Home className="w-4 h-4" />
+              Về trang chủ
+            </Link>
+            <Link
+              href="/phong-tro"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-slate-700 text-sm font-semibold transition-colors"
+            >
+              Tìm phòng trọ
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
   }
 
   const saved = isSaved(listing.id);
@@ -209,6 +238,11 @@ export default function ListingDetailPage() {
                 {listing.vipTier === "VIP_GOLD" && (
                   <span className="bg-amber-500 text-white text-xs font-bold px-2 py-0.5 rounded-md">
                     VIP VÀNG
+                  </span>
+                )}
+                {listing.vipTier === "VIP_SILVER" && (
+                  <span className="bg-slate-600 text-white text-xs font-bold px-2 py-0.5 rounded-md">
+                    VIP BẠC
                   </span>
                 )}
               </div>

@@ -18,7 +18,7 @@ export function HeroSearch() {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<string>("ALL");
   const [keyword, setKeyword] = useState("");
-  const [selectedProvince, setSelectedProvince] = useState("TP. Hồ Chí Minh");
+  const [selectedProvince, setSelectedProvince] = useState("");
   const [selectedDistrict, setSelectedDistrict] = useState("");
   const [priceRange, setPriceRange] = useState("");
 
@@ -89,7 +89,7 @@ export function HeroSearch() {
           <span className="inline-flex items-center gap-1.5 bg-red-950/60 text-red-100 text-xs font-semibold px-3 py-1 rounded-full mb-3 border border-red-400/30 shadow-xs backdrop-blur-xs">
             <Sparkles className="w-3.5 h-3.5 text-amber-300" /> Nền tảng Tìm Kiếm & Quản Lý Phòng Trọ Hàng Đầu
           </span>
-          
+
           <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold tracking-tight leading-tight mb-2 text-white min-h-[44px] flex items-center justify-center">
             <span>{currentText}</span>
             <span className="inline-block w-1 h-7 md:h-9 bg-amber-400 ml-1 animate-pulse" />
@@ -170,11 +170,15 @@ export function HeroSearch() {
               <CustomDropdown
                 label="Tỉnh / Thành phố"
                 value={selectedProvince}
-                options={PROVINCES.map((p) => ({ label: p.name, value: p.name }))}
+                options={[
+                  { label: "Toàn quốc", value: "" },
+                  ...PROVINCES.map((p) => ({ label: p.name, value: p.name })),
+                ]}
                 onChange={(val) => {
                   setSelectedProvince(val);
                   setSelectedDistrict("");
                 }}
+                placeholder="Toàn quốc"
                 variant="hero-dark"
               />
 
