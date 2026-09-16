@@ -157,9 +157,14 @@ export class ListingsService {
         searchListingIds = undefined;
       }
     } else if (query.search?.trim() && !hasStructuredFilters) {
-      // Query was provided but parser extracted nothing AND no structured fields
-      // This means it's gibberish or unknown → return 0 results
-      return paginate([], 0, query.page, query.limit);
+      // Parser stripped everything (short keywords, stop words only, etc.)
+      // Fallback: use normalizedQuery for text search so partial keywords still work
+      // e.g., "x" → search LIKE '%x%' across title/description/address
+      const fallbackText = parsed?.normalizedQuery || query.search.trim();
+      searchListingIds = await this.textSearch(fallbackText);
+      if (searchListingIds.length === 0) {
+        return paginate([], 0, query.page, query.limit);
+      }
     }
 
     // Run relevance ranking on normalizedQuery for result ordering

@@ -1,8 +1,8 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { ChevronDown, Loader2 } from "lucide-react";
-import { RoomListing, RoomCategory } from "@/types/listing";
+import { ChevronDown } from "lucide-react";
+import { RoomListing } from "@/types/listing";
 import { ListingCard } from "@/components/listing/ListingCard";
 
 interface FeaturedListingsProps {
