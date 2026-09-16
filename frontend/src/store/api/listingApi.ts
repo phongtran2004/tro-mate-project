@@ -93,6 +93,14 @@ export interface ApiListing {
   // Auto-repost settings
   autoRepostEnabled?: boolean;
   lastRepostedAt?: string | null;
+  // Service fee pricing
+  electricityPrice?: number | null;
+  waterPrice?: number | null;
+  internetPrice?: number | null;
+  // Contact info override
+  contactName?: string | null;
+  contactPhone?: string | null;
+  contactEmail?: string | null;
   _count: {
     favorites: number;
     leads: number;
@@ -247,6 +255,9 @@ export function transformApiListing(api: ApiListing): RoomListing {
     price: {
       monthly: Number(api.rentalPrice),
       deposit: Number(api.deposit),
+      electricity: api.electricityPrice != null ? Number(api.electricityPrice) : undefined,
+      water: api.waterPrice != null ? Number(api.waterPrice) : undefined,
+      internet: api.internetPrice != null ? Number(api.internetPrice) : undefined,
     },
     area: Number(api.room.area),
     capacity: api.room.maxOccupants,
@@ -302,9 +313,9 @@ export function transformApiListing(api: ApiListing): RoomListing {
 
     landlord: {
       id: api.poster.id,
-      name: api.poster.fullName,
+      name: api.contactName || api.poster.fullName,
       avatar: api.poster.avatarUrl || undefined,
-      phoneNumber: api.poster.phoneNumber?.number || '',
+      phoneNumber: api.contactPhone || api.poster.phoneNumber?.number || '',
       isVerified: true,
     },
 

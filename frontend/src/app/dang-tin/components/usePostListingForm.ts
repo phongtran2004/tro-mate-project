@@ -354,6 +354,12 @@ export function usePostListingForm(options?: UsePostListingFormOptions) {
             description: formData.description,
             rentalPrice: formData.monthlyPrice,
             deposit: formData.deposit,
+            electricityPrice: formData.electricity || undefined,
+            waterPrice: formData.water || undefined,
+            internetPrice: formData.internet || undefined,
+            contactName: formData.contactName || undefined,
+            contactPhone: formData.contactPhone || undefined,
+            contactEmail: formData.contactEmail || undefined,
             images: listingImages,
           },
         }).unwrap();
@@ -525,6 +531,12 @@ export function usePostListingForm(options?: UsePostListingFormOptions) {
           vipTier: formData.selectedTier,
           packageCode: formData.selectedTier,
           durationDays: formData.durationDays,
+          electricityPrice: formData.electricity || undefined,
+          waterPrice: formData.water || undefined,
+          internetPrice: formData.internet || undefined,
+          contactName: formData.contactName || undefined,
+          contactPhone: formData.contactPhone || undefined,
+          contactEmail: formData.contactEmail || undefined,
           images: listingImages,
         }).unwrap();
       } catch (listingErr: any) {
