@@ -106,7 +106,13 @@ export function HeroSearch() {
           <div className="flex items-center gap-2 border-b border-white/15 pb-3 mb-4 overflow-x-auto text-xs font-semibold">
             <button
               type="button"
-              onClick={() => setActiveTab("ALL")}
+              onClick={() => {
+                setActiveTab("ALL");
+                const params = new URLSearchParams();
+                if (selectedProvince) params.set("province", selectedProvince);
+                if (selectedDistrict) params.set("district", selectedDistrict);
+                router.push(`/phong-tro?${params.toString()}`);
+              }}
               className={`pb-2 px-3 border-b-2 transition-colors cursor-pointer whitespace-nowrap ${activeTab === "ALL"
                 ? "border-[#e03c31] text-white font-bold"
                 : "border-transparent text-white/70 hover:text-white"
@@ -118,7 +124,14 @@ export function HeroSearch() {
               <button
                 key={cat.id}
                 type="button"
-                onClick={() => setActiveTab(cat.id)}
+                onClick={() => {
+                  setActiveTab(cat.id);
+                  const params = new URLSearchParams();
+                  params.set("category", cat.id);
+                  if (selectedProvince) params.set("province", selectedProvince);
+                  if (selectedDistrict) params.set("district", selectedDistrict);
+                  router.push(`/phong-tro?${params.toString()}`);
+                }}
                 className={`pb-2 px-3 border-b-2 transition-colors cursor-pointer whitespace-nowrap ${activeTab === cat.id
                   ? "border-[#e03c31] text-white font-bold"
                   : "border-transparent text-white/70 hover:text-white"

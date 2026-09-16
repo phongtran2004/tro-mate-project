@@ -211,8 +211,12 @@ export class ListingsService {
           ...(effectiveMinArea !== undefined && { gte: effectiveMinArea }),
           ...(effectiveMaxArea !== undefined && { lte: effectiveMaxArea }),
         },
-        // Room type hard filter
-        roomType: effectiveRoomType,
+        // Room type hard filter — SLEEPBOX group includes DORMITORY
+        ...(effectiveRoomType === 'SLEEPBOX'
+          ? { roomType: { in: ['SLEEPBOX', 'DORMITORY'] as any } }
+          : effectiveRoomType
+            ? { roomType: effectiveRoomType }
+            : {}),
         // Rental type hard filter
         rentalType: effectiveRentalType,
         property: {
