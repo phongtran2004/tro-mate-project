@@ -68,7 +68,6 @@ export function ListingManager() {
     id: string;
     title: string;
     enabled: boolean;
-    count: number | null;
     expiresAt: string;
   } | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; title: string } | null>(null);
@@ -489,19 +488,18 @@ export function ListingManager() {
                       id: item.id,
                       title: item.title,
                       enabled: item.autoRepostEnabled || false,
-                      count: item.autoRepostCount || null,
                       expiresAt: item.expiresAt,
                     })}
-                    className={`hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-lg border transition-colors cursor-pointer ${item.autoRepostEnabled && item.autoRepostCount
+                    className={`hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-lg border transition-colors cursor-pointer ${item.autoRepostEnabled
                         ? "border-blue-300 bg-blue-50 text-blue-700"
                         : "border-slate-300 hover:bg-slate-50 text-slate-600"
                       } text-xs`}
                   >
-                    <Repeat className={`w-3.5 h-3.5 ${item.autoRepostEnabled && item.autoRepostCount ? "text-blue-600" : "text-slate-400"}`} />
+                    <Repeat className={`w-3.5 h-3.5 ${item.autoRepostEnabled ? "text-blue-600" : "text-slate-400"}`} />
                     <span>
-                      {item.autoRepostEnabled && item.autoRepostCount
-                        ? `Tự động đăng lại: ${item.autoRepostCount} lần`
-                        : "Tự động đăng lại: Chưa bật"}
+                      {item.autoRepostEnabled
+                        ? "Tự động gia hạn: Đã bật"
+                        : "Tự động gia hạn: Chưa bật"}
                     </span>
                   </button>
                 </div>
@@ -618,7 +616,6 @@ export function ListingManager() {
           listingId={autoRepostTarget.id}
           listingTitle={autoRepostTarget.title}
           currentEnabled={autoRepostTarget.enabled}
-          currentCount={autoRepostTarget.count}
           expiresAt={autoRepostTarget.expiresAt}
           onSuccess={() => {
             refetch();

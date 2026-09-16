@@ -97,17 +97,16 @@ export class ListingsController {
 
   @RequirePhoneVerification()
   @Patch(':id/auto-repost')
-  @ApiOperation({ summary: 'Cài đặt tự động đăng lại tin' })
+  @ApiOperation({ summary: 'Toggle tự động đăng lại tin (ON/OFF)' })
   updateAutoRepost(
     @Param() params: IdParamDto,
     @CurrentUser('id') userId: string,
-    @Body() body: { enabled: boolean; count?: number },
+    @Body() body: { enabled: boolean },
   ) {
     return this.service.updateAutoRepost(
       params.id,
       userId,
       body.enabled,
-      body.count,
     );
   }
 }

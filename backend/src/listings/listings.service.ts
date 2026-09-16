@@ -994,14 +994,13 @@ export class ListingsService {
   }
 
   /**
-   * Cập nhật cài đặt tự động đăng lại cho listing
-   * Model: user chọn SỐ LẦN đăng lại. Mỗi khi tin hết hạn → tự đăng lại 1 lần, trừ 1 count.
+   * Toggle tự động đăng lại cho listing (ON/OFF).
+   * Khi bật: hệ thống tự gia hạn tin khi hết hạn, dựa theo thời hạn gốc (publishedAt → expiredAt).
    */
   async updateAutoRepost(
     listingId: string,
     userId: string,
     enabled: boolean,
-    count?: number,
   ) {
     const listing = await this.prisma.listing.findUnique({
       where: { id: listingId },
@@ -1020,35 +1019,29 @@ export class ListingsService {
       );
     }
 
-    if (enabled && (!count || count < 1 || count > 10)) {
-      throw new BadRequestException('Số lần đăng lại phải từ 1 đến 10');
-    }
-
     const updated = await this.prisma.listing.update({
       where: { id: listingId },
       data: {
         autoRepostEnabled: enabled,
-        autoRepostCount: enabled ? count : null,
         lastRepostedAt: enabled ? new Date() : null,
       },
     });
 
     this.logger.log(
-      `🔄 Auto-repost ${enabled ? 'ENABLED' : 'DISABLED'} for listing "${listing.title}" (${listingId})${enabled ? ` — ${count} time(s)` : ''}`,
+      `🔄 Auto-repost ${enabled ? 'ENABLED' : 'DISABLED'} for listing "${listing.title}" (${listingId})`,
     );
 
     return {
       id: updated.id,
       autoRepostEnabled: updated.autoRepostEnabled,
-      autoRepostCount: updated.autoRepostCount,
       lastRepostedAt: updated.lastRepostedAt,
       expiredAt: listing.expiredAt,
     };
   }
 
   /**
-   * Cron job: Tự động đăng lại các tin ĐÃ HẾT HẠN có bật auto-repost
-   * Logic giống Batdongsan: khi tin hết hạn → gia hạn thêm 30 ngày, đẩy lên đầu
+   * Cron job: Tự động gia hạn các tin đã hết hạn có bật auto-repost.
+   * Tính thời hạn gốc từ (expiredAt - publishedAt), gia hạn thêm đúng số ngày đó.
    */
   async processAutoReposts(): Promise<number> {
     const now = new Date();
@@ -1056,23 +1049,30 @@ export class ListingsService {
     const listings = await this.prisma.listing.findMany({
       where: {
         autoRepostEnabled: true,
-        autoRepostCount: { gt: 0 },
         status: ListingStatus.PUBLISHED,
         expiredAt: { lte: now },
       },
       select: {
         id: true,
         title: true,
-        autoRepostCount: true,
+        publishedAt: true,
         expiredAt: true,
       },
     });
 
     let repostedCount = 0;
+    const DEFAULT_DURATION_DAYS = 30;
 
     for (const listing of listings) {
-      const remainingCount = listing.autoRepostCount! - 1;
-      const newExpiredAt = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
+      // Tính thời hạn gốc (ngày) từ publishedAt → expiredAt
+      let durationDays = DEFAULT_DURATION_DAYS;
+      if (listing.publishedAt && listing.expiredAt) {
+        const diffMs = listing.expiredAt.getTime() - listing.publishedAt.getTime();
+        const diffDays = Math.round(diffMs / (24 * 60 * 60 * 1000));
+        if (diffDays > 0) durationDays = diffDays;
+      }
+
+      const newExpiredAt = new Date(now.getTime() + durationDays * 24 * 60 * 60 * 1000);
 
       await this.prisma.listing.update({
         where: { id: listing.id },
@@ -1080,14 +1080,12 @@ export class ListingsService {
           publishedAt: now,
           expiredAt: newExpiredAt,
           lastRepostedAt: now,
-          autoRepostCount: remainingCount,
-          autoRepostEnabled: remainingCount > 0,
         },
       });
 
       repostedCount++;
       this.logger.log(
-        `♻️ Auto-reposted: "${listing.title}" (${listing.id}) — ${remainingCount} repost(s) remaining`,
+        `♻️ Auto-reposted: "${listing.title}" (${listing.id}) — extended ${durationDays} days until ${newExpiredAt.toISOString()}`,
       );
     }
 

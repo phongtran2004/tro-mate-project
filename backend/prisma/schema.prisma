@@ -310,9 +310,8 @@ model Listing {
   isVerified      Boolean              @default(false)
   verifiedAt      DateTime?
 
-  // Auto-repost scheduling
+  // Auto-repost scheduling (ON/OFF toggle)
   autoRepostEnabled       Boolean   @default(false)
-  autoRepostCount         Int?      // Số lần đăng lại còn lại (1, 2, 3...)
   lastRepostedAt          DateTime?
 
   createdAt       DateTime             @default(now())

@@ -27,7 +27,7 @@ export function DeleteConfirmModal({
     <>
       {/* Overlay */}
       <div
-        className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50"
+        className="fixed inset-0 bg-black/50 transition-opacity duration-200 z-50"
         onClick={onClose}
       />
 
@@ -47,7 +47,7 @@ export function DeleteConfirmModal({
             </div>
             <button
               onClick={onClose}
-              className="p-1 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
+              className="text-slate-400 hover:text-slate-700 p-1.5 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>

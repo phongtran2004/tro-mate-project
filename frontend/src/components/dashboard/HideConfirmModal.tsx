@@ -25,7 +25,7 @@ export function HideConfirmModal({
     <>
       {/* Overlay */}
       <div
-        className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50"
+        className="fixed inset-0 bg-black/50 transition-opacity duration-200 z-50"
         onClick={onClose}
       />
 
@@ -45,7 +45,7 @@ export function HideConfirmModal({
             </div>
             <button
               onClick={onClose}
-              className="p-1 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
+              className="text-slate-400 hover:text-slate-700 p-1.5 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
@@ -65,20 +65,9 @@ export function HideConfirmModal({
             <p className="text-sm text-slate-600 leading-relaxed">
               Bạn có chắc chắn muốn hạ tin đăng này?
             </p>
-            <div className="mt-2.5 space-y-1.5">
-              <div className="flex items-start gap-2 text-xs text-slate-500">
-                <span className="text-amber-500 mt-0.5">•</span>
-                <span>Tin sẽ <strong className="text-slate-700">không còn hiển thị</strong> trên trang tìm kiếm và trang chủ</span>
-              </div>
-              <div className="flex items-start gap-2 text-xs text-slate-500">
-                <span className="text-amber-500 mt-0.5">•</span>
-                <span>Người thuê sẽ không thể tìm thấy hoặc xem chi tiết tin này</span>
-              </div>
-              <div className="flex items-start gap-2 text-xs text-slate-500">
-                <span className="text-emerald-500 mt-0.5">•</span>
-                <span>Bạn có thể <strong className="text-slate-700">đăng lại</strong> bất cứ lúc nào</span>
-              </div>
-            </div>
+            <span className="text-amber-600 font-medium text-xs mt-1 block">
+              ⚠ Tin sẽ không còn hiển thị trên trang tìm kiếm. Bạn có thể đăng lại bất cứ lúc nào.
+            </span>
           </div>
 
           {/* Footer */}

@@ -92,7 +92,6 @@ export interface ApiListing {
   poster: ApiPoster;
   // Auto-repost settings
   autoRepostEnabled?: boolean;
-  autoRepostCount?: number | null;
   lastRepostedAt?: string | null;
   _count: {
     favorites: number;
@@ -317,7 +316,6 @@ export function transformApiListing(api: ApiListing): RoomListing {
 
     // Auto-repost settings
     autoRepostEnabled: Boolean(api.autoRepostEnabled),
-    autoRepostCount: api.autoRepostCount ?? null,
   };
 }
 
@@ -492,12 +490,12 @@ export const listingApi = baseApi.injectEndpoints({
     }),
 
     /**
-     * Cài đặt tự động đăng lại tin
+     * Toggle tự động đăng lại tin (ON/OFF)
      * PATCH /listings/:id/auto-repost
      */
     updateAutoRepost: builder.mutation<
-      { id: string; autoRepostEnabled: boolean; autoRepostCount: number | null; lastRepostedAt: string | null },
-      { id: string; enabled: boolean; count?: number }
+      { id: string; autoRepostEnabled: boolean; lastRepostedAt: string | null },
+      { id: string; enabled: boolean }
     >({
       query: ({ id, ...body }) => ({
         url: `/listings/${id}/auto-repost`,
