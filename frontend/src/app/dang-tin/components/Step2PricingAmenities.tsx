@@ -17,9 +17,14 @@ import {
   SunMedium,
   Utensils,
   Sparkles,
+  Wifi,
+  Camera,
+  Tv,
+  Shirt,
+  BookOpen,
 } from "lucide-react";
 import { PostListingFormData, FormErrors } from "./types";
-import { AMENITIES_LIST } from "@/lib/constants";
+import { useGetAmenitiesQuery } from "@/store/api/listingApi";
 import { formatPrice, cn } from "@/lib/utils";
 import { Input } from "@/components/ui/Input";
 
@@ -32,21 +37,27 @@ interface Step2Props {
   errors: FormErrors;
 }
 
-const AMENITY_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
-  BedDouble,
-  Wind,
-  Refrigerator: BedDouble,
-  Waves,
-  Bath,
-  Flame,
-  KeyRound,
-  Clock,
-  ArrowUpDown,
-  Bike,
-  Fingerprint,
-  Dog,
-  SunMedium,
-  Utensils,
+// Map amenity names to icons (best-effort)
+const AMENITY_ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
+  "Wifi tốc độ cao": Wifi,
+  "Điều hòa / Máy lạnh": Wind,
+  "Máy giặt chung": Waves,
+  "Máy giặt riêng": Waves,
+  "Chỗ để xe máy": Bike,
+  "Thang máy": ArrowUpDown,
+  "Tủ lạnh": BedDouble,
+  "Vệ sinh khép kín": Bath,
+  "Khóa vân tay / Thẻ từ": Fingerprint,
+  "Camera an ninh 24/7": Camera,
+  "Gác lửng / Gác xép": BedDouble,
+  "Bình nóng lạnh": Flame,
+  "Ban công / Sân phơi": SunMedium,
+  "Bếp riêng": Utensils,
+  "Tivi": Tv,
+  "Giường + Nệm": BedDouble,
+  "Tủ quần áo": Shirt,
+  "Bàn học / Bàn làm việc": BookOpen,
+  "Cho nuôi thú cưng": Dog,
 };
 
 export const Step2PricingAmenities: React.FC<Step2Props> = ({
@@ -54,6 +65,8 @@ export const Step2PricingAmenities: React.FC<Step2Props> = ({
   onChange,
   errors,
 }) => {
+  const { data: apiAmenities = [] } = useGetAmenitiesQuery();
+
   const toggleAmenity = (amenityName: string) => {
     const exists = formData.amenities.includes(amenityName);
     if (exists) {
@@ -207,9 +220,9 @@ export const Step2PricingAmenities: React.FC<Step2Props> = ({
 
         {/* Responsive grid with full text visibility */}
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">
-          {AMENITIES_LIST.map((amenity) => {
+          {apiAmenities.map((amenity) => {
             const isSelected = formData.amenities.includes(amenity.name);
-            const IconComp = AMENITY_ICONS[amenity.iconName] || Sparkles;
+            const IconComp = AMENITY_ICON_MAP[amenity.name] || Sparkles;
 
             return (
               <button

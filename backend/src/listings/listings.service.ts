@@ -607,6 +607,7 @@ export class ListingsService {
       ListingStatus.DRAFT,
       ListingStatus.PENDING,
       ListingStatus.HIDDEN,
+      ListingStatus.PUBLISHED, // Cho phép user Hiển thị lại (HIDDEN → PUBLISHED)
     ];
     if (
       role !== UserRole.ADMIN &&
@@ -614,7 +615,7 @@ export class ListingsService {
       !userStatuses.includes(data.status)
     ) {
       throw new ForbiddenException(
-        'Only administrators can publish, reject, or expire listings',
+        'Only administrators can reject or expire listings',
       );
     }
     this.validateCoverImages(images);
@@ -644,6 +645,22 @@ export class ListingsService {
 
   async remove(id: string, userId: string, role: UserRole) {
     await this.assertOwner(id, userId, role);
+
+    // Chỉ cho phép xóa tin đã hạ hoặc hết hạn (admin bypass)
+    if (role !== UserRole.ADMIN) {
+      const listing = await this.prisma.listing.findUnique({
+        where: { id },
+        select: { status: true },
+      });
+      if (!listing) throw new NotFoundException('Không tìm thấy tin đăng');
+      const deletableStatuses: ListingStatus[] = [ListingStatus.HIDDEN, ListingStatus.EXPIRED];
+      if (!deletableStatuses.includes(listing.status)) {
+        throw new BadRequestException(
+          'Chỉ có thể xóa tin đã hạ hoặc đã hết hạn. Vui lòng hạ tin trước khi xóa.',
+        );
+      }
+    }
+
     try {
       await this.prisma.listing.delete({ where: { id } });
       return { id };

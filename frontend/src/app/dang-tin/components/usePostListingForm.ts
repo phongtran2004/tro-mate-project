@@ -12,11 +12,17 @@ import {
   useGetMyPropertiesQuery,
   useCreatePropertyMutation,
   useCreateRoomMutation,
+  useUpdateRoomMutation,
 } from "@/store/api/propertyApi";
-import { useCreateListingMutation } from "@/store/api/listingApi";
+import { useCreateListingMutation, useUpdateListingMutation, useGetAmenitiesQuery } from "@/store/api/listingApi";
 import { uploadImages } from "@/lib/cloudinary";
-import { VIPTier } from "@/types/listing";
+import { VIPTier, RoomListing } from "@/types/listing";
 import { toast } from "sonner";
+
+interface UsePostListingFormOptions {
+  editListingId?: string;
+  existingListing?: RoomListing | null;
+}
 
 const INITIAL_FORM_DATA: PostListingFormData = {
   propertyMode: "EXISTING_PROPERTY",
@@ -39,9 +45,7 @@ const INITIAL_FORM_DATA: PostListingFormData = {
   area: 25,
   amenities: [
     "Điều hòa / Máy lạnh",
-    "Gác lửng",
-    "WC khép kín",
-    "Tự do giờ giấc 24/7",
+    "Vệ sinh khép kín",
     "Khóa vân tay / Thẻ từ",
   ],
 
@@ -58,14 +62,17 @@ const INITIAL_FORM_DATA: PostListingFormData = {
   voucher: null,
 };
 
-export function usePostListingForm() {
+export function usePostListingForm(options?: UsePostListingFormOptions) {
+  const { editListingId, existingListing } = options || {};
+  const isEditMode = !!editListingId;
   const { user, isAuthenticated } = useAuth();
 
   const [formData, setFormData] = useState<PostListingFormData>(INITIAL_FORM_DATA);
   const [currentStep, setCurrentStep] = useState<PostListingStep>(1);
-  const [maxAccessibleStep, setMaxAccessibleStep] = useState<PostListingStep>(1);
+  const [maxAccessibleStep, setMaxAccessibleStep] = useState<PostListingStep>(isEditMode ? 4 : 1);
   const [errors, setErrors] = useState<FormErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [hasPopulated, setHasPopulated] = useState(false);
 
   // Success listing info for modal
   const [successListing, setSuccessListing] = useState<{
@@ -80,7 +87,53 @@ export function usePostListingForm() {
     useGetMyPropertiesQuery();
   const [createProperty] = useCreatePropertyMutation();
   const [createRoom] = useCreateRoomMutation();
+  const [updateRoomApi] = useUpdateRoomMutation();
   const [createListing] = useCreateListingMutation();
+  const [updateListingApi] = useUpdateListingMutation();
+  const { data: allAmenities = [] } = useGetAmenitiesQuery();
+
+  // Populate form from existing listing data (edit mode)
+  useEffect(() => {
+    if (isEditMode && existingListing && !hasPopulated) {
+      setFormData((prev) => ({
+        ...prev,
+        // Step 1 — Property & Room
+        propertyMode: existingListing.propertyId ? "EXISTING_PROPERTY" : "NEW_PROPERTY",
+        selectedPropertyId: existingListing.propertyId || "",
+        selectedRoomId: existingListing.roomId || "",
+        roomNumber: existingListing.roomNumber || prev.roomNumber,
+        category: existingListing.category || "PHONG_TRO",
+        province: existingListing.location?.province || prev.province,
+        district: existingListing.location?.district || prev.district,
+        ward: existingListing.location?.ward || prev.ward,
+        street: existingListing.location?.street || prev.street,
+        floor: existingListing.floor || 1,
+        // Step 2
+        monthlyPrice: existingListing.price?.monthly || prev.monthlyPrice,
+        deposit: existingListing.price?.deposit || prev.deposit,
+        electricity: existingListing.price?.electricity || prev.electricity,
+        water: existingListing.price?.water || prev.water,
+        internet: existingListing.price?.internet || prev.internet,
+        area: existingListing.area || prev.area,
+        amenities: existingListing.amenities || prev.amenities,
+        // Step 3
+        title: existingListing.title || "",
+        description: existingListing.description || "",
+        contactName: existingListing.landlord?.name || prev.contactName,
+        contactPhone: existingListing.landlord?.phoneNumber || prev.contactPhone,
+        images: (existingListing.images || []).map((url, i) => ({
+          id: `existing-${i}`,
+          previewUrl: url,
+          isCover: i === 0,
+          isUploaded: true,
+          cloudinaryUrl: url,
+        })),
+        // Step 4
+        selectedTier: existingListing.vipTier || "NORMAL",
+      }));
+      setHasPopulated(true);
+    }
+  }, [isEditMode, existingListing, hasPopulated]);
 
   // Tự động điền thông tin người liên hệ từ User Profile
   useEffect(() => {
@@ -261,6 +314,89 @@ export function usePostListingForm() {
     }
 
     setIsSubmitting(true);
+
+    // ═══ EDIT MODE: Update existing listing ═══
+    if (isEditMode && editListingId) {
+      try {
+        // Upload new images (if any added)
+        const imagesToUpload = formData.images.filter((img) => img.file && !img.cloudinaryUrl);
+        const uploadedMap = new Map<string, string>();
+
+        if (imagesToUpload.length > 0) {
+          toast.loading(`Đang tải ${imagesToUpload.length} ảnh mới...`, { id: "edit-upload" });
+          const files = imagesToUpload.map((img) => img.file as File);
+          const uploadResults = await uploadImages(files, "tro-mate/listings");
+          imagesToUpload.forEach((img, idx) => {
+            if (uploadResults[idx]?.url) uploadedMap.set(img.id, uploadResults[idx].url);
+          });
+          toast.success("Tải ảnh thành công!", { id: "edit-upload" });
+        }
+
+        const listingImages = formData.images
+          .map((img, index) => {
+            const finalUrl = uploadedMap.get(img.id) || img.cloudinaryUrl;
+            if (finalUrl && !finalUrl.startsWith("blob:")) {
+              return { imageUrl: finalUrl, isCover: img.isCover, sortOrder: index };
+            }
+            return null;
+          })
+          .filter(Boolean);
+
+        if (!listingImages.some((img: any) => img?.isCover) && listingImages.length > 0) {
+          (listingImages[0] as any).isCover = true;
+        }
+
+        // Update listing content
+        await updateListingApi({
+          id: editListingId,
+          body: {
+            title: formData.title,
+            description: formData.description,
+            rentalPrice: formData.monthlyPrice,
+            deposit: formData.deposit,
+            images: listingImages,
+          },
+        }).unwrap();
+
+        // Update room amenities if we have roomId
+        if (existingListing?.roomId) {
+          // Map amenity names → UUIDs
+          const amenityIds = formData.amenities
+            .map((name) => allAmenities.find((a) => a.name === name)?.id)
+            .filter(Boolean) as string[];
+
+          const { roomType, rentalType } = getRoomTypeAndRentalType(formData.category);
+
+          await updateRoomApi({
+            roomId: existingListing.roomId,
+            body: {
+              amenityIds,
+              roomType,
+              rentalType,
+              area: formData.area,
+            },
+          }).unwrap();
+        }
+
+        setSuccessListing({
+          id: editListingId,
+          title: formData.title,
+          tier: formData.selectedTier,
+          address: `${formData.street}, ${formData.ward}, ${formData.district}, ${formData.province}`,
+        });
+
+        toast.success("Cập nhật tin đăng thành công!");
+      } catch (err: any) {
+        console.error("Edit listing error:", err);
+        const errMsg = err?.data?.message || err?.message || "Có lỗi xảy ra khi cập nhật tin.";
+        toast.error(Array.isArray(errMsg) ? errMsg.join(", ") : errMsg);
+      } finally {
+        setIsSubmitting(false);
+      }
+      return;
+    }
+
+    // ═══ CREATE MODE: Create new listing ═══
     try {
       let targetPropertyId = formData.selectedPropertyId;
 
@@ -409,7 +545,7 @@ export function usePostListingForm() {
         address: `${formData.street}, ${formData.ward}, ${formData.district}, ${formData.province}`,
       });
 
-      toast.success("Đăng tin phòng trọ thành công lên hệ thống!");
+      toast.success(isEditMode ? "Cập nhật tin đăng thành công!" : "Đăng tin phòng trọ thành công lên hệ thống!");
     } catch (err: any) {
       console.error("Submit listing error:", err);
       toast.error(err.message || "Có lỗi xảy ra trong quá trình đăng tin. Vui lòng thử lại.");
@@ -433,6 +569,9 @@ export function usePostListingForm() {
     maxAccessibleStep,
     errors,
     isSubmitting,
+    isEditMode,
+    editListingId,
+    existingListing,
     successListing,
     userProperties,
     isLoadingProperties,

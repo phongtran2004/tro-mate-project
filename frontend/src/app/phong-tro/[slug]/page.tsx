@@ -29,7 +29,7 @@ import {
 import { useGetListingByIdQuery } from "@/store/api/listingApi";
 import { useListings } from "@/context/ListingContext";
 import { useSaved } from "@/context/SavedContext";
-import { AMENITIES_LIST, VIP_TIER_CONFIG } from "@/lib/constants";
+import { VIP_TIER_CONFIG } from "@/lib/constants";
 import { formatArea, formatCurrency, formatPrice, timeAgo } from "@/lib/utils";
 import { ContactLandlordModal } from "@/components/listing/ContactLandlordModal";
 import { ReportModal } from "@/components/listing/ReportModal";
@@ -213,7 +213,7 @@ export default function ListingDetailPage() {
                 )}
               </div>
 
-              <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight leading-snug">
+              <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight leading-snug break-words overflow-hidden" style={{ overflowWrap: 'anywhere' }}>
                 {listing.title}
               </h1>
 
@@ -288,7 +288,7 @@ export default function ListingDetailPage() {
           {/* Detailed Description */}
           <div className="bg-white rounded-xl p-5 sm:p-6 border border-slate-200 shadow-xs space-y-4">
             <h2 className="text-base sm:text-lg font-bold text-slate-900">Thông tin mô tả</h2>
-            <div className="text-sm text-slate-700 leading-relaxed whitespace-pre-line space-y-2">
+            <div className="text-sm text-slate-700 leading-relaxed whitespace-pre-line space-y-2 break-words overflow-hidden" style={{ overflowWrap: 'anywhere' }}>
               {listing.description}
             </div>
 
@@ -328,28 +328,20 @@ export default function ListingDetailPage() {
           <div className="bg-white rounded-xl p-5 sm:p-6 border border-slate-200 shadow-xs space-y-4">
             <h2 className="text-base sm:text-lg font-bold text-slate-900">Đặc điểm & Tiện ích phòng</h2>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-              {AMENITIES_LIST.map((amenity) => {
-                // Match by ID or by partial name match from database API
-                const hasAmenity = listing.amenities.includes(amenity.id) ||
-                  listing.amenities.some((a) =>
-                    a.toLowerCase().includes(amenity.name.toLowerCase()) ||
-                    amenity.name.toLowerCase().includes(a.toLowerCase())
-                  );
-                return (
+              {listing.amenities.map((amenityName) => (
                   <div
-                    key={amenity.id}
-                    className={`flex items-center gap-2 p-2.5 rounded-lg border text-xs ${hasAmenity
-                        ? "bg-emerald-50/60 border-emerald-200 text-emerald-900 font-semibold"
-                        : "bg-slate-50 border-slate-200 text-slate-400 opacity-60"
-                      }`}
+                    key={amenityName}
+                    className="flex items-center gap-2 p-2.5 rounded-lg border text-xs bg-emerald-50/60 border-emerald-200 text-emerald-900 font-semibold"
                   >
-                    <div className={`w-4 h-4 rounded-full flex items-center justify-center shrink-0 ${hasAmenity ? "bg-emerald-600 text-white" : "bg-slate-200 text-slate-400"}`}>
+                    <div className="w-4 h-4 rounded-full flex items-center justify-center shrink-0 bg-emerald-600 text-white">
                       <Check className="w-2.5 h-2.5" />
                     </div>
-                    <span>{amenity.name}</span>
+                    <span>{amenityName}</span>
                   </div>
-                );
-              })}
+              ))}
+              {listing.amenities.length === 0 && (
+                <p className="text-xs text-slate-400 col-span-full">Chưa có thông tin tiện ích.</p>
+              )}
             </div>
           </div>
 

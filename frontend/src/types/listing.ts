@@ -80,6 +80,12 @@ export interface RoomListing {
   floor?: number;
   totalFloors?: number;
   
+  // Property & Room references (for edit mode)
+  propertyId?: string;
+  propertyName?: string;
+  roomId?: string;
+  roomNumber?: string;
+  
   images: string[];
   videoUrl?: string;
   

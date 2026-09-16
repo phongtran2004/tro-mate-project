@@ -1,12 +1,14 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRight,
   CheckCircle2,
   Headphones,
   Loader2,
+  Save,
 } from "lucide-react";
 import { StepIndicator } from "./components/StepIndicator";
 import { Step1LocationCategory } from "./components/Step1LocationCategory";
@@ -17,11 +19,18 @@ import { PostListingSuccessModal } from "./components/PostListingSuccessModal";
 import { AuthGateRequired } from "./components/AuthGateRequired";
 import { usePostListingForm } from "./components/usePostListingForm";
 import { useAuth } from "@/context/AuthContext";
+import { useGetListingByIdQuery } from "@/store/api/listingApi";
 import { Button } from "@/components/ui/Button";
 
 export default function PostListingPage() {
   const [isMounted, setIsMounted] = useState(false);
   const { user, isAuthenticated, isPhoneVerified } = useAuth();
+  const searchParams = useSearchParams();
+  const editId = searchParams.get("edit");
+
+  // Fetch existing listing if in edit mode
+  const { data: existingListing, isLoading: isLoadingListing } =
+    useGetListingByIdQuery(editId!, { skip: !editId });
 
   const {
     formData,
@@ -29,6 +38,7 @@ export default function PostListingPage() {
     maxAccessibleStep,
     errors,
     isSubmitting,
+    isEditMode,
     successListing,
     userProperties,
     isLoadingProperties,
@@ -39,13 +49,16 @@ export default function PostListingPage() {
     submitListing,
     resetForm,
     closeSuccessModal,
-  } = usePostListingForm();
+  } = usePostListingForm({
+    editListingId: editId || undefined,
+    existingListing: existingListing || null,
+  });
 
   useEffect(() => {
     setIsMounted(true);
   }, []);
 
-  if (!isMounted) {
+  if (!isMounted || (editId && isLoadingListing)) {
     return (
       <div className="min-h-[60vh] flex items-center justify-center">
         <Loader2 className="w-6 h-6 text-[#e03c31] animate-spin" />
@@ -77,10 +90,12 @@ export default function PostListingPage() {
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-xl font-bold text-slate-900">
-              Đăng tin cho thuê
+              {isEditMode ? "Chỉnh sửa tin cho thuê" : "Đăng tin cho thuê"}
             </h1>
             <p className="text-xs text-slate-500">
-              Điền thông tin phòng để xuất bản bài đăng lên hệ thống
+              {isEditMode
+                ? "Cập nhật thông tin bài đăng hiện tại"
+                : "Điền thông tin phòng để xuất bản bài đăng lên hệ thống"}
             </p>
           </div>
 
@@ -109,6 +124,7 @@ export default function PostListingPage() {
               errors={errors}
               userProperties={userProperties}
               isLoadingProperties={isLoadingProperties}
+              isEditMode={isEditMode}
             />
           )}
 
@@ -133,6 +149,8 @@ export default function PostListingPage() {
               formData={formData}
               onChange={updateFormField}
               errors={errors}
+              isEditMode={isEditMode}
+              currentTier={existingListing?.vipTier}
             />
           )}
         </div>
@@ -175,8 +193,17 @@ export default function PostListingPage() {
                 onClick={submitListing}
                 className="gap-1.5 text-xs font-semibold px-6 bg-[#e03c31] hover:bg-[#c82b21]"
               >
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                <span>Hoàn tất & Đăng tin</span>
+                {isEditMode ? (
+                  <>
+                    <Save className="w-3.5 h-3.5" />
+                    <span>Lưu thay đổi</span>
+                  </>
+                ) : (
+                  <>
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>Hoàn tất & Đăng tin</span>
+                  </>
+                )}
               </Button>
             )}
           </div>
@@ -193,6 +220,7 @@ export default function PostListingPage() {
           tier={successListing.tier}
           address={successListing.address}
           onReset={resetForm}
+          isEditMode={isEditMode}
         />
       )}
     </div>

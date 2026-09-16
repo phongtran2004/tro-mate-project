@@ -25,6 +25,7 @@ interface Step1Props {
   errors: FormErrors;
   userProperties: RentalProperty[];
   isLoadingProperties?: boolean;
+  isEditMode?: boolean;
 }
 
 export const Step1LocationCategory: React.FC<Step1Props> = ({
@@ -33,6 +34,7 @@ export const Step1LocationCategory: React.FC<Step1Props> = ({
   errors,
   userProperties,
   isLoadingProperties,
+  isEditMode = false,
 }) => {
   const currentProvinceObj = useMemo(() => {
     return PROVINCES.find((p) => p.name === formData.province) || PROVINCES[0];

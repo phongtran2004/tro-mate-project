@@ -260,6 +260,12 @@ export function transformApiListing(api: ApiListing): RoomListing {
     capacity: api.room.maxOccupants,
     floor: api.room.floor,
 
+    // Property & Room references
+    propertyId: property.id,
+    propertyName: property.name,
+    roomId: api.room.id,
+    roomNumber: api.room.roomNumber,
+
     images: imageUrls.length > 0
       ? imageUrls
       : ['/images/room-fallback.svg'],

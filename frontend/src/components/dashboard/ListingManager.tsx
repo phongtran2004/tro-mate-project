@@ -40,6 +40,7 @@ import { UpgradeVipModal } from "./UpgradeVipModal";
 import { PushListingModal } from "./PushListingModal";
 import { VerifyListingModal } from "./VerifyListingModal";
 import { AutoRepostModal } from "./AutoRepostModal";
+import { DeleteConfirmModal } from "./DeleteConfirmModal";
 
 export function ListingManager() {
   const { user, isAuthenticated } = useAuth();
@@ -67,6 +68,8 @@ export function ListingManager() {
     count: number | null;
     expiresAt: string;
   } | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; title: string } | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
   const [sortBy, setSortBy] = useState<string>("NEWEST");
 
   // Manage landlord's real listings strictly from DB API for this authenticated user
@@ -112,27 +115,29 @@ export function ListingManager() {
   };
 
   const handleToggleStatus = async (listingId: string, currentStatus: ListingStatus) => {
-    const newStatus = currentStatus === "ACTIVE" ? "HIDDEN" : "ACTIVE";
+    const isCurrentlyActive = currentStatus === "ACTIVE" || currentStatus === "EXPIRING_SOON";
+    const newBackendStatus = isCurrentlyActive ? "HIDDEN" : "PUBLISHED";
     try {
-      await updateListingApi({ id: listingId, body: { status: newStatus } }).unwrap();
-      toast.info(`Đã ${newStatus === "ACTIVE" ? "kích hoạt hiển thị" : "hạ ẩn"} tin đăng thành công.`);
+      await updateListingApi({ id: listingId, body: { status: newBackendStatus } }).unwrap();
+      toast.success(isCurrentlyActive ? "Đã hạ tin thành công" : "Đã hiển thị lại tin đăng");
       refetch();
-    } catch {
-      toggleListingStatus(listingId, newStatus);
-      toast.info(`Đã ${newStatus === "ACTIVE" ? "kích hoạt hiển thị" : "hạ ẩn"} tin đăng.`);
+    } catch (err: any) {
+      toast.error(err?.data?.message || "Không thể cập nhật trạng thái tin");
     }
   };
 
-  const handleDelete = async (listingId: string) => {
-    if (confirm("Bạn có chắc chắn muốn xóa tin đăng này?")) {
-      try {
-        await deleteListingApi(listingId).unwrap();
-        toast.success("Đã xóa tin đăng thành công khỏi hệ thống!");
-        refetch();
-      } catch {
-        deleteListing(listingId);
-        toast.success("Đã xóa tin đăng.");
-      }
+  const handleDeleteConfirm = async () => {
+    if (!deleteTarget) return;
+    setIsDeleting(true);
+    try {
+      await deleteListingApi(deleteTarget.id).unwrap();
+      toast.success("Đã xóa tin đăng thành công!");
+      setDeleteTarget(null);
+      refetch();
+    } catch (err: any) {
+      toast.error(err?.data?.message || "Không thể xóa tin đăng. Vui lòng thử lại.");
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -315,6 +320,8 @@ export function ListingManager() {
                             ? "bg-blue-50 text-blue-800 border border-blue-200"
                             : item.status === "REJECTED"
                             ? "bg-red-50 text-red-800 border border-red-200"
+                            : item.status === "HIDDEN"
+                            ? "bg-slate-800 text-white"
                             : "bg-slate-100 text-slate-700"
                         }`}
                       >
@@ -521,18 +528,32 @@ export function ListingManager() {
                           }}
                           className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-slate-50 font-medium text-slate-700 text-left cursor-pointer"
                         >
-                          <ArrowDownCircle className="w-3.5 h-3.5" />
-                          {item.status === "ACTIVE" ? "Hạ tin" : "Hiển thị lại"}
+                          {(item.status === "ACTIVE" || item.status === "EXPIRING_SOON") ? (
+                            <>
+                              <ArrowDownCircle className="w-3.5 h-3.5" /> Hạ tin
+                            </>
+                          ) : (
+                            <>
+                              <Eye className="w-3.5 h-3.5" /> Hiển thị lại
+                            </>
+                          )}
                         </button>
-                        <button
-                          onClick={() => {
-                            handleDelete(item.id);
-                            setMenuOpenId(null);
-                          }}
-                          className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-rose-50 font-medium text-rose-600 text-left cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" /> Xóa tin
-                        </button>
+                        {(item.status === "HIDDEN" || item.status === "EXPIRED") ? (
+                          <button
+                            onClick={() => {
+                              setDeleteTarget({ id: item.id, title: item.title });
+                              setMenuOpenId(null);
+                            }}
+                            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-rose-50 font-medium text-rose-600 text-left cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" /> Xóa tin
+                          </button>
+                        ) : (
+                          <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg font-medium text-slate-400 text-left cursor-not-allowed opacity-60">
+                            <Trash2 className="w-3.5 h-3.5" /> Xóa tin
+                            <span className="text-[9px] text-slate-400">(Cần hạ tin trước)</span>
+                          </div>
+                        )}
                       </div>
                     </>
                   )}
@@ -596,6 +617,14 @@ export function ListingManager() {
           }}
         />
       )}
+
+      <DeleteConfirmModal
+        isOpen={!!deleteTarget}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={handleDeleteConfirm}
+        isLoading={isDeleting}
+        listingTitle={deleteTarget?.title}
+      />
     </div>
   );
 }

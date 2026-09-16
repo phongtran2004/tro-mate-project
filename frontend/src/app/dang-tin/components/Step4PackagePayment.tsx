@@ -29,11 +29,22 @@ interface Step4Props {
     value: PostListingFormData[K]
   ) => void;
   errors: FormErrors;
+  isEditMode?: boolean;
+  currentTier?: VIPTier;
 }
+
+const TIER_ORDER: Record<VIPTier, number> = {
+  NORMAL: 0,
+  VIP_SILVER: 1,
+  VIP_GOLD: 2,
+  VIP_DIAMOND: 3,
+};
 
 export const Step4PackagePayment: React.FC<Step4Props> = ({
   formData,
   onChange,
+  isEditMode = false,
+  currentTier,
 }) => {
   const [isVoucherModalOpen, setIsVoucherModalOpen] = useState(false);
 
@@ -116,8 +127,17 @@ export const Step4PackagePayment: React.FC<Step4Props> = ({
         </label>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-          {tierConfigs.map((pkg) => {
+          {tierConfigs
+            .filter((pkg) => {
+              // In edit mode, hide tiers lower than current
+              if (isEditMode && currentTier) {
+                return TIER_ORDER[pkg.tier] >= TIER_ORDER[currentTier];
+              }
+              return true;
+            })
+            .map((pkg) => {
             const isSelected = formData.selectedTier === pkg.tier;
+            const isCurrentTier = isEditMode && currentTier === pkg.tier;
 
             return (
               <button
@@ -125,7 +145,7 @@ export const Step4PackagePayment: React.FC<Step4Props> = ({
                 type="button"
                 onClick={() => onChange("selectedTier", pkg.tier)}
                 className={cn(
-                  "p-3.5 rounded-xl border text-left flex flex-col justify-between transition-all cursor-pointer relative min-h-[120px]",
+                  "p-3.5 rounded-xl border text-left flex flex-col justify-between transition-all cursor-pointer relative min-h-[120px] overflow-hidden",
                   isSelected
                     ? "border-[#e03c31] bg-red-50/50 ring-2 ring-red-200 shadow-xs"
                     : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/70"
@@ -134,12 +154,18 @@ export const Step4PackagePayment: React.FC<Step4Props> = ({
                 <div>
                   <span
                     className={cn(
-                      "inline-block text-[10px] font-bold px-1.5 py-0.5 rounded uppercase mb-1.5",
+                      "inline-block text-[10px] font-bold px-2 py-1 rounded whitespace-nowrap mb-1.5",
                       pkg.badgeColor
                     )}
                   >
                     {pkg.name}
                   </span>
+
+                  {isCurrentTier && (
+                    <span className="block text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 border border-emerald-200 w-fit mb-1.5">
+                      Gói hiện tại
+                    </span>
+                  )}
 
                   <div className="text-sm font-bold text-slate-900">
                     {formatCurrency(pkg.dailyPrice)}
@@ -156,143 +182,149 @@ export const Step4PackagePayment: React.FC<Step4Props> = ({
         </div>
       </div>
 
-      {/* 2. THỜI GIAN & KHUYẾN MÃI */}
-      <div className="pt-4 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div>
-          <label className="block text-xs font-semibold text-slate-800 mb-2">
-            Thời hạn hiển thị
-          </label>
-          <div className="grid grid-cols-5 gap-1.5 pt-1">
-            {DURATION_DAY_PRESETS.slice(0, 5).map((days) => (
-              <button
-                key={days}
-                type="button"
-                onClick={() => onChange("durationDays", days)}
-                className={cn(
-                  "py-2 rounded-lg border text-xs font-semibold transition-all cursor-pointer text-center relative",
-                  formData.durationDays === days
-                    ? "border-[#e03c31] bg-[#e03c31] text-white shadow-xs font-bold"
-                    : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50"
-                )}
-              >
-                {days === 30 && (
-                  <span
-                    className={cn(
-                      "absolute -top-2 left-1/2 -translate-x-1/2 text-[9px] px-1 rounded-full font-bold shadow-2xs whitespace-nowrap",
-                      formData.durationDays === days ? "bg-amber-300 text-slate-900" : "bg-red-500 text-white"
-                    )}
-                  >
-                    -10%
-                  </span>
-                )}
-                {days === 15 && (
-                  <span
-                    className={cn(
-                      "absolute -top-2 left-1/2 -translate-x-1/2 text-[9px] px-1 rounded-full font-bold shadow-2xs whitespace-nowrap",
-                      formData.durationDays === days ? "bg-amber-300 text-slate-900" : "bg-red-500 text-white"
-                    )}
-                  >
-                    -5%
-                  </span>
-                )}
-                <span>{days} ngày</span>
-              </button>
-            ))}
+      {/* In edit mode with current tier → no payment needed */}
+      {isEditMode && currentTier && formData.selectedTier === currentTier ? (
+        <div className="pt-4 border-t border-slate-100">
+          <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl text-center space-y-1">
+            <p className="text-sm font-bold text-emerald-800">
+              ✓ Giữ nguyên gói hiện tại
+            </p>
+            <p className="text-[11px] text-emerald-600">
+              Không phát sinh thêm chi phí. Bấm &quot;Lưu thay đổi&quot; để cập nhật thông tin.
+            </p>
           </div>
         </div>
+      ) : (
+        <>
+          {/* 2. THỜI GIAN & KHUYẾN MÃI */}
+          <div className="pt-4 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-slate-800 mb-2">
+                Thời hạn hiển thị
+              </label>
+              <div className="grid grid-cols-5 gap-1.5 pt-1">
+                {DURATION_DAY_PRESETS.slice(0, 5).map((days) => (
+                  <button
+                    key={days}
+                    type="button"
+                    onClick={() => onChange("durationDays", days)}
+                    className={cn(
+                      "py-2 rounded-lg border text-xs font-semibold transition-all cursor-pointer text-center relative",
+                      formData.durationDays === days
+                        ? "border-[#e03c31] bg-[#e03c31] text-white shadow-xs font-bold"
+                        : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50"
+                    )}
+                  >
+                    {days === 30 && (
+                      <span
+                        className={cn(
+                          "absolute -top-2 left-1/2 -translate-x-1/2 text-[9px] px-1 rounded-full font-bold shadow-2xs whitespace-nowrap",
+                          formData.durationDays === days ? "bg-amber-300 text-slate-900" : "bg-red-500 text-white"
+                        )}
+                      >
+                        -10%
+                      </span>
+                    )}
+                    {days}
+                    <span className="text-[10px] font-normal"> ngày</span>
+                  </button>
+                ))}
+              </div>
+            </div>
 
-        <div>
-          <div className="flex items-center justify-between mb-2">
-            <label className="text-xs font-semibold text-slate-800">
-              Mã giảm giá
+            <div>
+              <label className="block text-xs font-semibold text-slate-800 mb-2">
+                Mã giảm giá
+              </label>
+              {formData.voucher ? (
+                <div className="flex items-center gap-2 p-2 border border-emerald-200 bg-emerald-50 rounded-lg text-xs">
+                  <Ticket className="w-4 h-4 text-emerald-600 flex-shrink-0" />
+                  <div className="flex-1 min-w-0">
+                    <span className="font-bold text-emerald-700 block truncate">
+                      {formData.voucher.code}
+                    </span>
+                    <span className="text-emerald-600 text-[11px]">
+                      Giảm{" "}
+                      {formData.voucher.discountPercent
+                        ? `${formData.voucher.discountPercent}%`
+                        : formatCurrency(formData.voucher.discountAmount || 0)}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onChange("voucher", null)}
+                    className="text-rose-500 font-bold hover:text-rose-700 cursor-pointer"
+                  >
+                    Bỏ
+                  </button>
+                </div>
+              ) : (
+                <div
+                  onClick={() => setIsVoucherModalOpen(true)}
+                  className="p-2 border border-dashed border-slate-200 rounded-lg text-xs text-slate-400 text-center cursor-pointer hover:bg-slate-50"
+                >
+                  Bấm để chọn mã giảm giá (nếu có)
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* 3. CHI TIẾT THANH TOÁN */}
+          <div className="pt-4 border-t border-slate-100 space-y-3">
+            <label className="block text-xs font-semibold text-slate-800">
+              Thanh toán
             </label>
-            <button
-              type="button"
-              onClick={() => setIsVoucherModalOpen(true)}
-              className="text-xs font-semibold text-[#e03c31] hover:underline cursor-pointer"
-            >
-              {formData.voucher ? "Đổi mã" : "Chọn voucher"}
-            </button>
-          </div>
 
-          {formData.voucher ? (
-            <div className="p-2 bg-emerald-50 border border-emerald-200 rounded-lg text-xs flex items-center justify-between">
-              <span className="font-semibold text-emerald-800">
-                {formData.voucher.code} (-{formatCurrency(calculation.voucherDiscountAmount)})
-              </span>
-              <button
-                type="button"
-                onClick={() => onChange("voucher", null)}
-                className="text-rose-600 font-medium text-[11px] hover:underline cursor-pointer"
-              >
-                Bỏ
-              </button>
+            <div className="space-y-1.5 text-xs text-slate-600">
+              <div className="flex justify-between">
+                <span>{selectedTierMeta.name} ({formatCurrency(calculation.dailyPrice)} × {calculation.days} ngày):</span>
+                <span className="font-semibold text-slate-900">{formatCurrency(calculation.baseTotal)}</span>
+              </div>
+
+              {calculation.voucherDiscountAmount > 0 && (
+                <div className="flex justify-between text-emerald-600 font-medium">
+                  <span>Giảm giá voucher:</span>
+                  <span>-{formatCurrency(calculation.voucherDiscountAmount)}</span>
+                </div>
+              )}
+
+              <div className="pt-2 border-t border-slate-100 flex justify-between items-center text-sm">
+                <span className="font-bold text-slate-900">Tổng thanh toán:</span>
+                <span className="text-base font-bold text-[#e03c31]">
+                  {formatCurrency(calculation.finalTotal)}
+                </span>
+              </div>
             </div>
-          ) : (
-            <div
-              onClick={() => setIsVoucherModalOpen(true)}
-              className="p-2 border border-dashed border-slate-200 rounded-lg text-xs text-slate-400 text-center cursor-pointer hover:bg-slate-50"
-            >
-              Bấm để chọn mã giảm giá (nếu có)
+
+            {/* Số dư ví */}
+            <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between text-xs">
+              <div>
+                <span className="text-slate-500 block text-[11px]">Số dư ví Trọ Mate:</span>
+                <span className="font-bold text-slate-800">
+                  {formatCurrency(currentWalletBalance)}
+                </span>
+              </div>
+
+              {calculation.finalTotal > 0 && !calculation.isWalletSufficient && (
+                <Link
+                  href="/nap-tien"
+                  target="_blank"
+                  className="px-3 py-1.5 rounded-lg bg-[#e03c31] text-white font-semibold hover:bg-[#c82b21] transition-colors text-xs inline-flex items-center gap-1 shadow-xs"
+                >
+                  <span>Nạp tiền ngay</span>
+                  <ArrowRight className="w-3 h-3" />
+                </Link>
+              )}
+
+              {calculation.finalTotal > 0 && calculation.isWalletSufficient && (
+                <span className="text-emerald-700 font-medium bg-emerald-100 px-2 py-0.5 rounded text-[11px]">
+                  ✓ Số dư đủ thanh toán
+                </span>
+              )}
             </div>
-          )}
-        </div>
-      </div>
-
-      {/* 3. CHI TIẾT THANH TOÁN */}
-      <div className="pt-4 border-t border-slate-100 space-y-3">
-        <label className="block text-xs font-semibold text-slate-800">
-          Thanh toán
-        </label>
-
-        <div className="space-y-1.5 text-xs text-slate-600">
-          <div className="flex justify-between">
-            <span>{selectedTierMeta.name} ({formatCurrency(calculation.dailyPrice)} × {calculation.days} ngày):</span>
-            <span className="font-semibold text-slate-900">{formatCurrency(calculation.baseTotal)}</span>
           </div>
-
-          {calculation.voucherDiscountAmount > 0 && (
-            <div className="flex justify-between text-emerald-600 font-medium">
-              <span>Giảm giá voucher:</span>
-              <span>-{formatCurrency(calculation.voucherDiscountAmount)}</span>
-            </div>
-          )}
-
-          <div className="pt-2 border-t border-slate-100 flex justify-between items-center text-sm">
-            <span className="font-bold text-slate-900">Tổng thanh toán:</span>
-            <span className="text-base font-bold text-[#e03c31]">
-              {formatCurrency(calculation.finalTotal)}
-            </span>
-          </div>
-        </div>
-
-        {/* Số dư ví */}
-        <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between text-xs">
-          <div>
-            <span className="text-slate-500 block text-[11px]">Số dư ví Trọ Mate:</span>
-            <span className="font-bold text-slate-800">
-              {formatCurrency(currentWalletBalance)}
-            </span>
-          </div>
-
-          {calculation.finalTotal > 0 && !calculation.isWalletSufficient && (
-            <Link
-              href="/nap-tien"
-              target="_blank"
-              className="px-3 py-1.5 rounded-lg bg-[#e03c31] text-white font-semibold hover:bg-[#c82b21] transition-colors text-xs inline-flex items-center gap-1 shadow-xs"
-            >
-              <span>Nạp tiền ngay</span>
-              <ArrowRight className="w-3 h-3" />
-            </Link>
-          )}
-
-          {calculation.finalTotal > 0 && calculation.isWalletSufficient && (
-            <span className="text-emerald-700 font-medium bg-emerald-100 px-2 py-0.5 rounded text-[11px]">
-              ✓ Số dư đủ thanh toán
-            </span>
-          )}
-        </div>
-      </div>
+        </>
+      )}
 
       <VoucherModal
         isOpen={isVoucherModalOpen}
@@ -305,3 +337,4 @@ export const Step4PackagePayment: React.FC<Step4Props> = ({
     </div>
   );
 };
+
