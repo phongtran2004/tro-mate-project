@@ -22,6 +22,7 @@ import { Input } from "@/components/ui/Input";
 import { OTPModal } from "@/components/auth/OTPModal";
 import { toast } from "sonner";
 import { isFirebaseConfigured, sendFirebasePhoneOtp } from "@/lib/firebase";
+import { AuthRequiredState } from "@/components/common/AuthRequiredState";
 
 interface AuthGateRequiredProps {
   type: "LOGIN_REQUIRED" | "PHONE_VERIFICATION_REQUIRED";
@@ -96,70 +97,10 @@ export const AuthGateRequired: React.FC<AuthGateRequiredProps> = ({ type }) => {
   // 1. TRƯỜNG HỢP 1: CHƯA ĐĂNG NHẬP
   if (type === "LOGIN_REQUIRED") {
     return (
-      <div className="min-h-[70vh] flex items-center justify-center py-10 px-4">
-        <div className="max-w-lg w-full bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 shadow-xs text-center">
-          <div className="w-16 h-16 rounded-full bg-red-50 text-[#e03c31] flex items-center justify-center mx-auto mb-4 shadow-xs">
-            <LogIn className="w-8 h-8 stroke-[2.2]" />
-          </div>
-
-          <span className="inline-block text-[11px] font-bold uppercase tracking-wider text-[#e03c31] bg-red-50 px-2.5 py-1 rounded-full mb-2">
-            Yêu cầu tài khoản
-          </span>
-
-          <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight mb-2">
-            Bạn cần đăng nhập để đăng tin
-          </h2>
-          <p className="text-xs sm:text-sm text-slate-600 mb-6 leading-relaxed">
-            Để quản lý bài đăng, bảo vệ giao dịch và nhận liên hệ trực tiếp từ khách thuê phòng, vui lòng đăng nhập hoặc tạo tài khoản Trọ Mate.
-          </p>
-
-          {/* Lợi ích khi đăng tin */}
-          <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-4 text-left mb-6 space-y-2.5">
-            <div className="flex items-center gap-2 text-xs font-semibold text-slate-800">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-              <span>Tiếp cận hơn 50.000+ sinh viên & người đi làm tìm phòng</span>
-            </div>
-            <div className="flex items-center gap-2 text-xs font-semibold text-slate-800">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-              <span>Trợ lý AI tự động tạo tiêu đề & mô tả chuẩn SEO</span>
-            </div>
-            <div className="flex items-center gap-2 text-xs font-semibold text-slate-800">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-              <span>Quản lý trạng thái phòng trống, lịch hẹn xem phòng tức thì</span>
-            </div>
-          </div>
-
-          {/* Nút hành động */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
-            <Button
-              type="button"
-              variant="primary"
-              onClick={() => openAuthModal("LOGIN")}
-              className="w-full py-2.5 bg-[#e03c31] hover:bg-[#c82b21] text-xs sm:text-sm font-bold shadow-xs"
-            >
-              <span>Đăng nhập ngay</span>
-              <ArrowRight className="w-4 h-4 ml-1" />
-            </Button>
-
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => openAuthModal("REGISTER")}
-              className="w-full py-2.5 text-xs sm:text-sm font-bold border-slate-300 shadow-xs"
-            >
-              <span>Đăng ký tài khoản</span>
-            </Button>
-          </div>
-
-          <Link
-            href="/"
-            className="text-xs font-semibold text-slate-500 hover:text-slate-800 inline-flex items-center gap-1.5 transition-colors"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Quay về trang chủ</span>
-          </Link>
-        </div>
-      </div>
+      <AuthRequiredState
+        title="Yêu cầu đăng nhập tài khoản"
+        description="Tính năng đăng tin cho thuê phòng và quản lý bài đăng chỉ dành riêng cho thành viên đã đăng nhập tài khoản Trọ Mate."
+      />
     );
   }
 

@@ -182,7 +182,7 @@ export function NotificationDropdown() {
             {/* Footer */}
             <div className="p-2.5 bg-slate-50 border-t border-slate-100 text-center">
               <Link
-                href="/quan-ly"
+                href="/thong-bao"
                 onClick={() => setIsOpen(false)}
                 className="text-xs text-slate-600 hover:text-[#e03c31] font-semibold flex items-center justify-center gap-1"
               >

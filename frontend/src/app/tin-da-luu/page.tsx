@@ -7,6 +7,7 @@ import { useSaved } from "@/context/SavedContext";
 import { useAuth } from "@/context/AuthContext";
 import { ListingCard } from "@/components/listing/ListingCard";
 import { Button } from "@/components/ui/Button";
+import { AuthRequiredState } from "@/components/common/AuthRequiredState";
 
 const PAGE_SIZE = 8;
 
@@ -22,42 +23,10 @@ export default function SavedListingsPage() {
   // ── 1. Unauthenticated Guard ──
   if (!isAuthenticated) {
     return (
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16">
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-8 sm:p-12 text-center space-y-6">
-          <div className="w-16 h-16 rounded-full bg-red-50 text-[#e03c31] border border-red-100 flex items-center justify-center mx-auto shadow-inner">
-            <Lock className="w-8 h-8" />
-          </div>
-
-          <div className="space-y-2 max-w-md mx-auto">
-            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
-              Yêu cầu đăng nhập tài khoản
-            </h1>
-            <p className="text-xs sm:text-sm text-slate-500 leading-relaxed">
-              Tính năng lưu tin phòng trọ và xem lại lịch sử các phòng đã duyệt chỉ dành riêng cho thành viên đã đăng nhập tài khoản Trọ Mate.
-            </p>
-          </div>
-
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
-            <Button
-              onClick={() => openAuthModal("LOGIN")}
-              className="w-full sm:w-auto bg-[#e03c31] hover:bg-[#c82b21] text-white px-6 py-2.5 text-xs font-bold shadow-xs flex items-center justify-center gap-2 cursor-pointer"
-            >
-              <LogIn className="w-4 h-4" /> Đăng nhập ngay
-            </Button>
-            <Button
-              variant="outline"
-              onClick={() => openAuthModal("REGISTER")}
-              className="w-full sm:w-auto border-slate-300 text-slate-700 hover:bg-slate-50 px-6 py-2.5 text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer"
-            >
-              <UserPlus className="w-4 h-4" /> Đăng ký tài khoản
-            </Button>
-          </div>
-
-          <div className="pt-4 border-t border-slate-100 text-[11px] text-slate-400">
-            Trọ Mate • Nền tảng tìm kiếm và quản lý phòng trọ minh bạch, tiện lợi
-          </div>
-        </div>
-      </div>
+      <AuthRequiredState
+        title="Yêu cầu đăng nhập tài khoản"
+        description="Tính năng lưu tin phòng trọ và xem lại lịch sử các phòng đã duyệt chỉ dành riêng cho thành viên đã đăng nhập tài khoản Trọ Mate."
+      />
     );
   }
 

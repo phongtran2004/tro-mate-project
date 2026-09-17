@@ -50,7 +50,11 @@ export function Footer() {
             <div className="w-8 h-8 rounded-lg overflow-hidden border border-slate-200">
               <Image src="/logo.jpg" alt="Trọ Mate" width={32} height={32} className="object-contain" />
             </div>
-            <span className="font-bold text-base text-[#e03c31]">Trọ Mate Vietnam</span>
+            <span className="font-extrabold text-[15px]">
+              <span className="text-[#165037]">Trọ</span>
+              <span className="text-[#ECA110] ml-0.5">Mate</span>
+              <span className="text-slate-700 font-semibold ml-1.5">Vietnam</span>
+            </span>
           </div>
           <p className="text-slate-500 text-[11px] leading-relaxed">
             Nền tảng tìm kiếm và quản lý phòng trọ ứng dụng trí tuệ nhân tạo (AI) hàng đầu Việt Nam. Giúp kết nối nhanh chóng hàng triệu người thuê phòng và chủ nhà trọ.

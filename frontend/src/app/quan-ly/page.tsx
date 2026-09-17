@@ -12,6 +12,7 @@ import {
   Sparkles,
   Building
 } from "lucide-react";
+import DashboardPromoBanner from "@/components/dashboard/DashboardPromoBanner";
 import { useAuth } from "@/context/AuthContext";
 import { useListings } from "@/context/ListingContext";
 import { useLeads } from "@/context/LeadContext";
@@ -52,6 +53,9 @@ export default function DashboardOverviewPage() {
           <PlusCircle className="w-4 h-4" /> Đăng tin phòng mới
         </Link>
       </div>
+
+      {/* Banner giới thiệu dịch vụ hệ thống (Tự động luân chuyển) */}
+      <DashboardPromoBanner />
 
       {/* 4 Stats Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

@@ -22,22 +22,22 @@ export function LocationSection() {
           <Link
             key={prov.code}
             href={`/phong-tro?province=${encodeURIComponent(prov.name)}`}
-            className="group relative h-44 rounded-xl overflow-hidden border border-slate-200 shadow-xs hover:shadow-md transition-all duration-200 block"
+            className="relative h-44 rounded-xl overflow-hidden border border-slate-200 shadow-xs block"
           >
             {/* Background Image */}
             <Image
               src={prov.image}
               alt={prov.name}
               fill
-              sizes="(max-width: 768px) 100vw, 20vw"
-              className="object-cover group-hover:scale-105 transition-transform duration-300"
+              sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 25vw"
+              className="object-cover"
             />
             {/* Gradient Overlay for text readability only */}
             <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
 
             {/* Content text */}
             <div className="absolute bottom-3 left-3 right-3 text-white">
-              <h3 className="font-bold text-base leading-tight group-hover:text-amber-300 transition-colors">
+              <h3 className="font-bold text-base leading-tight">
                 {prov.name}
               </h3>
               <p className="text-[11px] text-slate-200 mt-0.5 font-medium">

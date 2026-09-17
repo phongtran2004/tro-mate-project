@@ -7,7 +7,8 @@ import { HeroSearch } from "@/components/home/HeroSearch";
 import { FeaturedListings } from "@/components/home/FeaturedListings";
 import { LocationSection } from "@/components/home/LocationSection";
 import { useListings } from "@/context/ListingContext";
-import { Sparkles, ShieldCheck, Zap, Bot, ArrowRight, Building, Award, CheckCircle } from "lucide-react";
+import HomePromoBanner from "@/components/home/HomePromoBanner";
+import { Sparkles, ArrowRight } from "lucide-react";
 
 export default function HomePage() {
   const { listings, isLoading } = useListings();
@@ -17,46 +18,8 @@ export default function HomePage() {
       {/* 1. Hero Search Red Banner */}
       <HeroSearch />
 
-      {/* 2. AI & Value Highlights Banner */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-2 sm:pt-4">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-xs flex items-start gap-3.5 hover:border-red-300 transition-colors">
-            <div className="w-10 h-10 rounded-lg bg-red-50 text-[#e03c31] border border-red-100 flex items-center justify-center shrink-0">
-              <Bot className="w-5 h-5" />
-            </div>
-            <div>
-              <h4 className="font-bold text-sm text-slate-900 mb-0.5">Trợ lý AI Trọ Mate</h4>
-              <p className="text-xs text-slate-500 leading-relaxed">
-                Tư vấn giá phòng, tính khoảng cách trường ĐH & gợi ý phòng trọ tối ưu theo ngân sách.
-              </p>
-            </div>
-          </div>
-
-          <div className="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-xs flex items-start gap-3.5 hover:border-emerald-300 transition-colors">
-            <div className="w-10 h-10 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-100 flex items-center justify-center shrink-0">
-              <ShieldCheck className="w-5 h-5" />
-            </div>
-            <div>
-              <h4 className="font-bold text-sm text-slate-900 mb-0.5">Tin đăng Xác thực 100%</h4>
-              <p className="text-xs text-slate-500 leading-relaxed">
-                Hình ảnh thực tế, định vị vị trí chuẩn xác, loại bỏ hoàn toàn tin ảo và rủi ro lừa đảo.
-              </p>
-            </div>
-          </div>
-
-          <div className="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-xs flex items-start gap-3.5 hover:border-blue-300 transition-colors">
-            <div className="w-10 h-10 rounded-lg bg-blue-50 text-blue-700 border border-blue-100 flex items-center justify-center shrink-0">
-              <Building className="w-5 h-5" />
-            </div>
-            <div>
-              <h4 className="font-bold text-sm text-slate-900 mb-0.5">Quản lý Dãy trọ cho Chủ nhà</h4>
-              <p className="text-xs text-slate-500 leading-relaxed">
-                Hệ thống quản lý khách hàng tiềm năng, sơ đồ phòng thực tế & tự động hóa hóa đơn dịch vụ.
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
+      {/* 2. Khung Banner Quảng Cáo Luân Phiên (Tự động đổi slide 1-2s) */}
+      <HomePromoBanner />
 
       {/* 3. Featured Listings ("Bất động sản dành cho bạn") */}
       <FeaturedListings listings={listings} isLoading={isLoading} />
@@ -77,24 +40,30 @@ export default function HomePage() {
             <div className="flex flex-wrap items-center gap-3">
               <Link
                 href="/dang-tin"
-                className="bg-white text-[#e03c31] hover:bg-slate-50 px-4 py-2 rounded-lg font-bold text-xs sm:text-sm transition-colors flex items-center gap-1.5 shadow-xs"
+                className="bg-white text-[#e03c31] hover:bg-slate-50 px-4 py-2 rounded-lg font-bold text-xs sm:text-sm transition-colors flex items-center gap-1.5 shadow-xs cursor-pointer"
               >
                 Đăng tin miễn phí ngay <ArrowRight className="w-4 h-4" />
               </Link>
               <Link
                 href="/bang-gia"
-                className="bg-red-900/60 hover:bg-red-900 border border-red-400/30 text-white px-4 py-2 rounded-lg font-semibold text-xs sm:text-sm transition-colors"
+                className="bg-red-900/60 hover:bg-red-900 border border-red-400/30 text-white px-4 py-2 rounded-lg font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
               >
                 Xem gói Hội viên VIP
               </Link>
             </div>
           </div>
 
-          <div className="hidden md:block shrink-0">
-            <div className="w-40 h-40 rounded-xl bg-red-900/50 p-4 border border-red-400/20 flex flex-col items-center justify-center text-center">
-              <span className="text-3xl font-bold text-amber-300">#1</span>
-              <span className="font-bold text-xs mt-1">Trọ Mate</span>
-              <span className="text-[10px] text-red-100 mt-1">Hơn 50.000+ lượt kết nối thành công</span>
+          <div className="hidden md:flex shrink-0 items-center justify-center">
+            <div className="w-44 h-44 rounded-2xl bg-white p-3.5 shadow-xl border border-white/30 flex items-center justify-center overflow-hidden">
+              <div className="relative w-full h-full">
+                <Image
+                  src="/logo.jpg"
+                  alt="Trọ Mate Logo"
+                  fill
+                  sizes="176px"
+                  className="object-contain"
+                />
+              </div>
             </div>
           </div>
         </div>
