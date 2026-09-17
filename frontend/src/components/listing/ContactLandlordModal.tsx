@@ -28,6 +28,7 @@ import {
   useGetBusySlotsQuery,
 } from "@/store/api/leadApi";
 import { toast } from "sonner";
+import { VerifiedBadge } from "@/components/common/Badge";
 
 interface ContactLandlordModalProps {
   isOpen: boolean;
@@ -322,9 +323,7 @@ export function ContactLandlordModal({
                 {landlord.name}
               </h4>
               {landlord.isVerified && (
-                <span className="inline-flex items-center gap-0.5 bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10px] font-bold px-1.5 py-0.5 rounded">
-                  <CheckCircle2 className="w-3 h-3 text-emerald-600" /> Đã xác thực
-                </span>
+                <VerifiedBadge size="xs" label="Đã xác thực" />
               )}
             </div>
             <p className="text-xs text-slate-500">

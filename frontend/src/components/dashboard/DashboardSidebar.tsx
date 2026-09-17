@@ -19,6 +19,7 @@ import {
 import { useAuth } from "@/context/AuthContext";
 import { formatCurrency } from "@/lib/utils";
 import { toast } from "sonner";
+import { Badge, VerifiedBadge } from "@/components/common/Badge";
 
 export function DashboardSidebar() {
   const pathname = usePathname();
@@ -63,9 +64,9 @@ export function DashboardSidebar() {
           </div>
           <div className="flex-1 min-w-0">
             <h4 className="font-bold text-xs sm:text-sm text-slate-900 truncate">{user?.fullName || "Trần Phong"}</h4>
-            <span className="inline-block text-[10px] bg-emerald-50 text-emerald-700 px-1.5 py-0.5 rounded font-semibold border border-emerald-200">
-              Đã xác thực
-            </span>
+            <div className="mt-0.5">
+              <VerifiedBadge size="xs" label="Đã xác thực" />
+            </div>
           </div>
         </div>
 
@@ -131,9 +132,9 @@ export function DashboardSidebar() {
                   <span>{item.label}</span>
                 </div>
                 {item.badge && (
-                  <span className="bg-rose-500 text-white text-[10px] font-bold px-1.5 py-0.2 rounded">
+                  <Badge variant="danger" size="xs">
                     {item.badge}
-                  </span>
+                  </Badge>
                 )}
               </Link>
             );

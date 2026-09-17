@@ -8,6 +8,7 @@ import { FeaturedListings } from "@/components/home/FeaturedListings";
 import { LocationSection } from "@/components/home/LocationSection";
 import { useListings } from "@/context/ListingContext";
 import HomePromoBanner from "@/components/home/HomePromoBanner";
+import { BestChoiceSection } from "@/components/home/BestChoiceSection";
 import { Sparkles, ArrowRight } from "lucide-react";
 
 export default function HomePage() {
@@ -21,7 +22,10 @@ export default function HomePage() {
       {/* 2. Khung Banner Quảng Cáo Luân Phiên (Tự động đổi slide 1-2s) */}
       <HomePromoBanner />
 
-      {/* 3. Featured Listings ("Bất động sản dành cho bạn") */}
+      {/* 3. Lựa chọn tốt nhất dành cho bạn (Top 1-5 Tin đăng phòng trọ phù hợp nhất) */}
+      <BestChoiceSection listings={listings} />
+
+      {/* 4. Featured Listings ("Phòng trọ phù hợp dành cho bạn" - Giữ nguyên!) */}
       <FeaturedListings listings={listings} isLoading={isLoading} />
 
       {/* 4. Banner Kêu gọi Chủ trọ - Nền phẳng sang trọng */}

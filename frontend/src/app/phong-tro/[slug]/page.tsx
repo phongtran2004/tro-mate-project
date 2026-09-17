@@ -37,6 +37,7 @@ import { formatArea, formatCurrency, formatPrice, timeAgo } from "@/lib/utils";
 import { ContactLandlordModal } from "@/components/listing/ContactLandlordModal";
 import { ReportModal } from "@/components/listing/ReportModal";
 import { ListingCard } from "@/components/listing/ListingCard";
+import { VerifiedBadge, VipBadge } from "@/components/common/Badge";
 import { Button } from "@/components/ui/Button";
 import { toast } from "sonner";
 
@@ -241,21 +242,10 @@ export default function ListingDetailPage() {
           {/* Title & Key Information */}
           <div className="bg-white rounded-xl p-5 sm:p-6 border border-slate-200 shadow-xs space-y-4">
             <div>
-              <div className="flex flex-wrap items-center gap-1.5 mb-2">
-                {listing.isVerified && (
-                  <span className="inline-flex items-center gap-1 bg-emerald-50 text-emerald-700 text-xs font-bold px-2 py-0.5 rounded-md border border-emerald-200">
-                    <CheckCircle2 className="w-3.5 h-3.5" /> XÁC THỰC
-                  </span>
-                )}
-                {listing.vipTier === "VIP_DIAMOND" && (
-                  <span className="bg-[#e03c31] text-white text-xs font-bold px-2 py-0.5 rounded-md">
-                    VIP KIM CƯƠNG
-                  </span>
-                )}
-                {listing.vipTier === "VIP_GOLD" && (
-                  <span className="bg-amber-500 text-white text-xs font-bold px-2 py-0.5 rounded-md">
-                    VIP VÀNG
-                  </span>
+              <div className="flex flex-wrap items-center gap-2 mb-2">
+                {listing.isVerified && <VerifiedBadge size="sm" />}
+                {listing.vipTier && listing.vipTier !== "NORMAL" && (
+                  <VipBadge tier={listing.vipTier} size="sm" />
                 )}
               </div>
 
