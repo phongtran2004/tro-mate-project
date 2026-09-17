@@ -314,7 +314,13 @@ export function LeadManager() {
                           { label: "Đã chốt thuê", value: "RENTED" },
                           { label: "Không phù hợp / Hủy", value: "REJECTED" },
                         ]}
-                        onChange={(val) => updateLeadStatus(lead.id, val as LeadStatus)}
+                        onChange={(val) => {
+                          if (val === "APPOINTMENT" && !lead.appointmentTime) {
+                            openReschedule(lead);
+                          } else {
+                            updateLeadStatus(lead.id, val as LeadStatus);
+                          }
+                        }}
                         variant="filter-white"
                         className="w-44 text-xs"
                       />
@@ -420,17 +426,54 @@ export function LeadManager() {
                         )}
                       </div>
 
-                      {lead.appointmentTime && (
+                      {lead.status === "RENTED" ? (
+                        <div className="p-2 bg-emerald-50/60 rounded-lg border border-emerald-200/80 flex items-center justify-between text-[11px]">
+                          <span className="text-emerald-800 font-semibold flex items-center gap-1.5">
+                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                            {lead.appointmentTime ? `Đã xem: ${lead.appointmentTime}` : "Đã hoàn thành xem phòng"}
+                          </span>
+                          <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100/70 px-2 py-0.5 rounded border border-emerald-200">
+                            ĐÃ CHỐT THUÊ
+                          </span>
+                        </div>
+                      ) : lead.status === "REJECTED" ? (
+                        <div className="p-2 bg-slate-50 rounded-lg border border-slate-200/80 flex items-center justify-between text-[11px]">
+                          <span className="text-slate-500 font-medium flex items-center gap-1.5">
+                            <Clock className="w-3.5 h-3.5 text-slate-400" />
+                            {lead.appointmentTime ? `Lịch hẹn cũ: ${lead.appointmentTime}` : "Không có lịch hẹn"}
+                          </span>
+                          <span className="text-[10px] font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
+                            Đã hủy / Không phù hợp
+                          </span>
+                        </div>
+                      ) : lead.appointmentTime ? (
                         <div className="p-2 bg-amber-50 rounded-lg border border-amber-200 text-amber-900 flex items-center justify-between text-[11px] font-bold">
-                          <span className="flex items-center gap-1">
-                            <Clock className="w-3.5 h-3.5 text-amber-600" />
-                            Hẹn xem: {lead.appointmentTime}
+                          <span className="flex items-center gap-1.5 min-w-0 truncate">
+                            <Clock className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                            <span className="truncate">
+                              {lead.status === "APPOINTMENT"
+                                ? `Đã hẹn xem phòng: ${lead.appointmentTime}`
+                                : `Khách yêu cầu xem phòng: ${lead.appointmentTime}`}
+                            </span>
                           </span>
                           <button
                             onClick={() => openReschedule(lead)}
-                            className="text-amber-800 hover:underline cursor-pointer"
+                            className="text-amber-800 hover:underline cursor-pointer ml-2 shrink-0"
                           >
                             Đổi lịch
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="p-2 bg-slate-50 rounded-lg border border-slate-200/80 flex items-center justify-between text-[11px]">
+                          <span className="text-slate-500 font-medium flex items-center gap-1">
+                            <Clock className="w-3.5 h-3.5 text-slate-400" />
+                            Chưa có lịch hẹn
+                          </span>
+                          <button
+                            onClick={() => openReschedule(lead)}
+                            className="text-[#e03c31] hover:text-[#c93228] font-bold hover:underline cursor-pointer inline-flex items-center gap-0.5"
+                          >
+                            + Hẹn lịch xem
                           </button>
                         </div>
                       )}
@@ -597,19 +640,26 @@ export function LeadManager() {
         </div>
       )}
 
-      {/* Modal Reschedule */}
+      {/* Modal Reschedule / Schedule Appointment */}
       <Modal
         isOpen={!!rescheduleLead}
         onClose={() => setRescheduleLead(null)}
-        title="Đổi Lịch Hẹn Xem Phòng"
+        title={rescheduleLead?.appointmentTime ? "Đổi Lịch Hẹn Xem Phòng" : "Thêm Lịch Hẹn Xem Phòng"}
         maxWidth="md"
       >
         {rescheduleLead && (
           <form onSubmit={handleRescheduleSubmit} className="space-y-4">
             <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 text-xs">
-              <p className="text-slate-600">
-                Khách hàng: <strong className="text-slate-900">{rescheduleLead.customerName}</strong> ({rescheduleLead.phoneNumber})
-              </p>
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-slate-600">
+                  Khách hàng: <strong className="text-slate-900">{rescheduleLead.customerName}</strong> ({rescheduleLead.phoneNumber})
+                </p>
+                {rescheduleLead.appointmentTime && (
+                  <span className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded font-semibold">
+                    Hiện tại: {rescheduleLead.appointmentTime}
+                  </span>
+                )}
+              </div>
               {rescheduleLead.listingTitle && (
                 <p className="text-slate-500 mt-1 truncate">
                   Phòng: <span className="font-medium text-slate-700">{rescheduleLead.listingTitle}</span>
@@ -619,7 +669,7 @@ export function LeadManager() {
 
             <div>
               <Input
-                label="Ngày hẹn mới *"
+                label={rescheduleLead.appointmentTime ? "Ngày hẹn mới *" : "Ngày hẹn xem phòng *"}
                 type="date"
                 min={new Date().toISOString().split("T")[0]}
                 value={newDate}
@@ -632,7 +682,8 @@ export function LeadManager() {
             <div>
               <div className="flex items-center justify-between text-xs font-semibold text-slate-700 mb-1.5">
                 <span>
-                  Khung giờ hẹn mới: <strong className="text-[#e03c31] ml-1 text-sm">{newTime}</strong>
+                  {rescheduleLead.appointmentTime ? "Khung giờ hẹn mới:" : "Khung giờ hẹn xem:"}{" "}
+                  <strong className="text-[#e03c31] ml-1 text-sm">{newTime}</strong>
                 </span>
                 <span className="text-[11px] text-slate-400 font-normal">
                   (Khung giờ 30 phút chuẩn hóa)
@@ -699,7 +750,7 @@ export function LeadManager() {
                 Hủy
               </Button>
               <Button type="submit" variant="primary" size="sm" className="bg-[#e03c31] hover:bg-[#c93228] font-bold">
-                Lưu lịch hẹn mới
+                {rescheduleLead.appointmentTime ? "Lưu lịch hẹn mới" : "Xác nhận đặt lịch"}
               </Button>
             </div>
           </form>

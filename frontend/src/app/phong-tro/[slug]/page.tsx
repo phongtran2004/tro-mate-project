@@ -28,6 +28,7 @@ import {
   Settings,
 } from "lucide-react";
 import { useGetListingByIdQuery } from "@/store/api/listingApi";
+import { useGetMyLeadsQuery } from "@/store/api/leadApi";
 import { useListings } from "@/context/ListingContext";
 import { useSaved } from "@/context/SavedContext";
 import { useAuth } from "@/context/AuthContext";
@@ -71,6 +72,33 @@ export default function ListingDetailPage() {
   const [contactModalTab, setContactModalTab] = useState<"PHONE" | "APPOINTMENT" | "ZALO">("PHONE");
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
   const [isPhoneRevealed, setIsPhoneRevealed] = useState(false);
+
+  const { data: myLeads } = useGetMyLeadsQuery(
+    { scope: "renter" },
+    { skip: !user || isOwner }
+  );
+  const myLeadForThisRoom = myLeads?.find(
+    (l) => l.listingId === listing?.id && (!l.userId || l.userId === user?.id)
+  );
+  const isRentedAppt = Boolean(
+    myLeadForThisRoom &&
+    myLeadForThisRoom.status === "RENTED"
+  );
+  const isConfirmedAppt = Boolean(
+    myLeadForThisRoom &&
+    !isRentedAppt &&
+    (myLeadForThisRoom.status === "APPOINTMENT" ||
+      myLeadForThisRoom.appointmentStatus === "CONFIRMED") &&
+    myLeadForThisRoom.status !== "REJECTED"
+  );
+  const isPendingAppt = Boolean(
+    myLeadForThisRoom &&
+    !isRentedAppt &&
+    !isConfirmedAppt &&
+    (myLeadForThisRoom.appointmentStatus === "PENDING_CONFIRM" ||
+      Boolean(myLeadForThisRoom.appointmentTime)) &&
+    myLeadForThisRoom.status !== "REJECTED"
+  );
 
   useEffect(() => {
     if (listing) {
@@ -473,18 +501,53 @@ export default function ListingDetailPage() {
                   </span>
                 </button>
 
-                {/* Book appointment button */}
-                <Button
-                  variant="outline"
-                  size="md"
-                  onClick={() => {
-                    setContactModalTab("APPOINTMENT");
-                    setIsContactModalOpen(true);
-                  }}
-                  className="w-full text-xs font-semibold border-slate-300 py-2 cursor-pointer"
-                >
-                  <Calendar className="w-3.5 h-3.5 mr-1 text-[#e03c31]" /> Đặt lịch hẹn xem phòng
-                </Button>
+                {/* Book appointment button or Active appointment card */}
+                {isRentedAppt ? (
+                  <button
+                    onClick={() => {
+                      setContactModalTab("APPOINTMENT");
+                      setIsContactModalOpen(true);
+                    }}
+                    className="w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg bg-emerald-50 border border-emerald-300 text-emerald-900 text-xs font-semibold hover:bg-emerald-100/80 transition-colors cursor-pointer shadow-2xs"
+                  >
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <span>Bạn đã chốt thuê phòng này</span>
+                  </button>
+                ) : isConfirmedAppt ? (
+                  <button
+                    onClick={() => {
+                      setContactModalTab("APPOINTMENT");
+                      setIsContactModalOpen(true);
+                    }}
+                    className="w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg bg-emerald-50 border border-emerald-300 text-emerald-900 text-xs font-semibold hover:bg-emerald-100/80 transition-colors cursor-pointer shadow-2xs"
+                  >
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <span>Đã hẹn xem phòng: {myLeadForThisRoom?.appointmentTime}</span>
+                  </button>
+                ) : isPendingAppt ? (
+                  <button
+                    onClick={() => {
+                      setContactModalTab("APPOINTMENT");
+                      setIsContactModalOpen(true);
+                    }}
+                    className="w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg bg-amber-50 border border-amber-300 text-amber-900 text-xs font-semibold hover:bg-amber-100/80 transition-colors cursor-pointer shadow-2xs"
+                  >
+                    <Clock className="w-4 h-4 text-amber-600 shrink-0" />
+                    <span>Yêu cầu xem phòng: {myLeadForThisRoom?.appointmentTime}</span>
+                  </button>
+                ) : (
+                  <Button
+                    variant="outline"
+                    size="md"
+                    onClick={() => {
+                      setContactModalTab("APPOINTMENT");
+                      setIsContactModalOpen(true);
+                    }}
+                    className="w-full text-xs font-semibold border-slate-300 py-2 cursor-pointer"
+                  >
+                    <Calendar className="w-3.5 h-3.5 mr-1 text-[#e03c31]" /> Đặt lịch hẹn xem phòng
+                  </Button>
+                )}
               </div>
             )}
 

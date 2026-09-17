@@ -40,7 +40,10 @@ export function transformApiLeadToCustomerLead(api: ApiLeadItem, idx: number): C
     api.listing?.images?.[0]?.imageUrl ||
     FALLBACK_LISTING_IMG;
 
-  const appointment = api.appointments?.[0];
+  const activeAppointment = api.appointments?.find(
+    (a) => a.status === 'PENDING' || a.status === 'CONFIRMED'
+  );
+  const appointment = activeAppointment || api.appointments?.[0];
   let appointmentStatus: AppointmentStatus | undefined = undefined;
   let appointmentTime: string | undefined = undefined;
   let appointmentId: string | undefined = undefined;
@@ -102,6 +105,10 @@ export function transformApiLeadToCustomerLead(api: ApiLeadItem, idx: number): C
     } else {
       status = 'NEW';
     }
+  }
+
+  if ((status === 'NEW' || status === 'CONTACTED') && appointmentStatus === 'CONFIRMED') {
+    appointmentStatus = 'PENDING_CONFIRM';
   }
 
   const customerName = api.user?.fullName || api.label || `Khách thuê #${idx + 1}`;

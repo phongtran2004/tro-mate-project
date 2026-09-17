@@ -74,10 +74,25 @@ export function ContactLandlordModal({
   const myLeadForThisRoom = myLeads?.find(
     (l) => l.listingId === listingId && (!l.userId || l.userId === user?.id)
   );
-  const isPendingAppointment =
-    myLeadForThisRoom?.appointmentStatus === "PENDING_CONFIRM";
-  const isConfirmedAppointment =
-    myLeadForThisRoom?.appointmentStatus === "CONFIRMED";
+  const isRentedRoom = Boolean(
+    myLeadForThisRoom &&
+    myLeadForThisRoom.status === "RENTED"
+  );
+  const isConfirmedAppointment = Boolean(
+    myLeadForThisRoom &&
+    !isRentedRoom &&
+    (myLeadForThisRoom.status === "APPOINTMENT" ||
+      myLeadForThisRoom.appointmentStatus === "CONFIRMED") &&
+    myLeadForThisRoom.status !== "REJECTED"
+  );
+  const isPendingAppointment = Boolean(
+    myLeadForThisRoom &&
+    !isRentedRoom &&
+    !isConfirmedAppointment &&
+    (myLeadForThisRoom.appointmentStatus === "PENDING_CONFIRM" ||
+      Boolean(myLeadForThisRoom.appointmentTime)) &&
+    myLeadForThisRoom.status !== "REJECTED"
+  );
 
   const [tab, setTab] = useState<"PHONE" | "APPOINTMENT" | "ZALO">(initialTab);
   const [customerName, setCustomerName] = useState("");
@@ -183,6 +198,13 @@ export function ContactLandlordModal({
       return;
     }
 
+    if (isRentedRoom) {
+      toast.info(
+        "Bạn đã chốt thuê phòng này. Vui lòng liên hệ chủ nhà trực tiếp để được hỗ trợ.",
+      );
+      return;
+    }
+
     if (isConfirmedAppointment) {
       toast.error(
         "Lịch hẹn của bạn đã được chủ nhà xác nhận. Vui lòng liên hệ chủ nhà để đổi giờ hoặc hủy lịch cũ trước khi đặt lại.",
@@ -225,6 +247,7 @@ export function ContactLandlordModal({
         listingId,
         label: customerName.trim(),
         note: notes.trim() || "Đặt lịch xem phòng qua website",
+        status: "NEW",
       }).unwrap();
 
       const leadId = leadRes?.data?.id || leadRes?.id;
@@ -447,22 +470,129 @@ export function ContactLandlordModal({
               </div>
             ) : null}
 
-            {/* Active Appointment Status Banners */}
-            {isConfirmedAppointment ? (
-              <div className="p-2.5 bg-emerald-50 border border-emerald-200 rounded-lg text-xs text-emerald-800 flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                <span>
-                  Lịch hẹn đã được xác nhận: <strong>{myLeadForThisRoom?.appointmentTime}</strong>. Vui lòng gọi hoặc nhắn Zalo nếu cần đổi giờ.
-                </span>
+            {/* Case 0: ĐÃ CHỐT THUÊ (RENTED) -> Khách đang là người thuê phòng này */}
+            {isRentedRoom ? (
+              <div className="space-y-3.5 py-1">
+                <div className="p-4 bg-emerald-50 rounded-xl border border-emerald-200 text-center space-y-2">
+                  <div className="w-10 h-10 bg-emerald-100 rounded-full flex items-center justify-center mx-auto text-emerald-600">
+                    <CheckCircle2 className="w-6 h-6" />
+                  </div>
+                  <h4 className="font-bold text-sm text-emerald-900">
+                    Bạn đã chốt thuê phòng trọ này!
+                  </h4>
+                  <p className="text-xs text-slate-600 leading-relaxed max-w-sm mx-auto">
+                    Phòng trọ đã được chốt thuê thành công. Nếu bạn cần hỗ trợ về phòng ở, chi phí hoặc dịch vụ, vui lòng liên hệ trực tiếp chủ nhà qua số điện thoại hoặc Zalo.
+                  </p>
+                </div>
+
+                <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 text-xs space-y-2">
+                  <div className="flex items-center justify-between text-slate-600">
+                    <span>Chủ nhà:</span>
+                    <strong className="text-slate-900">{landlord.name}</strong>
+                  </div>
+                  <div className="flex items-center justify-between text-slate-600">
+                    <span>Số điện thoại:</span>
+                    <strong className="text-slate-900">{landlord.phoneNumber}</strong>
+                  </div>
+                  <div className="pt-2 border-t border-slate-200 flex gap-2">
+                    <a
+                      href={`tel:${landlord.phoneNumber}`}
+                      onClick={() => trackInterest("Khách bấm Gọi ngay")}
+                      className="flex-1 inline-flex items-center justify-center gap-1 py-2 px-3 rounded-lg bg-[#00897b] hover:bg-[#00796b] text-white font-bold text-xs shadow-2xs transition-colors"
+                    >
+                      <Phone className="w-3.5 h-3.5" /> Gọi điện chủ nhà
+                    </a>
+                    <a
+                      href={`https://zalo.me/${landlord.zaloNumber || landlord.phoneNumber}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      onClick={() => trackInterest("Khách mở chat Zalo")}
+                      className="flex-1 inline-flex items-center justify-center gap-1 py-2 px-3 rounded-lg border border-slate-300 hover:bg-slate-100 text-slate-700 font-bold text-xs transition-colors"
+                    >
+                      Nhắn tin Zalo
+                    </a>
+                  </div>
+                </div>
+
+                <Button
+                  disabled
+                  className="w-full bg-slate-100 border border-slate-200 text-slate-500 font-bold text-xs py-2.5 cursor-not-allowed opacity-80"
+                >
+                  ✓ Bạn đang là khách thuê của phòng này
+                </Button>
               </div>
-            ) : isPendingAppointment ? (
-              <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-700 flex items-center gap-2">
-                <Clock className="w-4 h-4 text-slate-500 shrink-0" />
-                <span>
-                  Lịch hẹn hiện tại: <strong>{myLeadForThisRoom?.appointmentTime}</strong> (Chờ xác nhận). Chọn giờ mới bên dưới để dời lịch.
-                </span>
+            ) : isConfirmedAppointment ? (
+              <div className="space-y-3.5 py-1">
+                <div className="p-3.5 bg-emerald-50/90 rounded-xl border border-emerald-200 flex items-start gap-3">
+                  <div className="w-8 h-8 bg-emerald-100 rounded-full flex items-center justify-center text-emerald-700 shrink-0 mt-0.5">
+                    <CheckCircle2 className="w-5 h-5" />
+                  </div>
+                  <div className="space-y-0.5 text-left flex-1 min-w-0">
+                    <h4 className="font-bold text-xs text-emerald-900">
+                      Lịch hẹn xem phòng đã xác nhận!
+                    </h4>
+                    <p className="text-xs font-semibold text-emerald-800">
+                      Thời gian: {myLeadForThisRoom?.appointmentTime}
+                    </p>
+                    <p className="text-[11px] text-slate-600 leading-relaxed pt-0.5">
+                      Chủ trọ đã sắp xếp thời gian đón bạn. Vui lòng đến đúng giờ để xem phòng thuận tiện.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 text-xs space-y-2">
+                  <div className="flex items-center justify-between text-slate-600">
+                    <span>Chủ nhà tiếp đón:</span>
+                    <strong className="text-slate-900">{landlord.name}</strong>
+                  </div>
+                  <div className="flex items-center justify-between text-slate-600">
+                    <span>Số điện thoại:</span>
+                    <strong className="text-slate-900">{landlord.phoneNumber}</strong>
+                  </div>
+                  <div className="pt-2 border-t border-slate-200 flex gap-2">
+                    <a
+                      href={`tel:${landlord.phoneNumber}`}
+                      onClick={() => trackInterest("Khách bấm Gọi ngay")}
+                      className="flex-1 inline-flex items-center justify-center gap-1 py-2 px-3 rounded-lg bg-[#00897b] hover:bg-[#00796b] text-white font-bold text-xs shadow-2xs transition-colors"
+                    >
+                      <Phone className="w-3.5 h-3.5" /> Gọi điện chủ nhà
+                    </a>
+                    <a
+                      href={`https://zalo.me/${landlord.zaloNumber || landlord.phoneNumber}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      onClick={() => trackInterest("Khách mở chat Zalo")}
+                      className="flex-1 inline-flex items-center justify-center gap-1 py-2 px-3 rounded-lg border border-slate-300 hover:bg-slate-100 text-slate-700 font-bold text-xs transition-colors"
+                    >
+                      Nhắn tin Zalo
+                    </a>
+                  </div>
+                </div>
+
+                <div className="p-2.5 bg-amber-50 rounded-lg border border-amber-200 text-[11px] text-amber-800 leading-relaxed">
+                  💡 Nếu bạn có việc bận đột xuất cần đổi giờ hẹn hoặc hủy lịch, vui lòng gọi điện hoặc nhắn Zalo trực tiếp cho chủ trọ để hai bên cùng thống nhất.
+                </div>
+
+                <Button
+                  disabled
+                  className="w-full bg-slate-100 border border-slate-200 text-slate-500 font-bold text-xs py-2.5 cursor-not-allowed opacity-80"
+                >
+                  ✓ Bạn đã có lịch hẹn xem phòng này
+                </Button>
               </div>
-            ) : null}
+            ) : (
+              <div className="space-y-3">
+                {isPendingAppointment && (
+                  <div className="p-3 bg-amber-50/90 border border-amber-300 rounded-xl text-xs space-y-1 text-amber-900">
+                    <div className="flex items-center gap-1.5 font-bold">
+                      <Clock className="w-4 h-4 text-amber-600 shrink-0" />
+                      <span>Yêu cầu hẹn xem hiện tại: {myLeadForThisRoom?.appointmentTime}</span>
+                    </div>
+                    <p className="text-[11px] text-amber-800 leading-relaxed">
+                      Yêu cầu của bạn đang chờ chủ nhà xác nhận. Nếu bạn muốn thay đổi sang khung giờ khác, hãy chọn ngày và giờ mới bên dưới:
+                    </p>
+                  </div>
+                )}
 
             <form onSubmit={handleAppointmentSubmit} className="space-y-3">
               <Input
@@ -603,18 +733,18 @@ export function ContactLandlordModal({
                 type="submit"
                 variant="primary"
                 size="md"
-                className="w-full bg-[#e03c31] hover:bg-rose-700 font-bold text-xs mt-2 cursor-pointer shadow-xs"
+                className="w-full bg-[#e03c31] hover:bg-[#c93228] font-bold text-xs mt-2 cursor-pointer shadow-xs"
                 isLoading={isSubmitting}
-                disabled={!isAuthenticated || !isPhoneVerified || isConfirmedAppointment}
+                disabled={!isAuthenticated || !isPhoneVerified}
               >
                 <Send className="w-4 h-4 mr-1.5" />
-                {isConfirmedAppointment
-                  ? "Lịch hẹn đã được xác nhận"
-                  : isPendingAppointment
-                  ? "Cập nhật ngày giờ hẹn xem phòng"
+                {isPendingAppointment
+                  ? "Dời giờ yêu cầu xem phòng"
                   : "Xác nhận Đặt lịch xem phòng"}
               </Button>
             </form>
+              </div>
+            )}
           </div>
         )}
           </>
@@ -623,7 +753,8 @@ export function ContactLandlordModal({
         <div className="p-3 bg-amber-50 rounded-xl border border-amber-200/80 flex items-start gap-2 text-amber-900 text-[11px] leading-relaxed">
           <span className="text-sm">⚠️</span>
           <span>
-            <strong>Lưu ý an toàn:</strong> Không nên chuyển khoản tiền cọc khi chưa trực tiếp xem phòng và xác minh hợp đồng chính chủ.
+            <strong>Lưu ý an toàn:</strong> Không nên chuyển khoản tiền cọc khi chưa trực tiếp
+            xem phòng và xác minh thông tin chính chủ.
           </span>
         </div>
       </div>

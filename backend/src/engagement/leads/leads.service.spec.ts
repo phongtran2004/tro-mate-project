@@ -205,6 +205,62 @@ describe('LeadsService - Viewing Appointments', () => {
           leadId,
           scheduledAt: futureDate,
           note: 'Xem phòng chiều mai',
+          status: ViewingAppointmentStatus.PENDING,
+        },
+      });
+      expect(prisma.lead.update).toHaveBeenCalledWith({
+        where: { id: leadId },
+        data: {
+          status: LeadStatus.NEW,
+          lastInteractionAt: expect.any(Date),
+        },
+      });
+    });
+
+    it('should allow landlord to create confirmed viewing appointment for customer lead', async () => {
+      const landlordId = 'landlord-user-uuid';
+      const futureDate = new Date(Date.now() + 86400000);
+      const mockLead = {
+        id: leadId,
+        userId: 'some-renter-uuid',
+        status: LeadStatus.NEW,
+        listingId: 'listing-1',
+        listing: { posterId: landlordId },
+        appointments: [],
+      };
+      prisma.lead.findUnique.mockResolvedValue(mockLead);
+      prisma.viewingAppointment.findFirst.mockResolvedValue(null);
+
+      const mockCreated = {
+        id: 'appt-uuid-landlord',
+        leadId,
+        scheduledAt: futureDate,
+        status: ViewingAppointmentStatus.CONFIRMED,
+        note: 'Chủ nhà chốt lịch với khách',
+      };
+      prisma.viewingAppointment.create.mockResolvedValue(mockCreated);
+      prisma.lead.update.mockResolvedValue({ ...mockLead, status: LeadStatus.APPOINTMENT });
+
+      const result = await service.createAppointment(landlordId, {
+        leadId,
+        scheduledAt: futureDate.toISOString(),
+        note: 'Chủ nhà chốt lịch với khách',
+      });
+
+      expect(result).toEqual(mockCreated);
+      expect(prisma.viewingAppointment.create).toHaveBeenCalledWith({
+        data: {
+          leadId,
+          scheduledAt: futureDate,
+          note: 'Chủ nhà chốt lịch với khách',
+          status: ViewingAppointmentStatus.CONFIRMED,
+        },
+      });
+      expect(prisma.lead.update).toHaveBeenCalledWith({
+        where: { id: leadId },
+        data: {
+          status: LeadStatus.APPOINTMENT,
+          lastInteractionAt: expect.any(Date),
         },
       });
     });

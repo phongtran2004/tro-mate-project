@@ -45,7 +45,7 @@ export class LeadsService {
         orderBy: { lastInteractionAt: 'desc' },
         include: {
           listing: { include: { images: true } },
-          appointments: { orderBy: { scheduledAt: 'desc' } },
+          appointments: { orderBy: { createdAt: 'desc' } },
           user: {
             select: {
               id: true,
@@ -58,7 +58,7 @@ export class LeadsService {
       }),
       this.prisma.lead.count({ where }),
     ]);
-    return paginate(items, total, query.page, query.limit);
+    return paginate(items, total, query.page ?? 1, query.limit ?? 20);
   }
   async create(userId: string, dto: CreateLeadDto) {
     const listing = await this.prisma.listing.findUnique({
@@ -72,13 +72,24 @@ export class LeadsService {
       );
     }
 
+    const existing = await this.prisma.lead.findUnique({
+      where: { userId_listingId: { userId, listingId: dto.listingId } },
+      select: { status: true },
+    });
+    const nextStatus =
+      dto.status !== undefined
+        ? dto.status
+        : existing?.status === LeadStatus.REJECTED
+        ? LeadStatus.NEW
+        : undefined;
+
     return this.prisma.lead.upsert({
       where: { userId_listingId: { userId, listingId: dto.listingId } },
       create: { ...dto, userId },
       update: {
         label: dto.label,
         note: dto.note,
-        status: dto.status,
+        status: nextStatus,
         lastInteractionAt: new Date(),
       },
       include: { appointments: true },
@@ -89,7 +100,7 @@ export class LeadsService {
       where: { id },
       include: {
         listing: { select: { posterId: true } },
-        appointments: { orderBy: { scheduledAt: 'desc' }, take: 1 },
+        appointments: { orderBy: { createdAt: 'desc' }, take: 1 },
       },
     });
     if (!lead) throw new NotFoundException('Lead not found');
@@ -107,6 +118,14 @@ export class LeadsService {
         await this.prisma.viewingAppointment.update({
           where: { id: latestAppt.id },
           data: { status: ViewingAppointmentStatus.CONFIRMED },
+        });
+      } else if (
+        (dto.status === LeadStatus.NEW || dto.status === LeadStatus.CONTACTED) &&
+        latestAppt.status === ViewingAppointmentStatus.CONFIRMED
+      ) {
+        await this.prisma.viewingAppointment.update({
+          where: { id: latestAppt.id },
+          data: { status: ViewingAppointmentStatus.PENDING },
         });
       } else if (
         dto.status === LeadStatus.RENTED &&
@@ -132,7 +151,7 @@ export class LeadsService {
       where: { id },
       data: dto,
       include: {
-        appointments: { orderBy: { scheduledAt: 'desc' } },
+        appointments: { orderBy: { createdAt: 'desc' } },
         listing: { include: { images: true } },
         user: {
           select: {
@@ -156,9 +175,16 @@ export class LeadsService {
       },
     });
     if (!lead) throw new NotFoundException('Lead not found');
-    if (lead.userId !== userId)
-      throw new ForbiddenException('You do not own this lead');
-    if (lead.listing?.posterId === userId)
+
+    const isRenter = lead.userId === userId;
+    const isPoster = lead.listing?.posterId === userId;
+    if (!isRenter && !isPoster)
+      throw new ForbiddenException(
+        'Bạn không có quyền quản lý lịch hẹn cho khách hàng này',
+      );
+
+    // Ngăn trường hợp chủ nhà tự đặt lịch trên bài của mình với vai trò người thuê (self-lead)
+    if (isRenter && isPoster)
       throw new BadRequestException(
         'Chủ nhà không thể tự đặt lịch xem phòng trên bài đăng của chính mình',
       );
@@ -190,10 +216,36 @@ export class LeadsService {
     }
 
     // 2. Chống spam & Tự động đổi giờ cho cùng 1 khách (Same User)
+    const isLeadConfirmed =
+      lead.status === LeadStatus.APPOINTMENT ||
+      (lead.status !== LeadStatus.REJECTED &&
+        lead.status !== LeadStatus.RENTED &&
+        lead.appointments.some((a) => a.status === ViewingAppointmentStatus.CONFIRMED));
+
     const existingConfirmed = lead.appointments.find(
       (a) => a.status === ViewingAppointmentStatus.CONFIRMED,
     );
-    if (existingConfirmed) {
+
+    if (isPoster && existingConfirmed) {
+      // Chủ nhà đổi lại giờ hẹn cho lịch đã chốt
+      return this.prisma.viewingAppointment.update({
+        where: { id: existingConfirmed.id },
+        data: {
+          scheduledAt,
+          note: dto.note !== undefined ? dto.note : existingConfirmed.note,
+          status: ViewingAppointmentStatus.CONFIRMED,
+          updatedAt: new Date(),
+        },
+      });
+    }
+
+    if (!isPoster && lead.status === LeadStatus.RENTED) {
+      throw new BadRequestException(
+        'Bạn đã chốt thuê phòng này. Vui lòng liên hệ chủ nhà trực tiếp nếu cần hỗ trợ thêm.',
+      );
+    }
+
+    if (!isPoster && isLeadConfirmed) {
       throw new BadRequestException(
         'Lịch hẹn của bạn đã được chủ nhà xác nhận. Vui lòng liên hệ chủ nhà hoặc hủy lịch cũ nếu muốn đặt lại.',
       );
@@ -205,20 +257,83 @@ export class LeadsService {
 
     if (existingPending) {
       // Tự động Cập nhật lịch PENDING hiện tại thay vì tạo bản ghi trùng lặp
-      return this.prisma.viewingAppointment.update({
+      const updated = await this.prisma.viewingAppointment.update({
         where: { id: existingPending.id },
         data: {
           scheduledAt,
           note: dto.note !== undefined ? dto.note : existingPending.note,
+          status: isPoster
+            ? ViewingAppointmentStatus.CONFIRMED
+            : existingPending.status,
           updatedAt: new Date(),
+        },
+      });
+
+      if (isPoster) {
+        await this.prisma.lead.update({
+          where: { id: lead.id },
+          data: {
+            status: LeadStatus.APPOINTMENT,
+            lastInteractionAt: new Date(),
+          },
+        });
+      } else {
+        const nextStatus =
+          lead.status === LeadStatus.REJECTED
+            ? LeadStatus.NEW
+            : lead.status;
+        await this.prisma.lead.update({
+          where: { id: lead.id },
+          data: {
+            status: nextStatus,
+            lastInteractionAt: new Date(),
+          },
+        });
+      }
+
+      return updated;
+    }
+
+    // 3. Nếu chưa có lịch thì tạo mới
+    const createData: any = { ...dto, scheduledAt };
+    if (isPoster) {
+      createData.status = ViewingAppointmentStatus.CONFIRMED;
+    } else {
+      createData.status = ViewingAppointmentStatus.PENDING;
+    }
+
+    const newAppointment = await this.prisma.viewingAppointment.create({
+      data: createData,
+    });
+
+    // Cập nhật trạng thái lead:
+    // - Chủ trọ chủ động đặt lịch: chuyển sang APPOINTMENT (Đã hẹn xem)
+    // - Khách gửi yêu cầu đặt lịch:
+    //   + Nếu lead cũ đang ở REJECTED hoặc RENTED: tái kích hoạt về NEW (Mới liên hệ)
+    //   + Không tự tiện chuyển sang APPOINTMENT vì chủ nhà chưa xác nhận
+    if (isPoster) {
+      await this.prisma.lead.update({
+        where: { id: lead.id },
+        data: {
+          status: LeadStatus.APPOINTMENT,
+          lastInteractionAt: new Date(),
+        },
+      });
+    } else {
+      const newStatus =
+        lead.status === LeadStatus.REJECTED || !lead.status
+          ? LeadStatus.NEW
+          : lead.status;
+      await this.prisma.lead.update({
+        where: { id: lead.id },
+        data: {
+          status: newStatus,
+          lastInteractionAt: new Date(),
         },
       });
     }
 
-    // 3. Nếu chưa có lịch thì tạo mới
-    return this.prisma.viewingAppointment.create({
-      data: { ...dto, scheduledAt },
-    });
+    return newAppointment;
   }
 
   async getBusySlots(listingId: string, dateStr: string) {
