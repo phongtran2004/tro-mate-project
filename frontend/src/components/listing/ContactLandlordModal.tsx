@@ -29,6 +29,7 @@ import {
 } from "@/store/api/leadApi";
 import { toast } from "sonner";
 import { VerifiedBadge } from "@/components/common/Badge";
+import { ZaloIcon } from "@/components/common/ZaloIcon";
 
 interface ContactLandlordModalProps {
   isOpen: boolean;
@@ -378,13 +379,13 @@ export function ContactLandlordModal({
           <button
             type="button"
             onClick={() => setTab("ZALO")}
-            className={`py-1.5 rounded-md transition-colors flex items-center justify-center gap-1 cursor-pointer ${
+            className={`py-1.5 rounded-md transition-colors flex items-center justify-center gap-1.5 cursor-pointer ${
               tab === "ZALO"
                 ? "bg-white text-blue-600 shadow-xs font-bold"
                 : "text-slate-600 hover:text-slate-900"
             }`}
           >
-            <MessageSquare className="w-3.5 h-3.5" /> Zalo
+            <ZaloIcon className="w-3.5 h-3.5" /> Zalo
           </button>
           <button
             type="button"
@@ -441,9 +442,9 @@ export function ContactLandlordModal({
               variant="primary"
               size="md"
               onClick={handleOpenZalo}
-              className="bg-blue-600 hover:bg-blue-700 text-xs font-bold"
+              className="bg-blue-600 hover:bg-blue-700 text-xs font-bold inline-flex items-center gap-1.5"
             >
-              <ExternalLink className="w-3.5 h-3.5 mr-1.5" /> Mở Zalo Chat ngay
+              <ZaloIcon className="w-4 h-4" /> Mở Zalo Chat ngay
             </Button>
           </div>
         )}
@@ -519,9 +520,9 @@ export function ContactLandlordModal({
                       target="_blank"
                       rel="noreferrer"
                       onClick={() => trackInterest("Khách mở chat Zalo")}
-                      className="flex-1 inline-flex items-center justify-center gap-1 py-2 px-3 rounded-lg border border-slate-300 hover:bg-slate-100 text-slate-700 font-bold text-xs transition-colors"
+                      className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg border border-slate-300 hover:bg-slate-100 text-slate-700 font-bold text-xs transition-colors"
                     >
-                      Nhắn tin Zalo
+                      <ZaloIcon className="w-3.5 h-3.5" /> Nhắn tin Zalo
                     </a>
                   </div>
                 </div>
@@ -574,9 +575,9 @@ export function ContactLandlordModal({
                       target="_blank"
                       rel="noreferrer"
                       onClick={() => trackInterest("Khách mở chat Zalo")}
-                      className="flex-1 inline-flex items-center justify-center gap-1 py-2 px-3 rounded-lg border border-slate-300 hover:bg-slate-100 text-slate-700 font-bold text-xs transition-colors"
+                      className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg border border-slate-300 hover:bg-slate-100 text-slate-700 font-bold text-xs transition-colors"
                     >
-                      Nhắn tin Zalo
+                      <ZaloIcon className="w-3.5 h-3.5" /> Nhắn tin Zalo
                     </a>
                   </div>
                 </div>

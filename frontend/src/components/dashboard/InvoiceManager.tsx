@@ -31,6 +31,7 @@ import { Modal } from "@/components/ui/Modal";
 import { Input } from "@/components/ui/Input";
 import { CustomDropdown } from "@/components/ui/CustomDropdown";
 import { toast } from "sonner";
+import { ZaloIcon } from "@/components/common/ZaloIcon";
 
 export function InvoiceManager() {
   const {
@@ -290,9 +291,9 @@ export function InvoiceManager() {
                 sendBulkZaloReminders(selectedInvoiceIds);
                 setSelectedInvoiceIds([]);
               }}
-              className="bg-blue-600 hover:bg-blue-700 text-xs font-bold"
+              className="bg-blue-600 hover:bg-blue-700 text-xs font-bold inline-flex items-center gap-1.5"
             >
-              <Send className="w-3.5 h-3.5 mr-1" /> Gửi nhắc Zalo hàng loạt
+              <ZaloIcon className="w-3.5 h-3.5" /> Gửi nhắc Zalo hàng loạt
             </Button>
           </div>
         )}
@@ -409,10 +410,10 @@ export function InvoiceManager() {
                         {/* Nút Gửi Zalo */}
                         <button
                           onClick={() => sendZaloReminder(inv.id)}
-                          className="p-1.5 rounded-lg border border-blue-200 bg-blue-50/70 hover:bg-blue-100 text-blue-700"
+                          className="p-1.5 rounded-lg border border-blue-200 bg-blue-50/70 hover:bg-blue-100 text-blue-700 flex items-center justify-center"
                           title="Gửi hóa đơn qua Zalo"
                         >
-                          <Send className="w-4 h-4" />
+                          <ZaloIcon className="w-4 h-4" />
                         </button>
 
                         {/* Nút Gạch Nợ / Đã thanh toán */}
@@ -509,9 +510,9 @@ export function InvoiceManager() {
                   sendZaloReminder(activeQrInvoice.id);
                   setActiveQrInvoice(null);
                 }}
-                className="flex-1 bg-blue-600 hover:bg-blue-700 text-xs font-bold"
+                className="flex-1 bg-blue-600 hover:bg-blue-700 text-xs font-bold inline-flex items-center justify-center gap-1.5"
               >
-                <Send className="w-3.5 h-3.5 mr-1" /> Gửi Zalo ngay
+                <ZaloIcon className="w-3.5 h-3.5" /> Gửi Zalo ngay
               </Button>
             </div>
           </div>

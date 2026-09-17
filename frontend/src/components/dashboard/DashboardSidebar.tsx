@@ -20,6 +20,7 @@ import { useAuth } from "@/context/AuthContext";
 import { formatCurrency } from "@/lib/utils";
 import { toast } from "sonner";
 import { Badge, VerifiedBadge } from "@/components/common/Badge";
+import { ZaloIcon } from "@/components/common/ZaloIcon";
 
 export function DashboardSidebar() {
   const pathname = usePathname();
@@ -30,25 +31,38 @@ export function DashboardSidebar() {
     toast.success(`Đã sao chép số tài khoản định danh: ${wallet.virtualAccountNumber}`);
   };
 
-  const navItems = [
-    { label: "Tổng quan", href: "/quan-ly", icon: <Clock className="w-4 h-4" /> },
-    { label: "Quản lý tin đăng", href: "/quan-ly/tin-dang", icon: <Layers className="w-4 h-4" /> },
-    { label: "Quản lý khách hàng", href: "/quan-ly/khach-hang", icon: <Users className="w-4 h-4" /> },
-    { label: "Quản lý dãy trọ & phòng", href: "/quan-ly/day-tro", icon: <Home className="w-4 h-4" /> },
-    {
-      label: "Doanh thu & Hóa đơn",
-      href: "/quan-ly/doanh-thu-hoa-don",
-      icon: <CreditCard className="w-4 h-4 text-emerald-600" />,
-      badge: "Zalo QR",
-    },
-    {
-      label: "Gói hội viên & Dịch vụ",
-      href: "/quan-ly/goi-dich-vu",
-      icon: <Gift className="w-4 h-4 text-rose-500" />,
-      badge: "-39%",
-    },
-    { label: "Cài đặt tài khoản", href: "/quan-ly/tai-khoan", icon: <User className="w-4 h-4" /> },
-  ];
+  const navItems: {
+    label: string;
+    href: string;
+    icon: React.ReactNode;
+    badge?: React.ReactNode;
+    badgeVariant?: "danger" | "info";
+  }[] = [
+      { label: "Tổng quan", href: "/quan-ly", icon: <Clock className="w-4 h-4" /> },
+      { label: "Quản lý tin đăng", href: "/quan-ly/tin-dang", icon: <Layers className="w-4 h-4" /> },
+      { label: "Quản lý khách hàng", href: "/quan-ly/khach-hang", icon: <Users className="w-4 h-4" /> },
+      { label: "Quản lý dãy trọ & phòng", href: "/quan-ly/day-tro", icon: <Home className="w-4 h-4" /> },
+      {
+        label: "Doanh thu & Hóa đơn",
+        href: "/quan-ly/doanh-thu-hoa-don",
+        icon: <CreditCard className="w-4 h-4 text-emerald-600" />,
+        badge: (
+          <span className="inline-flex items-center gap-1">
+            <ZaloIcon className="w-2.5 h-2.5" />
+            <span>QR</span>
+          </span>
+        ),
+        badgeVariant: "info",
+      },
+      {
+        label: "Gói hội viên & Dịch vụ",
+        href: "/quan-ly/goi-dich-vu",
+        icon: <Gift className="w-4 h-4 text-rose-500" />,
+        badge: "-39%",
+        badgeVariant: "danger",
+      },
+      { label: "Cài đặt tài khoản", href: "/quan-ly/tai-khoan", icon: <User className="w-4 h-4" /> },
+    ];
 
   return (
     <aside className="w-full lg:w-64 bg-white border-r border-slate-200 p-4 shrink-0 flex flex-col justify-between">
@@ -132,7 +146,7 @@ export function DashboardSidebar() {
                   <span>{item.label}</span>
                 </div>
                 {item.badge && (
-                  <Badge variant="danger" size="xs">
+                  <Badge variant={item.badgeVariant || "danger"} size="xs">
                     {item.badge}
                   </Badge>
                 )}

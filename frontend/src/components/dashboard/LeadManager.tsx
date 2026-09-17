@@ -32,6 +32,7 @@ import { Modal } from "@/components/ui/Modal";
 import { Input } from "@/components/ui/Input";
 import { formatPrice } from "@/lib/utils";
 import { toast } from "sonner";
+import { ZaloIcon } from "@/components/common/ZaloIcon";
 
 const MORNING_SLOTS = [
   "08:00", "08:30", "09:00", "09:30", "10:00", "10:30", "11:00", "11:30",
@@ -536,7 +537,7 @@ export function LeadManager() {
                         rel="noreferrer"
                         className="inline-flex items-center gap-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 py-1.5 px-3 rounded-lg text-xs font-semibold transition-colors"
                       >
-                        <MessageSquare className="w-3.5 h-3.5 text-blue-600" /> Nhắn Zalo
+                        <ZaloIcon className="w-3.5 h-3.5" /> Nhắn Zalo
                       </a>
                     </div>
                   </div>
@@ -637,10 +638,10 @@ export function LeadManager() {
                       href={`https://zalo.me/${lead.phoneNumber}`}
                       target="_blank"
                       rel="noreferrer"
-                      className="bg-blue-50 hover:bg-blue-100 text-blue-700 p-2 rounded-lg text-xs"
+                      className="bg-blue-50 hover:bg-blue-100 text-blue-700 p-2 rounded-lg text-xs inline-flex items-center justify-center"
                       title="Nhắn Zalo"
                     >
-                      <MessageSquare className="w-3.5 h-3.5" />
+                      <ZaloIcon className="w-3.5 h-3.5" />
                     </a>
                   </div>
 

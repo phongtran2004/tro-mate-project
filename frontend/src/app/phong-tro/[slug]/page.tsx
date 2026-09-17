@@ -38,6 +38,7 @@ import { ContactLandlordModal } from "@/components/listing/ContactLandlordModal"
 import { ReportModal } from "@/components/listing/ReportModal";
 import { ListingCard } from "@/components/listing/ListingCard";
 import { VerifiedBadge, VipBadge } from "@/components/common/Badge";
+import { ZaloIcon } from "@/components/common/ZaloIcon";
 import { Button } from "@/components/ui/Button";
 import { toast } from "sonner";
 
@@ -473,11 +474,9 @@ export default function ListingDetailPage() {
                   href={`https://zalo.me/${listing.landlord.zaloNumber || listing.landlord.phoneNumber}`}
                   target="_blank"
                   rel="noreferrer"
-                  className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg border border-slate-300 hover:border-blue-500 hover:bg-blue-50/50 text-slate-800 font-bold text-sm transition-colors shadow-xs"
+                  className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg border border-blue-200 hover:border-blue-400 bg-blue-50/40 hover:bg-blue-50/70 text-slate-800 font-bold text-sm transition-colors shadow-xs"
                 >
-                  <div className="w-4 h-4 rounded-full bg-blue-600 text-white flex items-center justify-center text-[9px] font-bold">
-                    Z
-                  </div>
+                  <ZaloIcon className="w-5 h-5" />
                   <span>Chat qua Zalo</span>
                 </a>
 
