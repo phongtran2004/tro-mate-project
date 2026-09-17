@@ -54,7 +54,7 @@ export default function TroMateAIPage() {
         suggestedListings: matchedListingIds,
         quickReplies: [
           "So sánh giá điện nước giữa các khu vực",
-          "Kinh nghiệm làm hợp đồng thuê trọ",
+          "Kinh nghiệm thuê trọ an toàn tránh mất cọc",
           "Tìm phòng trọ gần trạm Metro / Bus",
         ],
       };
@@ -76,7 +76,7 @@ export default function TroMateAIPage() {
             Tìm phòng trọ thông minh hơn cùng Trí Tuệ Nhân Tạo AI
           </h1>
           <p className="text-xs sm:text-sm text-red-100 leading-relaxed">
-            Hỏi đáp mọi thắc mắc về giá cả thị trường, tư vấn hợp đồng thuê trọ an toàn, tính toán chi phí sinh hoạt hàng tháng và gợi ý phòng trọ sát trường học theo nhu cầu riêng của bạn.
+            Hỏi đáp mọi thắc mắc về giá cả thị trường, tư vấn thuê trọ an toàn, tính toán chi phí sinh hoạt hàng tháng và gợi ý phòng trọ sát trường học theo nhu cầu riêng của bạn.
           </p>
         </div>
 
@@ -247,11 +247,11 @@ export default function TroMateAIPage() {
               </button>
 
               <button
-                onClick={() => handleSendMessage("Kinh nghiệm làm hợp đồng thuê trọ tránh bị mất cọc")}
+                onClick={() => handleSendMessage("Kinh nghiệm thuê trọ an toàn tránh bị mất cọc")}
                 className="w-full text-left p-3 rounded-lg border border-slate-200 hover:border-red-300 hover:bg-red-50/40 transition-colors text-xs space-y-1 block cursor-pointer"
               >
                 <span className="font-bold text-slate-800 flex items-center gap-1.5">
-                  📑 5 Lưu ý vàng về Hợp đồng & Tiền cọc
+                  📑 5 Lưu ý vàng khi Thuê trọ & Đặt cọc
                 </span>
                 <p className="text-[11px] text-slate-500">Tránh các bẫy phụ phí điện nước & điều khoản vô lý</p>
               </button>

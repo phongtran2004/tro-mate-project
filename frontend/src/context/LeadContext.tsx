@@ -27,9 +27,12 @@ const LeadContext = createContext<LeadContextType | undefined>(undefined);
 
 export function LeadProvider({ children }: { children: React.ReactNode }) {
   const { isAuthenticated } = useAuth();
-  const { data: apiLeads, isLoading } = useGetMyLeadsQuery(undefined, {
-    skip: !isAuthenticated,
-  });
+  const { data: apiLeads, isLoading } = useGetMyLeadsQuery(
+    { scope: 'landlord' },
+    {
+      skip: !isAuthenticated,
+    }
+  );
   const [createAppointmentApi] = useCreateAppointmentMutation();
   const [updateAppointmentApi] = useUpdateAppointmentMutation();
   const [updateLeadApi] = useUpdateLeadMutation();

@@ -12,7 +12,7 @@ export interface ResidentMember {
 
 export interface TenantInfo {
   id: string;
-  fullName: string;          // Người đại diện ký hợp đồng & nhận Zalo hóa đơn
+  fullName: string;          // Người đại diện thuê phòng & nhận Zalo hóa đơn
   phone: string;             // SĐT nhận Zalo
   idCardNumber?: string;     // CCCD người đại diện
   vehiclePlate?: string;     // Biển số xe người đại diện

@@ -264,6 +264,80 @@ describe('LeadsService - Viewing Appointments', () => {
         },
       });
     });
+
+    it('should block renter if they already have an active future confirmed appointment', async () => {
+      const renterId = 'renter-uuid';
+      const futureConfirmedDate = new Date(Date.now() + 86400000);
+      const newRequestedDate = new Date(Date.now() + 172800000);
+      const mockLead = {
+        id: leadId,
+        userId: renterId,
+        status: LeadStatus.APPOINTMENT,
+        listingId: 'listing-1',
+        listing: { posterId: 'other-landlord' },
+        appointments: [
+          {
+            id: 'appt-active',
+            status: ViewingAppointmentStatus.CONFIRMED,
+            scheduledAt: futureConfirmedDate,
+          },
+        ],
+      };
+      prisma.lead.findUnique.mockResolvedValue(mockLead);
+      prisma.viewingAppointment.findFirst.mockResolvedValue(null);
+
+      await expect(
+        service.createAppointment(renterId, {
+          leadId,
+          scheduledAt: newRequestedDate.toISOString(),
+        }),
+      ).rejects.toThrow('Lịch hẹn của bạn đã được chủ nhà xác nhận');
+    });
+
+    it('should allow renter to book a new appointment if their previous confirmed appointment was in the past', async () => {
+      const renterId = 'renter-uuid';
+      const pastConfirmedDate = new Date(Date.now() - 86400000); // 1 day ago
+      const newRequestedDate = new Date(Date.now() + 86400000); // 1 day in future
+      const mockLead = {
+        id: leadId,
+        userId: renterId,
+        status: LeadStatus.APPOINTMENT,
+        listingId: 'listing-1',
+        listing: { posterId: 'other-landlord' },
+        appointments: [
+          {
+            id: 'appt-past',
+            status: ViewingAppointmentStatus.CONFIRMED,
+            scheduledAt: pastConfirmedDate,
+          },
+        ],
+      };
+      prisma.lead.findUnique.mockResolvedValue(mockLead);
+      prisma.viewingAppointment.findFirst.mockResolvedValue(null);
+
+      const mockCreated = {
+        id: 'new-appt-uuid',
+        leadId,
+        scheduledAt: newRequestedDate,
+        status: ViewingAppointmentStatus.PENDING,
+      };
+      prisma.viewingAppointment.create.mockResolvedValue(mockCreated);
+      prisma.lead.update.mockResolvedValue({ ...mockLead, status: LeadStatus.NEW });
+
+      const res = await service.createAppointment(renterId, {
+        leadId,
+        scheduledAt: newRequestedDate.toISOString(),
+      });
+
+      expect(res).toEqual(mockCreated);
+      expect(prisma.viewingAppointment.create).toHaveBeenCalledWith({
+        data: {
+          leadId,
+          scheduledAt: newRequestedDate,
+          status: ViewingAppointmentStatus.PENDING,
+        },
+      });
+    });
   });
 
   describe('getBusySlots', () => {

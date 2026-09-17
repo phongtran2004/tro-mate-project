@@ -258,6 +258,10 @@ export function LeadManager() {
               const isAppointment = lead.status === "APPOINTMENT";
               const isContacted = lead.status === "CONTACTED";
               const isNew = lead.status === "NEW";
+              const isPastAppt = Boolean(
+                lead.appointmentScheduledAt &&
+                new Date(lead.appointmentScheduledAt).getTime() < Date.now()
+              );
 
               return (
                 <div
@@ -447,22 +451,59 @@ export function LeadManager() {
                           </span>
                         </div>
                       ) : lead.appointmentTime ? (
-                        <div className="p-2 bg-amber-50 rounded-lg border border-amber-200 text-amber-900 flex items-center justify-between text-[11px] font-bold">
-                          <span className="flex items-center gap-1.5 min-w-0 truncate">
-                            <Clock className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                            <span className="truncate">
-                              {lead.status === "APPOINTMENT"
-                                ? `Đã hẹn xem phòng: ${lead.appointmentTime}`
-                                : `Khách yêu cầu xem phòng: ${lead.appointmentTime}`}
+                        isPastAppt && lead.status === "APPOINTMENT" ? (
+                          <div className="p-2 bg-amber-50/90 rounded-lg border border-amber-300 text-amber-950 flex items-center justify-between text-[11px] font-bold">
+                            <span className="flex items-center gap-1.5 min-w-0 truncate">
+                              <Clock className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                              <span className="truncate">
+                                Đã đến giờ hẹn: {lead.appointmentTime}
+                              </span>
                             </span>
-                          </span>
-                          <button
-                            onClick={() => openReschedule(lead)}
-                            className="text-amber-800 hover:underline cursor-pointer ml-2 shrink-0"
-                          >
-                            Đổi lịch
-                          </button>
-                        </div>
+                            <div className="flex items-center gap-1.5 shrink-0 ml-2">
+                              <span className="text-[10px] font-bold text-amber-800 bg-amber-100/90 px-1.5 py-0.5 rounded border border-amber-300">
+                                Cần cập nhật kết quả
+                              </span>
+                              <button
+                                onClick={() => openReschedule(lead)}
+                                className="text-amber-800 hover:underline cursor-pointer"
+                              >
+                                Đổi lịch
+                              </button>
+                            </div>
+                          </div>
+                        ) : isPastAppt ? (
+                          <div className="p-2 bg-slate-50 rounded-lg border border-slate-300 text-slate-600 flex items-center justify-between text-[11px] font-medium">
+                            <span className="flex items-center gap-1.5 min-w-0 truncate">
+                              <Clock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                              <span className="truncate">
+                                Yêu cầu xem phòng đã quá hạn ({lead.appointmentTime})
+                              </span>
+                            </span>
+                            <button
+                              onClick={() => openReschedule(lead)}
+                              className="text-[#e03c31] hover:text-[#c93228] font-bold hover:underline cursor-pointer ml-2 shrink-0"
+                            >
+                              + Hẹn lại
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="p-2 bg-amber-50 rounded-lg border border-amber-200 text-amber-900 flex items-center justify-between text-[11px] font-bold">
+                            <span className="flex items-center gap-1.5 min-w-0 truncate">
+                              <Clock className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                              <span className="truncate">
+                                {lead.status === "APPOINTMENT"
+                                  ? `Đã hẹn xem phòng: ${lead.appointmentTime}`
+                                  : `Khách yêu cầu xem phòng: ${lead.appointmentTime}`}
+                              </span>
+                            </span>
+                            <button
+                              onClick={() => openReschedule(lead)}
+                              className="text-amber-800 hover:underline cursor-pointer ml-2 shrink-0"
+                            >
+                              Đổi lịch
+                            </button>
+                          </div>
+                        )
                       ) : (
                         <div className="p-2 bg-slate-50 rounded-lg border border-slate-200/80 flex items-center justify-between text-[11px]">
                           <span className="text-slate-500 font-medium flex items-center gap-1">
@@ -513,7 +554,13 @@ export function LeadManager() {
               <p className="font-bold text-sm text-slate-600">Không có lịch hẹn xem phòng nào</p>
             </div>
           ) : (
-            appointmentLeads.map((lead) => (
+            appointmentLeads.map((lead) => {
+              const isPastAppt = Boolean(
+                lead.appointmentScheduledAt &&
+                new Date(lead.appointmentScheduledAt).getTime() < Date.now()
+              );
+
+              return (
               <div
                 key={lead.id}
                 className="bg-white rounded-xl border border-slate-200 shadow-xs p-4 sm:p-5 flex flex-col justify-between gap-3.5"
@@ -527,7 +574,11 @@ export function LeadManager() {
 
                     <span
                       className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                        lead.appointmentStatus === "CONFIRMED"
+                        isPastAppt && lead.appointmentStatus === "PENDING_CONFIRM"
+                          ? "bg-slate-100 text-slate-600 border border-slate-200"
+                          : isPastAppt && lead.appointmentStatus === "CONFIRMED"
+                          ? "bg-amber-100 text-amber-900 border border-amber-300"
+                          : lead.appointmentStatus === "CONFIRMED"
                           ? "bg-blue-50 text-blue-700 border border-blue-200"
                           : lead.appointmentStatus === "COMPLETED"
                           ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
@@ -536,7 +587,11 @@ export function LeadManager() {
                           : "bg-amber-50 text-amber-700 border border-amber-200"
                       }`}
                     >
-                      {lead.appointmentStatus === "CONFIRMED"
+                      {isPastAppt && lead.appointmentStatus === "PENDING_CONFIRM"
+                        ? "QUÁ HẠN DUYỆT"
+                        : isPastAppt && lead.appointmentStatus === "CONFIRMED"
+                        ? "CHỜ CẬP NHẬT"
+                        : lead.appointmentStatus === "CONFIRMED"
                         ? "ĐÃ XÁC NHẬN"
                         : lead.appointmentStatus === "COMPLETED"
                         ? "ĐÃ XEM PHÒNG"
@@ -590,7 +645,7 @@ export function LeadManager() {
                   </div>
 
                   <div className="flex items-center gap-1.5 flex-wrap justify-end">
-                    {lead.appointmentStatus === "PENDING_CONFIRM" && (
+                    {lead.appointmentStatus === "PENDING_CONFIRM" && !isPastAppt && (
                       <Button
                         variant="primary"
                         size="sm"
@@ -608,7 +663,7 @@ export function LeadManager() {
                         onClick={() => updateAppointmentStatus(lead.id, "COMPLETED")}
                         className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold h-8 cursor-pointer"
                       >
-                        <Check className="w-3.5 h-3.5 mr-1" /> Đã xem phòng
+                        <Check className="w-3.5 h-3.5 mr-1" /> {isPastAppt ? "Chốt thuê" : "Đã xem phòng"}
                       </Button>
                     )}
 
@@ -620,7 +675,7 @@ export function LeadManager() {
                           onClick={() => openReschedule(lead)}
                           className="text-xs h-8 cursor-pointer"
                         >
-                          Đổi lịch
+                          {isPastAppt && lead.appointmentStatus === "PENDING_CONFIRM" ? "Hẹn lại" : "Đổi lịch"}
                         </Button>
                         <Button
                           variant="outline"
@@ -635,7 +690,8 @@ export function LeadManager() {
                   </div>
                 </div>
               </div>
-            ))
+            );
+          })
           )}
         </div>
       )}

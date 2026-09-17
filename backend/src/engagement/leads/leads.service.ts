@@ -28,13 +28,9 @@ export class LeadsService {
     let where: Prisma.LeadWhereInput;
     if (query.scope === 'renter') {
       where = { userId };
-    } else if (query.scope === 'landlord') {
-      where = { listing: { posterId: userId } };
     } else {
-      const hasListings = await this.prisma.listing.count({
-        where: { posterId: userId },
-      });
-      where = hasListings > 0 ? { listing: { posterId: userId } } : { userId };
+      // Scope 'landlord' (mặc định): chỉ lấy khách hàng liên hệ vào các tin đăng do user này sở hữu
+      where = { listing: { posterId: userId } };
     }
 
     const [items, total] = await this.prisma.$transaction([
@@ -216,15 +212,19 @@ export class LeadsService {
     }
 
     // 2. Chống spam & Tự động đổi giờ cho cùng 1 khách (Same User)
-    const isLeadConfirmed =
-      lead.status === LeadStatus.APPOINTMENT ||
-      (lead.status !== LeadStatus.REJECTED &&
-        lead.status !== LeadStatus.RENTED &&
-        lead.appointments.some((a) => a.status === ViewingAppointmentStatus.CONFIRMED));
-
+    const now = new Date();
+    // Cuộc hẹn được coi là đang có hiệu lực chủ động khi lịch hẹn ở thời điểm tương lai (scheduledAt > now)
     const existingConfirmed = lead.appointments.find(
-      (a) => a.status === ViewingAppointmentStatus.CONFIRMED,
+      (a) => a.status === ViewingAppointmentStatus.CONFIRMED && new Date(a.scheduledAt) > now,
     );
+
+    const isLeadConfirmedFuture =
+      !isPoster &&
+      (existingConfirmed !== undefined ||
+        (lead.status === LeadStatus.APPOINTMENT &&
+          lead.appointments.some(
+            (a) => a.status === ViewingAppointmentStatus.CONFIRMED && new Date(a.scheduledAt) > now,
+          )));
 
     if (isPoster && existingConfirmed) {
       // Chủ nhà đổi lại giờ hẹn cho lịch đã chốt
@@ -245,7 +245,7 @@ export class LeadsService {
       );
     }
 
-    if (!isPoster && isLeadConfirmed) {
+    if (!isPoster && isLeadConfirmedFuture) {
       throw new BadRequestException(
         'Lịch hẹn của bạn đã được chủ nhà xác nhận. Vui lòng liên hệ chủ nhà hoặc hủy lịch cũ nếu muốn đặt lại.',
       );

@@ -80,6 +80,11 @@ export default function ListingDetailPage() {
   const myLeadForThisRoom = myLeads?.find(
     (l) => l.listingId === listing?.id && (!l.userId || l.userId === user?.id)
   );
+  const isAppointmentPast = Boolean(
+    myLeadForThisRoom?.appointmentScheduledAt &&
+    new Date(myLeadForThisRoom.appointmentScheduledAt).getTime() < Date.now()
+  );
+
   const isRentedAppt = Boolean(
     myLeadForThisRoom &&
     myLeadForThisRoom.status === "RENTED"
@@ -87,6 +92,7 @@ export default function ListingDetailPage() {
   const isConfirmedAppt = Boolean(
     myLeadForThisRoom &&
     !isRentedAppt &&
+    !isAppointmentPast &&
     (myLeadForThisRoom.status === "APPOINTMENT" ||
       myLeadForThisRoom.appointmentStatus === "CONFIRMED") &&
     myLeadForThisRoom.status !== "REJECTED"
@@ -95,6 +101,7 @@ export default function ListingDetailPage() {
     myLeadForThisRoom &&
     !isRentedAppt &&
     !isConfirmedAppt &&
+    !isAppointmentPast &&
     (myLeadForThisRoom.appointmentStatus === "PENDING_CONFIRM" ||
       Boolean(myLeadForThisRoom.appointmentTime)) &&
     myLeadForThisRoom.status !== "REJECTED"
@@ -545,7 +552,10 @@ export default function ListingDetailPage() {
                     }}
                     className="w-full text-xs font-semibold border-slate-300 py-2 cursor-pointer"
                   >
-                    <Calendar className="w-3.5 h-3.5 mr-1 text-[#e03c31]" /> Đặt lịch hẹn xem phòng
+                    <Calendar className="w-3.5 h-3.5 mr-1 text-[#e03c31]" />
+                    {myLeadForThisRoom && isAppointmentPast
+                      ? "Hẹn lại lịch xem phòng"
+                      : "Đặt lịch hẹn xem phòng"}
                   </Button>
                 )}
               </div>

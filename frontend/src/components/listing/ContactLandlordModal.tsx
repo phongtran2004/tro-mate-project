@@ -74,6 +74,11 @@ export function ContactLandlordModal({
   const myLeadForThisRoom = myLeads?.find(
     (l) => l.listingId === listingId && (!l.userId || l.userId === user?.id)
   );
+  const isAppointmentPast = Boolean(
+    myLeadForThisRoom?.appointmentScheduledAt &&
+    new Date(myLeadForThisRoom.appointmentScheduledAt).getTime() < Date.now()
+  );
+
   const isRentedRoom = Boolean(
     myLeadForThisRoom &&
     myLeadForThisRoom.status === "RENTED"
@@ -81,6 +86,7 @@ export function ContactLandlordModal({
   const isConfirmedAppointment = Boolean(
     myLeadForThisRoom &&
     !isRentedRoom &&
+    !isAppointmentPast &&
     (myLeadForThisRoom.status === "APPOINTMENT" ||
       myLeadForThisRoom.appointmentStatus === "CONFIRMED") &&
     myLeadForThisRoom.status !== "REJECTED"
@@ -89,8 +95,15 @@ export function ContactLandlordModal({
     myLeadForThisRoom &&
     !isRentedRoom &&
     !isConfirmedAppointment &&
+    !isAppointmentPast &&
     (myLeadForThisRoom.appointmentStatus === "PENDING_CONFIRM" ||
       Boolean(myLeadForThisRoom.appointmentTime)) &&
+    myLeadForThisRoom.status !== "REJECTED"
+  );
+  const isPastAppointment = Boolean(
+    myLeadForThisRoom &&
+    !isRentedRoom &&
+    isAppointmentPast &&
     myLeadForThisRoom.status !== "REJECTED"
   );
 
@@ -590,6 +603,23 @@ export function ContactLandlordModal({
                     </div>
                     <p className="text-[11px] text-amber-800 leading-relaxed">
                       Yêu cầu của bạn đang chờ chủ nhà xác nhận. Nếu bạn muốn thay đổi sang khung giờ khác, hãy chọn ngày và giờ mới bên dưới:
+                    </p>
+                  </div>
+                )}
+
+                {isPastAppointment && (
+                  <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs space-y-1 text-slate-700">
+                    <div className="flex items-center gap-1.5 font-bold text-slate-800">
+                      <Clock className="w-4 h-4 text-slate-500 shrink-0" />
+                      <span>
+                        {myLeadForThisRoom?.status === "APPOINTMENT" ||
+                        myLeadForThisRoom?.appointmentStatus === "CONFIRMED"
+                          ? `Lịch hẹn xem phòng lúc ${myLeadForThisRoom?.appointmentTime} đã qua`
+                          : `Yêu cầu hẹn lúc ${myLeadForThisRoom?.appointmentTime} đã quá hạn`}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-500 leading-relaxed">
+                      Bạn có thể chọn ngày và giờ mới bên dưới để đặt lịch hẹn xem phòng mới với chủ trọ:
                     </p>
                   </div>
                 )}
