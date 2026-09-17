@@ -6,7 +6,7 @@ import Link from "next/link";
 import { MapPin, Trophy } from "lucide-react";
 import { RoomListing } from "@/types/listing";
 import { formatArea, formatPrice } from "@/lib/utils";
-import { VerifiedBadge } from "@/components/common/Badge";
+import { VerifiedBadge, VipBadge } from "@/components/common/Badge";
 
 // Dữ liệu tin đăng mẫu chất lượng cao (dùng khi danh sách đang tải hoặc chưa đủ 5 bài)
 const FALLBACK_TOP_LISTINGS: RoomListing[] = [
@@ -206,16 +206,21 @@ export function BestChoiceSection({ listings = [] }: BestChoiceSectionProps) {
             {/* Lớp gradient tối hơn ở đáy để tôn nổi bật chữ và giá */}
             <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/50 via-40% to-black/30" />
 
-            {/* Góc trên: Badge TOP 1 và Xác thực */}
+            {/* Góc trên: Badge TOP 1 và Loại gói tin VIP + Xác thực */}
             <div className="absolute top-3.5 left-3.5 right-3.5 flex items-center justify-between gap-2 z-10">
-              <span className="inline-flex items-center gap-1.5 bg-amber-500 text-white font-extrabold text-xs px-3 py-1 rounded-md shadow-sm">
+              <span className="inline-flex items-center gap-1.5 bg-amber-500 text-white font-extrabold text-xs px-3 py-1 rounded-full shadow-sm">
                 <Trophy className="w-3.5 h-3.5" />
                 TOP 1 • PHÙ HỢP NHẤT
               </span>
 
-              {heroListing.isVerified && (
-                <VerifiedBadge overlay size="sm" label="Xác thực 100%" />
-              )}
+              <div className="flex items-center gap-1.5">
+                {heroListing.isVerified && (
+                  <VerifiedBadge overlay size="sm" label="Xác thực" />
+                )}
+                {heroListing.vipTier && heroListing.vipTier !== "NORMAL" && (
+                  <VipBadge tier={heroListing.vipTier} overlay size="sm" />
+                )}
+              </div>
             </div>
 
             {/* Góc dưới: Thông tin tin đăng phòng trọ */}
@@ -268,15 +273,20 @@ export function BestChoiceSection({ listings = [] }: BestChoiceSectionProps) {
               {/* Lớp gradient: Đáy tối đậm (from-black/95 via-black/60) để tôn chữ, phần trên trong trẻo để thấy ảnh */}
               <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/60 via-45% to-transparent" />
 
-              {/* Góc trên: Badge thứ tự đơn giản #2, #3, #4, #5 */}
+              {/* Góc trên: Badge thứ tự #2, #3, #4, #5 + Loại gói tin VIP + Xác thực */}
               <div className="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between gap-1.5 z-10">
-                <span className="inline-flex items-center bg-black/60 backdrop-blur-xs text-white font-bold text-[11px] px-2 py-0.5 rounded border border-white/20">
+                <span className="inline-flex items-center bg-black/60 backdrop-blur-xs text-white font-bold text-[11px] px-2 py-0.5 rounded-full border border-white/20">
                   #{rank}
                 </span>
 
-                {listing.isVerified && (
-                  <VerifiedBadge overlay size="xs" label="Xác thực" />
-                )}
+                <div className="flex items-center gap-1">
+                  {listing.isVerified && (
+                    <VerifiedBadge overlay size="xs" label="Xác thực" />
+                  )}
+                  {listing.vipTier && listing.vipTier !== "NORMAL" && (
+                    <VipBadge tier={listing.vipTier} overlay size="xs" />
+                  )}
+                </div>
               </div>
 
               {/* Góc dưới: Giá (vàng ấm nổi bật), Tiêu đề, Vị trí */}
