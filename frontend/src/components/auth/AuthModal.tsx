@@ -332,10 +332,11 @@ export function AuthModal({
                   />
                 </div>
                 <div className="flex flex-col">
-                  <span className="font-bold text-base tracking-tight text-[#e03c31] leading-none">
-                    Trọ<span className="text-slate-900 ml-0.5">Mate</span>
+                  <span className="font-extrabold text-[15px] tracking-tight leading-none">
+                    <span className="text-[#165037]">Trọ</span>
+                    <span className="text-[#ECA110] ml-0.5">Mate</span>
                   </span>
-                  <span className="text-[8px] font-semibold text-slate-400">
+                  <span className="text-[8.5px] font-semibold text-slate-400 tracking-wider mt-0.5">
                     TÌM & QUẢN LÝ PHÒNG TRỌ
                   </span>
                 </div>
@@ -344,7 +345,8 @@ export function AuthModal({
               {/* Slogan */}
               <h3 className="text-2xl font-bold text-slate-800 leading-snug tracking-tight">
                 Tìm phòng trọ<br />
-                <span className="text-[#e03c31]">Trọ Mate</span><br />
+                <span className="text-[#165037]">Trọ</span>{" "}
+                <span className="text-[#ECA110]">Mate</span><br />
                 dẫn lối
               </h3>
             </div>
@@ -635,9 +637,6 @@ export function AuthModal({
           onClose();
         }}
       />
-
-      {/* Invisible container for Firebase Phone Auth reCAPTCHA */}
-      <div id="recaptcha-container" />
     </>
   );
 }

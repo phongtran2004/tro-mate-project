@@ -201,8 +201,6 @@ export function OTPModal({
       hideHeader={true}
       className="p-0 overflow-hidden rounded-2xl bg-white border border-slate-200 shadow-2xl max-w-[480px]"
     >
-      {/* Hidden reCAPTCHA container for Firebase (in case modal is shown outside AuthModal) */}
-      <div id="recaptcha-container" style={{ display: "none" }} />
       {/* Top Black Header Bar - Matches User Design */}
       <div className="bg-[#181a20] px-6 py-4 flex items-center justify-between text-white select-none">
         <h3 className="text-base sm:text-lg font-bold tracking-tight">

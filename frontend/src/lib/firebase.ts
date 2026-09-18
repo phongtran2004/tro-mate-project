@@ -125,25 +125,25 @@ export async function sendFirebasePhoneOtp(
     window.recaptchaVerifier = undefined;
   }
 
-  // 2. Xóa triệt để các phần tử container recaptcha cũ khỏi DOM
-  // Tránh việc Google reCAPTCHA lưu cache element gây lỗi "already been rendered"
+  // 2. Sử dụng một host container độc lập ngoài cây React DOM để tránh lỗi NotFoundError khi unmount/logout
   if (typeof document !== "undefined") {
-    const existingContainers = document.querySelectorAll(`[id^="recaptcha-container"]`);
-    existingContainers.forEach((el) => {
-      try {
-        el.remove();
-      } catch (e) {}
-    });
+    let host = document.getElementById("__tromate_recaptcha_host__");
+    if (!host) {
+      host = document.createElement("div");
+      host.id = "__tromate_recaptcha_host__";
+      host.style.display = "none";
+      document.body.appendChild(host);
+    }
+    // Xóa sạch phần tử bên trong host mà không đụng chạm đến bất kỳ node nào của React
+    host.innerHTML = "";
 
-    // 3. Tạo một container DOM hoàn toàn mới với ID duy nhất
-    const freshContainer = document.createElement("div");
-    const uniqueId = `recaptcha-container-${Date.now()}`;
-    freshContainer.id = uniqueId;
-    freshContainer.style.display = "none";
-    document.body.appendChild(freshContainer);
+    // 3. Tạo một target DOM mới tinh bên trong host container
+    const freshTarget = document.createElement("div");
+    freshTarget.id = `recaptcha-target-${Date.now()}`;
+    host.appendChild(freshTarget);
 
-    // 4. Khởi tạo RecaptchaVerifier với container mới tinh
-    const verifier = new RecaptchaVerifier(firebaseAuth, freshContainer, {
+    // 4. Khởi tạo RecaptchaVerifier với target mới
+    const verifier = new RecaptchaVerifier(firebaseAuth, freshTarget, {
       size: "invisible",
       callback: () => {
         // reCAPTCHA solved
