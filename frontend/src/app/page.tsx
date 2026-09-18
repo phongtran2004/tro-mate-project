@@ -32,8 +32,8 @@ export default function HomePage() {
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 sm:py-4">
         <div className="rounded-xl bg-[#b91c1c] text-white p-6 sm:p-10 flex flex-col md:flex-row items-center justify-between gap-6 shadow-xs">
           <div className="max-w-xl">
-            <span className="inline-flex items-center gap-1.5 bg-red-900/70 text-amber-300 text-xs font-semibold px-3 py-0.5 rounded-full mb-3 border border-amber-300/30">
-              <Sparkles className="w-3.5 h-3.5" /> Dành cho Chủ nhà & Môi giới
+            <span className="inline-flex items-center bg-red-900/70 text-amber-300 text-xs font-semibold px-3 py-0.5 rounded-full mb-3 border border-amber-300/30">
+              Dành cho Chủ nhà & Môi giới
             </span>
             <h3 className="text-xl sm:text-2xl font-bold tracking-tight leading-tight mb-2">
               Bạn là Chủ nhà trọ? Đăng tin tiếp cận hàng triệu sinh viên & người đi làm

@@ -110,9 +110,8 @@ export default function HomePromoBanner() {
               <div className="relative z-10 h-full flex flex-col justify-center px-6 sm:px-10 md:px-14 max-w-2xl text-white">
                 <div>
                   <span
-                    className={`inline-flex items-center gap-1.5 text-[9px] sm:text-[10.5px] font-bold px-3 py-1 rounded-full uppercase tracking-wider mb-2 sm:mb-3 shadow-xs ${slide.badgeColor}`}
+                    className={`inline-flex items-center text-[9px] sm:text-[10.5px] font-bold px-3 py-1 rounded-full uppercase tracking-wider mb-2 sm:mb-3 shadow-xs ${slide.badgeColor}`}
                   >
-                    <Sparkles className="w-2.5 h-2.5 shrink-0" />
                     {slide.badge}
                   </span>
                 </div>

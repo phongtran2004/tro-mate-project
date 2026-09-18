@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import Image from "next/image";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
-import { Sparkles, Check, RefreshCw, Layers } from "lucide-react";
+import { Sparkles, Check, RefreshCw, Layers, Zap } from "lucide-react";
 import { AI_SAMPLE_TEMPLATES } from "@/data/aiData";
 
 interface AITitleDescModalProps {
@@ -101,7 +101,7 @@ export function AITitleDescModal({ isOpen, onClose, initialData, onApply }: AITi
           >
             <div className="flex items-center justify-between mb-2">
               <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-md bg-amber-100 text-amber-800">
-                <Sparkles className="w-3 h-3" /> Trẻ trung & Hướng sinh viên
+                <Zap className="w-3 h-3" /> Trẻ trung & Hướng sinh viên
               </span>
               <div
                 className={`w-4 h-4 rounded-full border flex items-center justify-center ${selectedStyle === "youthful" ? "border-red-600 bg-red-600 text-white" : "border-slate-300"

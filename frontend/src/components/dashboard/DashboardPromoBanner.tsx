@@ -106,9 +106,8 @@ export default function DashboardPromoBanner() {
             <div className="relative z-10 h-full flex flex-col justify-center px-6 sm:px-8 md:px-10 max-w-2xl text-white">
               <div>
                 <span
-                  className={`inline-flex items-center gap-1.5 text-[9px] sm:text-[10px] font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wide mb-2 shadow-xs ${slide.badgeColor}`}
+                  className={`inline-flex items-center text-[9px] sm:text-[10px] font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wide mb-2 shadow-xs ${slide.badgeColor}`}
                 >
-                  <Sparkles className="w-2.5 h-2.5 shrink-0" />
                   {slide.badge}
                 </span>
               </div>

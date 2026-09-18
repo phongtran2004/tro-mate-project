@@ -69,8 +69,8 @@ export default function TroMateAIPage() {
       {/* Top Banner */}
       <div className="bg-[#b91c1c] rounded-xl p-6 sm:p-10 text-white shadow-xs flex flex-col md:flex-row items-center justify-between gap-6">
         <div className="space-y-3 max-w-2xl">
-          <span className="inline-flex items-center gap-1.5 bg-red-900/70 text-amber-300 text-xs font-semibold px-3 py-0.5 rounded-full border border-amber-300/30">
-            <Sparkles className="w-3.5 h-3.5" /> Trợ Lý AI Trọ Mate
+          <span className="inline-flex items-center bg-red-900/70 text-amber-300 text-xs font-semibold px-3 py-0.5 rounded-full border border-amber-300/30">
+            Trợ Lý AI Trọ Mate
           </span>
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight leading-tight">
             Tìm phòng trọ thông minh hơn cùng Trí Tuệ Nhân Tạo AI
