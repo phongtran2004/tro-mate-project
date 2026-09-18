@@ -21,7 +21,11 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { OTPModal } from "@/components/auth/OTPModal";
 import { toast } from "sonner";
-import { isFirebaseConfigured, sendFirebasePhoneOtp } from "@/lib/firebase";
+import {
+  isFirebaseConfigured,
+  sendFirebasePhoneOtp,
+  getFriendlyAuthErrorMessage,
+} from "@/lib/firebase";
 import { AuthRequiredState } from "@/components/common/AuthRequiredState";
 
 interface AuthGateRequiredProps {
@@ -50,32 +54,14 @@ export const AuthGateRequired: React.FC<AuthGateRequiredProps> = ({ type }) => {
         throw new Error("Dịch vụ SMS Firebase chưa được cấu hình!");
       }
 
-      // Tạo recaptcha container nếu chưa có
-      if (!document.getElementById("recaptcha-container-dangtin")) {
-        const div = document.createElement("div");
-        div.id = "recaptcha-container-dangtin";
-        document.body.appendChild(div);
-      }
-
       toast.loading("Đang gửi mã xác thực qua SMS...", { id: "send-otp-dangtin" });
-      await sendFirebasePhoneOtp(phone, "recaptcha-container-dangtin");
+      await sendFirebasePhoneOtp(phone);
       toast.dismiss("send-otp-dangtin");
       toast.success("Đã gửi mã OTP xác thực tới số điện thoại!");
       setIsOTPModalOpen(true);
     } catch (err: any) {
       toast.dismiss("send-otp-dangtin");
-      const raw = (err?.code || err?.message || "").toLowerCase();
-      let msg = "Không thể gửi mã OTP, vui lòng thử lại!";
-      if (raw.includes("too-many-requests")) {
-        msg = "Bạn đã gửi quá nhiều yêu cầu. Vui lòng chờ ít phút!";
-      } else if (raw.includes("invalid-phone-number")) {
-        msg = "Số điện thoại không hợp lệ, vui lòng kiểm tra lại!";
-      } else if (raw.includes("billing-not-enabled")) {
-        msg = "Hệ thống SMS tạm thời bảo trì, vui lòng thử lại sau!";
-      } else if (err?.message) {
-        msg = err.message;
-      }
-      toast.error(msg);
+      toast.error(getFriendlyAuthErrorMessage(err));
     } finally {
       setIsSendingOtp(false);
     }

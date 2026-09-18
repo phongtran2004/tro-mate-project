@@ -18,7 +18,11 @@ import {
   useGoogleLoginMutation,
 } from "@/store/api/authApi";
 import { OTPModal } from "./OTPModal";
-import { isFirebaseConfigured, sendFirebasePhoneOtp } from "@/lib/firebase";
+import {
+  isFirebaseConfigured,
+  sendFirebasePhoneOtp,
+  getFriendlyAuthErrorMessage,
+} from "@/lib/firebase";
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -156,23 +160,7 @@ export function AuthModal({
       toast.success("Mã OTP đã được gửi về số điện thoại qua tin nhắn SMS!");
       setIsOtpOpen(true);
     } catch (err: any) {
-      const raw = (err?.code || err?.message || "").toLowerCase();
-      if (raw.includes("billing-not-enabled")) {
-        toast.error(
-          "Dự án Firebase chưa kích hoạt Billing (gói Blaze)! Google bắt buộc bật Billing để gửi tin nhắn SMS thật về điện thoại.",
-          { duration: 8000 }
-        );
-      } else if (raw.includes("too-many-requests")) {
-        toast.error("Bạn đã thao tác quá nhiều lần. Vui lòng thử lại sau ít phút!");
-      } else if (raw.includes("invalid-phone-number")) {
-        toast.error("Số điện thoại không hợp lệ, vui lòng kiểm tra lại!");
-      } else {
-        const errMsg =
-          err?.data?.message ||
-          err?.message ||
-          "Không thể gửi mã SMS OTP, vui lòng kiểm tra lại thông tin!";
-        toast.error(errMsg);
-      }
+      toast.error(getFriendlyAuthErrorMessage(err));
     } finally {
       setIsSubmittingRegister(false);
     }
@@ -238,7 +226,7 @@ export function AuthModal({
           try {
             if (tokenResponse?.error) {
               if (tokenResponse.error !== "access_denied") {
-                toast.error(`Đăng nhập Google thất bại: ${tokenResponse.error}`);
+                toast.error("Đăng nhập bằng tài khoản Google không thành công. Vui lòng thử lại!");
               }
               return;
             }

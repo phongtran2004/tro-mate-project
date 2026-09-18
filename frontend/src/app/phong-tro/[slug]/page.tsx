@@ -39,6 +39,7 @@ import { ReportModal } from "@/components/listing/ReportModal";
 import { ListingCard } from "@/components/listing/ListingCard";
 import { VerifiedBadge, VipBadge } from "@/components/common/Badge";
 import { ZaloIcon } from "@/components/common/ZaloIcon";
+import { VerifyPhoneModal } from "@/components/auth/VerifyPhoneModal";
 import { Button } from "@/components/ui/Button";
 import { toast } from "sonner";
 
@@ -47,7 +48,7 @@ export default function ListingDetailPage() {
   const slug = params?.slug as string;
   const { getListingBySlug, listings } = useListings();
   const { isSaved, toggleSave, addToHistory } = useSaved();
-  const { user } = useAuth();
+  const { user, isAuthenticated, isPhoneVerified, openAuthModal } = useAuth();
 
   // Try fetching from API (slug is the listing UUID)
   const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(slug);
@@ -74,6 +75,8 @@ export default function ListingDetailPage() {
   const [contactModalTab, setContactModalTab] = useState<"PHONE" | "APPOINTMENT" | "ZALO">("PHONE");
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
   const [isPhoneRevealed, setIsPhoneRevealed] = useState(false);
+  const [isVerifyPhoneModalOpen, setIsVerifyPhoneModalOpen] = useState(false);
+  const [pendingContactAction, setPendingContactAction] = useState<"ZALO" | "PHONE" | "APPOINTMENT" | null>(null);
 
   const { data: myLeads } = useGetMyLeadsQuery(
     { scope: "renter" },
@@ -91,6 +94,74 @@ export default function ListingDetailPage() {
     myLeadForThisRoom &&
     myLeadForThisRoom.status === "RENTED"
   );
+
+  // Handlers for contacting landlord with strict Phone Verification guard
+  const handleChatZalo = () => {
+    if (!isAuthenticated) {
+      toast.info("Vui lòng đăng nhập tài khoản để chat Zalo với chủ bài đăng!");
+      openAuthModal("LOGIN");
+      return;
+    }
+    if (!isPhoneVerified) {
+      setPendingContactAction("ZALO");
+      setIsVerifyPhoneModalOpen(true);
+      return;
+    }
+    const zaloNum = listing?.landlord?.zaloNumber || listing?.landlord?.phoneNumber;
+    if (zaloNum) {
+      window.open(`https://zalo.me/${zaloNum}`, "_blank");
+    }
+  };
+
+  const handleRevealPhone = () => {
+    if (!isAuthenticated) {
+      toast.info("Vui lòng đăng nhập tài khoản để xem số điện thoại chủ bài đăng!");
+      openAuthModal("LOGIN");
+      return;
+    }
+    if (!isPhoneVerified) {
+      setPendingContactAction("PHONE");
+      setIsVerifyPhoneModalOpen(true);
+      return;
+    }
+    setIsPhoneRevealed(true);
+    setContactModalTab("PHONE");
+    setIsContactModalOpen(true);
+  };
+
+  const handleOpenAppointment = () => {
+    if (!isAuthenticated) {
+      toast.info("Vui lòng đăng nhập tài khoản để đặt lịch hẹn xem phòng!");
+      openAuthModal("LOGIN");
+      return;
+    }
+    if (!isPhoneVerified) {
+      setPendingContactAction("APPOINTMENT");
+      setIsVerifyPhoneModalOpen(true);
+      return;
+    }
+    setContactModalTab("APPOINTMENT");
+    setIsContactModalOpen(true);
+  };
+
+  const handleVerificationSuccess = () => {
+    setIsVerifyPhoneModalOpen(false);
+    if (pendingContactAction === "ZALO") {
+      const zaloNum = listing?.landlord?.zaloNumber || listing?.landlord?.phoneNumber;
+      if (zaloNum) {
+        window.open(`https://zalo.me/${zaloNum}`, "_blank");
+      }
+    } else if (pendingContactAction === "PHONE") {
+      setIsPhoneRevealed(true);
+      setContactModalTab("PHONE");
+      setIsContactModalOpen(true);
+    } else if (pendingContactAction === "APPOINTMENT") {
+      setContactModalTab("APPOINTMENT");
+      setIsContactModalOpen(true);
+    }
+    setPendingContactAction(null);
+  };
+
   const isConfirmedAppt = Boolean(
     myLeadForThisRoom &&
     !isRentedAppt &&
@@ -470,28 +541,24 @@ export default function ListingDetailPage() {
             ) : (
               <div className="space-y-2.5">
                 {/* Chat via Zalo button */}
-                <a
-                  href={`https://zalo.me/${listing.landlord.zaloNumber || listing.landlord.phoneNumber}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg border border-blue-200 hover:border-blue-400 bg-blue-50/40 hover:bg-blue-50/70 text-slate-800 font-bold text-sm transition-colors shadow-xs"
+                <button
+                  type="button"
+                  onClick={handleChatZalo}
+                  className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg border border-blue-200 hover:border-blue-400 bg-blue-50/40 hover:bg-blue-50/70 text-slate-800 font-bold text-sm transition-colors shadow-xs cursor-pointer"
                 >
                   <ZaloIcon className="w-5 h-5" />
                   <span>Chat qua Zalo</span>
-                </a>
+                </button>
 
                 {/* Reveal Phone Number Teal Button */}
                 <button
-                  onClick={() => {
-                    setIsPhoneRevealed(true);
-                    setContactModalTab("PHONE");
-                    setIsContactModalOpen(true);
-                  }}
+                  type="button"
+                  onClick={handleRevealPhone}
                   className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-[#00897b] hover:bg-[#00796b] text-white font-bold text-sm shadow-xs transition-colors cursor-pointer"
                 >
                   <Phone className="w-4 h-4" />
                   <span>
-                    {isPhoneRevealed
+                    {isPhoneRevealed && isAuthenticated && isPhoneVerified
                       ? listing.landlord.phoneNumber
                       : `${listing.landlord.phoneNumber.slice(0, 4)} ${listing.landlord.phoneNumber.slice(4, 7)} *** · Hiện số`}
                   </span>
@@ -535,10 +602,7 @@ export default function ListingDetailPage() {
                   <Button
                     variant="outline"
                     size="md"
-                    onClick={() => {
-                      setContactModalTab("APPOINTMENT");
-                      setIsContactModalOpen(true);
-                    }}
+                    onClick={handleOpenAppointment}
                     className="w-full text-xs font-semibold border-slate-300 py-2 cursor-pointer"
                   >
                     <Calendar className="w-3.5 h-3.5 mr-1 text-[#e03c31]" />
@@ -630,6 +694,17 @@ export default function ListingDetailPage() {
         listingId={listing.id}
         listingTitle={listing.title}
         posterId={listing.landlord?.id}
+      />
+
+      {/* In-place Phone Verification Modal */}
+      <VerifyPhoneModal
+        isOpen={isVerifyPhoneModalOpen}
+        onClose={() => {
+          setIsVerifyPhoneModalOpen(false);
+          setPendingContactAction(null);
+        }}
+        onSuccess={handleVerificationSuccess}
+        actionType={pendingContactAction || undefined}
       />
     </div>
   );

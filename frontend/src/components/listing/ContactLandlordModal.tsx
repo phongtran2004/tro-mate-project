@@ -30,6 +30,7 @@ import {
 import { toast } from "sonner";
 import { VerifiedBadge } from "@/components/common/Badge";
 import { ZaloIcon } from "@/components/common/ZaloIcon";
+import { VerifyPhoneModal } from "@/components/auth/VerifyPhoneModal";
 
 interface ContactLandlordModalProps {
   isOpen: boolean;
@@ -57,6 +58,7 @@ export function ContactLandlordModal({
   initialTab = "PHONE",
 }: ContactLandlordModalProps) {
   const { user, isAuthenticated, isPhoneVerified, openAuthModal } = useAuth();
+  const [isVerifyOpen, setIsVerifyOpen] = useState(false);
   const [createLead] = useCreateLeadMutation();
   const [createAppointment] = useCreateAppointmentMutation();
 
@@ -208,8 +210,9 @@ export function ContactLandlordModal({
 
     if (!isPhoneVerified) {
       toast.error(
-        "Tài khoản chưa xác thực số điện thoại. Vui lòng xác thực SĐT trong trang cá nhân để đặt lịch!",
+        "Tài khoản chưa xác thực số điện thoại. Vui lòng xác thực SĐT để đặt lịch!",
       );
+      setIsVerifyOpen(true);
       return;
     }
 
@@ -290,8 +293,7 @@ export function ContactLandlordModal({
     } catch (err: any) {
       console.error("Lỗi khi đặt lịch hẹn xem phòng:", err);
       const errorMsg =
-        err?.data?.message ||
-        err?.message ||
+        (typeof err?.data?.message === "string" && err.data.message) ||
         "Có lỗi xảy ra khi đặt lịch hẹn. Vui lòng thử lại sau.";
       toast.error(errorMsg);
     } finally {
@@ -300,7 +302,8 @@ export function ContactLandlordModal({
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} maxWidth="md" title="Liên hệ Chủ trọ">
+    <>
+      <Modal isOpen={isOpen} onClose={onClose} maxWidth="md" title="Liên hệ Chủ trọ">
       <div className="space-y-4">
         {/* Landlord Header Info */}
         <div className="flex items-center gap-3 p-3.5 bg-slate-50 rounded-xl border border-slate-200">
@@ -406,26 +409,65 @@ export function ContactLandlordModal({
             <p className="text-xs text-teal-800">
               Số điện thoại chính chủ của chủ nhà:
             </p>
-            <div className="text-xl sm:text-2xl font-bold text-teal-700 tracking-wider">
-              {landlord.phoneNumber}
-            </div>
-            <div className="flex gap-2 justify-center">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleCopyPhone}
-                className="text-xs border-teal-300 text-teal-800 hover:bg-teal-100"
-              >
-                <Copy className="w-3.5 h-3.5 mr-1" /> Sao chép số
-              </Button>
-              <a
-                href={`tel:${landlord.phoneNumber}`}
-                onClick={() => trackInterest("Khách bấm Gọi ngay")}
-                className="inline-flex items-center justify-center gap-1.5 bg-[#00897b] hover:bg-[#00796b] text-white text-xs font-bold px-4 py-2 rounded-lg shadow-xs transition-colors"
-              >
-                <Phone className="w-3.5 h-3.5" /> Gọi ngay
-              </a>
-            </div>
+
+            {!isAuthenticated ? (
+              <div className="space-y-3 py-1">
+                <div className="text-xl sm:text-2xl font-bold text-teal-700 tracking-wider">
+                  {landlord.phoneNumber.slice(0, 4)} {landlord.phoneNumber.slice(4, 7)} ***
+                </div>
+                <p className="text-xs text-slate-500">
+                  Vui lòng đăng nhập tài khoản để xem đầy đủ số điện thoại và gọi cho chủ trọ.
+                </p>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => openAuthModal("LOGIN")}
+                  className="bg-[#00897b] hover:bg-[#00796b] text-white text-xs font-bold px-4 py-2 inline-flex items-center gap-1.5"
+                >
+                  <LogIn className="w-3.5 h-3.5" /> Đăng nhập để xem số
+                </Button>
+              </div>
+            ) : !isPhoneVerified ? (
+              <div className="space-y-3 py-1">
+                <div className="text-xl sm:text-2xl font-bold text-teal-700 tracking-wider">
+                  {landlord.phoneNumber.slice(0, 4)} {landlord.phoneNumber.slice(4, 7)} ***
+                </div>
+                <p className="text-xs text-slate-500">
+                  Tài khoản của bạn cần hoàn tất xác thực số điện thoại để liên hệ trực tiếp với chủ trọ.
+                </p>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => setIsVerifyOpen(true)}
+                  className="bg-[#00897b] hover:bg-[#00796b] text-white text-xs font-bold px-4 py-2 inline-flex items-center gap-1.5"
+                >
+                  <ShieldCheck className="w-3.5 h-3.5" /> Xác thực số điện thoại ngay
+                </Button>
+              </div>
+            ) : (
+              <>
+                <div className="text-xl sm:text-2xl font-bold text-teal-700 tracking-wider">
+                  {landlord.phoneNumber}
+                </div>
+                <div className="flex gap-2 justify-center">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={handleCopyPhone}
+                    className="text-xs border-teal-300 text-teal-800 hover:bg-teal-100"
+                  >
+                    <Copy className="w-3.5 h-3.5 mr-1" /> Sao chép số
+                  </Button>
+                  <a
+                    href={`tel:${landlord.phoneNumber}`}
+                    onClick={() => trackInterest("Khách bấm Gọi ngay")}
+                    className="inline-flex items-center justify-center gap-1.5 bg-[#00897b] hover:bg-[#00796b] text-white text-xs font-bold px-4 py-2 rounded-lg shadow-xs transition-colors"
+                  >
+                    <Phone className="w-3.5 h-3.5" /> Gọi ngay
+                  </a>
+                </div>
+              </>
+            )}
           </div>
         )}
 
@@ -438,14 +480,45 @@ export function ContactLandlordModal({
             <p className="text-xs text-slate-600">
               Hỏi thêm video phòng thực tế, thương lượng giá hoặc nhận định vị chỉ đường.
             </p>
-            <Button
-              variant="primary"
-              size="md"
-              onClick={handleOpenZalo}
-              className="bg-blue-600 hover:bg-blue-700 text-xs font-bold inline-flex items-center gap-1.5"
-            >
-              <ZaloIcon className="w-4 h-4" /> Mở Zalo Chat ngay
-            </Button>
+
+            {!isAuthenticated ? (
+              <div className="space-y-3 pt-1">
+                <p className="text-xs text-slate-500">
+                  Vui lòng đăng nhập tài khoản để chat Zalo với chủ trọ.
+                </p>
+                <Button
+                  variant="primary"
+                  size="md"
+                  onClick={() => openAuthModal("LOGIN")}
+                  className="bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold inline-flex items-center gap-1.5"
+                >
+                  <LogIn className="w-4 h-4" /> Đăng nhập để chat Zalo
+                </Button>
+              </div>
+            ) : !isPhoneVerified ? (
+              <div className="space-y-3 pt-1">
+                <p className="text-xs text-slate-500">
+                  Tài khoản của bạn cần xác thực số điện thoại để mở Zalo Chat và kết nối với chủ bài đăng.
+                </p>
+                <Button
+                  variant="primary"
+                  size="md"
+                  onClick={() => setIsVerifyOpen(true)}
+                  className="bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold inline-flex items-center gap-1.5"
+                >
+                  <ShieldCheck className="w-4 h-4" /> Xác thực số điện thoại ngay
+                </Button>
+              </div>
+            ) : (
+              <Button
+                variant="primary"
+                size="md"
+                onClick={handleOpenZalo}
+                className="bg-blue-600 hover:bg-blue-700 text-xs font-bold inline-flex items-center gap-1.5"
+              >
+                <ZaloIcon className="w-4 h-4" /> Mở Zalo Chat ngay
+              </Button>
+            )}
           </div>
         )}
 
@@ -474,12 +547,13 @@ export function ContactLandlordModal({
                   <ShieldAlert className="w-4 h-4 shrink-0 text-amber-600" />
                   <span>Cần xác thực SĐT tài khoản trước khi đặt lịch hẹn xem phòng</span>
                 </div>
-                <Link
-                  href="/ho-so"
-                  className="bg-amber-600 hover:bg-amber-700 text-white font-bold text-[11px] px-2.5 py-1 rounded-lg transition-colors shrink-0"
+                <button
+                  type="button"
+                  onClick={() => setIsVerifyOpen(true)}
+                  className="bg-amber-600 hover:bg-amber-700 text-white font-bold text-[11px] px-2.5 py-1 rounded-lg transition-colors shrink-0 cursor-pointer"
                 >
-                  Xác thực SĐT
-                </Link>
+                  Xác thực ngay
+                </button>
               </div>
             ) : null}
 
@@ -789,6 +863,17 @@ export function ContactLandlordModal({
         </div>
       </div>
     </Modal>
+
+    {/* In-place Phone Verification Modal */}
+    <VerifyPhoneModal
+      isOpen={isVerifyOpen}
+      onClose={() => setIsVerifyOpen(false)}
+      onSuccess={() => {
+        setIsVerifyOpen(false);
+      }}
+      actionType={tab}
+    />
+  </>
   );
 }
 
