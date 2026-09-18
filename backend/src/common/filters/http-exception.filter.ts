@@ -22,7 +22,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
       ? exception.getStatus()
       : HttpStatus.INTERNAL_SERVER_ERROR;
 
-    let message: string | object = 'Internal server error';
+    let message: string | object = 'Hệ thống đang bận, vui lòng thử lại sau ít phút!';
     let error: string | null = null;
 
     if (isHttpException) {
@@ -34,12 +34,15 @@ export class AllExceptionsFilter implements ExceptionFilter {
         message = responseObj.message || exception.message;
         error = responseObj.error || null;
       }
+      if (message === 'Internal server error' || status >= 500) {
+        message = 'Hệ thống đang bận, vui lòng thử lại sau ít phút!';
+      }
     } else if (exception instanceof Error) {
-      message = exception.message;
       this.logger.error(
         `Unhandled Exception: ${exception.message}`,
         exception.stack,
       );
+      message = 'Hệ thống đang bận, vui lòng thử lại sau ít phút!';
     }
 
     response.status(status).json({

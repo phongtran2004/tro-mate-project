@@ -47,7 +47,7 @@ export class BillingService {
       where: { userId },
       select: { id: true },
     });
-    if (!wallet) throw new NotFoundException('Wallet not found');
+    if (!wallet) throw new NotFoundException('Không tìm thấy thông tin ví của bạn');
 
     const where = { walletId: wallet.id };
     const [items, total] = await this.prisma.$transaction([

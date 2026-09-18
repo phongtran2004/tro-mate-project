@@ -99,9 +99,9 @@ export class LeadsService {
         appointments: { orderBy: { createdAt: 'desc' }, take: 1 },
       },
     });
-    if (!lead) throw new NotFoundException('Lead not found');
+    if (!lead) throw new NotFoundException('Không tìm thấy thông tin liên hệ');
     if (lead.userId !== userId && lead.listing.posterId !== userId) {
-      throw new ForbiddenException('You do not own this lead');
+      throw new ForbiddenException('Bạn không có quyền thao tác trên thông tin liên hệ này');
     }
 
     // 2-way sync with viewing appointment if exists
@@ -170,7 +170,7 @@ export class LeadsService {
         },
       },
     });
-    if (!lead) throw new NotFoundException('Lead not found');
+    if (!lead) throw new NotFoundException('Không tìm thấy thông tin liên hệ');
 
     const isRenter = lead.userId === userId;
     const isPoster = lead.listing?.posterId === userId;
@@ -406,17 +406,17 @@ export class LeadsService {
       where: { id },
       include: { lead: { include: { listing: true } } },
     });
-    if (!item) throw new NotFoundException('Appointment not found');
+    if (!item) throw new NotFoundException('Không tìm thấy lịch hẹn');
     const isRenter = item.lead.userId === userId;
     const isPoster = item.lead.listing.posterId === userId;
     if (!isRenter && !isPoster && role !== UserRole.ADMIN)
-      throw new ForbiddenException('You cannot update this appointment');
+      throw new ForbiddenException('Bạn không có quyền cập nhật lịch hẹn này');
     if (
       isRenter &&
       dto.status &&
       dto.status !== ViewingAppointmentStatus.CANCELLED
     )
-      throw new ForbiddenException('Renter can only cancel an appointment');
+      throw new ForbiddenException('Người thuê chỉ có thể gửi yêu cầu hủy lịch hẹn');
     const updated = await this.prisma.viewingAppointment.update({
       where: { id },
       data: {

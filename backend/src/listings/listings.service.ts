@@ -57,7 +57,7 @@ export class ListingsService {
       query.maxPrice !== undefined &&
       query.minPrice > query.maxPrice
     )
-      throw new BadRequestException('minPrice must not exceed maxPrice');
+      throw new BadRequestException('Khoảng giá không hợp lệ: Giá tối thiểu không được lớn hơn giá tối đa');
 
     // Sweep expired listings to ensure only active, paid listings appear on public search
     await this.syncExpiredListings();
@@ -466,7 +466,7 @@ export class ListingsService {
       where: { id },
       include: listingInclude,
     });
-    if (!listing) throw new NotFoundException('Listing not found');
+    if (!listing) throw new NotFoundException('Không tìm thấy tin đăng');
     return listing;
   }
 
@@ -496,9 +496,9 @@ export class ListingsService {
       where: { id: dto.roomId },
       select: { property: { select: { ownerId: true } } },
     });
-    if (!room) throw new NotFoundException('Room not found');
+    if (!room) throw new NotFoundException('Không tìm thấy thông tin phòng');
     if (room.property.ownerId !== userId)
-      throw new ForbiddenException('You can only list a room in your property');
+      throw new ForbiddenException('Bạn chỉ có thể đăng tin cho phòng trọ thuộc sở hữu của mình');
     const { images, availableFrom, packageCode, durationDays, ...data } = dto;
     this.validateCoverImages(images);
 
@@ -588,7 +588,7 @@ export class ListingsService {
   ) {
     await this.assertOwner(id, userId, role);
     const { images, availableFrom, roomId, ...data } = dto;
-    if (roomId) throw new BadRequestException('roomId cannot be changed');
+    if (roomId) throw new BadRequestException('Không thể thay đổi phòng trọ của tin đăng đã tạo');
     const userStatuses: ListingStatus[] = [
       ListingStatus.DRAFT,
       ListingStatus.PENDING,
@@ -600,7 +600,7 @@ export class ListingsService {
       !userStatuses.includes(data.status)
     ) {
       throw new ForbiddenException(
-        'Only administrators can publish, reject, or expire listings',
+        'Chỉ quản trị viên mới có quyền duyệt hoặc từ chối tin đăng',
       );
     }
     this.validateCoverImages(images);
@@ -641,11 +641,11 @@ export class ListingsService {
   private validateCoverImages(images?: { isCover?: boolean; imageUrl?: string }[]) {
     if (!images) return;
     if (images.filter((image) => image.isCover).length > 1)
-      throw new BadRequestException('Only one cover image is allowed');
+      throw new BadRequestException('Chỉ được phép chọn duy nhất 1 ảnh làm ảnh đại diện');
     for (const image of images) {
       if (image.imageUrl && image.imageUrl.startsWith('blob:')) {
         throw new BadRequestException(
-          'Ảnh không được dùng địa chỉ tạm thời (blob:). Phải tải lên máy chủ Cloudinary trước.',
+          'Hình ảnh chưa được tải lên hệ thống hoàn tất. Vui lòng chờ ảnh tải xong và thử lại.',
         );
       }
     }
@@ -656,9 +656,9 @@ export class ListingsService {
       where: { id },
       select: { posterId: true },
     });
-    if (!listing) throw new NotFoundException('Listing not found');
+    if (!listing) throw new NotFoundException('Không tìm thấy tin đăng');
     if (listing.posterId !== userId && role !== UserRole.ADMIN)
-      throw new ForbiddenException('You do not own this listing');
+      throw new ForbiddenException('Bạn không có quyền chỉnh sửa tin đăng này');
   }
 
   private buildOrderBy(

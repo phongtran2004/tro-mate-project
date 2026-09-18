@@ -90,7 +90,7 @@ export function VoucherModal({
     const matched = AVAILABLE_VOUCHERS.find((v) => v.code === trimmed);
     if (matched) {
       onSelectVoucher(matched);
-      toast.success(`Đã áp dụng thành công voucher ${matched.code}!`);
+      toast.success(`Đã áp dụng mã ưu đãi ${matched.code} thành công!`);
       onClose();
     } else {
       // Create a temporary 10% voucher for custom valid promo
@@ -116,10 +116,10 @@ export function VoucherModal({
       title={
         <div className="flex items-center gap-2 text-slate-900">
           <Ticket className="w-5 h-5 text-[#e03c31]" />
-          <span>Chọn mã khuyến mãi & Voucher</span>
+          <span>Chọn mã ưu đãi & Giảm giá</span>
         </div>
       }
-      description="Áp dụng voucher ưu đãi để giảm trực tiếp chi phí dịch vụ"
+      description="Áp dụng mã ưu đãi để giảm trực tiếp chi phí dịch vụ"
     >
       <div className="space-y-4">
         {/* Input custom voucher code */}
@@ -143,7 +143,7 @@ export function VoucherModal({
         <div className="space-y-2.5 max-h-80 overflow-y-auto pr-1">
           <div className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
             <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-            <span>Vouchers có sẵn trong ví của bạn ({filteredVouchers.length}):</span>
+            <span>Mã giảm giá có sẵn trong ví của bạn ({filteredVouchers.length}):</span>
           </div>
 
           {filteredVouchers.map((voucher) => {
@@ -181,7 +181,7 @@ export function VoucherModal({
                   size="sm"
                   onClick={() => {
                     onSelectVoucher(voucher);
-                    toast.success(`Đã áp dụng voucher: ${voucher.code}`);
+                    toast.success(`Đã chọn mã giảm giá: ${voucher.code}`);
                     onClose();
                   }}
                   className={`shrink-0 text-xs font-bold px-3 py-1.5 ${

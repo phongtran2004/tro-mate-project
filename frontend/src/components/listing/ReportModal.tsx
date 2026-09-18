@@ -79,9 +79,8 @@ export function ReportModal({
       onClose();
     } catch (err: any) {
       const errMsg =
-        err?.data?.message ||
-        err?.message ||
-        "Không thể gửi báo cáo vào lúc này. Vui lòng thử lại sau!";
+        (typeof err?.data?.message === "string" && err.data.message) ||
+        "Không thể gửi báo cáo vào lúc này. Vui lòng thử lại sau ít phút!";
       toast.error(errMsg);
     }
   };

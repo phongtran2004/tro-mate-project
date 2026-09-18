@@ -56,8 +56,8 @@ export class FavoritesService {
         error instanceof Prisma.PrismaClientKnownRequestError &&
         error.code === 'P2002'
       )
-        throw new ConflictException('Listing is already in favorites');
-      rethrowPrismaError(error, 'Favorite');
+        throw new ConflictException('Tin đăng này đã có trong danh sách yêu thích của bạn');
+      rethrowPrismaError(error, 'Tin yêu thích');
     }
   }
 
@@ -65,7 +65,7 @@ export class FavoritesService {
     const result = await this.prisma.favorite.deleteMany({
       where: { userId, listingId },
     });
-    if (!result.count) throw new NotFoundException('Favorite not found');
+    if (!result.count) throw new NotFoundException('Không tìm thấy tin trong danh sách yêu thích');
     return { listingId };
   }
 }

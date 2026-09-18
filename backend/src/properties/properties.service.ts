@@ -94,7 +94,7 @@ export class PropertiesService {
       where: { id },
       include: { rooms: { include: { amenities: true } } },
     });
-    if (!property) throw new NotFoundException('Property not found');
+    if (!property) throw new NotFoundException('Không tìm thấy khu trọ');
     return property;
   }
 
@@ -189,9 +189,9 @@ export class PropertiesService {
       where: { id },
       select: { ownerId: true },
     });
-    if (!property) throw new NotFoundException('Property not found');
+    if (!property) throw new NotFoundException('Không tìm thấy khu trọ');
     if (property.ownerId !== userId && role !== UserRole.ADMIN)
-      throw new ForbiddenException('You do not own this property');
+      throw new ForbiddenException('Bạn không có quyền quản lý khu trọ này');
   }
 
   private async assertRoomOwner(id: string, userId: string, role: UserRole) {
@@ -199,8 +199,8 @@ export class PropertiesService {
       where: { id },
       select: { property: { select: { ownerId: true } } },
     });
-    if (!room) throw new NotFoundException('Room not found');
+    if (!room) throw new NotFoundException('Không tìm thấy thông tin phòng');
     if (room.property.ownerId !== userId && role !== UserRole.ADMIN)
-      throw new ForbiddenException('You do not own this room');
+      throw new ForbiddenException('Bạn không có quyền quản lý phòng này');
   }
 }

@@ -66,7 +66,7 @@ export class AdminUsersService {
         updatedAt: true,
       },
     });
-    if (!user) throw new NotFoundException('User not found');
+    if (!user) throw new NotFoundException('Không tìm thấy thông tin người dùng');
     return { ...user, phoneVerified: user.phoneNumber !== null };
   }
   async updateStatus(id: string, dto: UpdateUserStatusDto) {

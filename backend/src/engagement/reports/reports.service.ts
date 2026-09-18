@@ -79,7 +79,7 @@ export class ReportsService {
   }
   resolve(id: string, dto: ResolveReportDto) {
     if (dto.status === ReportStatus.PENDING)
-      throw new BadRequestException('Resolution status cannot be PENDING');
+      throw new BadRequestException('Trạng thái xử lý không thể là Đang chờ');
     return this.prisma.report
       .update({ where: { id }, data: { ...dto, resolvedAt: new Date() } })
       .catch((e) => rethrowPrismaError(e, 'Report'));

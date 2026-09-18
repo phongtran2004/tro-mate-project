@@ -14,7 +14,7 @@ export class PreferencesService {
       dto.maxPrice !== undefined &&
       dto.minPrice > dto.maxPrice
     )
-      throw new BadRequestException('minPrice must not exceed maxPrice');
+      throw new BadRequestException('Khoảng giá không hợp lệ: Giá tối thiểu không được lớn hơn giá tối đa');
     return this.prisma.userPreference.upsert({
       where: { userId },
       create: { ...dto, userId },

@@ -132,7 +132,7 @@ export function DepositModal({
         onClose();
         return;
       }
-      const msg = err?.data?.message || "Không thể khởi tạo giao dịch";
+      const msg = err?.data?.message || "Không thể tạo yêu cầu nạp tiền. Vui lòng thử lại sau ít phút!";
       toast.error(msg);
     }
   };
@@ -141,10 +141,10 @@ export function DepositModal({
     if (!depositData?.orderCode) return;
     try {
       await simulateSuccess(depositData.orderCode).unwrap();
-      toast.success("Thanh toán thành công");
+      toast.success("Nạp tiền vào ví thành công!");
       await triggerSuccess();
     } catch (err: any) {
-      toast.error(err?.data?.message || "Lỗi xử lý giao dịch");
+      toast.error(err?.data?.message || "Không thể xử lý thanh toán. Vui lòng thử lại sau ít phút!");
     }
   };
 

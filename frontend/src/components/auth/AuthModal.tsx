@@ -115,8 +115,7 @@ export function AuthModal({
     } catch (err: any) {
       const errMsg =
         err?.data?.message ||
-        err?.message ||
-        "Thông tin tài khoản hoặc mật khẩu không chính xác";
+        "Thông tin tài khoản hoặc mật khẩu không chính xác!";
       toast.error(errMsg);
     }
   };
@@ -157,7 +156,7 @@ export function AuthModal({
       // 2. Dispatch real SMS via Firebase Phone Auth to carrier network
       await sendFirebasePhoneOtp(regPhone.trim());
 
-      toast.success("Mã OTP đã được gửi về số điện thoại qua tin nhắn SMS!");
+      toast.success("Mã xác thực đã được gửi về số điện thoại qua tin nhắn SMS!");
       setIsOtpOpen(true);
     } catch (err: any) {
       toast.error(getFriendlyAuthErrorMessage(err));
@@ -172,8 +171,11 @@ export function AuthModal({
 
     const googleClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
     if (!googleClientId) {
+      console.error(
+        "Chưa cấu hình Google Client ID (NEXT_PUBLIC_GOOGLE_CLIENT_ID trong frontend/.env.local)"
+      );
       toast.error(
-        "Chưa cấu hình Google Client ID! Vui lòng thêm NEXT_PUBLIC_GOOGLE_CLIENT_ID vào frontend/.env.local."
+        "Tính năng đăng nhập bằng Google tạm thời chưa khả dụng. Vui lòng thử lại sau ít phút!"
       );
       return;
     }
@@ -182,11 +184,11 @@ export function AuthModal({
 
     const google = (window as any).google;
     if (!google?.accounts) {
-      toast.error("Thư viện Google Identity chưa sẵn sàng. Vui lòng tải lại trang!");
+      toast.error("Dịch vụ đăng nhập Google đang khởi tạo. Vui lòng tải lại trang hoặc thử lại sau giây lát!");
       return;
     }
 
-    // Dùng oauth2.initTokenClient (popup window) làm primary
+    // Ưu tiên dùng Google OAuth2 Code/Token flow (client.requestAccessToken)
     // → Ổn định trên localhost, không bị lỗi FedCM "Check your internet connection"
     // Google One Tap (FedCM) không đáng tin trên localhost nên để làm fallback
     if (google.accounts.oauth2) {
@@ -212,13 +214,13 @@ export function AuthModal({
           releasePending();
           if (error?.type === "popup_failed_to_open") {
             toast.error(
-              "Trình duyệt chặn popup Google. Vui lòng cho phép popup cho trang này và thử lại!"
+              "Trình duyệt đang chặn cửa sổ đăng nhập Google. Vui lòng cho phép mở cửa sổ mới và thử lại!"
             );
           } else if (error?.type === "popup_closed") {
             // User tự đóng popup → không cần toast, chỉ unlock button
           } else {
             toast.error(
-              "Đăng nhập Google gặp sự cố (Google Server Error). Vui lòng thử lại!"
+              "Đăng nhập bằng tài khoản Google gặp sự cố. Vui lòng thử lại sau ít phút!"
             );
           }
         },
@@ -244,7 +246,10 @@ export function AuthModal({
               }
             }
           } catch (err: any) {
-            toast.error(err?.data?.message || "Xác thực tài khoản Google thất bại!");
+            toast.error(
+              (typeof err?.data?.message === "string" && err.data.message) ||
+                "Đăng nhập bằng tài khoản Google không thành công. Vui lòng thử lại sau ít phút!"
+            );
           } finally {
             releasePending();
           }
@@ -279,7 +284,10 @@ export function AuthModal({
               onClose();
             }
           } catch (err: any) {
-            toast.error(err?.data?.message || "Xác thực tài khoản Google thất bại!");
+            toast.error(
+              (typeof err?.data?.message === "string" && err.data.message) ||
+                "Đăng nhập bằng tài khoản Google không thành công. Vui lòng thử lại sau ít phút!"
+            );
           } finally {
             setIsGooglePending(false);
           }

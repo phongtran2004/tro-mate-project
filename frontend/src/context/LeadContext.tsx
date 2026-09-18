@@ -106,7 +106,7 @@ export function LeadProvider({ children }: { children: React.ReactNode }) {
       toast.success("Đã cập nhật trạng thái khách hàng!");
     } catch (err: any) {
       console.error("Failed to update lead status on backend:", err);
-      toast.error(err?.data?.message || "Không thể cập nhật trạng thái khách hàng!");
+      toast.error((typeof err?.data?.message === "string" && err.data.message) || "Không thể cập nhật trạng thái khách hàng. Vui lòng thử lại sau!");
     }
   };
 
@@ -192,7 +192,7 @@ export function LeadProvider({ children }: { children: React.ReactNode }) {
         }
       } catch (err: any) {
         console.error("Failed to schedule appointment on backend:", err);
-        toast.error(err?.data?.message || "Không thể cập nhật lịch hẹn trên hệ thống!");
+        toast.error((typeof err?.data?.message === "string" && err.data.message) || "Không thể cập nhật lịch hẹn trên hệ thống. Vui lòng thử lại sau!");
       }
     }
 

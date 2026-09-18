@@ -116,7 +116,7 @@ export function OTPModal({
         toast.loading("Đang gửi lại mã xác thực qua tin nhắn SMS...", { id: "resend-otp" });
         await sendFirebasePhoneOtp(phoneNumber);
         toast.dismiss("resend-otp");
-        toast.success("Đã gửi lại mã xác thực OTP qua tin nhắn SMS!");
+        toast.success("Đã gửi lại mã xác thực qua tin nhắn SMS!");
       }
       setCountdown(60);
     } catch (err: any) {
@@ -130,7 +130,7 @@ export function OTPModal({
   const handleVerify = async () => {
     const otp = digits.join("");
     if (otp.length !== 6) {
-      setOtpError("Vui lòng nhập đầy đủ 6 chữ số mã OTP!");
+      setOtpError("Vui lòng nhập đủ 6 số của mã xác thực!");
       return;
     }
 
@@ -138,7 +138,7 @@ export function OTPModal({
 
     try {
       // 1. Strict real verification with Firebase Phone Auth
-      toast.loading("Đang xác thực mã OTP...", { id: "confirm-otp" });
+      toast.loading("Đang kiểm tra mã xác thực...", { id: "confirm-otp" });
       const fbResult = await confirmFirebasePhoneOtp(otp);
       toast.dismiss("confirm-otp");
 
