@@ -16,7 +16,6 @@ import {
   CheckCircle2,
   ExternalLink,
   Check,
-  CalendarClock,
   Building,
   Heart,
   Share2,
@@ -53,9 +52,7 @@ export function LeadManager() {
     deleteLead,
   } = useLeads();
 
-  const [mainView, setMainView] = useState<"ALL_LEADS" | "APPOINTMENTS">("ALL_LEADS");
   const [activeTab, setActiveTab] = useState<LeadStatus | "ALL">("ALL");
-  const [appointmentFilter, setAppointmentFilter] = useState<AppointmentStatus | "ALL">("ALL");
   const [searchQuery, setSearchQuery] = useState("");
   const [editingNotesId, setEditingNotesId] = useState<string | null>(null);
   const [notesDraft, setNotesDraft] = useState("");
@@ -91,19 +88,6 @@ export function LeadManager() {
       lead.phoneNumber.includes(searchQuery) ||
       lead.listingTitle.toLowerCase().includes(searchQuery.toLowerCase());
     return matchesTab && matchesSearch;
-  });
-
-  // Filter Appointments
-  const appointmentLeads = leads.filter((lead) => {
-    const hasAppt = !!lead.appointmentTime;
-    const matchesStatus =
-      appointmentFilter === "ALL" || lead.appointmentStatus === appointmentFilter;
-    const matchesSearch =
-      !searchQuery ||
-      lead.customerName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      lead.phoneNumber.includes(searchQuery) ||
-      lead.listingTitle.toLowerCase().includes(searchQuery.toLowerCase());
-    return hasAppt && matchesStatus && matchesSearch;
   });
 
   const handleSaveNotes = (id: string) => {
@@ -161,93 +145,44 @@ export function LeadManager() {
         </div>
       </div>
 
-      {/* 2. Search Input & Filter Bar (Đồng bộ chuẩn Quản lý tin đăng) */}
-      <div className="flex gap-2">
-        <div className="relative flex-1">
-          <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-          <input
-            type="text"
-            placeholder="Nhập tên khách, số điện thoại, hoặc tiêu đề tin phòng..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-10 pr-4 py-2 bg-white text-xs sm:text-sm rounded-lg border border-slate-300 focus:border-[#e03c31] focus:ring-1 focus:ring-red-200 outline-none"
-          />
-        </div>
-        <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-lg text-xs font-semibold">
-          <button
-            onClick={() => setMainView("ALL_LEADS")}
-            className={`px-3 py-1.5 rounded-md transition-all cursor-pointer ${
-              mainView === "ALL_LEADS"
-                ? "bg-white text-slate-900 shadow-xs font-bold"
-                : "text-slate-600 hover:text-slate-900"
-            }`}
-          >
-            Tất cả khách ({leads.length})
-          </button>
-          <button
-            onClick={() => setMainView("APPOINTMENTS")}
-            className={`px-3 py-1.5 rounded-md transition-all cursor-pointer flex items-center gap-1.5 ${
-              mainView === "APPOINTMENTS"
-                ? "bg-white text-slate-900 shadow-xs font-bold"
-                : "text-slate-600 hover:text-slate-900"
-            }`}
-          >
-            <CalendarClock className="w-3.5 h-3.5 text-[#e03c31]" />
-            <span>Lịch hẹn ({leads.filter((l) => l.appointmentTime).length})</span>
-          </button>
-        </div>
+      {/* 2. Search Input Bar */}
+      <div className="relative">
+        <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+        <input
+          type="text"
+          placeholder="Nhập tên khách, số điện thoại, hoặc tiêu đề tin phòng..."
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          className="w-full pl-10 pr-4 py-2 bg-white text-xs sm:text-sm rounded-lg border border-slate-300 focus:border-[#e03c31] focus:ring-1 focus:ring-red-200 outline-none"
+        />
       </div>
 
-      {/* 3. Status Tabs Bar (Đồng bộ chuẩn Quản lý tin đăng) */}
-      {mainView === "ALL_LEADS" ? (
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs">
-          {[
-            { id: "ALL", label: "Tất cả", count: leads.length },
-            { id: "NEW", label: "Mới liên hệ", count: leads.filter((l) => l.status === "NEW").length },
-            { id: "CONTACTED", label: "Đã tư vấn", count: leads.filter((l) => l.status === "CONTACTED").length },
-            { id: "APPOINTMENT", label: "Đã hẹn xem", count: leads.filter((l) => l.status === "APPOINTMENT").length },
-            { id: "RENTED", label: "Đã chốt thuê", count: leads.filter((l) => l.status === "RENTED").length },
-            { id: "REJECTED", label: "Hủy / Từ chối", count: leads.filter((l) => l.status === "REJECTED").length },
-          ].map((t) => (
-            <button
-              key={t.id}
-              onClick={() => setActiveTab(t.id as any)}
-              className={`px-3 py-1.5 rounded-md font-semibold whitespace-nowrap transition-colors cursor-pointer ${
-                activeTab === t.id
-                  ? "bg-slate-900 text-white"
-                  : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50"
-              }`}
-            >
-              {t.label} ({t.count})
-            </button>
-          ))}
-        </div>
-      ) : (
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs">
-          {[
-            { id: "ALL", label: "Tất cả lịch hẹn" },
-            { id: "CONFIRMED", label: "Đã xác nhận" },
-            { id: "PENDING_CONFIRM", label: "Chờ xác nhận" },
-            { id: "COMPLETED", label: "Đã xem xong" },
-          ].map((t) => (
-            <button
-              key={t.id}
-              onClick={() => setAppointmentFilter(t.id as any)}
-              className={`px-3 py-1.5 rounded-md font-semibold whitespace-nowrap transition-colors cursor-pointer ${
-                appointmentFilter === t.id
-                  ? "bg-slate-900 text-white"
-                  : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50"
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-      )}
+      {/* 3. Status Tabs Bar */}
+      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs">
+        {[
+          { id: "ALL", label: "Tất cả", count: leads.length },
+          { id: "NEW", label: "Mới liên hệ", count: leads.filter((l) => l.status === "NEW").length },
+          { id: "CONTACTED", label: "Đã tư vấn", count: leads.filter((l) => l.status === "CONTACTED").length },
+          { id: "APPOINTMENT", label: "Đã hẹn xem", count: leads.filter((l) => l.status === "APPOINTMENT").length },
+          { id: "RENTED", label: "Đã chốt thuê", count: leads.filter((l) => l.status === "RENTED").length },
+          { id: "REJECTED", label: "Hủy / Từ chối", count: leads.filter((l) => l.status === "REJECTED").length },
+        ].map((t) => (
+          <button
+            key={t.id}
+            onClick={() => setActiveTab(t.id as any)}
+            className={`px-3 py-1.5 rounded-md font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+              activeTab === t.id
+                ? "bg-slate-900 text-white"
+                : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50"
+            }`}
+          >
+            {t.label} ({t.count})
+          </button>
+        ))}
+      </div>
 
-      {/* 4. Cards List (Đồng bộ chuẩn Quản lý tin đăng) */}
-      {mainView === "ALL_LEADS" ? (
-        <div className="space-y-3.5">
+      {/* 4. Customer Cards List */}
+      <div className="space-y-3.5">
           {filteredLeads.length === 0 ? (
             <div className="p-12 text-center bg-white rounded-xl border border-slate-200 text-slate-400">
               <Users className="w-12 h-12 mx-auto mb-2 text-slate-300" />
@@ -545,156 +480,6 @@ export function LeadManager() {
             })
           )}
         </div>
-      ) : (
-        /* View Lịch Hẹn */
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-          {appointmentLeads.length === 0 ? (
-            <div className="col-span-2 p-12 text-center bg-white rounded-xl border border-slate-200 text-slate-400">
-              <CalendarClock className="w-12 h-12 mx-auto mb-2 text-slate-300" />
-              <p className="font-bold text-sm text-slate-600">Không có lịch hẹn xem phòng nào</p>
-            </div>
-          ) : (
-            appointmentLeads.map((lead) => {
-              const isPastAppt = Boolean(
-                lead.appointmentScheduledAt &&
-                new Date(lead.appointmentScheduledAt).getTime() < Date.now()
-              );
-
-              return (
-              <div
-                key={lead.id}
-                className="bg-white rounded-xl border border-slate-200 shadow-xs p-4 sm:p-5 flex flex-col justify-between gap-3.5"
-              >
-                <div className="space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-1.5 text-xs font-bold text-amber-800 bg-amber-50 px-2.5 py-1 rounded-lg border border-amber-200">
-                      <Clock className="w-3.5 h-3.5 text-amber-600" />
-                      <span>{lead.appointmentTime}</span>
-                    </div>
-
-                    <span
-                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                        isPastAppt && lead.appointmentStatus === "PENDING_CONFIRM"
-                          ? "bg-slate-100 text-slate-600 border border-slate-200"
-                          : isPastAppt && lead.appointmentStatus === "CONFIRMED"
-                          ? "bg-amber-100 text-amber-900 border border-amber-300"
-                          : lead.appointmentStatus === "CONFIRMED"
-                          ? "bg-blue-50 text-blue-700 border border-blue-200"
-                          : lead.appointmentStatus === "COMPLETED"
-                          ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                          : lead.appointmentStatus === "CANCELLED"
-                          ? "bg-slate-100 text-slate-600 border border-slate-200"
-                          : "bg-amber-50 text-amber-700 border border-amber-200"
-                      }`}
-                    >
-                      {isPastAppt && lead.appointmentStatus === "PENDING_CONFIRM"
-                        ? "QUÁ HẠN DUYỆT"
-                        : isPastAppt && lead.appointmentStatus === "CONFIRMED"
-                        ? "CHỜ CẬP NHẬT"
-                        : lead.appointmentStatus === "CONFIRMED"
-                        ? "ĐÃ XÁC NHẬN"
-                        : lead.appointmentStatus === "COMPLETED"
-                        ? "ĐÃ XEM PHÒNG"
-                        : lead.appointmentStatus === "CANCELLED"
-                        ? "ĐÃ HỦY HẸN"
-                        : "CHỜ XÁC NHẬN"}
-                    </span>
-                  </div>
-
-                  <div>
-                    <h4 className="font-bold text-sm text-slate-900">{lead.customerName}</h4>
-                    <p className="text-xs text-slate-500 font-semibold">{lead.phoneNumber}</p>
-                  </div>
-
-                  <div className="flex items-center gap-2.5 bg-slate-50 p-2.5 rounded-lg border border-slate-100">
-                    <div className="relative w-12 h-12 rounded-md overflow-hidden shrink-0 border border-slate-200 bg-slate-100">
-                      <Image
-                        src={lead.listingImage || "/images/room-fallback.svg"}
-                        alt={lead.listingTitle}
-                        fill
-                        className="object-cover"
-                        onError={(e) => {
-                          (e.target as HTMLImageElement).src = "/images/room-fallback.svg";
-                        }}
-                      />
-                    </div>
-                    <p className="text-xs text-slate-700 font-medium line-clamp-2 flex-1">
-                      {lead.listingTitle}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5">
-                    <a
-                      href={`tel:${lead.phoneNumber.replace(/\D/g, "")}`}
-                      className="bg-slate-100 hover:bg-slate-200 text-slate-800 p-2 rounded-lg text-xs"
-                      title="Gọi điện"
-                    >
-                      <Phone className="w-3.5 h-3.5" />
-                    </a>
-                    <a
-                      href={`https://zalo.me/${lead.phoneNumber.replace(/\D/g, "")}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="bg-blue-50 hover:bg-blue-100 text-blue-700 p-2 rounded-lg text-xs inline-flex items-center justify-center"
-                      title="Nhắn Zalo"
-                    >
-                      <ZaloIcon className="w-3.5 h-3.5" />
-                    </a>
-                  </div>
-
-                  <div className="flex items-center gap-1.5 flex-wrap justify-end">
-                    {lead.appointmentStatus === "PENDING_CONFIRM" && !isPastAppt && (
-                      <Button
-                        variant="primary"
-                        size="sm"
-                        onClick={() => updateAppointmentStatus(lead.id, "CONFIRMED")}
-                        className="bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold h-8 cursor-pointer"
-                      >
-                        <Check className="w-3.5 h-3.5 mr-1" /> Xác nhận lịch
-                      </Button>
-                    )}
-
-                    {lead.appointmentStatus === "CONFIRMED" && (
-                      <Button
-                        variant="primary"
-                        size="sm"
-                        onClick={() => updateAppointmentStatus(lead.id, "COMPLETED")}
-                        className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold h-8 cursor-pointer"
-                      >
-                        <Check className="w-3.5 h-3.5 mr-1" /> {isPastAppt ? "Chốt thuê" : "Đã xem phòng"}
-                      </Button>
-                    )}
-
-                    {lead.appointmentStatus !== "COMPLETED" && lead.appointmentStatus !== "CANCELLED" && (
-                      <>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => openReschedule(lead)}
-                          className="text-xs h-8 cursor-pointer"
-                        >
-                          {isPastAppt && lead.appointmentStatus === "PENDING_CONFIRM" ? "Hẹn lại" : "Đổi lịch"}
-                        </Button>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => updateAppointmentStatus(lead.id, "CANCELLED")}
-                          className="text-xs h-8 text-rose-600 hover:bg-rose-50 border-rose-200 cursor-pointer"
-                        >
-                          Hủy hẹn
-                        </Button>
-                      </>
-                    )}
-                  </div>
-                </div>
-              </div>
-            );
-          })
-          )}
-        </div>
-      )}
 
       {/* Modal Reschedule / Schedule Appointment */}
       <Modal
