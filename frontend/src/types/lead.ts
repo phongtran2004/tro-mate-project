@@ -41,6 +41,11 @@ export interface CustomerLead {
   listingTitle: string;
   listingImage?: string;
   listingPrice?: number;
+  landlord?: {
+    id?: string;
+    name?: string;
+    phoneNumber?: string;
+  };
   status: LeadStatus;
   notes: string;
   budget?: number;

@@ -40,7 +40,18 @@ export class LeadsService {
         take: query.limit,
         orderBy: { lastInteractionAt: 'desc' },
         include: {
-          listing: { include: { images: true } },
+          listing: {
+            include: {
+              images: true,
+              poster: {
+                select: {
+                  id: true,
+                  fullName: true,
+                  phoneNumber: { select: { number: true } },
+                },
+              },
+            },
+          },
           appointments: { orderBy: { createdAt: 'desc' } },
           user: {
             select: {

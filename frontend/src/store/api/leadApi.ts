@@ -23,6 +23,11 @@ export interface ApiLeadItem {
     title: string;
     rentalPrice: number;
     images?: Array<{ imageUrl: string; isCover: boolean }>;
+    poster?: {
+      id: string;
+      fullName: string;
+      phoneNumber?: { number: string } | null;
+    } | null;
   } | null;
   appointments?: Array<{
     id: string;
@@ -153,6 +158,14 @@ export function transformApiLeadToCustomerLead(api: ApiLeadItem, idx: number): C
     ? (api.label && api.label !== customerName ? `[${api.label}] ${api.note}` : api.note)
     : (api.label && api.label !== customerName ? api.label : '');
 
+  const landlord = api.listing?.poster
+    ? {
+        id: api.listing.poster.id,
+        name: api.listing.poster.fullName,
+        phoneNumber: api.listing.poster.phoneNumber?.number || '',
+      }
+    : undefined;
+
   return {
     id: api.id,
     userId: api.userId,
@@ -162,6 +175,7 @@ export function transformApiLeadToCustomerLead(api: ApiLeadItem, idx: number): C
     listingTitle: api.listing?.title || 'Phòng trọ cao cấp',
     listingImage: coverImage,
     listingPrice: Number(api.listing?.rentalPrice || 3500000),
+    landlord,
     status,
     appointmentStatus,
     appointmentTime,

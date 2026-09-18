@@ -25,6 +25,7 @@ import { DepositModal } from "@/components/billing/DepositModal";
 import { PhoneVerifiedBanner } from "@/components/auth/PhoneVerifiedBanner";
 import { NotificationDropdown } from "./NotificationDropdown";
 import { SavedDropdown } from "./SavedDropdown";
+import { AppointmentsDropdown } from "./AppointmentsDropdown";
 import { formatCurrency } from "@/lib/utils";
 
 export function Header() {
@@ -133,6 +134,9 @@ export function Header() {
           <div className="flex items-center gap-3 sm:gap-4 shrink-0">
             {/* Wishlist Dropdown */}
             <SavedDropdown />
+
+            {/* My Scheduled Appointments Dropdown */}
+            <AppointmentsDropdown />
 
             {/* Notification Dropdown */}
             <NotificationDropdown />
