@@ -194,9 +194,12 @@ export function ContactLandlordModal({
   };
 
   const handleOpenZalo = () => {
-    const zaloNum = landlord.zaloNumber || landlord.phoneNumber;
-    window.open(`https://zalo.me/${zaloNum}`, "_blank");
-    trackInterest("Khách mở chat Zalo");
+    const rawNum = landlord.zaloNumber || landlord.phoneNumber;
+    const cleanNum = rawNum ? rawNum.replace(/\D/g, "") : "";
+    if (cleanNum) {
+      window.open(`https://zalo.me/${cleanNum}`, "_blank");
+      trackInterest("Khách mở chat Zalo");
+    }
   };
 
   const handleAppointmentSubmit = async (e: React.FormEvent) => {

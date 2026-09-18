@@ -28,7 +28,7 @@ import {
   Settings,
 } from "lucide-react";
 import { useGetListingByIdQuery } from "@/store/api/listingApi";
-import { useGetMyLeadsQuery } from "@/store/api/leadApi";
+import { useGetMyLeadsQuery, useCreateLeadMutation } from "@/store/api/leadApi";
 import { useListings } from "@/context/ListingContext";
 import { useSaved } from "@/context/SavedContext";
 import { useAuth } from "@/context/AuthContext";
@@ -78,6 +78,8 @@ export default function ListingDetailPage() {
   const [isVerifyPhoneModalOpen, setIsVerifyPhoneModalOpen] = useState(false);
   const [pendingContactAction, setPendingContactAction] = useState<"ZALO" | "PHONE" | "APPOINTMENT" | null>(null);
 
+  const [createLead] = useCreateLeadMutation();
+
   const { data: myLeads } = useGetMyLeadsQuery(
     { scope: "renter" },
     { skip: !user || isOwner }
@@ -95,6 +97,20 @@ export default function ListingDetailPage() {
     myLeadForThisRoom.status === "RENTED"
   );
 
+  // Helper: background lead tracking when user reaches out
+  const trackInterest = (actionNote: string) => {
+    if (!isAuthenticated || !listing || isOwner) return;
+    createLead({
+      listingId: listing.id,
+      label: user?.fullName || "Khách quan tâm",
+      note: actionNote,
+    })
+      .unwrap()
+      .catch(() => {
+        // Quiet background tracking - do not interrupt user experience
+      });
+  };
+
   // Handlers for contacting landlord with strict Phone Verification guard
   const handleChatZalo = () => {
     if (!isAuthenticated) {
@@ -107,9 +123,11 @@ export default function ListingDetailPage() {
       setIsVerifyPhoneModalOpen(true);
       return;
     }
-    const zaloNum = listing?.landlord?.zaloNumber || listing?.landlord?.phoneNumber;
-    if (zaloNum) {
-      window.open(`https://zalo.me/${zaloNum}`, "_blank");
+    const rawZalo = listing?.landlord?.zaloNumber || listing?.landlord?.phoneNumber;
+    if (rawZalo) {
+      const cleanZalo = rawZalo.replace(/\D/g, "");
+      window.open(`https://zalo.me/${cleanZalo}`, "_blank");
+      trackInterest("Khách bấm Chat qua Zalo từ trang chi tiết");
     }
   };
 
@@ -127,6 +145,7 @@ export default function ListingDetailPage() {
     setIsPhoneRevealed(true);
     setContactModalTab("PHONE");
     setIsContactModalOpen(true);
+    trackInterest("Khách bấm Xem số điện thoại từ trang chi tiết");
   };
 
   const handleOpenAppointment = () => {
@@ -147,14 +166,17 @@ export default function ListingDetailPage() {
   const handleVerificationSuccess = () => {
     setIsVerifyPhoneModalOpen(false);
     if (pendingContactAction === "ZALO") {
-      const zaloNum = listing?.landlord?.zaloNumber || listing?.landlord?.phoneNumber;
-      if (zaloNum) {
-        window.open(`https://zalo.me/${zaloNum}`, "_blank");
+      const rawZalo = listing?.landlord?.zaloNumber || listing?.landlord?.phoneNumber;
+      if (rawZalo) {
+        const cleanZalo = rawZalo.replace(/\D/g, "");
+        window.open(`https://zalo.me/${cleanZalo}`, "_blank");
+        trackInterest("Khách bấm Chat qua Zalo từ trang chi tiết");
       }
     } else if (pendingContactAction === "PHONE") {
       setIsPhoneRevealed(true);
       setContactModalTab("PHONE");
       setIsContactModalOpen(true);
+      trackInterest("Khách bấm Xem số điện thoại từ trang chi tiết");
     } else if (pendingContactAction === "APPOINTMENT") {
       setContactModalTab("APPOINTMENT");
       setIsContactModalOpen(true);

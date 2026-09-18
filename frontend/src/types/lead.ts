@@ -41,7 +41,6 @@ export interface CustomerLead {
   listingTitle: string;
   listingImage?: string;
   listingPrice?: number;
-  source: "WEBSITE_CALL" | "ZALO_CHAT" | "DIRECT_FORM" | "AI_ASSISTANT";
   status: LeadStatus;
   notes: string;
   budget?: number;

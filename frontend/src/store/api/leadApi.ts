@@ -34,6 +34,41 @@ export interface ApiLeadItem {
 
 const FALLBACK_LISTING_IMG = '/images/room-fallback.svg';
 
+/**
+ * Phân loại hành động tương tác chính của khách hàng dựa trên lịch hẹn hoặc ghi chú liên hệ
+ */
+function resolveLeadInteraction(api: ApiLeadItem): {
+  action: InteractionLogItem['action'];
+  actionLabel: string;
+} {
+  if (api.appointments && api.appointments.length > 0) {
+    return {
+      action: 'BOOKED_TOUR',
+      actionLabel: 'Đặt lịch hẹn xem phòng trực tiếp',
+    };
+  }
+
+  const noteLower = (api.note || '').toLowerCase();
+  if (noteLower.includes('zalo')) {
+    return {
+      action: 'CHAT_ZALO',
+      actionLabel: 'Bấm Chat qua Zalo',
+    };
+  }
+
+  if (noteLower.includes('sao chép') || noteLower.includes('copy')) {
+    return {
+      action: 'VIEWED_PHONE',
+      actionLabel: 'Sao chép số điện thoại',
+    };
+  }
+
+  return {
+    action: 'VIEWED_PHONE',
+    actionLabel: 'Bấm Hiện & Xem số điện thoại chủ nhà',
+  };
+}
+
 export function transformApiLeadToCustomerLead(api: ApiLeadItem, idx: number): CustomerLead {
   const coverImage =
     api.listing?.images?.find((img) => img.isCover)?.imageUrl ||
@@ -77,11 +112,13 @@ export function transformApiLeadToCustomerLead(api: ApiLeadItem, idx: number): C
     }
   }
 
+  const { action, actionLabel } = resolveLeadInteraction(api);
+
   const logs: InteractionLogItem[] = [
     {
       id: `log-${api.id}-1`,
-      action: 'VIEWED_PHONE',
-      actionLabel: 'Bấm Hiện & Xem số điện thoại chủ nhà',
+      action,
+      actionLabel,
       timestamp: new Date(api.firstInteractionAt).toLocaleDateString('vi-VN', {
         hour: '2-digit',
         minute: '2-digit',
@@ -125,7 +162,6 @@ export function transformApiLeadToCustomerLead(api: ApiLeadItem, idx: number): C
     listingTitle: api.listing?.title || 'Phòng trọ cao cấp',
     listingImage: coverImage,
     listingPrice: Number(api.listing?.rentalPrice || 3500000),
-    source: 'WEBSITE_CALL',
     status,
     appointmentStatus,
     appointmentTime,

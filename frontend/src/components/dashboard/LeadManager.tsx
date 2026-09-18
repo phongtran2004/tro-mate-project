@@ -303,7 +303,6 @@ export function LeadManager() {
                         <div className="flex items-center gap-3 text-xs text-slate-500 mt-0.5">
                           <span className="font-bold text-slate-800">{lead.phoneNumber}</span>
                           {lead.email && <span className="hidden sm:inline">· {lead.email}</span>}
-                          <span>· Nguồn: <strong className="text-slate-700 font-semibold">{lead.source}</strong></span>
                         </div>
                       </div>
                     </div>
@@ -526,13 +525,13 @@ export function LeadManager() {
                   <div className="pt-2 flex items-center justify-between gap-2 flex-wrap border-t border-slate-100">
                     <div className="flex items-center gap-2">
                       <a
-                        href={`tel:${lead.phoneNumber}`}
+                        href={`tel:${lead.phoneNumber.replace(/\D/g, "")}`}
                         className="inline-flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 py-1.5 px-3 rounded-lg text-xs font-semibold transition-colors"
                       >
                         <Phone className="w-3.5 h-3.5 text-emerald-600" /> Gọi {lead.phoneNumber}
                       </a>
                       <a
-                        href={`https://zalo.me/${lead.phoneNumber}`}
+                        href={`https://zalo.me/${lead.phoneNumber.replace(/\D/g, "")}`}
                         target="_blank"
                         rel="noreferrer"
                         className="inline-flex items-center gap-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 py-1.5 px-3 rounded-lg text-xs font-semibold transition-colors"
@@ -628,14 +627,14 @@ export function LeadManager() {
                 <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5">
                     <a
-                      href={`tel:${lead.phoneNumber}`}
+                      href={`tel:${lead.phoneNumber.replace(/\D/g, "")}`}
                       className="bg-slate-100 hover:bg-slate-200 text-slate-800 p-2 rounded-lg text-xs"
                       title="Gọi điện"
                     >
                       <Phone className="w-3.5 h-3.5" />
                     </a>
                     <a
-                      href={`https://zalo.me/${lead.phoneNumber}`}
+                      href={`https://zalo.me/${lead.phoneNumber.replace(/\D/g, "")}`}
                       target="_blank"
                       rel="noreferrer"
                       className="bg-blue-50 hover:bg-blue-100 text-blue-700 p-2 rounded-lg text-xs inline-flex items-center justify-center"
