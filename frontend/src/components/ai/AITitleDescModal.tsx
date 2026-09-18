@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Image from "next/image";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { Sparkles, Check, RefreshCw, Layers } from "lucide-react";
@@ -20,7 +21,7 @@ interface AITitleDescModalProps {
 }
 
 export function AITitleDescModal({ isOpen, onClose, initialData, onApply }: AITitleDescModalProps) {
-  const [selectedStyle, setSelectedStyle] = useState<"professional" | "youthful" | "short">("professional");
+  const [selectedStyle, setSelectedStyle] = useState<"professional" | "youthful">("professional");
   const [isGenerating, setIsGenerating] = useState(false);
 
   const safeData = {
@@ -54,7 +55,9 @@ export function AITitleDescModal({ isOpen, onClose, initialData, onApply }: AITi
       maxWidth="2xl"
       title={
         <div className="flex items-center gap-2 text-slate-900">
-          <Sparkles className="w-5 h-5 text-amber-500" />
+          <div className="w-7 h-7 rounded-lg bg-gradient-to-tr from-violet-600 via-indigo-600 to-amber-500 flex items-center justify-center text-white shadow-xs shrink-0">
+            <Sparkles className="w-4 h-4 text-amber-200 fill-amber-200/50" />
+          </div>
           <span>Tạo Tiêu đề & Mô tả với AI Trọ Mate</span>
         </div>
       }

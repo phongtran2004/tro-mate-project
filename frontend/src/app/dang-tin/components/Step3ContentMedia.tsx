@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useRef, useState, useMemo } from "react";
+import Image from "next/image";
 import {
   FileText,
   Sparkles,
@@ -124,10 +125,14 @@ export const Step3ContentMedia: React.FC<Step3Props> = ({
             <button
               type="button"
               onClick={() => setIsAIModalOpen(true)}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-amber-600 hover:text-amber-700 cursor-pointer"
+              className="group relative inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-extrabold text-white bg-gradient-to-r from-[#6366f1] via-[#8b5cf6] to-[#d946ef] hover:from-[#4f46e5] hover:via-[#7c3aed] hover:to-[#c026d3] shadow-md shadow-indigo-500/30 hover:shadow-lg hover:shadow-purple-500/40 hover:scale-105 active:scale-95 transition-all duration-200 cursor-pointer overflow-hidden border border-white/40 ring-1 ring-white/20"
             >
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>AI viết tin</span>
+              <span className="relative flex items-center justify-center">
+                <Sparkles className="w-4 h-4 text-amber-200 fill-amber-300 filter drop-shadow-[0_0_6px_rgba(252,211,77,1)] animate-pulse transition-transform duration-300 group-hover:rotate-12 group-hover:scale-125" />
+              </span>
+              <span className="tracking-wide text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.3)]">Tạo với AI</span>
+              {/* Shimmer sweep effect */}
+              <span className="absolute inset-0 -translate-x-full group-hover:translate-x-full transition-transform duration-700 bg-gradient-to-r from-transparent via-white/35 to-transparent pointer-events-none" />
             </button>
           </div>
           <input

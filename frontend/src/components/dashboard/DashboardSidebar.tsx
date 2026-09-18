@@ -159,7 +159,7 @@ export function DashboardSidebar() {
       {/* AI Tips card at bottom */}
       <div className="mt-6 p-3 bg-amber-50 rounded-xl border border-amber-200 text-xs">
         <div className="flex items-center gap-1.5 font-bold text-amber-900 mb-1">
-          <Sparkles className="w-4 h-4 text-amber-600" />
+          <Sparkles className="w-4 h-4 text-amber-600 fill-amber-500/30" />
           <span>AI Trọ Mate Assistant</span>
         </div>
         <p className="text-[11px] text-amber-800 leading-relaxed">

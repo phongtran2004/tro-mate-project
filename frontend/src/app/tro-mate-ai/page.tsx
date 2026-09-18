@@ -70,7 +70,7 @@ export default function TroMateAIPage() {
       <div className="bg-[#b91c1c] rounded-xl p-6 sm:p-10 text-white shadow-xs flex flex-col md:flex-row items-center justify-between gap-6">
         <div className="space-y-3 max-w-2xl">
           <span className="inline-flex items-center gap-1.5 bg-red-900/70 text-amber-300 text-xs font-semibold px-3 py-0.5 rounded-full border border-amber-300/30">
-            <Sparkles className="w-3.5 h-3.5" /> Trợ Lý AI Trọ Mate 2.0
+            <Sparkles className="w-3.5 h-3.5" /> Trợ Lý AI Trọ Mate
           </span>
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight leading-tight">
             Tìm phòng trọ thông minh hơn cùng Trí Tuệ Nhân Tạo AI
@@ -80,10 +80,18 @@ export default function TroMateAIPage() {
           </p>
         </div>
 
-        <div className="shrink-0 bg-red-900/60 p-5 rounded-xl border border-red-400/20 text-center min-w-[180px]">
-          <Bot className="w-12 h-12 text-amber-300 mx-auto mb-2" />
-          <p className="font-bold text-xs sm:text-sm">Hỏi đáp 24/7 Miễn Phí</p>
-          <p className="text-[11px] text-red-200 mt-0.5">Độ chính xác cao</p>
+        <div className="hidden md:flex shrink-0 items-center justify-center">
+          <div className="w-40 h-40 sm:w-44 sm:h-44 rounded-2xl bg-white p-3.5 shadow-xl border border-white/30 flex items-center justify-center overflow-hidden">
+            <div className="relative w-full h-full">
+              <Image
+                src="/logoAI.png"
+                alt="Trợ lý AI Trọ Mate"
+                fill
+                sizes="176px"
+                className="object-contain"
+              />
+            </div>
+          </div>
         </div>
       </div>
 
@@ -94,8 +102,14 @@ export default function TroMateAIPage() {
           {/* Header */}
           <div className="p-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-lg bg-[#e03c31] text-white flex items-center justify-center shadow-xs">
-                <Bot className="w-5 h-5" />
+              <div className="w-9 h-9 rounded-lg bg-white border border-slate-200 flex items-center justify-center shadow-xs overflow-hidden p-0.5 shrink-0">
+                <Image
+                  src="/logoAI.png"
+                  alt="Trợ Lý AI Trọ Mate"
+                  width={32}
+                  height={32}
+                  className="object-contain"
+                />
               </div>
               <div>
                 <h3 className="font-bold text-sm text-slate-900">Trợ Lý AI Trọ Mate</h3>
@@ -115,8 +129,8 @@ export default function TroMateAIPage() {
               >
                 <div
                   className={`max-w-[85%] rounded-xl p-3.5 shadow-xs ${msg.sender === "user"
-                      ? "bg-[#e03c31] text-white rounded-br-none"
-                      : "bg-white text-slate-800 border border-slate-200 rounded-bl-none"
+                    ? "bg-[#e03c31] text-white rounded-br-none"
+                    : "bg-white text-slate-800 border border-slate-200 rounded-bl-none"
                     }`}
                 >
                   <p className="leading-relaxed whitespace-pre-line">{msg.text}</p>
