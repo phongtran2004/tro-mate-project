@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { HeroSearch } from "@/components/home/HeroSearch";
@@ -13,11 +13,12 @@ import { Sparkles, ArrowRight } from "lucide-react";
 
 export default function HomePage() {
   const { listings, isLoading } = useListings();
+  const [activeCategory, setActiveCategory] = useState("ALL");
 
   return (
     <div className="space-y-6">
       {/* 1. Hero Search Red Banner */}
-      <HeroSearch />
+      <HeroSearch onCategoryChange={setActiveCategory} />
 
       {/* 2. Khung Banner Quảng Cáo Luân Phiên (Tự động đổi slide 1-2s) */}
       <HomePromoBanner />
@@ -25,10 +26,10 @@ export default function HomePage() {
       {/* 3. Lựa chọn tốt nhất dành cho bạn (Top 1-5 Tin đăng phòng trọ phù hợp nhất) */}
       <BestChoiceSection listings={listings} />
 
-      {/* 4. Featured Listings ("Phòng trọ phù hợp dành cho bạn" - Giữ nguyên!) */}
-      <FeaturedListings listings={listings} isLoading={isLoading} />
+      {/* 4. Featured Listings - filtered by hero tab */}
+      <FeaturedListings listings={listings} isLoading={isLoading} activeCategory={activeCategory} />
 
-      {/* 4. Banner Kêu gọi Chủ trọ - Nền phẳng sang trọng */}
+      {/* 5. Banner Kêu gọi Chủ trọ - Nền phẳng sang trọng */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 sm:py-4">
         <div className="rounded-xl bg-[#b91c1c] text-white p-6 sm:p-10 flex flex-col md:flex-row items-center justify-between gap-6 shadow-xs">
           <div className="max-w-xl">
@@ -73,7 +74,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* 5. Locations Section */}
+      {/* 6. Locations Section */}
       <LocationSection />
     </div>
   );

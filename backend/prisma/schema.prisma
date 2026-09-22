@@ -317,6 +317,21 @@ model Listing {
   packageExpiredAt DateTime?
   isVerified      Boolean              @default(false)
   verifiedAt      DateTime?
+
+  // Auto-repost scheduling (ON/OFF toggle)
+  autoRepostEnabled       Boolean   @default(false)
+  lastRepostedAt          DateTime?
+
+  // Service fee pricing (per-listing override)
+  electricityPrice  Decimal?   @db.Decimal(14, 2)  // VNĐ/kWh
+  waterPrice        Decimal?   @db.Decimal(14, 2)  // VNĐ/tháng hoặc m³
+  internetPrice     Decimal?   @db.Decimal(14, 2)  // VNĐ/tháng
+
+  // Contact info override (defaults to poster info if null)
+  contactName       String?
+  contactPhone      String?
+  contactEmail      String?
+
   createdAt       DateTime             @default(now())
   updatedAt       DateTime             @updatedAt
 

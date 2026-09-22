@@ -2,13 +2,12 @@ export type VIPTier = "NORMAL" | "VIP_SILVER" | "VIP_GOLD" | "VIP_DIAMOND";
 
 export type ListingStatus = 
   | "ALL"
-  | "ACTIVE"          // Đang hiển thị
-  | "EXPIRED"         // Hết hạn
-  | "EXPIRING_SOON"   // Sắp hết hạn
-  | "PENDING_APPROVAL"// Chờ duyệt
-  | "PENDING_PAYMENT" // Chờ thanh toán
-  | "REJECTED"        // Không duyệt
-  | "HIDDEN";         // Đã hạ
+  | "DRAFT"            // Nháp / Chờ thanh toán
+  | "PENDING"          // Chờ duyệt
+  | "PUBLISHED"        // Đang hiển thị
+  | "REJECTED"         // Không duyệt
+  | "HIDDEN"           // Đã hạ
+  | "EXPIRED";         // Hết hạn
 
 export type RoomCategory = 
   | "PHONG_TRO"       // Phòng trọ khép kín / truyền thống
@@ -80,6 +79,12 @@ export interface RoomListing {
   floor?: number;
   totalFloors?: number;
   
+  // Property & Room references (for edit mode)
+  propertyId?: string;
+  propertyName?: string;
+  roomId?: string;
+  roomNumber?: string;
+  
   images: string[];
   videoUrl?: string;
   
@@ -95,6 +100,7 @@ export interface RoomListing {
   updatedAt: string;
   expiresAt: string;
   autoRenew?: boolean;
+  autoRepostEnabled?: boolean;
   
   landlord: LandlordContact;
   performance: ListingPerformance;

@@ -39,16 +39,6 @@ export const AVAILABLE_VOUCHERS: VoucherItem[] = [
     type: "PUSH",
   },
   {
-    code: "VOUCHER_VIP_400K",
-    title: "Giảm 400.000 đ / Gói VIP Vàng & Kim Cương",
-    description: "Áp dụng khi nâng cấp gói VIP hoặc mua hội viên",
-    discountAmount: 400000,
-    minOrder: 1000000,
-    remainingCount: 1,
-    expiresAt: "15 ngày",
-    type: "VIP",
-  },
-  {
     code: "TROMATE2026",
     title: "Giảm 20% Tổng hóa đơn nạp & đăng tin",
     description: "Ưu đãi chào đón thành viên Trọ Mate 2026",
@@ -76,7 +66,9 @@ export function VoucherModal({
   const [customCode, setCustomCode] = useState("");
 
   const filteredVouchers = AVAILABLE_VOUCHERS.filter(
-    (v) => filterType === "ALL" || v.type === "ALL" || v.type === filterType
+    (v) =>
+      (filterType === "ALL" || v.type === "ALL" || v.type === filterType) &&
+      (v.remainingCount === undefined || v.remainingCount > 0)
   );
 
   const handleApplyCustomCode = (e: React.FormEvent) => {
@@ -89,22 +81,15 @@ export function VoucherModal({
 
     const matched = AVAILABLE_VOUCHERS.find((v) => v.code === trimmed);
     if (matched) {
+      if (matched.remainingCount !== undefined && matched.remainingCount <= 0) {
+        toast.error(`Voucher ${matched.code} đã hết lượt sử dụng!`);
+        return;
+      }
       onSelectVoucher(matched);
       toast.success(`Đã áp dụng mã ưu đãi ${matched.code} thành công!`);
       onClose();
     } else {
-      // Create a temporary 10% voucher for custom valid promo
-      const newVoucher: VoucherItem = {
-        code: trimmed,
-        title: `Mã ưu đãi đặc biệt: ${trimmed}`,
-        description: "Ưu đãi giảm 10% trực tiếp trên tổng hóa đơn thanh toán",
-        discountPercent: 10,
-        expiresAt: "Hôm nay",
-        type: "ALL",
-      };
-      onSelectVoucher(newVoucher);
-      toast.success(`Đã áp dụng thành công mã khuyến mãi ${trimmed} (-10%)!`);
-      onClose();
+      toast.error(`Mã khuyến mãi "${trimmed}" không hợp lệ hoặc đã hết hạn.`);
     }
   };
 

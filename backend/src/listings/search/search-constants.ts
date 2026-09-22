@@ -244,7 +244,7 @@ export const STOP_WORDS = new Set([
   'cho thue', 'tai', 'voi', 'va', 'cua', 'la', 'nay', 'kia',
   'duoc', 'nhung', 'ma', 'thi', 'de', 'cac', 'nhu',
   'bao', 'nhieu', 'nao', 'gi', 'day', 'khi', 'vay',
-  'gia', 'phong', 'khoang', 'gan',
+  'khoang',
 ]);
 
 // ═══════════════════════════════════════════════════

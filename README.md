@@ -998,6 +998,31 @@ cd frontend && npm run lint && npm run type-check && npm run test
 ## 📝 14. Nhật ký cập nhật kiến trúc (Changelog)
 
 
+- **2026-09-17 (Search Bug Fix, VIP Upgrade in Edit Mode & Realtime Wallet Sync)**:
+  - ✅ **Backend — Search Pipeline Fix** (`listings.service.ts`):
+    - Fix critical bug: khi Query Parser extract structured data (quận, giá, loại phòng) từ keyword nhưng `remainingText` không match qua text search → `searchListingIds = []` (mảng rỗng) → WHERE clause `id IN ()` → luôn trả 0 kết quả.
+    - Clear `searchListingIds = undefined` khi text search trả rỗng nhưng có structured filters, cho phép structured filters hoạt động độc lập.
+  - ✅ **Backend — Partial/Prefix Search Support** (`query-parser.service.ts`, `search-constants.ts`, `listings.service.ts`):
+    - Fix: gõ từng ký tự (ví dụ "x", "ph", "Thanh") không trả kết quả vì stop words filter quá aggressive và `removeStopWords` bỏ token < 2 ký tự.
+    - Bỏ `'phong'`, `'gia'`, `'gan'` khỏi stop words — đây là từ khóa search phổ biến nhất trong ứng dụng phòng trọ.
+    - Bỏ bộ lọc `token.length < 2` trong `removeStopWords` — cho phép ký tự đơn đi qua text search (`LIKE '%x%'`).
+    - Thêm fallback trong `findAll()`: khi parser strip hết text (stop words, short tokens) nhưng user CÓ nhập query → dùng `normalizedQuery` để text search thay vì return 0.
+  - ✅ **Frontend — Homepage Category Tabs Refactor** (`HeroSearch.tsx`, `FeaturedListings.tsx`, `page.tsx`):
+    - Refactor tabs "Phòng trọ / Căn hộ / KTX / Ở ghép" từ navigation (`router.push`) sang inline state filter (`onCategoryChange` callback).
+    - `FeaturedListings` nhận `activeCategory` prop, filter client-side, reset `visibleCount` khi đổi tab.
+    - State lifting qua `page.tsx` với `useState` — đơn giản, clean, không over-engineering.
+  - ✅ **Frontend — VIP Upgrade trong Edit Mode** (`usePostListingForm.ts`):
+    - Fix: Step 4 trong chỉnh sửa tin cho phép chọn gói VIP nhưng submit handler **không gọi** `upgradeVipApi` → VIP tier không thay đổi, tiền không trừ.
+    - Thêm logic: sau khi update listing content + room amenities → kiểm tra `selectedTier !== currentTier` → gọi `upgradeVipApi({ id, targetTier, durationDays })` → trừ tiền ví qua cùng endpoint `POST /listings/:id/upgrade`.
+    - Nếu upgrade fail (ví không đủ tiền), error propagate lên outer catch → không hiện success modal.
+  - ✅ **Frontend — RTK Query Cache Invalidation** (`listingApi.ts`):
+    - `updateListing`, `deleteListing`, `upgradeListingVip` giờ invalidate **cụ thể listing ID tag** (`{ type: 'Listing', id }`) → trang chi tiết tự động refetch sau mutation.
+    - `upgradeListingVip` thêm invalidate `{ type: 'Listing', id: 'SEARCH' }` và `'Wallet'` tag.
+  - ✅ **Frontend — Realtime Wallet Balance Sync** (`AuthContext.tsx`):
+    - Thêm `useGetWalletMeQuery` (RTK Query) vào `AuthContext` làm source of truth cho wallet balance.
+    - Khi bất kỳ mutation nào invalidate `'Wallet'` tag → RTK Query tự động refetch → `useMemo` recompute → `localWallet` update → header hiển thị số dư mới ngay lập tức.
+    - Không cần gọi `refreshWallet()` thủ công ở từng component — hoàn toàn reactive.
+  - ✅ **Clean Code**: Xóa unused imports (`Loader2`, `RoomCategory`), TypeScript compile 0 lỗi.
 - **2026-09-17 (Đồng bộ hóa Hệ thống Huy hiệu Toàn diện, Tích hợp Icon Zalo Vector chính thức, BestChoiceSection & Phân hệ Quản lý Khách hàng - Hóa đơn Zalo/VietQR)**:
   - ✅ **Đồng bộ hóa Hệ thống Huy hiệu & Chuẩn nhận diện Tin đăng (`Badge.tsx`)**:
     - Xây dựng component trung tâm [Badge.tsx](file:///f:/Tro_Mate_Project/frontend/src/components/common/Badge.tsx) gom toàn bộ các loại nhãn trong ứng dụng: `Badge`, `VerifiedBadge`, `VipBadge`, `ListingStatusBadge`.

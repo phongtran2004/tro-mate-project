@@ -23,6 +23,7 @@ import {
   Crown,
   Gem,
   ShieldCheck,
+  RefreshCw,
 } from "lucide-react";
 import { useListings } from "@/context/ListingContext";
 import { useAuth } from "@/context/AuthContext";
@@ -39,11 +40,15 @@ import { toast } from "sonner";
 import { UpgradeVipModal } from "./UpgradeVipModal";
 import { PushListingModal } from "./PushListingModal";
 import { VerifyListingModal } from "./VerifyListingModal";
+import { AutoRepostModal } from "./AutoRepostModal";
+import { DeleteConfirmModal } from "./DeleteConfirmModal";
+import { HideConfirmModal } from "./HideConfirmModal";
+import { RelistModal } from "./RelistModal";
 import { ListingStatusBadge, VipBadge, VerifiedBadge } from "@/components/common/Badge";
 
 export function ListingManager() {
   const { user, isAuthenticated } = useAuth();
-  const { userListings, pushListing, upgradeVIPTier, toggleListingStatus, deleteListing } = useListings();
+  const { userListings, pushListing, toggleListingStatus, deleteListing } = useListings();
   const { data: apiMyListings, isLoading: isMyListingsLoading, refetch } = useGetMyListingsQuery(
     undefined,
     { skip: !isAuthenticated }
@@ -58,8 +63,19 @@ export function ListingManager() {
 
   // Modal targets (Clean separation of concerns)
   const [pushModalTarget, setPushModalTarget] = useState<{ id: string; title: string } | null>(null);
-  const [upgradeModalTarget, setUpgradeModalTarget] = useState<{ id: string; title: string } | null>(null);
+  const [upgradeModalTarget, setUpgradeModalTarget] = useState<{ id: string; title: string; currentTier: string } | null>(null);
   const [verifyModalTarget, setVerifyModalTarget] = useState<{ id: string; title: string } | null>(null);
+  const [autoRepostTarget, setAutoRepostTarget] = useState<{
+    id: string;
+    title: string;
+    enabled: boolean;
+    expiresAt: string;
+  } | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; title: string } | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [hideTarget, setHideTarget] = useState<{ id: string; title: string } | null>(null);
+  const [isHiding, setIsHiding] = useState(false);
+  const [relistTarget, setRelistTarget] = useState<{ id: string; title: string } | null>(null);
   const [sortBy, setSortBy] = useState<string>("NEWEST");
 
   // Manage landlord's real listings strictly from DB API for this authenticated user
@@ -100,32 +116,37 @@ export function ListingManager() {
     setPushModalTarget({ id: listingId, title: listingTitle });
   };
 
-  const handleOpenUpgradeModal = (listingId: string, listingTitle: string) => {
-    setUpgradeModalTarget({ id: listingId, title: listingTitle });
+  const handleOpenUpgradeModal = (listingId: string, listingTitle: string, currentTier: string) => {
+    setUpgradeModalTarget({ id: listingId, title: listingTitle, currentTier });
   };
 
-  const handleToggleStatus = async (listingId: string, currentStatus: ListingStatus) => {
-    const newStatus = currentStatus === "ACTIVE" ? "HIDDEN" : "ACTIVE";
+  const handleHideConfirm = async () => {
+    if (!hideTarget) return;
+    setIsHiding(true);
     try {
-      await updateListingApi({ id: listingId, body: { status: newStatus } }).unwrap();
-      toast.info(`Đã ${newStatus === "ACTIVE" ? "kích hoạt hiển thị" : "hạ ẩn"} tin đăng thành công.`);
+      await updateListingApi({ id: hideTarget.id, body: { status: "HIDDEN" } }).unwrap();
+      toast.success("Đã hạ tin thành công");
+      setHideTarget(null);
       refetch();
-    } catch {
-      toggleListingStatus(listingId, newStatus);
-      toast.info(`Đã ${newStatus === "ACTIVE" ? "kích hoạt hiển thị" : "hạ ẩn"} tin đăng.`);
+    } catch (err: any) {
+      toast.error(err?.data?.message || "Không thể hạ tin. Vui lòng thử lại.");
+    } finally {
+      setIsHiding(false);
     }
   };
 
-  const handleDelete = async (listingId: string) => {
-    if (confirm("Bạn có chắc chắn muốn xóa tin đăng này?")) {
-      try {
-        await deleteListingApi(listingId).unwrap();
-        toast.success("Đã xóa tin đăng thành công khỏi hệ thống!");
-        refetch();
-      } catch {
-        deleteListing(listingId);
-        toast.success("Đã xóa tin đăng.");
-      }
+  const handleDeleteConfirm = async () => {
+    if (!deleteTarget) return;
+    setIsDeleting(true);
+    try {
+      await deleteListingApi(deleteTarget.id).unwrap();
+      toast.success("Đã xóa tin đăng thành công!");
+      setDeleteTarget(null);
+      refetch();
+    } catch (err: any) {
+      toast.error(err?.data?.message || "Không thể xóa tin đăng. Vui lòng thử lại.");
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -135,11 +156,10 @@ export function ListingManager() {
 
   const tabsConfig: { id: ListingStatus; label: string; count: number }[] = [
     { id: "ALL", label: "Tất cả", count: landlordListings.length },
+    { id: "PUBLISHED", label: "Đang hiển thị", count: landlordListings.filter((l) => l.status === "PUBLISHED").length },
     { id: "EXPIRED", label: "Hết hạn", count: landlordListings.filter((l) => l.status === "EXPIRED").length },
-    { id: "EXPIRING_SOON", label: "Sắp hết hạn", count: landlordListings.filter((l) => l.status === "EXPIRING_SOON").length },
-    { id: "ACTIVE", label: "Đang hiển thị", count: landlordListings.filter((l) => l.status === "ACTIVE").length },
-    { id: "PENDING_APPROVAL", label: "Chờ duyệt", count: landlordListings.filter((l) => l.status === "PENDING_APPROVAL").length },
-    { id: "PENDING_PAYMENT", label: "Chờ thanh toán", count: landlordListings.filter((l) => l.status === "PENDING_PAYMENT").length },
+    { id: "PENDING", label: "Chờ duyệt", count: landlordListings.filter((l) => l.status === "PENDING").length },
+    { id: "DRAFT", label: "Nháp", count: landlordListings.filter((l) => l.status === "DRAFT").length },
     { id: "REJECTED", label: "Không duyệt", count: landlordListings.filter((l) => l.status === "REJECTED").length },
     { id: "HIDDEN", label: "Đã hạ", count: landlordListings.filter((l) => l.status === "HIDDEN").length },
   ];
@@ -350,15 +370,14 @@ export function ListingManager() {
                         <div className="bg-slate-400 w-1/3 h-full" />
                       )}
                     </div>
-                    <span className={`text-[10px] font-medium ${
-                      item.vipTier === "VIP_DIAMOND"
+                    <span className={`text-[10px] font-medium ${item.vipTier === "VIP_DIAMOND"
                         ? "text-red-600"
                         : item.vipTier === "VIP_GOLD"
-                        ? "text-amber-600"
-                        : item.vipTier === "VIP_SILVER"
-                        ? "text-blue-600"
-                        : "text-slate-500"
-                    }`}>
+                          ? "text-amber-600"
+                          : item.vipTier === "VIP_SILVER"
+                            ? "text-blue-600"
+                            : "text-slate-500"
+                      }`}>
                       {item.vipTier === "VIP_DIAMOND" && "🌟 Đang ưu tiên vị trí cao nhất trên toàn hệ thống"}
                       {item.vipTier === "VIP_GOLD" && "✨ Ưu tiên hiển thị nổi bật trên trang 1 tìm kiếm"}
                       {item.vipTier === "VIP_SILVER" && "⚡ Ưu tiên tiếp cận trước các bài đăng thường"}
@@ -399,7 +418,7 @@ export function ListingManager() {
                   {/* Upgrade VIP Button - HIDE IF ALREADY VIP_DIAMOND */}
                   {item.vipTier !== "VIP_DIAMOND" && (
                     <button
-                      onClick={() => handleOpenUpgradeModal(item.id, item.title)}
+                      onClick={() => handleOpenUpgradeModal(item.id, item.title, item.vipTier)}
                       className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 hover:border-amber-400 hover:bg-amber-50 text-xs font-semibold text-slate-800 transition-colors cursor-pointer"
                     >
                       <Star className="w-3.5 h-3.5 text-amber-500 fill-current" />
@@ -422,11 +441,23 @@ export function ListingManager() {
 
                   {/* Auto renew toggle */}
                   <button
-                    onClick={() => toast.info("Tính năng tự động gia hạn tin sẽ được hỗ trợ trong phiên bản tới.")}
-                    className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-xs text-slate-600 transition-colors cursor-pointer"
+                    onClick={() => setAutoRepostTarget({
+                      id: item.id,
+                      title: item.title,
+                      enabled: item.autoRepostEnabled || false,
+                      expiresAt: item.expiresAt,
+                    })}
+                    className={`hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-lg border transition-colors cursor-pointer ${item.autoRepostEnabled
+                        ? "border-blue-300 bg-blue-50 text-blue-700"
+                        : "border-slate-300 hover:bg-slate-50 text-slate-600"
+                      } text-xs`}
                   >
-                    <Repeat className="w-3.5 h-3.5 text-slate-400" />
-                    <span>Tự động đăng lại: Chưa bật</span>
+                    <Repeat className={`w-3.5 h-3.5 ${item.autoRepostEnabled ? "text-blue-600" : "text-slate-400"}`} />
+                    <span>
+                      {item.autoRepostEnabled
+                        ? "Tự động gia hạn: Đã bật"
+                        : "Tự động gia hạn: Chưa bật"}
+                    </span>
                   </button>
                 </div>
 
@@ -449,25 +480,43 @@ export function ListingManager() {
                         >
                           <Edit3 className="w-3.5 h-3.5" /> Chỉnh sửa tin
                         </Link>
-                        <button
-                          onClick={() => {
-                            handleToggleStatus(item.id, item.status);
-                            setMenuOpenId(null);
-                          }}
-                          className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-slate-50 font-medium text-slate-700 text-left cursor-pointer"
-                        >
-                          <ArrowDownCircle className="w-3.5 h-3.5" />
-                          {item.status === "ACTIVE" ? "Hạ tin" : "Hiển thị lại"}
-                        </button>
-                        <button
-                          onClick={() => {
-                            handleDelete(item.id);
-                            setMenuOpenId(null);
-                          }}
-                          className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-rose-50 font-medium text-rose-600 text-left cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" /> Xóa tin
-                        </button>
+                        {item.status === "PUBLISHED" ? (
+                          <button
+                            onClick={() => {
+                              setHideTarget({ id: item.id, title: item.title });
+                              setMenuOpenId(null);
+                            }}
+                            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-amber-50 font-medium text-slate-700 text-left cursor-pointer"
+                          >
+                            <ArrowDownCircle className="w-3.5 h-3.5" /> Hạ tin
+                          </button>
+                        ) : (
+                          <button
+                            onClick={() => {
+                              setRelistTarget({ id: item.id, title: item.title });
+                              setMenuOpenId(null);
+                            }}
+                            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-emerald-50 font-medium text-emerald-700 text-left cursor-pointer"
+                          >
+                            <RefreshCw className="w-3.5 h-3.5" /> Đăng lại
+                          </button>
+                        )}
+                        {(item.status === "HIDDEN" || item.status === "EXPIRED") ? (
+                          <button
+                            onClick={() => {
+                              setDeleteTarget({ id: item.id, title: item.title });
+                              setMenuOpenId(null);
+                            }}
+                            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-rose-50 font-medium text-rose-600 text-left cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" /> Xóa tin
+                          </button>
+                        ) : (
+                          <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg font-medium text-slate-400 text-left cursor-not-allowed opacity-60">
+                            <Trash2 className="w-3.5 h-3.5" /> Xóa tin
+                            <span className="text-[9px] text-slate-400"></span>
+                          </div>
+                        )}
                       </div>
                     </>
                   )}
@@ -498,8 +547,8 @@ export function ListingManager() {
           onClose={() => setUpgradeModalTarget(null)}
           listingId={upgradeModalTarget.id}
           listingTitle={upgradeModalTarget.title}
-          onUpgradeSuccess={(tier) => {
-            upgradeVIPTier(upgradeModalTarget.id, tier);
+          currentTier={upgradeModalTarget.currentTier as any}
+          onUpgradeSuccess={() => {
             refetch();
           }}
         />
@@ -511,6 +560,48 @@ export function ListingManager() {
           onClose={() => setVerifyModalTarget(null)}
           listingId={verifyModalTarget.id}
           listingTitle={verifyModalTarget.title}
+          onSuccess={() => {
+            refetch();
+          }}
+        />
+      )}
+
+      {autoRepostTarget && (
+        <AutoRepostModal
+          isOpen={!!autoRepostTarget}
+          onClose={() => setAutoRepostTarget(null)}
+          listingId={autoRepostTarget.id}
+          listingTitle={autoRepostTarget.title}
+          currentEnabled={autoRepostTarget.enabled}
+          expiresAt={autoRepostTarget.expiresAt}
+          onSuccess={() => {
+            refetch();
+          }}
+        />
+      )}
+
+      <DeleteConfirmModal
+        isOpen={!!deleteTarget}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={handleDeleteConfirm}
+        isLoading={isDeleting}
+        listingTitle={deleteTarget?.title}
+      />
+
+      <HideConfirmModal
+        isOpen={!!hideTarget}
+        onClose={() => setHideTarget(null)}
+        onConfirm={handleHideConfirm}
+        isLoading={isHiding}
+        listingTitle={hideTarget?.title}
+      />
+
+      {relistTarget && (
+        <RelistModal
+          isOpen={!!relistTarget}
+          onClose={() => setRelistTarget(null)}
+          listingId={relistTarget.id}
+          listingTitle={relistTarget.title}
           onSuccess={() => {
             refetch();
           }}

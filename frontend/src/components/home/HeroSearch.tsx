@@ -14,11 +14,15 @@ const TYPEWRITER_PHRASES = [
   "HÀNG NGÀN PHÒNG TRỌ XÁC THỰC",
 ];
 
-export function HeroSearch() {
+interface HeroSearchProps {
+  onCategoryChange?: (category: string) => void;
+}
+
+export function HeroSearch({ onCategoryChange }: HeroSearchProps) {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<string>("ALL");
   const [keyword, setKeyword] = useState("");
-  const [selectedProvince, setSelectedProvince] = useState("TP. Hồ Chí Minh");
+  const [selectedProvince, setSelectedProvince] = useState("");
   const [selectedDistrict, setSelectedDistrict] = useState("");
   const [priceRange, setPriceRange] = useState("");
 
@@ -102,7 +106,10 @@ export function HeroSearch() {
           <div className="flex items-center gap-2 border-b border-white/15 pb-3 mb-4 overflow-x-auto text-xs font-semibold">
             <button
               type="button"
-              onClick={() => setActiveTab("ALL")}
+              onClick={() => {
+                setActiveTab("ALL");
+                onCategoryChange?.("ALL");
+              }}
               className={`pb-2 px-3 border-b-2 transition-colors cursor-pointer whitespace-nowrap ${activeTab === "ALL"
                 ? "border-[#e03c31] text-white font-bold"
                 : "border-transparent text-white/70 hover:text-white"
@@ -114,7 +121,10 @@ export function HeroSearch() {
               <button
                 key={cat.id}
                 type="button"
-                onClick={() => setActiveTab(cat.id)}
+                onClick={() => {
+                  setActiveTab(cat.id);
+                  onCategoryChange?.(cat.id);
+                }}
                 className={`pb-2 px-3 border-b-2 transition-colors cursor-pointer whitespace-nowrap ${activeTab === cat.id
                   ? "border-[#e03c31] text-white font-bold"
                   : "border-transparent text-white/70 hover:text-white"
@@ -153,11 +163,15 @@ export function HeroSearch() {
               <CustomDropdown
                 label="Tỉnh / Thành phố"
                 value={selectedProvince}
-                options={PROVINCES.map((p) => ({ label: p.name, value: p.name }))}
+                options={[
+                  { label: "Toàn quốc", value: "" },
+                  ...PROVINCES.map((p) => ({ label: p.name, value: p.name })),
+                ]}
                 onChange={(val) => {
                   setSelectedProvince(val);
                   setSelectedDistrict("");
                 }}
+                placeholder="Toàn quốc"
                 variant="hero-dark"
               />
 

@@ -104,6 +104,14 @@ export class PayosService {
         returnUrl,
       });
 
+      // PayOS live trả về chuỗi EMV QR raw (VD: "000201..."), không phải URL ảnh.
+      // Cần convert sang URL ảnh QR để frontend hiển thị.
+      let qrCodeUrl = response.qrCode;
+      if (qrCodeUrl && !qrCodeUrl.startsWith('http')) {
+        // Tạo URL ảnh VietQR từ thông tin tài khoản ảo PayOS
+        qrCodeUrl = `https://img.vietqr.io/image/${response.bin}-${response.accountNumber}-compact2.png?amount=${response.amount}&addInfo=${encodeURIComponent(response.description)}&accountName=${encodeURIComponent(response.accountName)}`;
+      }
+
       return {
         orderCode: response.orderCode,
         amount: response.amount,
@@ -111,7 +119,7 @@ export class PayosService {
         accountNumber: response.accountNumber,
         accountName: response.accountName,
         bin: response.bin,
-        qrCode: response.qrCode,
+        qrCode: qrCodeUrl,
         checkoutUrl: response.checkoutUrl,
         paymentLinkId: response.paymentLinkId,
         isMock: false,
@@ -132,5 +140,23 @@ export class PayosService {
     }
 
     return await this.payosInstance.webhooks.verify(webhookBody);
+  }
+
+  /**
+   * Query PayOS API trực tiếp để kiểm tra trạng thái thanh toán
+   * Dùng thay cho webhook khi chạy localhost
+   */
+  async getPaymentInfo(orderCode: number): Promise<any> {
+    if (this.isMock || !this.payosInstance) {
+      return null; // Mock mode không có gì để query
+    }
+
+    try {
+      const info = await this.payosInstance.paymentRequests.get(orderCode);
+      return info;
+    } catch (error: any) {
+      this.logger.warn(`Failed to get payment info for ${orderCode}: ${error.message}`);
+      return null;
+    }
   }
 }

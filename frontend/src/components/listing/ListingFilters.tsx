@@ -50,11 +50,11 @@ export function ListingFilters({ filters, onFilterChange, onReset, totalResults 
           <CustomDropdown
             value={filters.province || ""}
             options={[
-              { label: "Toàn quốc (Tất cả tỉnh/TP)", value: "" },
+              { label: "Toàn quốc", value: "" },
               ...PROVINCES.map((p) => ({ label: p.name, value: p.name })),
             ]}
             onChange={(val) => onFilterChange({ ...filters, province: val || undefined, district: undefined })}
-            placeholder="Toàn quốc (Tất cả tỉnh/TP)"
+            placeholder="Toàn quốc"
             variant="filter-white"
           />
         </div>

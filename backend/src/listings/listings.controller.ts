@@ -20,6 +20,7 @@ import {
   ListingQueryDto,
   UpdateListingDto,
 } from './dto/listing.dto';
+import { UpgradeListingDto } from './dto/upgrade-listing.dto';
 import { ListingsService } from './listings.service';
 
 @ApiTags('Listings')
@@ -44,6 +45,14 @@ export class ListingsController {
   findOne(@Param() params: IdParamDto) {
     return this.service.findOne(params.id);
   }
+  @Get(':id/owner')
+  @ApiOperation({ summary: 'Get listing details for owner/admin (any status)' })
+  findOneForOwner(
+    @Param() params: IdParamDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.service.findOneForOwner(params.id, user.id, user.role);
+  }
   @RequirePhoneVerification()
   @Post()
   @ApiOperation({ summary: 'Create a draft listing for my room' })
@@ -64,5 +73,40 @@ export class ListingsController {
     @CurrentUser() user: RequestUser,
   ) {
     return this.service.remove(params.id, user.id, user.role);
+  }
+
+  @RequirePhoneVerification()
+  @Post(':id/upgrade')
+  @ApiOperation({ summary: 'Nâng cấp VIP cho tin đăng (trừ tiền ví)' })
+  upgradeListing(
+    @Param() params: IdParamDto,
+    @CurrentUser('id') userId: string,
+    @Body() dto: UpgradeListingDto,
+  ) {
+    return this.service.upgradeListing(params.id, userId, dto);
+  }
+
+  @Get(':id/upgrade-options')
+  @ApiOperation({ summary: 'Lấy danh sách hạng VIP có thể nâng cấp' })
+  getUpgradeOptions(
+    @Param() params: IdParamDto,
+    @CurrentUser('id') userId: string,
+  ) {
+    return this.service.getUpgradeOptions(params.id, userId);
+  }
+
+  @RequirePhoneVerification()
+  @Patch(':id/auto-repost')
+  @ApiOperation({ summary: 'Toggle tự động đăng lại tin (ON/OFF)' })
+  updateAutoRepost(
+    @Param() params: IdParamDto,
+    @CurrentUser('id') userId: string,
+    @Body() body: { enabled: boolean },
+  ) {
+    return this.service.updateAutoRepost(
+      params.id,
+      userId,
+      body.enabled,
+    );
   }
 }

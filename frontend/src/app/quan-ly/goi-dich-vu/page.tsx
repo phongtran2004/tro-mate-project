@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Gift, Ticket, History, Inbox, ArrowUpRight, ArrowDownLeft } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useGetMyTransactionsQuery, useGetWalletMeQuery } from "@/store/api/billingApi";
+import { useGetPromotionsQuery } from "@/store/api/catalogApi";
 import { formatCurrency } from "@/lib/utils";
 
 export default function MembershipManagementPage() {
@@ -14,6 +15,9 @@ export default function MembershipManagementPage() {
     { page: 1, limit: 20 },
     { skip: !isAuthenticated }
   );
+  const { data: promotions = [], isLoading: isPromosLoading } = useGetPromotionsQuery(undefined, {
+    skip: !isAuthenticated,
+  });
 
   const mainBalance = walletApi?.balance !== undefined ? walletApi.balance : fallbackWallet.mainBalance;
   const transactions = txData?.items || [];
@@ -65,31 +69,37 @@ export default function MembershipManagementPage() {
           <span>Kho Vouchers Ưu Đãi Hiện Có</span>
         </h2>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-          <div className="p-3.5 bg-red-50/60 rounded-xl border border-red-200 text-xs space-y-1">
-            <span className="bg-[#e03c31] text-white text-[10px] font-bold px-2 py-0.5 rounded">
-              Ưu đãi thành viên
-            </span>
-            <p className="font-bold text-xs sm:text-sm text-slate-900 pt-1">Giảm 35.000 đ / Tin Thường</p>
-            <p className="text-[11px] text-slate-500">Áp dụng cho tin đăng phòng trọ mới</p>
+        {isPromosLoading ? (
+          <div className="py-6 text-center text-xs text-slate-400">Đang tải voucher...</div>
+        ) : promotions.length === 0 ? (
+          <div className="py-6 text-center text-xs text-slate-400">
+            Chưa có voucher ưu đãi nào đang hoạt động.
           </div>
-
-          <div className="p-3.5 bg-amber-50/60 rounded-xl border border-amber-200 text-xs space-y-1">
-            <span className="bg-amber-500 text-white text-[10px] font-bold px-2 py-0.5 rounded">
-              Ưu đãi đẩy tin
-            </span>
-            <p className="font-bold text-xs sm:text-sm text-slate-900 pt-1">Giảm 10.000 đ / Lần Đẩy Tin</p>
-            <p className="text-[11px] text-slate-500">Tăng x1.5 lượt xem tin đăng</p>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+            {promotions.map((promo: any, idx: number) => {
+              const colors = [
+                { bg: "bg-red-50/60", border: "border-red-200", badge: "bg-[#e03c31]" },
+                { bg: "bg-amber-50/60", border: "border-amber-200", badge: "bg-amber-500" },
+                { bg: "bg-emerald-50/60", border: "border-emerald-200", badge: "bg-emerald-600" },
+              ];
+              const c = colors[idx % colors.length];
+              return (
+                <div key={promo.id} className={`p-3.5 ${c.bg} rounded-xl border ${c.border} text-xs space-y-1`}>
+                  <span className={`${c.badge} text-white text-[10px] font-bold px-2 py-0.5 rounded`}>
+                    {promo.code}
+                  </span>
+                  <p className="font-bold text-xs sm:text-sm text-slate-900 pt-1">
+                    Giảm {promo.discountPercent}% (tối đa {formatCurrency(promo.maxDiscountPercent || 0)})
+                  </p>
+                  <p className="text-[11px] text-slate-500">
+                    HSD: {new Date(promo.endDate).toLocaleDateString("vi-VN")} · Còn {promo.usageLimit} lượt
+                  </p>
+                </div>
+              );
+            })}
           </div>
-
-          <div className="p-3.5 bg-emerald-50/60 rounded-xl border border-emerald-200 text-xs space-y-1">
-            <span className="bg-emerald-600 text-white text-[10px] font-bold px-2 py-0.5 rounded">
-              Gói nâng cao
-            </span>
-            <p className="font-bold text-xs sm:text-sm text-slate-900 pt-1">Giảm 400.000 đ / Gói VIP Vàng</p>
-            <p className="text-[11px] text-slate-500">Tăng x15 lượt tiếp cận khách hàng</p>
-          </div>
-        </div>
+        )}
       </div>
 
       {/* Transaction History */}

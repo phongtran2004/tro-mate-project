@@ -69,10 +69,10 @@ export function Modal({
       >
         {/* Header */}
         {!hideHeader && (
-          <div className="flex items-center justify-between px-6 pt-5 pb-3 border-b border-slate-100">
-            <div>
+          <div className="flex items-start justify-between px-6 pt-5 pb-3 border-b border-slate-100">
+            <div className="min-w-0 flex-1">
               {title ? <div className="text-base sm:text-lg font-bold text-slate-900">{title}</div> : null}
-              {description ? <p className="text-xs text-slate-500 mt-0.5">{description}</p> : null}
+              {description ? <p className="text-xs text-slate-500 mt-0.5 truncate">{description}</p> : null}
             </div>
             <button
               type="button"

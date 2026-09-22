@@ -27,16 +27,14 @@ export function ListingCard({ listing, layout = "grid" }: ListingCardProps) {
   return (
     <>
       <div
-        className={`group bg-white rounded-xl border border-slate-200/80 hover:border-slate-300 transition-all duration-200 overflow-hidden flex ${
-          layout === "grid" ? "flex-col" : "flex-col sm:flex-row"
-        }`}
+        className={`group bg-white rounded-xl border border-slate-200/80 hover:border-slate-300 transition-all duration-200 overflow-hidden flex ${layout === "grid" ? "flex-col" : "flex-col sm:flex-row"
+          }`}
       >
         {/* Image Container */}
         <Link
           href={`/phong-tro/${listing.slug}`}
-          className={`relative block overflow-hidden bg-slate-100 ${
-            layout === "grid" ? "w-full aspect-[4/3]" : "w-full sm:w-60 aspect-[4/3] sm:aspect-auto shrink-0"
-          }`}
+          className={`relative block overflow-hidden bg-slate-100 ${layout === "grid" ? "w-full aspect-[4/3]" : "w-full sm:w-60 aspect-[4/3] sm:aspect-auto shrink-0"
+            }`}
         >
           <Image
             src={listing.images[0] || "/images/room-fallback.svg"}
@@ -99,11 +97,10 @@ export function ListingCard({ listing, layout = "grid" }: ListingCardProps) {
             <button
               onClick={handleHeartClick}
               type="button"
-              className={`p-1 transition-colors cursor-pointer ${
-                saved
-                  ? "text-rose-500"
-                  : "text-slate-400 hover:text-rose-500"
-              }`}
+              className={`p-1 transition-colors cursor-pointer ${saved
+                ? "text-rose-500"
+                : "text-slate-400 hover:text-rose-500"
+                }`}
               title={saved ? "Bỏ lưu tin" : "Lưu tin"}
             >
               <Heart className={`w-4 h-4 ${saved ? "fill-current text-rose-500" : ""}`} />

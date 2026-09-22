@@ -90,6 +90,17 @@ export interface ApiListing {
     };
   }[];
   poster: ApiPoster;
+  // Auto-repost settings
+  autoRepostEnabled?: boolean;
+  lastRepostedAt?: string | null;
+  // Service fee pricing
+  electricityPrice?: number | null;
+  waterPrice?: number | null;
+  internetPrice?: number | null;
+  // Contact info override
+  contactName?: string | null;
+  contactPhone?: string | null;
+  contactEmail?: string | null;
   _count: {
     favorites: number;
     leads: number;
@@ -203,23 +214,16 @@ export function mapSortBy(
 }
 
 /**
- * Map backend ListingStatus + expiredAt → frontend ListingStatus
+ * Map backend ListingStatus → frontend ListingStatus (1:1 với DB)
  */
-export function mapApiStatusToListingStatus(apiStatus: string, expiresAt?: string | null): ListingStatus {
-  if (apiStatus === 'PUBLISHED') {
-    if (expiresAt) {
-      const remaining = new Date(expiresAt).getTime() - Date.now();
-      if (remaining <= 0) return 'EXPIRED';
-      if (remaining < 5 * 24 * 60 * 60 * 1000) return 'EXPIRING_SOON';
-    }
-    return 'ACTIVE';
-  }
-  if (apiStatus === 'PENDING') return 'PENDING_APPROVAL';
-  if (apiStatus === 'DRAFT') return 'PENDING_PAYMENT';
+export function mapApiStatusToListingStatus(apiStatus: string, _expiresAt?: string | null): ListingStatus {
+  if (apiStatus === 'PUBLISHED') return 'PUBLISHED';
+  if (apiStatus === 'PENDING') return 'PENDING';
+  if (apiStatus === 'DRAFT') return 'DRAFT';
   if (apiStatus === 'REJECTED') return 'REJECTED';
   if (apiStatus === 'HIDDEN') return 'HIDDEN';
   if (apiStatus === 'EXPIRED') return 'EXPIRED';
-  return 'ACTIVE';
+  return 'PUBLISHED';
 }
 
 /**
@@ -251,10 +255,19 @@ export function transformApiListing(api: ApiListing): RoomListing {
     price: {
       monthly: Number(api.rentalPrice),
       deposit: Number(api.deposit),
+      electricity: api.electricityPrice != null ? Number(api.electricityPrice) : undefined,
+      water: api.waterPrice != null ? Number(api.waterPrice) : undefined,
+      internet: api.internetPrice != null ? Number(api.internetPrice) : undefined,
     },
     area: Number(api.room.area),
     capacity: api.room.maxOccupants,
     floor: api.room.floor,
+
+    // Property & Room references
+    propertyId: property.id,
+    propertyName: property.name,
+    roomId: api.room.id,
+    roomNumber: api.room.roomNumber,
 
     images: imageUrls.length > 0
       ? imageUrls
@@ -300,9 +313,9 @@ export function transformApiListing(api: ApiListing): RoomListing {
 
     landlord: {
       id: api.poster.id,
-      name: api.poster.fullName,
+      name: api.contactName || api.poster.fullName,
       avatar: api.poster.avatarUrl || undefined,
-      phoneNumber: api.poster.phoneNumber?.number || '',
+      phoneNumber: api.contactPhone || api.poster.phoneNumber?.number || '',
       isVerified: true,
     },
 
@@ -311,6 +324,9 @@ export function transformApiListing(api: ApiListing): RoomListing {
       leadsCount: api._count.leads,
       savedCount: api._count.favorites,
     },
+
+    // Auto-repost settings
+    autoRepostEnabled: Boolean(api.autoRepostEnabled),
   };
 }
 
@@ -372,6 +388,16 @@ export const listingApi = baseApi.injectEndpoints({
     }),
 
     /**
+     * Chi tiết 1 listing cho chủ tin/admin — authenticated endpoint (mọi status)
+     * GET /listings/:id/owner
+     */
+    getListingByIdForOwner: builder.query<RoomListing, string>({
+      query: (id) => `/listings/${id}/owner`,
+      transformResponse: (response: BackendResponse<ApiListing>) => transformApiListing(response.data),
+      providesTags: (_result, _error, id) => [{ type: 'Listing', id }],
+    }),
+
+    /**
      * Danh sách tiện ích — public endpoint
      * GET /catalog/amenities
      */
@@ -418,7 +444,10 @@ export const listingApi = baseApi.injectEndpoints({
         body,
       }),
       transformResponse: (response: any) => response?.data || response,
-      invalidatesTags: ['Listing'],
+      invalidatesTags: (_result, _error, { id }) => [
+        { type: 'Listing', id },
+        'Listing',
+      ],
     }),
 
     deleteListing: builder.mutation<void, string>({
@@ -426,7 +455,77 @@ export const listingApi = baseApi.injectEndpoints({
         url: `/listings/${id}`,
         method: 'DELETE',
       }),
-      invalidatesTags: ['Listing'],
+      invalidatesTags: (_result, _error, id) => [
+        { type: 'Listing', id },
+        'Listing',
+      ],
+    }),
+
+    /**
+     * Nâng cấp VIP cho tin đăng — trừ tiền ví trực tiếp
+     * POST /listings/:id/upgrade
+     */
+    upgradeListingVip: builder.mutation<
+      {
+        listing: ApiListing;
+        transaction: { id: string; referenceCode: string; amount: number; orderCode: string };
+        purchase: { id: string; daysCount: number; pricePaid: number; startedAt: string; expiredAt: string };
+        wallet: { newBalance: number };
+      },
+      { id: string; targetTier: VIPTier; durationDays: number; voucherCode?: string }
+    >({
+      query: ({ id, ...body }) => ({
+        url: `/listings/${id}/upgrade`,
+        method: 'POST',
+        body,
+      }),
+      transformResponse: (response: any) => response?.data || response,
+      invalidatesTags: (_result, _error, { id }) => [
+        { type: 'Listing', id },
+        { type: 'Listing', id: 'SEARCH' },
+        'Listing',
+        'Wallet',
+      ],
+    }),
+
+    /**
+     * Lấy danh sách hạng VIP có thể nâng cấp
+     * GET /listings/:id/upgrade-options
+     */
+    getUpgradeOptions: builder.query<
+      {
+        currentTier: VIPTier;
+        options: {
+          tier: VIPTier;
+          priorityLevel: number;
+          name: string;
+          dailyPrice: number;
+          description: string;
+          packageId: string | null;
+        }[];
+      },
+      string
+    >({
+      query: (id) => `/listings/${id}/upgrade-options`,
+      transformResponse: (response: any) => response?.data || response,
+      providesTags: (_result, _error, id) => [{ type: 'Listing', id }],
+    }),
+
+    /**
+     * Toggle tự động đăng lại tin (ON/OFF)
+     * PATCH /listings/:id/auto-repost
+     */
+    updateAutoRepost: builder.mutation<
+      { id: string; autoRepostEnabled: boolean; lastRepostedAt: string | null },
+      { id: string; enabled: boolean }
+    >({
+      query: ({ id, ...body }) => ({
+        url: `/listings/${id}/auto-repost`,
+        method: 'PATCH',
+        body,
+      }),
+      transformResponse: (response: any) => response?.data || response,
+      invalidatesTags: (_result, _error, { id }) => [{ type: 'Listing', id }, 'Listing'],
     }),
   }),
 });
@@ -434,9 +533,14 @@ export const listingApi = baseApi.injectEndpoints({
 export const {
   useSearchListingsQuery,
   useGetListingByIdQuery,
+  useGetListingByIdForOwnerQuery,
   useGetAmenitiesQuery,
   useGetMyListingsQuery,
   useCreateListingMutation,
   useUpdateListingMutation,
   useDeleteListingMutation,
+  useUpgradeListingVipMutation,
+  useGetUpgradeOptionsQuery,
+  useUpdateAutoRepostMutation,
 } = listingApi;
+

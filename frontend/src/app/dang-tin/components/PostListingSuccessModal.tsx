@@ -18,6 +18,7 @@ interface PostListingSuccessModalProps {
   tier: VIPTier;
   address: string;
   onReset: () => void;
+  isEditMode?: boolean;
 }
 
 export const PostListingSuccessModal: React.FC<PostListingSuccessModalProps> = ({
@@ -28,6 +29,7 @@ export const PostListingSuccessModal: React.FC<PostListingSuccessModalProps> = (
   tier,
   address,
   onReset,
+  isEditMode = false,
 }) => {
   useEffect(() => {
     if (isOpen) {
@@ -53,7 +55,7 @@ export const PostListingSuccessModal: React.FC<PostListingSuccessModalProps> = (
       title={
         <div className="flex items-center gap-2 text-emerald-700">
           <CheckCircle2 className="w-5 h-5 text-emerald-600" />
-          <span>Đăng tin thành công!</span>
+          <span>{isEditMode ? "Cập nhật tin thành công!" : "Đăng tin thành công!"}</span>
         </div>
       }
     >
@@ -64,10 +66,12 @@ export const PostListingSuccessModal: React.FC<PostListingSuccessModalProps> = (
             <CheckCircle2 className="w-8 h-8 stroke-[2.5]" />
           </div>
           <h3 className="text-lg font-bold text-slate-900 mb-1">
-            Tin đăng của bạn đã được tạo thành công!
+            {isEditMode ? "Tin đăng đã được cập nhật!" : "Tin đăng của bạn đã được tạo thành công!"}
           </h3>
           <p className="text-xs text-slate-600 max-w-md mx-auto">
-            Hệ thống đã tiếp nhận bài đăng. Tin của bạn sẽ được hiển thị đến hàng nghìn khách thuê phòng tiềm năng.
+            {isEditMode
+              ? "Thông tin bài đăng đã được lưu lại. Các thay đổi sẽ được hiển thị ngay lập tức."
+              : "Hệ thống đã tiếp nhận bài đăng. Tin của bạn sẽ được hiển thị đến hàng nghìn khách thuê phòng tiềm năng."}
           </p>
         </div>
 

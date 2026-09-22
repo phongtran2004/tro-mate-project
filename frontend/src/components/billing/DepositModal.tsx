@@ -59,14 +59,21 @@ export function DepositModal({
     {
       skip: step !== "WAITING_PAYMENT" || !depositData?.orderCode,
       pollingInterval: 2500,
+      refetchOnMountOrArgChange: true,
     }
   );
 
   useEffect(() => {
-    if (step === "WAITING_PAYMENT" && txStatus?.status === "COMPLETED") {
+    // Chỉ trigger success khi orderCode khớp với giao dịch hiện tại
+    if (
+      step === "WAITING_PAYMENT" &&
+      txStatus?.status === "COMPLETED" &&
+      depositData?.orderCode &&
+      txStatus?.orderCode === depositData.orderCode
+    ) {
       triggerSuccess();
     }
-  }, [txStatus, step, triggerSuccess]);
+  }, [txStatus, step, depositData?.orderCode, triggerSuccess]);
 
   useEffect(() => {
     if (step !== "WAITING_PAYMENT") return;
@@ -287,7 +294,20 @@ export function DepositModal({
 
               <div className="flex justify-between items-center">
                 <span className="text-slate-500 font-medium">Ngân hàng:</span>
-                <span className="font-bold text-slate-900">TPBank (Tiên Phong)</span>
+                <span className="font-bold text-slate-900">{
+                  ({
+                    '970422': 'MB Bank (Quân Đội)',
+                    '970423': 'TPBank (Tiên Phong)',
+                    '970436': 'Vietcombank',
+                    '970418': 'BIDV',
+                    '970415': 'VietinBank',
+                    '970407': 'Techcombank',
+                    '970416': 'ACB',
+                    '970432': 'VPBank',
+                    '970448': 'OCB',
+                    '970405': 'Agribank',
+                  } as Record<string, string>)[depositData.bin] || `Ngân hàng (${depositData.bin})`
+                }</span>
               </div>
 
               <div className="flex justify-between items-center">

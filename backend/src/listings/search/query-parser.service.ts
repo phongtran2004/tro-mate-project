@@ -373,10 +373,8 @@ export class QueryParserService implements IQueryParser {
     return tokens.filter((token) => {
       // Keep tokens that are not stop words
       if (STOP_WORDS.has(token)) return false;
-      // Keep numbers (could be meaningful)
+      // Skip standalone numbers (meaningless without unit context)
       if (/^\d+$/.test(token)) return false;
-      // Keep tokens ≥ 2 chars
-      if (token.length < 2) return false;
       return true;
     });
   }

@@ -213,13 +213,14 @@ export class BillingService {
 
   /**
    * Tra cứu trạng thái giao dịch theo orderCode (Phục vụ client polling)
+   * Nếu PENDING → tự động query PayOS API để kiểm tra thanh toán và cộng tiền
    */
   async getTransactionStatus(orderCodeStr: string) {
     const orderCodeBigInt = BigInt(orderCodeStr);
-    const transaction = await this.prisma.transaction.findUnique({
+    let transaction = await this.prisma.transaction.findUnique({
       where: { orderCode: orderCodeBigInt },
       include: {
-        wallet: { select: { balance: true } },
+        wallet: { select: { id: true, balance: true } },
       },
     });
 
@@ -227,13 +228,59 @@ export class BillingService {
       throw new NotFoundException('Không tìm thấy giao dịch với mã này');
     }
 
+    // Nếu vẫn PENDING → chủ động query PayOS API kiểm tra thanh toán
+    if (transaction.status === TransactionStatus.PENDING) {
+      const paymentInfo = await this.payosService.getPaymentInfo(
+        Number(orderCodeStr),
+      );
+
+      if (paymentInfo && paymentInfo.status === 'PAID') {
+        this.logger.log(
+          `🔍 PayOS confirms PAID for OrderCode ${orderCodeStr}. Auto-completing...`,
+        );
+
+        // Cộng tiền ví và cập nhật trạng thái (atomic)
+        await this.prisma.$transaction(async (tx) => {
+          await tx.wallet.update({
+            where: { id: transaction!.walletId },
+            data: {
+              balance: { increment: transaction!.amount },
+            },
+          });
+
+          await tx.transaction.update({
+            where: { id: transaction!.id },
+            data: {
+              status: TransactionStatus.COMPLETED,
+              completedAt: new Date(),
+              providerTransactionId: String(
+                paymentInfo.id || paymentInfo.paymentLinkId || '',
+              ),
+            },
+          });
+        });
+
+        this.logger.log(
+          `✅ Auto-deposit: +${transaction.amount} VND to wallet ${transaction.walletId}`,
+        );
+
+        // Re-fetch updated data
+        transaction = await this.prisma.transaction.findUnique({
+          where: { orderCode: orderCodeBigInt },
+          include: {
+            wallet: { select: { id: true, balance: true } },
+          },
+        }) as typeof transaction;
+      }
+    }
+
     return {
       orderCode: orderCodeStr,
-      referenceCode: transaction.referenceCode,
-      amount: Number(transaction.amount),
-      status: transaction.status,
-      completedAt: transaction.completedAt,
-      currentBalance: Number(transaction.wallet.balance),
+      referenceCode: transaction!.referenceCode,
+      amount: Number(transaction!.amount),
+      status: transaction!.status,
+      completedAt: transaction!.completedAt,
+      currentBalance: Number(transaction!.wallet.balance),
     };
   }
 
