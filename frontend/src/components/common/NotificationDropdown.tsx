@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { Bell, Ticket, FileText, CheckCircle2, ChevronRight, Inbox } from "lucide-react";
+import { Bell, Ticket, FileText, CheckCircle2, ArrowRight, Inbox } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import {
   useGetMyNotificationsQuery,
@@ -65,7 +65,7 @@ export function NotificationDropdown() {
         title="Thông báo"
       >
         <Bell className="w-5 h-5" />
-        {unreadCount > 0 && (
+        {isAuthenticated && unreadCount > 0 && (
           <span className="absolute top-1 right-1 bg-[#e03c31] text-white text-[10px] font-bold w-4 h-4 rounded-full flex items-center justify-center ring-2 ring-white">
             {unreadCount > 9 ? "9+" : unreadCount}
           </span>
@@ -179,14 +179,14 @@ export function NotificationDropdown() {
               )}
             </div>
 
-            {/* Footer */}
+            {/* Footer đồng bộ */}
             <div className="p-2.5 bg-slate-50 border-t border-slate-100 text-center">
               <Link
-                href="/quan-ly"
+                href="/thong-bao"
                 onClick={() => setIsOpen(false)}
-                className="text-xs text-slate-600 hover:text-[#e03c31] font-semibold flex items-center justify-center gap-1"
+                className="text-xs text-[#e03c31] font-bold hover:underline flex items-center justify-center gap-1"
               >
-                Xem tất cả thông báo <ChevronRight className="w-3.5 h-3.5" />
+                Xem tất cả ({notifications.length}) <ArrowRight className="w-3.5 h-3.5" />
               </Link>
             </div>
           </div>

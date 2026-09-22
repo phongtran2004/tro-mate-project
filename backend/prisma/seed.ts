@@ -13,6 +13,7 @@ import {
   AuthProvider,
   MembershipBenefitType,
   ViewingAppointmentStatus,
+  LeadStatus,
   GenderPreference,
   InteractionType,
   NotificationChannel,
@@ -1413,10 +1414,42 @@ async function main() {
     },
   });
 
+  // Clean up any test dummy phone/authIdentity if previously added, keeping Tran Phong as a clean slate (e.g. Google OAuth user, phone is optional)
+  await prisma.authIdentity.deleteMany({
+    where: { userId: tranPhongUser.id, providerUserId: '0909999999' },
+  });
+  await prisma.phoneNumber.deleteMany({
+    where: { userId: tranPhongUser.id, number: '0909999999' },
+  });
 
   // ==========================================
   // 7. SEED INTERACTION & VIEWING APPOINTMENT (Lịch hẹn mẫu)
   // ==========================================
+  // 7.0 Defensive Cleanup: Remove invalid self-leads and test residue
+  const allExistingLeads = await prisma.lead.findMany({
+    include: { listing: { select: { posterId: true } } },
+  });
+  const invalidSelfLeadIds = allExistingLeads
+    .filter((l) => l.userId === l.listing.posterId)
+    .map((l) => l.id);
+  if (invalidSelfLeadIds.length > 0) {
+    await prisma.lead.deleteMany({
+      where: { id: { in: invalidSelfLeadIds } },
+    });
+    console.log(`🧹 Cleaned up ${invalidSelfLeadIds.length} invalid self-leads.`);
+  }
+
+  // Clean up any test leads where landlord testOwner was recorded as a renter
+  const landlordRenterLeads = await prisma.lead.findMany({
+    where: { userId: testOwner.id },
+  });
+  if (landlordRenterLeads.length > 0) {
+    await prisma.lead.deleteMany({
+      where: { id: { in: landlordRenterLeads.map((l) => l.id) } },
+    });
+    console.log(`🧹 Cleaned up ${landlordRenterLeads.length} test leads where landlord was marked as renter.`);
+  }
+
   if (listing1) {
     // 7.1 Tin đã lưu (Favorite)
     await prisma.favorite.upsert({
@@ -1442,6 +1475,7 @@ async function main() {
         },
       },
       update: {
+        status: LeadStatus.NEW,
         lastInteractionAt: new Date(),
         note: 'Khách quan tâm phòng 101, muốn xem phòng vào cuối tuần.',
       },
@@ -1450,30 +1484,199 @@ async function main() {
         listingId: listing1.id,
         label: 'Sinh viên ĐH Sư Phạm',
         note: 'Khách quan tâm phòng 101, muốn xem phòng vào cuối tuần.',
+        status: LeadStatus.NEW,
       },
     });
 
-    const existingAppointment = await prisma.viewingAppointment.findFirst({
+    await prisma.viewingAppointment.deleteMany({
       where: { leadId: lead.id },
     });
 
-    if (!existingAppointment) {
-      const tomorrowAfternoon = new Date();
-      tomorrowAfternoon.setDate(tomorrowAfternoon.getDate() + 1);
-      tomorrowAfternoon.setHours(15, 30, 0, 0);
+    const tomorrowAfternoon = new Date();
+    tomorrowAfternoon.setDate(tomorrowAfternoon.getDate() + 1);
+    tomorrowAfternoon.setHours(15, 30, 0, 0);
 
-      await prisma.viewingAppointment.create({
-        data: {
-          leadId: lead.id,
-          scheduledAt: tomorrowAfternoon,
-          status: ViewingAppointmentStatus.PENDING,
-          note: 'Hẹn gặp lúc 15h30 chiều mai tại nhà xe khu trọ.',
+    await prisma.viewingAppointment.create({
+      data: {
+        leadId: lead.id,
+        scheduledAt: tomorrowAfternoon,
+        status: ViewingAppointmentStatus.PENDING,
+        note: 'Hẹn gặp lúc 15h30 chiều mai tại nhà xe khu trọ.',
+      },
+    });
+    console.log(
+      `✅ Seeded sample viewing appointment for Renter -> Landlord.`,
+    );
+
+    // 7.2b Seed diverse leads & appointments for Nguyễn Văn Chủ Trọ (Owner)
+    const sampleLeadsConfig = [
+      {
+        listing: listing2,
+        renterIdx: 1,
+        label: 'Sinh viên ĐH Hutech',
+        note: 'Muốn thuê sleepbox ở ngay đầu tháng sau.',
+        status: ViewingAppointmentStatus.CONFIRMED,
+        leadStatus: LeadStatus.APPOINTMENT,
+        dayOffset: 1,
+        hour: 9,
+        minute: 30,
+        apptNote: 'Chủ trọ đã xác nhận, hẹn đón ở sảnh tầng trệt lúc 09:30 ngày mai.',
+      },
+      {
+        listing: listing3,
+        renterIdx: 2,
+        label: 'Chuyên viên tài chính Q1',
+        note: 'Tìm căn hộ 1PN cao cấp gần trung tâm.',
+        status: ViewingAppointmentStatus.COMPLETED,
+        leadStatus: LeadStatus.RENTED,
+        dayOffset: -2,
+        hour: 14,
+        minute: 0,
+        apptNote: 'Khách đã xem phòng lúc 14:00 hôm kia, rất hài lòng về nội thất và đã chốt thuê phòng.',
+      },
+      {
+        listing: listing4,
+        renterIdx: 3,
+        label: 'Sinh viên ĐH Quốc Gia HN',
+        note: 'Phòng khép kín sạch sẽ, có máy giặt riêng.',
+        status: ViewingAppointmentStatus.PENDING,
+        leadStatus: LeadStatus.NEW,
+        dayOffset: 2,
+        hour: 16,
+        minute: 0,
+        apptNote: 'Hẹn xem vào lúc 16:00 chiều.',
+      },
+      {
+        listing: listing5,
+        renterIdx: 4,
+        label: 'Kỹ sư phần mềm Q9 / Thủ Đức',
+        note: 'Cần phòng gác lửng thoáng mát có chỗ đậu xe máy.',
+        status: ViewingAppointmentStatus.CONFIRMED,
+        leadStatus: LeadStatus.APPOINTMENT,
+        dayOffset: 1,
+        hour: 10,
+        minute: 0,
+        apptNote: 'Hẹn gặp lúc 10:00 sáng mai tại khu trọ Thủ Đức.',
+      },
+      {
+        listing: listing6,
+        renterIdx: 5,
+        label: 'Nhân viên dịch vụ sân bay Tân Sơn Nhất',
+        note: 'Tìm chỗ ở sạch sẽ, an ninh 24/7 gần Tân Bình.',
+        status: ViewingAppointmentStatus.CANCELLED,
+        leadStatus: LeadStatus.REJECTED,
+        dayOffset: -1,
+        hour: 17,
+        minute: 30,
+        apptNote: 'Khách bận lịch bay đột xuất nên đã báo hủy hẹn lúc 17:30 hôm qua.',
+      },
+      {
+        listing: listing7,
+        renterIdx: 6,
+        label: 'Nhân viên văn phòng Quận 1',
+        note: 'Chủ nhà đã gọi điện tư vấn chi tiết phòng trọ, khách hẹn cuối tuần xem lại tài chính.',
+        status: null,
+        leadStatus: LeadStatus.CONTACTED,
+        dayOffset: 0,
+        hour: 0,
+        minute: 0,
+        apptNote: '',
+      },
+    ];
+
+    for (const item of sampleLeadsConfig) {
+      if (!item.listing) continue;
+      const rId = renterIds[item.renterIdx % renterIds.length];
+
+      const ownerLead = await prisma.lead.upsert({
+        where: {
+          userId_listingId: {
+            userId: rId,
+            listingId: item.listing.id,
+          },
+        },
+        update: {
+          label: item.label,
+          note: item.note,
+          status: item.leadStatus,
+          lastInteractionAt: new Date(),
+        },
+        create: {
+          userId: rId,
+          listingId: item.listing.id,
+          label: item.label,
+          note: item.note,
+          status: item.leadStatus,
         },
       });
+
+      // Ensure exactly 1 clean canonical appointment (or 0 if CONTACTED) per sample lead
+      await prisma.viewingAppointment.deleteMany({
+        where: { leadId: ownerLead.id },
+      });
+
+      if (item.status) {
+        const apptDate = new Date();
+        apptDate.setDate(apptDate.getDate() + item.dayOffset);
+        apptDate.setHours(item.hour, item.minute, 0, 0);
+
+        await prisma.viewingAppointment.create({
+          data: {
+            leadId: ownerLead.id,
+            scheduledAt: apptDate,
+            status: item.status,
+            note: item.apptNote,
+          },
+        });
+      }
+    }
+
+    // Clean up any stale test leads on testOwner's listings that aren't in canonical sample leads
+    const canonicalLeadPairs = [
+      { userId: testRenter.id, listingId: listing1.id },
+      ...sampleLeadsConfig
+        .map((c) => ({
+          userId: renterIds[c.renterIdx % renterIds.length],
+          listingId: c.listing?.id,
+        }))
+        .filter((p): p is { userId: string; listingId: string } => !!p.listingId),
+    ];
+
+    const ownerListingIds = [
+      listing1.id,
+      listing2?.id,
+      listing3?.id,
+      listing4?.id,
+      listing5?.id,
+      listing6?.id,
+      listing7?.id,
+      listing8?.id,
+    ].filter((id): id is string => !!id);
+
+    const allOwnerLeads = await prisma.lead.findMany({
+      where: { listingId: { in: ownerListingIds } },
+    });
+
+    const staleLeadIds = allOwnerLeads
+      .filter(
+        (l) =>
+          !canonicalLeadPairs.some(
+            (cp) => cp.userId === l.userId && cp.listingId === l.listingId,
+          ),
+      )
+      .map((l) => l.id);
+
+    if (staleLeadIds.length > 0) {
+      await prisma.lead.deleteMany({
+        where: { id: { in: staleLeadIds } },
+      });
       console.log(
-        `✅ Seeded sample viewing appointment for Renter -> Landlord.`,
+        `🧹 Cleaned up ${staleLeadIds.length} non-canonical test leads on owner listings.`,
       );
     }
+
+    console.log(`✅ Seeded ${sampleLeadsConfig.length} rich customer leads across all CRM statuses for Landlord Nguyễn Văn Chủ Trọ.`);
+
 
     // 7.3 Remaining domain samples make every read API immediately testable in Swagger.
     await prisma.userPreference.upsert({
@@ -1747,6 +1950,14 @@ async function main() {
     for (const ld of bulkData.leads) {
       const userId = renterIds[ld.renterIndex % renterIds.length];
       const listingId = publishedListingIds[ld.listingIndex % publishedListingIds.length];
+
+      // Defensive check: prevent self-leads
+      const targetListing = await prisma.listing.findUnique({
+        where: { id: listingId },
+        select: { posterId: true },
+      });
+      if (!targetListing || targetListing.posterId === userId) continue;
+
       const existing = await prisma.lead.findUnique({
         where: { userId_listingId: { userId, listingId } },
       });
@@ -1757,9 +1968,21 @@ async function main() {
             listingId,
             label: ld.label,
             note: ld.note,
+            status: LeadStatus.NEW,
           },
         });
         leadCount++;
+      } else {
+        // Bulk leads are uncontacted NEW inquiries; clean up any test appointments
+        await prisma.viewingAppointment.deleteMany({
+          where: { leadId: existing.id },
+        });
+        if (existing.status !== LeadStatus.NEW) {
+          await prisma.lead.update({
+            where: { id: existing.id },
+            data: { status: LeadStatus.NEW, note: ld.note },
+          });
+        }
       }
     }
     console.log(`✅ Seeded ${leadCount} leads.`);

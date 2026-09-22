@@ -13,6 +13,7 @@ export interface ModalProps {
   maxWidth?: "sm" | "md" | "lg" | "xl" | "2xl" | "3xl" | "4xl";
   className?: string;
   hideHeader?: boolean;
+  overflowVisible?: boolean;
 }
 
 export function Modal({
@@ -24,6 +25,7 @@ export function Modal({
   maxWidth = "md",
   className,
   hideHeader = false,
+  overflowVisible = false,
 }: ModalProps) {
   useEffect(() => {
     if (isOpen) {
@@ -59,7 +61,8 @@ export function Modal({
       {/* Dialog box */}
       <div
         className={cn(
-          "relative w-full bg-white rounded-xl shadow-lg border border-slate-200 overflow-hidden transform transition-all duration-150 z-10 my-8",
+          "relative w-full bg-white rounded-xl shadow-lg border border-slate-200 transform transition-all duration-150 z-10 my-8",
+          overflowVisible ? "overflow-visible" : "overflow-hidden",
           maxWidthStyles[maxWidth],
           className
         )}

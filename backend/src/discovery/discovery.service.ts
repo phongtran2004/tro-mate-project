@@ -27,13 +27,13 @@ export class DiscoveryService {
       criteria.maxPrice !== undefined &&
       criteria.minPrice > criteria.maxPrice
     )
-      throw new BadRequestException('minPrice must not exceed maxPrice');
+      throw new BadRequestException('Khoảng giá không hợp lệ: Giá tối thiểu không được lớn hơn giá tối đa');
     if (
       criteria?.minArea !== undefined &&
       criteria.maxArea !== undefined &&
       criteria.minArea > criteria.maxArea
     )
-      throw new BadRequestException('minArea must not exceed maxArea');
+      throw new BadRequestException('Khoảng diện tích không hợp lệ: Diện tích tối thiểu không được lớn hơn diện tích tối đa');
     const { amenityIds, ...criteriaData } = criteria ?? {};
     return this.prisma.searchQuery.create({
       data: {

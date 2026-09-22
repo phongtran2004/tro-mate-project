@@ -14,6 +14,7 @@ import {
   isFirebaseConfigured,
   sendFirebasePhoneOtp,
   confirmFirebasePhoneOtp,
+  getFriendlyAuthErrorMessage,
 } from "@/lib/firebase";
 
 interface RegistrationData {
@@ -38,7 +39,7 @@ export function OTPModal({
   registrationData,
   onSuccess,
 }: OTPModalProps) {
-  const { login: setAuthSession } = useAuth();
+  const { login: setAuthSession, updateProfile } = useAuth();
   const [digits, setDigits] = useState<string[]>(["", "", "", "", "", ""]);
   const [countdown, setCountdown] = useState(60);
   const [otpError, setOtpError] = useState<string | null>(null);
@@ -112,32 +113,15 @@ export function OTPModal({
     setOtpError(null);
     try {
       if (phoneNumber) {
-        // Ensure recaptcha container exists for Firebase invisible reCAPTCHA
-        if (!document.getElementById("recaptcha-container")) {
-          const div = document.createElement("div");
-          div.id = "recaptcha-container";
-          document.body.appendChild(div);
-        }
-        // Clear any stale verifier so a fresh one is created
-        if (window.recaptchaVerifier) {
-          window.recaptchaVerifier.clear();
-          window.recaptchaVerifier = undefined;
-        }
         toast.loading("Đang gửi lại mã xác thực qua tin nhắn SMS...", { id: "resend-otp" });
         await sendFirebasePhoneOtp(phoneNumber);
         toast.dismiss("resend-otp");
-        toast.success("Đã gửi lại mã xác thực OTP qua tin nhắn SMS!");
+        toast.success("Đã gửi lại mã xác thực qua tin nhắn SMS!");
       }
       setCountdown(60);
     } catch (err: any) {
       toast.dismiss("resend-otp");
-      const raw = (err?.code || err?.message || "").toLowerCase();
-      let msg = "Không thể gửi lại mã xác thực SMS, vui lòng thử lại!";
-      if (raw.includes("too-many-requests")) {
-        msg = "Bạn đã gửi yêu cầu quá nhiều lần. Vui lòng đợi ít phút!";
-      } else if (raw.includes("billing-not-enabled")) {
-        msg = "Hệ thống SMS tạm thời gián đoạn, vui lòng thử lại sau!";
-      }
+      const msg = getFriendlyAuthErrorMessage(err);
       setOtpError(msg);
       toast.error(msg);
     }
@@ -146,7 +130,7 @@ export function OTPModal({
   const handleVerify = async () => {
     const otp = digits.join("");
     if (otp.length !== 6) {
-      setOtpError("Vui lòng nhập đầy đủ 6 chữ số mã OTP!");
+      setOtpError("Vui lòng nhập đủ 6 số của mã xác thực!");
       return;
     }
 
@@ -154,7 +138,7 @@ export function OTPModal({
 
     try {
       // 1. Strict real verification with Firebase Phone Auth
-      toast.loading("Đang xác thực mã OTP...", { id: "confirm-otp" });
+      toast.loading("Đang kiểm tra mã xác thực...", { id: "confirm-otp" });
       const fbResult = await confirmFirebasePhoneOtp(otp);
       toast.dismiss("confirm-otp");
 
@@ -188,25 +172,19 @@ export function OTPModal({
           firebaseIdToken: firebaseToken,
         }).unwrap();
 
+        updateProfile({
+          phoneNumber,
+          isPhoneVerified: true,
+          hasVerifiedPhone: true,
+        });
+
         toast.success(res?.message || "Xác thực số điện thoại thành công!");
         onSuccess();
         onClose();
       }
     } catch (err: any) {
       toast.dismiss("confirm-otp");
-      const raw = (err?.code || err?.message || "").toLowerCase();
-      let friendlyMsg = "Mã xác thực không hợp lệ, vui lòng kiểm tra lại!";
-
-      if (raw.includes("invalid-verification-code")) {
-        friendlyMsg = "Mã xác thực không chính xác. Vui lòng kiểm tra lại tin nhắn SMS!";
-      } else if (raw.includes("code-expired") || raw.includes("session-expired")) {
-        friendlyMsg = "Mã xác thực đã hết hạn. Vui lòng bấm 'Gửi lại mã'!";
-      } else if (raw.includes("too-many-requests")) {
-        friendlyMsg = "Bạn đã nhập sai quá nhiều lần. Vui lòng thử lại sau ít phút!";
-      } else if (err?.data?.message) {
-        friendlyMsg = err.data.message;
-      }
-
+      const friendlyMsg = getFriendlyAuthErrorMessage(err);
       setOtpError(friendlyMsg);
       // Auto focus first input on wrong code
       inputsRef.current[0]?.focus();
@@ -223,8 +201,6 @@ export function OTPModal({
       hideHeader={true}
       className="p-0 overflow-hidden rounded-2xl bg-white border border-slate-200 shadow-2xl max-w-[480px]"
     >
-      {/* Hidden reCAPTCHA container for Firebase (in case modal is shown outside AuthModal) */}
-      <div id="recaptcha-container" style={{ display: "none" }} />
       {/* Top Black Header Bar - Matches User Design */}
       <div className="bg-[#181a20] px-6 py-4 flex items-center justify-between text-white select-none">
         <h3 className="text-base sm:text-lg font-bold tracking-tight">

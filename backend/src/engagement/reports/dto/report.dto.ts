@@ -7,10 +7,11 @@ export class CreateReportDto extends ListingIdDto {
   @ApiProperty({ enum: ReportReason })
   @IsEnum(ReportReason)
   reason!: ReportReason;
-  @ApiProperty({ example: 'Thông tin giá thuê không đúng thực tế' })
+  @ApiPropertyOptional({ example: 'Thông tin giá thuê không đúng thực tế' })
+  @IsOptional()
   @IsString()
   @MaxLength(2000)
-  description!: string;
+  description?: string;
 }
 export class ResolveReportDto {
   @ApiProperty({ enum: ReportStatus })

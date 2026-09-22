@@ -24,7 +24,7 @@ export class NotificationsService {
       where: { id, userId },
       data: { isRead: true },
     });
-    if (!result.count) throw new NotFoundException('Notification not found');
+    if (!result.count) throw new NotFoundException('Không tìm thấy thông báo');
     return { id, isRead: true };
   }
   async markAllRead(userId: string) {

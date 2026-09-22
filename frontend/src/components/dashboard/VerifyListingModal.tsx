@@ -71,7 +71,7 @@ export const VerifyListingModal: React.FC<VerifyListingModalProps> = ({
             <div className="text-xs">
               <p className="font-bold text-slate-900">1. Giấy tờ pháp lý căn nhà / dãy trọ</p>
               <p className="text-slate-500 mt-0.5">
-                Sổ hồng, Sổ đỏ hoặc Hợp đồng ủy quyền quản lý cho thuê có công chứng/chữ ký hợp lệ.
+                Sổ hồng, Sổ đỏ hoặc Giấy ủy quyền quản lý cho thuê có công chứng/chữ ký hợp lệ.
               </p>
             </div>
           </div>

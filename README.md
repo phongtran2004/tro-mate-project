@@ -37,9 +37,25 @@
 
 | Nhóm người dùng | Vai trò (Role) | Chức năng chính trên hệ thống |
 | :--- | :--- | :--- |
-| **Người tìm trọ** (Renter) | `USER` | - Tìm kiếm, lọc phòng theo giá, khu vực, tiện ích, bản đồ và Trợ lý AI.<br>- Lưu tin yêu thích (`Favorite`), chia sẻ tin trọ.<br>- Đặt lịch hẹn xem phòng trực tiếp với chủ trọ (`ViewingAppointment`).<br>- Đánh giá, gửi báo cáo vi phạm phòng trọ sai sự thật (`Report`). |
-| **Chủ nhà trọ** (Landlord) | `USER` *(đã xác thực SĐT)* | - Quản lý bất động sản (`Property`) và từng phòng trọ cụ thể (`Room`).<br>- Đăng tin cho thuê (`Listing`) kèm ảnh thực tế.<br>- Tiếp nhận và xử lý lịch hẹn xem phòng từ khách thuê (`Lead`).<br>- Sở hữu Ví điện tử (`Wallet`) để nạp tiền và mua các gói dịch vụ đẩy tin VIP (`ListingPackage`) hoặc gói hội viên (`MembershipPackage`). |
+| **Người tìm trọ** (Renter) | `USER` | - Tìm kiếm, lọc phòng theo giá, khu vực, tiện ích, bản đồ và Trợ lý AI.<br>- Lưu tin yêu thích (`Favorite`), xem lịch sử đã lưu trên cả LocalStorage & Database.<br>- Tương tác trực tiếp chủ nhà: Gọi điện 1 chạm, Chat Zalo trực tiếp, hoặc Đặt lịch hẹn xem phòng (`ViewingAppointment`).<br>- Đánh giá, gửi báo cáo vi phạm phòng trọ sai sự thật (`Report`). |
+| **Chủ nhà trọ** (Landlord) | `USER` *(đã xác thực SĐT)* | - **Quản lý bất động sản & phòng**: Quản lý dãy trọ (`Property`) và từng phòng trọ (`Room`) kèm thông tin người đại diện thuê.<br>- **Quản lý tin đăng (`Listing`)**: Đăng tin cho thuê, quản lý trạng thái, đo lường hiệu quả tin đăng.<br>- **Quản lý khách hàng tiềm năng (`LeadManager`)**: Thu thập và phân loại khách thuê từ nhiều nguồn (`WEBSITE_CALL`, `ZALO_CHAT`, `DIRECT_FORM`, `AI_ASSISTANT`), duyệt/xác nhận lịch hẹn xem phòng.<br>- **Quản lý hóa đơn & doanh thu (`InvoiceManager`)**: Lập hóa đơn thu tiền phòng tự động, tích hợp mã VietQR Napas 247 gạch nợ tự động, gửi hóa đơn & thông báo nhắc nợ Zalo ZNS đơn lẻ hoặc hàng loạt 1 chạm.<br>- **Ví & Dịch vụ**: Sở hữu Ví điện tử (`Wallet`) nạp tiền VietQR tự động, mua gói đẩy tin VIP theo ngày (`ListingPackage`) và gói hội viên (`MembershipPackage`). |
 | **Quản trị viên** (Admin) | `ADMIN` | - Quản trị toàn bộ người dùng, duyệt/hạ tin đăng vi phạm.<br>- Xử lý khiếu nại, báo cáo từ người thuê.<br>- Cấu hình danh mục tiện ích (`Amenity`), quản lý bảng giá các gói dịch vụ. |
+
+---
+
+### 💎 Quy chuẩn Nhận diện Tin đăng & Thiết kế Hệ thống (Design System & Listing Standards)
+
+Hệ thống tuân thủ phong cách thiết kế hiện đại, sang trọng, tinh tế chuẩn các sàn BĐS hàng đầu (Batdongsan.com.vn):
+1. **Quy tắc thứ tự hiển thị Huy hiệu (Badge Hierarchy)**:
+   - **BẮT BUỘC hiển thị**: `[Xác thực] trước ➔ [Loại gói tin VIP] sau`.
+   - Giữ giao diện tinh gọn, lịch sự; tuyệt đối không chèn text thừa thãi ("100%"), không lạm dụng shadow đậm, viền dày hoặc gradient lòe loẹt.
+2. **Hệ thống Huy hiệu chuẩn hóa (`frontend/src/components/common/Badge.tsx`)**:
+   - **Huy hiệu Xác thực (`VerifiedBadge`)**: Nền xanh ngọc lục bảo dịu mát (`bg-emerald-50 text-emerald-700 border border-emerald-200/70`) kèm icon `CheckCircle2`.
+   - **Huy hiệu VIP Kim Cương (`VIP_DIAMOND`)**: Nền đỏ ánh trong suốt tinh tế (`bg-rose-500/15 text-rose-700 border border-rose-500/25`) kèm biểu tượng `Gem` đỏ đồng bộ.
+   - **Huy hiệu VIP Vàng (`VIP_GOLD`)**: Nền vàng hổ phách dịu (`bg-amber-500/15 text-amber-800 border border-amber-500/25`) kèm icon `Crown`.
+   - **Huy hiệu VIP Bạc (`VIP_SILVER`)**: Nền xám bạc kim loại (`bg-slate-100 text-slate-700 border border-slate-300/80`) kèm icon `Crown`.
+3. **Nhận diện thương hiệu Zalo chuẩn mực (`frontend/src/components/common/ZaloIcon.tsx`)**:
+   - Toàn bộ các điểm chạm kết nối Zalo (Nút Chat Zalo, Tab Zalo, Gửi nhắc nợ Zalo, Badge Zalo QR) đều sử dụng biểu tượng vector chính thức của Zalo (`#0068FF`), thay thế triệt để các biểu tượng đại diện tạm thời.
 
 ---
 
@@ -225,6 +241,8 @@ flowchart TD
 | **RTK Query** | `2.x` | Quản lý Server State, caching, tự động refetch theo tag và đồng bộ dữ liệu với Backend. |
 | **Playwright** | `1.50.x`| Kiểm thử E2E (End-to-End) mô phỏng hành vi người dùng trên trình duyệt thật. |
 | **Vitest** | `3.x` | Kiểm thử Unit Test các hàm tiện ích và logic giao diện với tốc độ cực nhanh. |
+| **VietQR (Napas 247)** | `vietqr.io` | Chuẩn mã QR thanh toán ngân hàng tự động kèm STK, số tiền và nội dung gạch nợ. |
+| **Zalo Official Vector** | SVG | Chuẩn nhận diện biểu tượng vector chính thức của Zalo tích hợp linh hoạt trong giao diện. |
 
 ### ⚙️ Backend
 | Công nghệ | Phiên bản | Vai trò & Lý do sử dụng |
@@ -306,38 +324,72 @@ tro-mate/
 ├── frontend/                          # DỰ ÁN FRONTEND (Next.js App Router + RTK Query)
 │   ├── e2e/
 │   │   └── home.spec.ts               # Test E2E giao diện thực tế với Playwright
+│   ├── public/
+│   │   ├── images/
+│   │   │   └── zalo.svg               # Biểu tượng vector SVG Zalo chính thức
+│   │   └── logo.jpg
 │   ├── src/
 │   │   ├── app/                       # Next.js App Router (Layouts, Pages, Routes)
-│   │   │   ├── ban-do/                # Trang bản đồ tìm phòng
-│   │   │   ├── bang-gia/              # Trang bảng giá gói dịch vụ
-│   │   │   ├── dang-tin/              # Trang đăng tin cho thuê
-│   │   │   ├── phong-tro/             # Trang danh sách & chi tiết phòng trọ
-│   │   │   ├── quan-ly/               # Trang quản lý (dashboard chủ trọ)
+│   │   │   ├── ban-do/                # Trang bản đồ tìm phòng trọ
+│   │   │   ├── bang-gia/              # Trang bảng giá gói dịch vụ & VIP
+│   │   │   ├── dang-tin/              # Trang đăng tin cho thuê (Quy trình 4 bước)
+│   │   │   ├── phong-tro/             # Trang danh sách & lọc phòng trọ
+│   │   │   │   └── [slug]/page.tsx    # Chi tiết phòng trọ (Ảnh, Tiện ích, Chủ nhà, Nút Chat Zalo)
+│   │   │   ├── quan-ly/               # Trang quản trị dành cho chủ trọ (Dashboard)
+│   │   │   │   ├── day-tro/           # Quản lý bất động sản, dãy trọ & từng phòng
+│   │   │   │   ├── doanh-thu-hoa-don/ # Quản lý thu chi, hóa đơn, tạo VietQR & gửi nhắc Zalo
+│   │   │   │   ├── goi-dich-vu/       # Quản lý gói hội viên & nâng cấp VIP
+│   │   │   │   ├── khach-hang/        # Quản lý khách hàng tiềm năng (Leads) & Lịch hẹn xem phòng
+│   │   │   │   ├── tai-khoan/         # Cài đặt tài khoản & cấu hình tài khoản ngân hàng VietQR
+│   │   │   │   └── tin-dang/          # Quản lý danh sách tin đăng & hiệu quả hiển thị
+│   │   │   ├── thong-bao/             # Trung tâm thông báo hệ thống
 │   │   │   ├── tin-da-luu/            # Trang tin đã lưu (Favorites)
 │   │   │   ├── tro-mate-ai/           # Trang AI tìm trọ thông minh
 │   │   │   ├── layout.tsx             # Root Layout bọc <Providers> & <Header>/<Footer>
 │   │   │   ├── providers.tsx          # Client Component bọc Redux Provider & AuthContext
 │   │   │   ├── page.tsx               # Trang chủ (Homepage)
-│   │   │   └── globals.css            # Global styles (Tailwind v4)
+│   │   │   └── globals.css            # Global styles (Tailwind CSS v4)
 │   │   ├── components/                # UI Components phân theo domain/feature
 │   │   │   ├── auth/
 │   │   │   │   ├── AuthModal.tsx      # Modal đăng nhập / đăng ký (Phone + Google OAuth)
 │   │   │   │   ├── OTPModal.tsx       # Modal nhập mã OTP 6 chữ số (Firebase Phone Auth)
 │   │   │   │   └── PhoneVerifiedBanner.tsx  # Banner yêu cầu xác thực SĐT (cho user Google)
-│   │   │   ├── ai/                    # Components AI tìm trọ
-│   │   │   ├── common/                # Components dùng chung (Header, Footer, Modal...)
-│   │   │   ├── dashboard/             # Components quản lý dành cho chủ trọ
+│   │   │   ├── ai/                    # Components AI tìm trọ thông minh
+│   │   │   ├── common/                # Components dùng chung toàn hệ thống
+│   │   │   │   ├── Badge.tsx          # Hệ thống huy hiệu chuẩn: Badge, VerifiedBadge, VipBadge, ListingStatusBadge
+│   │   │   │   ├── ZaloIcon.tsx       # Component vector biểu tượng Zalo chính thức
+│   │   │   │   ├── Header.tsx         # Thanh điều hướng Edge-to-Edge chuẩn BĐS
+│   │   │   │   ├── Footer.tsx         # Chân trang thông tin & liên hệ
+│   │   │   │   ├── NotificationDropdown.tsx # Dropdown thông báo thời gian thực
+│   │   │   │   └── SavedDropdown.tsx  # Xem nhanh tin đã lưu
 │   │   │   ├── home/                  # Components trang chủ
-│   │   │   ├── listing/               # Components tin đăng & danh sách phòng
-│   │   │   ├── map/                   # Components bản đồ
-│   │   │   └── ui/                    # Primitive UI components (Button, Input, Card... shadcn/ui)
-│   │   ├── context/                   # React Context (UI / Mockup State cho các trang đang dev)
-│   │   │   ├── AuthContext.tsx        # Adapter đồng bộ phiên đăng nhập giữa Redux và UI cũ
-│   │   │   ├── InvoiceContext.tsx
-│   │   │   ├── LeadContext.tsx
-│   │   │   ├── ListingContext.tsx
-│   │   │   ├── PropertyContext.tsx
-│   │   │   └── SavedContext.tsx
+│   │   │   │   ├── BestChoiceSection.tsx # Section Phòng trọ tốt nhất theo danh mục & vị trí
+│   │   │   │   ├── FeaturedListings.tsx # Danh sách tin đăng nổi bật
+│   │   │   │   ├── HeroSearch.tsx     # Thanh tìm kiếm lớn trang chủ
+│   │   │   │   └── LocationSection.tsx # Khám phá trọ theo khu vực
+│   │   │   ├── listing/               # Components tin đăng & chi tiết phòng
+│   │   │   │   ├── ListingCard.tsx    # Thẻ phòng trọ chuẩn hóa: [Xác thực] trước, [VIP] sau
+│   │   │   │   ├── ContactLandlordModal.tsx # Modal liên hệ: Gọi điện, Chat Zalo xịn, Đặt lịch hẹn
+│   │   │   │   ├── ListingFilters.tsx # Bộ lọc danh sách phòng
+│   │   │   │   └── ReportModal.tsx    # Báo cáo tin đăng vi phạm
+│   │   │   ├── dashboard/             # Bộ công cụ quản lý toàn diện cho Chủ trọ
+│   │   │   │   ├── LeadManager.tsx    # Quản lý khách hàng tiềm năng, lịch hẹn & nút nhắn Zalo
+│   │   │   │   ├── InvoiceManager.tsx # Lập hóa đơn, tự tạo VietQR Napas 247, gửi nhắc Zalo đơn/hàng loạt
+│   │   │   │   ├── PropertyManager.tsx # Quản lý cơ sở nhà trọ, danh sách phòng & khách đại diện
+│   │   │   │   ├── ListingManager.tsx # Quản lý tin đăng, đo lường hiệu quả hiển thị VIP
+│   │   │   │   ├── DashboardSidebar.tsx # Sidebar menu điều hướng, số dư ví & badge Zalo QR
+│   │   │   │   ├── UpgradeVipModal.tsx # Modal nâng cấp tin lên VIP Kim Cương/Vàng/Bạc theo ngày
+│   │   │   │   ├── PushListingModal.tsx # Modal đẩy tin làm mới lượt hiển thị
+│   │   │   │   └── VerifyListingModal.tsx # Hướng dẫn & gửi hồ sơ kiểm duyệt tin xác thực
+│   │   │   ├── map/                   # Components bản đồ tương tác tìm phòng
+│   │   │   └── ui/                    # Primitive UI components (Button, Input, Modal, Dropdown...)
+│   │   ├── context/                   # React Context (UI State & Adapters)
+│   │   │   ├── AuthContext.tsx        # Adapter đồng bộ phiên đăng nhập giữa Redux và UI
+│   │   │   ├── InvoiceContext.tsx     # Quản lý hóa đơn & trigger gửi Zalo ZNS
+│   │   │   ├── LeadContext.tsx        # Quản lý danh sách khách tiềm năng & lịch hẹn
+│   │   │   ├── ListingContext.tsx     # Adapter dữ liệu tin đăng
+│   │   │   ├── PropertyContext.tsx    # Adapter dữ liệu bất động sản & phòng
+│   │   │   └── SavedContext.tsx       # Quản lý tin đã lưu (Đồng bộ Hybrid: LocalStorage & Backend API)
 │   │   ├── data/                      # Dữ liệu tĩnh / mock data
 │   │   ├── lib/
 │   │   │   ├── constants.ts           # Hằng số toàn ứng dụng
@@ -971,6 +1023,40 @@ cd frontend && npm run lint && npm run type-check && npm run test
     - Khi bất kỳ mutation nào invalidate `'Wallet'` tag → RTK Query tự động refetch → `useMemo` recompute → `localWallet` update → header hiển thị số dư mới ngay lập tức.
     - Không cần gọi `refreshWallet()` thủ công ở từng component — hoàn toàn reactive.
   - ✅ **Clean Code**: Xóa unused imports (`Loader2`, `RoomCategory`), TypeScript compile 0 lỗi.
+- **2026-09-17 (Đồng bộ hóa Hệ thống Huy hiệu Toàn diện, Tích hợp Icon Zalo Vector chính thức, BestChoiceSection & Phân hệ Quản lý Khách hàng - Hóa đơn Zalo/VietQR)**:
+  - ✅ **Đồng bộ hóa Hệ thống Huy hiệu & Chuẩn nhận diện Tin đăng (`Badge.tsx`)**:
+    - Xây dựng component trung tâm [Badge.tsx](file:///f:/Tro_Mate_Project/frontend/src/components/common/Badge.tsx) gom toàn bộ các loại nhãn trong ứng dụng: `Badge`, `VerifiedBadge`, `VipBadge`, `ListingStatusBadge`.
+    - Triệt tiêu hoàn toàn tình trạng thiết kế thiếu nhất quán, lạm dụng shadow đậm, linear gradient hoặc viền dày lòe loẹt.
+    - **Huy hiệu Xác thực (`VerifiedBadge`)**: Màu xanh ngọc lục bảo tinh tế (`bg-emerald-50 text-emerald-700 border-emerald-200/70`), tích xanh `CheckCircle2`, loại bỏ chữ "100%" thừa thãi để giữ tính lịch thiệp.
+    - **Huy hiệu VIP (`VipBadge`)**: Tái lập màu sắc chuẩn BĐS cao cấp:
+      - **VIP Kim Cương (`VIP_DIAMOND`)**: Nền đỏ hơi trong suốt tinh tế (`bg-rose-500/15 text-rose-700 border-rose-500/25`), biểu tượng `Gem` đỏ đồng bộ.
+      - **VIP Vàng (`VIP_GOLD`)**: Nền vàng hổ phách dịu mát (`bg-amber-500/15 text-amber-800 border-amber-500/25`), biểu tượng `Crown`.
+      - **VIP Bạc (`VIP_SILVER`)**: Nền xám bạc ánh kim loại (`bg-slate-100 text-slate-700 border-slate-300/80`), biểu tượng `Crown`.
+    - **Quy tắc thứ tự hiển thị toàn hệ thống**: Thống nhất tuyệt đối **[Xác thực] trước ➔ [Loại gói tin VIP] sau**.
+    - Áp dụng đồng bộ trên [ListingCard.tsx](file:///f:/Tro_Mate_Project/frontend/src/components/listing/ListingCard.tsx), [BestChoiceSection.tsx](file:///f:/Tro_Mate_Project/frontend/src/components/home/BestChoiceSection.tsx), trang chi tiết phòng trọ `/phong-tro/[slug]`, [ListingManager.tsx](file:///f:/Tro_Mate_Project/frontend/src/components/dashboard/ListingManager.tsx), và [MapView.tsx](file:///f:/Tro_Mate_Project/frontend/src/components/map/MapView.tsx).
+  - ✅ **Tích hợp Biểu tượng Zalo Vector chính thức (`ZaloIcon.tsx` & `zalo.svg`)**:
+    - Bổ sung tài nguyên vector SVG Zalo chính thức vào `frontend/public/images/zalo.svg` và đóng gói thành component dùng chung [ZaloIcon.tsx](file:///f:/Tro_Mate_Project/frontend/src/components/common/ZaloIcon.tsx) hỗ trợ tùy biến kích thước và màu sắc linh hoạt.
+    - Thay thế toàn bộ các placeholder giả lập cũ (chữ Z tròn xanh, MessageSquare, Send) thành icon Zalo xịn tại:
+      - Trang chi tiết phòng trọ: Nút **"Chat qua Zalo"** bên khung thông tin chủ nhà.
+      - Modal liên hệ chủ trọ ([ContactLandlordModal.tsx](file:///f:/Tro_Mate_Project/frontend/src/components/listing/ContactLandlordModal.tsx)): Tab "Zalo", nút CTA chính "Mở Zalo Chat ngay", nút "Nhắn tin Zalo" khi đã có lịch hẹn hoặc là khách thuê.
+      - Quản lý khách hàng ([LeadManager.tsx](file:///f:/Tro_Mate_Project/frontend/src/components/dashboard/LeadManager.tsx)): Nút "Nhắn Zalo" nhanh cho từng Lead và danh sách lịch hẹn.
+      - Quản lý hóa đơn ([InvoiceManager.tsx](file:///f:/Tro_Mate_Project/frontend/src/components/dashboard/InvoiceManager.tsx)): Nút "Gửi nhắc Zalo hàng loạt", nút gửi Zalo từng dòng và modal gửi hóa đơn kèm VietQR qua Zalo.
+      - Menu thanh bên ([DashboardSidebar.tsx](file:///f:/Tro_Mate_Project/frontend/src/components/dashboard/DashboardSidebar.tsx)): Badge "Zalo QR" hiển thị icon Zalo mini trang nhã.
+  - ✅ **Phân hệ Phòng trọ Tốt nhất (`BestChoiceSection.tsx`)**:
+    - Thiết kế phân loại đa danh mục tab (Tất cả, Gần ĐH Bách Khoa, Căn hộ dịch vụ, KTX / Sleepbox, Studio cao cấp...).
+    - Ảnh carousel chuyển đổi mượt mà, định dạng giá thuê, diện tích, vị trí và hiển thị đầy đủ cặp huy hiệu [Xác thực] + [VIP] chuẩn mực.
+  - ✅ **Phân hệ Quản lý Khách hàng & Lịch hẹn xem phòng (`LeadManager.tsx` & Backend `leads.service.ts`)**:
+    - Phân loại Lead thông minh theo 4 nguồn tiếp cận (`WEBSITE_CALL`, `ZALO_CHAT`, `DIRECT_FORM`, `AI_ASSISTANT`).
+    - Quản lý trạng thái vòng đời khách thuê và lịch hẹn xem phòng trực quan với các mốc giờ sáng/chiều (`MORNING_SLOTS`, `AFTERNOON_SLOTS`).
+    - Tương tác nhanh: 1 chạm gọi điện, 1 chạm mở Zalo Chat trao đổi trực tiếp với khách thuê.
+  - ✅ **Phân hệ Quản lý Hóa đơn, Doanh thu & Tự động hóa Zalo / VietQR (`InvoiceManager.tsx`)**:
+    - Lập hóa đơn tự động tính tiền phòng + điện nước theo chỉ số công tơ.
+    - Nhúng mã VietQR Napas 247 động vào từng hóa đơn (tự động điền số tiền, STK và cú pháp gạch nợ).
+    - Hỗ trợ gửi thông báo & biên lai hóa đơn qua Zalo ZNS / Zalo Chat đơn lẻ hoặc gửi hàng loạt theo danh sách chọn.
+    - Thao tác gạch nợ / xác nhận thanh toán 1 chạm cập nhật trạng thái tức thì.
+  - ✅ **Kiểm thử & Độ ổn định**:
+    - Kiểm tra TypeScript (`npx tsc --noEmit`): Toàn bộ frontend và backend đều đạt 0 lỗi biên dịch.
+    - Kiểm tra trực quan bằng trình duyệt (Playwright/Browser subagent): Xác nhận icon Zalo hiển thị chuẩn xác, sắc nét, layout modal và card hoàn toàn cân đối.
 
 - **2026-09-12 (Tối ưu Quản lý Tin đăng, Cơ chế Deferred Upload Cloudinary & Layout Header Batdongsan.com.vn)**:
   - ✅ **Tái cấu trúc Header & Sidebar chuẩn Batdongsan.com.vn**:

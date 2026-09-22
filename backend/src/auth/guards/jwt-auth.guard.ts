@@ -31,7 +31,7 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
       throw (
         err ||
         new UnauthorizedException(
-          'Yêu cầu xác thực tài khoản (Token không hợp lệ hoặc đã hết hạn)',
+          'Vui lòng đăng nhập để tiếp tục thực hiện thao tác này',
         )
       );
     }

@@ -18,7 +18,11 @@ import {
   useGoogleLoginMutation,
 } from "@/store/api/authApi";
 import { OTPModal } from "./OTPModal";
-import { isFirebaseConfigured, sendFirebasePhoneOtp } from "@/lib/firebase";
+import {
+  isFirebaseConfigured,
+  sendFirebasePhoneOtp,
+  getFriendlyAuthErrorMessage,
+} from "@/lib/firebase";
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -111,8 +115,7 @@ export function AuthModal({
     } catch (err: any) {
       const errMsg =
         err?.data?.message ||
-        err?.message ||
-        "Thông tin tài khoản hoặc mật khẩu không chính xác";
+        "Thông tin tài khoản hoặc mật khẩu không chính xác!";
       toast.error(errMsg);
     }
   };
@@ -153,26 +156,10 @@ export function AuthModal({
       // 2. Dispatch real SMS via Firebase Phone Auth to carrier network
       await sendFirebasePhoneOtp(regPhone.trim());
 
-      toast.success("Mã OTP đã được gửi về số điện thoại qua tin nhắn SMS!");
+      toast.success("Mã xác thực đã được gửi về số điện thoại qua tin nhắn SMS!");
       setIsOtpOpen(true);
     } catch (err: any) {
-      const raw = (err?.code || err?.message || "").toLowerCase();
-      if (raw.includes("billing-not-enabled")) {
-        toast.error(
-          "Dự án Firebase chưa kích hoạt Billing (gói Blaze)! Google bắt buộc bật Billing để gửi tin nhắn SMS thật về điện thoại.",
-          { duration: 8000 }
-        );
-      } else if (raw.includes("too-many-requests")) {
-        toast.error("Bạn đã thao tác quá nhiều lần. Vui lòng thử lại sau ít phút!");
-      } else if (raw.includes("invalid-phone-number")) {
-        toast.error("Số điện thoại không hợp lệ, vui lòng kiểm tra lại!");
-      } else {
-        const errMsg =
-          err?.data?.message ||
-          err?.message ||
-          "Không thể gửi mã SMS OTP, vui lòng kiểm tra lại thông tin!";
-        toast.error(errMsg);
-      }
+      toast.error(getFriendlyAuthErrorMessage(err));
     } finally {
       setIsSubmittingRegister(false);
     }
@@ -184,8 +171,11 @@ export function AuthModal({
 
     const googleClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
     if (!googleClientId) {
+      console.error(
+        "Chưa cấu hình Google Client ID (NEXT_PUBLIC_GOOGLE_CLIENT_ID trong frontend/.env.local)"
+      );
       toast.error(
-        "Chưa cấu hình Google Client ID! Vui lòng thêm NEXT_PUBLIC_GOOGLE_CLIENT_ID vào frontend/.env.local."
+        "Tính năng đăng nhập bằng Google tạm thời chưa khả dụng. Vui lòng thử lại sau ít phút!"
       );
       return;
     }
@@ -194,11 +184,11 @@ export function AuthModal({
 
     const google = (window as any).google;
     if (!google?.accounts) {
-      toast.error("Thư viện Google Identity chưa sẵn sàng. Vui lòng tải lại trang!");
+      toast.error("Dịch vụ đăng nhập Google đang khởi tạo. Vui lòng tải lại trang hoặc thử lại sau giây lát!");
       return;
     }
 
-    // Dùng oauth2.initTokenClient (popup window) làm primary
+    // Ưu tiên dùng Google OAuth2 Code/Token flow (client.requestAccessToken)
     // → Ổn định trên localhost, không bị lỗi FedCM "Check your internet connection"
     // Google One Tap (FedCM) không đáng tin trên localhost nên để làm fallback
     if (google.accounts.oauth2) {
@@ -224,13 +214,13 @@ export function AuthModal({
           releasePending();
           if (error?.type === "popup_failed_to_open") {
             toast.error(
-              "Trình duyệt chặn popup Google. Vui lòng cho phép popup cho trang này và thử lại!"
+              "Trình duyệt đang chặn cửa sổ đăng nhập Google. Vui lòng cho phép mở cửa sổ mới và thử lại!"
             );
           } else if (error?.type === "popup_closed") {
             // User tự đóng popup → không cần toast, chỉ unlock button
           } else {
             toast.error(
-              "Đăng nhập Google gặp sự cố (Google Server Error). Vui lòng thử lại!"
+              "Đăng nhập bằng tài khoản Google gặp sự cố. Vui lòng thử lại sau ít phút!"
             );
           }
         },
@@ -238,7 +228,7 @@ export function AuthModal({
           try {
             if (tokenResponse?.error) {
               if (tokenResponse.error !== "access_denied") {
-                toast.error(`Đăng nhập Google thất bại: ${tokenResponse.error}`);
+                toast.error("Đăng nhập bằng tài khoản Google không thành công. Vui lòng thử lại!");
               }
               return;
             }
@@ -256,7 +246,10 @@ export function AuthModal({
               }
             }
           } catch (err: any) {
-            toast.error(err?.data?.message || "Xác thực tài khoản Google thất bại!");
+            toast.error(
+              (typeof err?.data?.message === "string" && err.data.message) ||
+                "Đăng nhập bằng tài khoản Google không thành công. Vui lòng thử lại sau ít phút!"
+            );
           } finally {
             releasePending();
           }
@@ -291,7 +284,10 @@ export function AuthModal({
               onClose();
             }
           } catch (err: any) {
-            toast.error(err?.data?.message || "Xác thực tài khoản Google thất bại!");
+            toast.error(
+              (typeof err?.data?.message === "string" && err.data.message) ||
+                "Đăng nhập bằng tài khoản Google không thành công. Vui lòng thử lại sau ít phút!"
+            );
           } finally {
             setIsGooglePending(false);
           }
@@ -344,10 +340,11 @@ export function AuthModal({
                   />
                 </div>
                 <div className="flex flex-col">
-                  <span className="font-bold text-base tracking-tight text-[#e03c31] leading-none">
-                    Trọ<span className="text-slate-900 ml-0.5">Mate</span>
+                  <span className="font-extrabold text-[15px] tracking-tight leading-none">
+                    <span className="text-[#165037]">Trọ</span>
+                    <span className="text-[#ECA110] ml-0.5">Mate</span>
                   </span>
-                  <span className="text-[8px] font-semibold text-slate-400">
+                  <span className="text-[8.5px] font-semibold text-slate-400 tracking-wider mt-0.5">
                     TÌM & QUẢN LÝ PHÒNG TRỌ
                   </span>
                 </div>
@@ -356,7 +353,8 @@ export function AuthModal({
               {/* Slogan */}
               <h3 className="text-2xl font-bold text-slate-800 leading-snug tracking-tight">
                 Tìm phòng trọ<br />
-                <span className="text-[#e03c31]">Trọ Mate</span><br />
+                <span className="text-[#165037]">Trọ</span>{" "}
+                <span className="text-[#ECA110]">Mate</span><br />
                 dẫn lối
               </h3>
             </div>
@@ -647,9 +645,6 @@ export function AuthModal({
           onClose();
         }}
       />
-
-      {/* Invisible container for Firebase Phone Auth reCAPTCHA */}
-      <div id="recaptcha-container" />
     </>
   );
 }

@@ -7,6 +7,7 @@ import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { logout as logoutAction, updateUser, setCredentials, hydrateFromStorage } from "@/store/authSlice";
 import { useGetMeQuery, useLogoutApiMutation } from "@/store/api/authApi";
 import { useGetWalletMeQuery } from "@/store/api/billingApi";
+import { baseApi } from "@/store/api/baseApi";
 
 interface AuthContextType {
   user: UserProfile | null;
@@ -88,13 +89,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [wallet]);
 
   const login = (user: UserProfile, accessToken: string, refreshToken?: string) => {
+    dispatch(baseApi.util.resetApiState());
     dispatch(setCredentials({ accessToken, refreshToken, user }));
   };
 
   const logout = async () => {
     try {
       if (auth.accessToken) {
-        await logoutApi().unwrap().catch(() => {});
+        await logoutApi().unwrap().catch(() => { });
       }
     } finally {
       // Chỉ clear auto-select preference, KHÔNG revoke token
@@ -110,6 +112,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
       }
       dispatch(logoutAction());
+      dispatch(baseApi.util.resetApiState());
     }
   };
 

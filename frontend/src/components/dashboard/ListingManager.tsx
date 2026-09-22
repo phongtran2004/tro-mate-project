@@ -44,6 +44,7 @@ import { AutoRepostModal } from "./AutoRepostModal";
 import { DeleteConfirmModal } from "./DeleteConfirmModal";
 import { HideConfirmModal } from "./HideConfirmModal";
 import { RelistModal } from "./RelistModal";
+import { ListingStatusBadge, VipBadge, VerifiedBadge } from "@/components/common/Badge";
 
 export function ListingManager() {
   const { user, isAuthenticated } = useAuth();
@@ -314,57 +315,13 @@ export function ListingManager() {
                   </div>
 
                   <div className="flex-1 min-w-0">
-                    <div className="flex flex-wrap items-center gap-1.5 mb-1">
-                      <span
-                        className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${item.status === "PUBLISHED"
-                            ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
-                            : item.status === "EXPIRED"
-                              ? "bg-rose-50 text-rose-800 border border-rose-200"
-                              : item.status === "PENDING"
-                                ? "bg-blue-50 text-blue-800 border border-blue-200"
-                                : item.status === "DRAFT"
-                                  ? "bg-slate-100 text-slate-700 border border-slate-200"
-                                  : item.status === "REJECTED"
-                                    ? "bg-red-50 text-red-800 border border-red-200"
-                                    : item.status === "HIDDEN"
-                                      ? "bg-slate-800 text-white"
-                                      : "bg-slate-100 text-slate-700"
-                          }`}
-                      >
-                        {item.status === "PUBLISHED" && "Đang hiển thị"}
-                        {item.status === "EXPIRED" && "Đã hết hạn"}
-                        {item.status === "PENDING" && "Chờ duyệt"}
-                        {item.status === "DRAFT" && "Nháp"}
-                        {item.status === "REJECTED" && "Không duyệt"}
-                        {item.status === "HIDDEN" && "Đã hạ"}
-                      </span>
-
-                      {/* VIP Badges */}
-                      {item.vipTier === "VIP_DIAMOND" && (
-                        <span className="inline-flex items-center gap-1 bg-gradient-to-r from-red-600 to-rose-600 text-white text-[10px] font-bold px-2 py-0.5 rounded shadow-xs">
-                          <Gem className="w-3 h-3 text-white" />
-                          VIP KIM CƯƠNG
-                        </span>
+                    <div className="flex flex-wrap items-center gap-1.5 mb-1.5">
+                      <ListingStatusBadge status={item.status} size="xs" />
+                      {item.vipTier && item.vipTier !== "NORMAL" && (
+                        <VipBadge tier={item.vipTier} size="xs" />
                       )}
-                      {item.vipTier === "VIP_GOLD" && (
-                        <span className="inline-flex items-center gap-1 bg-gradient-to-r from-amber-500 to-amber-600 text-white text-[10px] font-bold px-2 py-0.5 rounded shadow-xs">
-                          <Crown className="w-3 h-3 text-white" />
-                          VIP VÀNG
-                        </span>
-                      )}
-                      {item.vipTier === "VIP_SILVER" && (
-                        <span className="inline-flex items-center gap-1 bg-gradient-to-r from-slate-600 to-slate-700 text-white text-[10px] font-bold px-2 py-0.5 rounded shadow-xs">
-                          <ShieldCheck className="w-3 h-3 text-white" />
-                          VIP BẠC
-                        </span>
-                      )}
-
-                      {/* Verified Badge */}
                       {item.isVerified && (
-                        <span className="inline-flex items-center gap-1 bg-emerald-600 text-white text-[10px] font-bold px-2 py-0.5 rounded shadow-xs">
-                          <CheckCircle2 className="w-3 h-3 text-white" />
-                          ĐÃ XÁC THỰC
-                        </span>
+                        <VerifiedBadge size="xs" label="Đã xác thực" />
                       )}
                     </div>
 

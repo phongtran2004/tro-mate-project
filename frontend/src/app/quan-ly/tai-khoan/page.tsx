@@ -547,14 +547,14 @@ export default function AccountSettingsPage() {
 
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-xs font-bold text-slate-800">Xác thực mã OTP qua Zalo / SMS</p>
-                  <p className="text-[11px] text-slate-500">Yêu cầu nhập mã OTP khi đăng nhập trên trình duyệt lạ</p>
+                  <p className="text-xs font-bold text-slate-800">Bảo mật bằng mã xác thực qua Zalo / SMS</p>
+                  <p className="text-[11px] text-slate-500">Yêu cầu gửi mã xác nhận khi đăng nhập trên thiết bị hoặc trình duyệt mới</p>
                 </div>
                 <ToggleSwitch
                   checked={twoFactorAuth}
                   onChange={(checked) => {
                     setTwoFactorAuth(checked);
-                    toast.success(checked ? "Đã bật xác thực 2 lớp qua Zalo OTP" : "Đã tắt xác thực 2 lớp");
+                    toast.success(checked ? "Đã bật bảo mật 2 lớp qua tin nhắn xác thực" : "Đã tắt bảo mật 2 lớp");
                   }}
                   size="sm"
                 />

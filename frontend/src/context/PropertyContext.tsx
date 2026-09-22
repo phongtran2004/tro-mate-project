@@ -238,7 +238,7 @@ export function PropertyProvider({ children }: { children: React.ReactNode }) {
     toast.success("Đã cập nhật thông tin thành viên ở cùng!");
   };
 
-  // Cập nhật thông tin Người đại diện hợp đồng
+  // Cập nhật thông tin Người đại diện phòng
   const updateTenantInfo = (
     propertyId: string,
     roomId: string,
@@ -254,7 +254,7 @@ export function PropertyProvider({ children }: { children: React.ReactNode }) {
     };
 
     updateRoomUnit(propertyId, roomId, { currentTenant: updatedTenant });
-    toast.success("Đã cập nhật thông tin người đại diện hợp đồng!");
+    toast.success("Đã cập nhật thông tin người đại diện phòng!");
   };
 
   // Xóa thành viên ở cùng khi chuyển đi

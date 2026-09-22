@@ -6,6 +6,7 @@ import Link from "next/link";
 import { ZoomIn, ZoomOut, X, Gem, Crown } from "lucide-react";
 import { RoomListing } from "@/types/listing";
 import { formatPrice } from "@/lib/utils";
+import { VipBadge, VerifiedBadge } from "@/components/common/Badge";
 
 interface MapViewProps {
   listings: RoomListing[];
@@ -121,9 +122,13 @@ export function MapView({ listings, selectedListing, onSelectListing }: MapViewP
             </div>
 
             <div className="flex-1 min-w-0 pr-4">
-              <span className="inline-block bg-red-50 text-[#e03c31] text-[10px] font-bold px-1.5 py-0.2 rounded mb-1">
-                {selectedListing.vipTier === "VIP_DIAMOND" ? "VIP KIM CƯƠNG" : "XÁC THỰC"}
-              </span>
+              <div className="mb-1">
+                {selectedListing.vipTier && selectedListing.vipTier !== "NORMAL" ? (
+                  <VipBadge tier={selectedListing.vipTier} size="xs" />
+                ) : (
+                  <VerifiedBadge size="xs" />
+                )}
+              </div>
               <h4 className="font-bold text-xs text-slate-900 line-clamp-1">
                 {selectedListing.title}
               </h4>

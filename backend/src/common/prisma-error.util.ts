@@ -8,13 +8,13 @@ import { Prisma } from '@prisma/client';
 export function rethrowPrismaError(error: unknown, resource: string): never {
   if (error instanceof Prisma.PrismaClientKnownRequestError) {
     if (error.code === 'P2002')
-      throw new ConflictException(`${resource} already exists`);
+      throw new ConflictException(`${resource} này đã tồn tại trong hệ thống`);
     if (error.code === 'P2003')
       throw new BadRequestException(
-        `${resource} references invalid or protected data`,
+        `${resource} chứa dữ liệu không hợp lệ hoặc đang bị ràng buộc`,
       );
     if (error.code === 'P2025')
-      throw new NotFoundException(`${resource} not found`);
+      throw new NotFoundException(`Không tìm thấy dữ liệu ${resource}`);
   }
   throw error;
 }

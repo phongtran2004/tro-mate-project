@@ -18,7 +18,7 @@ export const AI_INITIAL_MESSAGES: AIChatMessage[] = [
     quickReplies: [
       "Tìm phòng gần ĐH Công Nghiệp TP.HCM dưới 2 triệu",
       "Tìm Studio Quận 1 có ban công full nội thất",
-      "Kinh nghiệm làm hợp đồng thuê trọ tránh bị mất cọc",
+      "Kinh nghiệm thuê trọ an toàn tránh bị mất cọc",
       "Chi phí tiền điện nước tính như thế nào là hợp lý?"
     ]
   }
@@ -42,9 +42,9 @@ export const AI_KNOWLEDGE_BASE = [
     response: "Khu vực Cầu Giấy (Hồ Tùng Mậu, Xuân Thủy, Dịch Vọng) gần ĐH Quốc Gia và ĐH Sư Phạm Hà Nội hiện có các phòng trọ khép kín gác xép giá sinh viên rất hợp lý:",
   },
   {
-    keywords: ["hợp đồng", "tiền cọc", "mất cọc", "lừa đảo", "lưu ý"],
-    response: `Dưới đây là 5 lưu ý vàng từ Trọ Mate khi ký hợp đồng thuê trọ:
-1. **Kiểm tra pháp lý:** Yêu cầu chủ nhà xuất trình CCCD và giấy tờ chứng minh quyền sở hữu hoặc hợp đồng ủy quyền quản lý.
+    keywords: ["thuê trọ", "tiền cọc", "mất cọc", "lừa đảo", "lưu ý"],
+    response: `Dưới đây là 5 lưu ý vàng từ Trọ Mate khi thuê trọ:
+1. **Kiểm tra pháp lý:** Yêu cầu chủ nhà xuất trình CCCD và giấy tờ chứng minh quyền sở hữu hoặc giấy ủy quyền quản lý.
 2. **Quy định hoàn cọc:** Ghi rõ điều kiện nhận lại tiền cọc (báo trước bao nhiêu ngày, hiện trạng bàn giao phòng).
 3. **Đơn giá dịch vụ minh bạch:** Ghi rõ đơn giá Điện (đ/kWh), Nước (đ/m3 hoặc đ/người), Mạng, Rác, Phí xe máy.
 4. **Biên bản bàn giao thiết bị:** Chụp ảnh hiện trạng điều hòa, nóng lạnh, tường, cửa trước khi dọn vào.
@@ -102,7 +102,7 @@ export const AI_SAMPLE_TEMPLATES = {
 • Diện tích: ${roomData.area}m2, thiết kế tối ưu với ${roomData.bedrooms} phòng ngủ, ${roomData.bathrooms} WC riêng biệt.
 • Tiện ích nội thất: Điều hòa inverter, tủ lạnh, giường đệm cao su, tủ quần áo, bình nóng lạnh.
 • Khu vực an ninh: Khóa cửa vân tay, camera 24/7, chỗ để xe rộng rãi, tự do giờ giấc.
-• Giá thuê: ${roomData.price} (Hỗ trợ ký hợp đồng linh hoạt).
+• Giá thuê: ${roomData.price} (Thủ tục nhận phòng nhanh gọn).
 Liên hệ ngay để xem phòng trực tiếp và nhận ưu đãi tốt nhất!`
   }),
   youthful: (roomData: { address: string; area: number; bedrooms: number; bathrooms: number; price: string }) => ({

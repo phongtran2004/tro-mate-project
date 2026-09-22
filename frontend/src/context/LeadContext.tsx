@@ -4,17 +4,22 @@ import React, { createContext, useContext, useState, useEffect } from "react";
 import { CustomerLead, LeadStatus, AppointmentStatus, InteractionLogItem } from "@/types/lead";
 import { toast } from "sonner";
 import { useAuth } from "@/context/AuthContext";
-import { useGetMyLeadsQuery } from "@/store/api/leadApi";
+import {
+  useGetMyLeadsQuery,
+  useUpdateAppointmentMutation,
+  useCreateAppointmentMutation,
+  useUpdateLeadMutation,
+} from "@/store/api/leadApi";
 
 interface LeadContextType {
   leads: CustomerLead[];
   isLoading: boolean;
   addLead: (lead: Omit<CustomerLead, "id" | "createdAt" | "updatedAt" | "interactionLogs">) => void;
-  updateLeadStatus: (id: string, status: LeadStatus) => void;
-  updateAppointmentStatus: (id: string, appointmentStatus: AppointmentStatus) => void;
-  rescheduleAppointment: (id: string, newTime: string) => void;
+  updateLeadStatus: (id: string, status: LeadStatus) => Promise<void> | void;
+  updateAppointmentStatus: (id: string, appointmentStatus: AppointmentStatus) => Promise<void> | void;
+  rescheduleAppointment: (id: string, newTime: string, newIsoDate?: string) => Promise<void> | void;
   addInteractionLog: (leadId: string, log: Omit<InteractionLogItem, "id">) => void;
-  updateLeadNotes: (id: string, notes: string) => void;
+  updateLeadNotes: (id: string, notes: string) => Promise<void> | void;
   deleteLead: (id: string) => void;
 }
 
@@ -22,9 +27,15 @@ const LeadContext = createContext<LeadContextType | undefined>(undefined);
 
 export function LeadProvider({ children }: { children: React.ReactNode }) {
   const { isAuthenticated } = useAuth();
-  const { data: apiLeads, isLoading } = useGetMyLeadsQuery(undefined, {
-    skip: !isAuthenticated,
-  });
+  const { data: apiLeads, isLoading } = useGetMyLeadsQuery(
+    { scope: 'landlord' },
+    {
+      skip: !isAuthenticated,
+    }
+  );
+  const [createAppointmentApi] = useCreateAppointmentMutation();
+  const [updateAppointmentApi] = useUpdateAppointmentMutation();
+  const [updateLeadApi] = useUpdateLeadMutation();
 
   const [leads, setLeads] = useState<CustomerLead[]>([]);
 
@@ -63,15 +74,60 @@ export function LeadProvider({ children }: { children: React.ReactNode }) {
     toast.success(`Đã thêm khách hàng tiềm năng: ${leadData.customerName}`);
   };
 
-  const updateLeadStatus = (id: string, status: LeadStatus) => {
+  const updateLeadStatus = async (id: string, status: LeadStatus) => {
+    const targetLead = leads.find((l) => l.id === id);
+    let nextAppointmentStatus = targetLead?.appointmentStatus;
+    if (status === 'APPOINTMENT') {
+      nextAppointmentStatus = 'CONFIRMED';
+    } else if (status === 'NEW' || status === 'CONTACTED') {
+      if (targetLead?.appointmentTime) {
+        nextAppointmentStatus = 'PENDING_CONFIRM';
+      }
+    } else if (status === 'RENTED') {
+      nextAppointmentStatus = 'COMPLETED';
+    } else if (status === 'REJECTED') {
+      nextAppointmentStatus = 'CANCELLED';
+    }
+
     const updated = leads.map((l) =>
-      l.id === id ? { ...l, status, updatedAt: new Date().toISOString() } : l
+      l.id === id
+        ? {
+            ...l,
+            status,
+            appointmentStatus: nextAppointmentStatus,
+            updatedAt: new Date().toISOString(),
+          }
+        : l
     );
     saveLeads(updated);
-    toast.success("Đã cập nhật trạng thái khách hàng!");
+
+    try {
+      await updateLeadApi({ id, status }).unwrap();
+      toast.success("Đã cập nhật trạng thái khách hàng!");
+    } catch (err: any) {
+      console.error("Failed to update lead status on backend:", err);
+      toast.error((typeof err?.data?.message === "string" && err.data.message) || "Không thể cập nhật trạng thái khách hàng. Vui lòng thử lại sau!");
+    }
   };
 
-  const updateAppointmentStatus = (id: string, appointmentStatus: AppointmentStatus) => {
+  const updateAppointmentStatus = async (id: string, appointmentStatus: AppointmentStatus) => {
+    const targetLead = leads.find((l) => l.id === id);
+    if (targetLead?.appointmentId) {
+      let backendStatus: 'PENDING' | 'CONFIRMED' | 'COMPLETED' | 'CANCELLED' = 'PENDING';
+      if (appointmentStatus === 'CONFIRMED') backendStatus = 'CONFIRMED';
+      else if (appointmentStatus === 'COMPLETED') backendStatus = 'COMPLETED';
+      else if (appointmentStatus === 'CANCELLED') backendStatus = 'CANCELLED';
+
+      try {
+        await updateAppointmentApi({
+          id: targetLead.appointmentId,
+          status: backendStatus,
+        }).unwrap();
+      } catch (err: any) {
+        console.error("Failed to update appointment on backend:", err);
+      }
+    }
+
     const updated = leads.map((l) => {
       if (l.id === id) {
         const newLogs = [
@@ -91,8 +147,19 @@ export function LeadProvider({ children }: { children: React.ReactNode }) {
           },
           ...l.interactionLogs,
         ];
+
+        let nextStatus = l.status;
+        if (appointmentStatus === 'CONFIRMED') {
+          nextStatus = 'APPOINTMENT';
+        } else if (appointmentStatus === 'COMPLETED') {
+          nextStatus = 'RENTED';
+        } else if (appointmentStatus === 'CANCELLED') {
+          nextStatus = 'REJECTED';
+        }
+
         return {
           ...l,
+          status: nextStatus,
           appointmentStatus,
           interactionLogs: newLogs,
           updatedAt: new Date().toISOString(),
@@ -104,24 +171,52 @@ export function LeadProvider({ children }: { children: React.ReactNode }) {
     toast.success("Đã cập nhật trạng thái lịch hẹn!");
   };
 
-  const rescheduleAppointment = (id: string, newTime: string) => {
+  const rescheduleAppointment = async (id: string, newTime: string, newIsoDate?: string) => {
+    const targetLead = leads.find((l) => l.id === id);
+    let createdApptId: string | undefined = targetLead?.appointmentId;
+
+    if (newIsoDate) {
+      try {
+        if (targetLead?.appointmentId) {
+          await updateAppointmentApi({
+            id: targetLead.appointmentId,
+            scheduledAt: newIsoDate,
+            status: 'CONFIRMED',
+          }).unwrap();
+        } else {
+          const res = await createAppointmentApi({
+            leadId: id,
+            scheduledAt: newIsoDate,
+          }).unwrap();
+          createdApptId = res?.data?.id || res?.id;
+        }
+      } catch (err: any) {
+        console.error("Failed to schedule appointment on backend:", err);
+        toast.error((typeof err?.data?.message === "string" && err.data.message) || "Không thể cập nhật lịch hẹn trên hệ thống. Vui lòng thử lại sau!");
+      }
+    }
+
+    const isNewSchedule = !targetLead?.appointmentTime;
     const updated = leads.map((l) => {
       if (l.id === id) {
         const newLogs = [
           {
             id: `log-${Date.now()}`,
             action: "BOOKED_TOUR" as const,
-            actionLabel: `Đổi lịch hẹn sang: ${newTime}`,
+            actionLabel: isNewSchedule ? `Hẹn xem phòng vào: ${newTime}` : `Đổi lịch hẹn sang: ${newTime}`,
             timestamp: "Vừa xong",
             targetListingId: l.listingId,
             targetListingTitle: l.listingTitle,
-            detail: `Hẹn mới: ${newTime}`,
+            detail: `Hẹn: ${newTime}`,
           },
           ...l.interactionLogs,
         ];
         return {
           ...l,
+          status: 'APPOINTMENT' as LeadStatus,
+          appointmentId: createdApptId || l.appointmentId,
           appointmentTime: newTime,
+          appointmentScheduledAt: newIsoDate || l.appointmentScheduledAt,
           appointmentStatus: "CONFIRMED" as AppointmentStatus,
           interactionLogs: newLogs,
           updatedAt: new Date().toISOString(),
@@ -130,7 +225,7 @@ export function LeadProvider({ children }: { children: React.ReactNode }) {
       return l;
     });
     saveLeads(updated);
-    toast.success(`Đã cập nhật lịch hẹn mới: ${newTime}`);
+    toast.success(isNewSchedule ? `Đã đặt lịch hẹn xem phòng: ${newTime}` : `Đã cập nhật lịch hẹn mới: ${newTime}`);
   };
 
   const addInteractionLog = (leadId: string, log: Omit<InteractionLogItem, "id">) => {
@@ -151,7 +246,12 @@ export function LeadProvider({ children }: { children: React.ReactNode }) {
     saveLeads(updated);
   };
 
-  const updateLeadNotes = (id: string, notes: string) => {
+  const updateLeadNotes = async (id: string, notes: string) => {
+    try {
+      await updateLeadApi({ id, note: notes }).unwrap();
+    } catch (err: any) {
+      console.error("Failed to update lead note on backend:", err);
+    }
     const updated = leads.map((l) =>
       l.id === id ? { ...l, notes, updatedAt: new Date().toISOString() } : l
     );
@@ -164,6 +264,7 @@ export function LeadProvider({ children }: { children: React.ReactNode }) {
     saveLeads(updated);
     toast.success("Đã xóa khách hàng!");
   };
+
 
   return (
     <LeadContext.Provider
