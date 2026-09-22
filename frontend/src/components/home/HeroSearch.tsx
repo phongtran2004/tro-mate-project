@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { Search, MapPin, DollarSign, Home, Sparkles, Building, ArrowRight } from "lucide-react";
+import { Search, MapPin, DollarSign, Home, Building, ArrowRight } from "lucide-react";
 import { CATEGORIES_CONFIG, PRICE_RANGES, PROVINCES } from "@/lib/constants";
 import { Button } from "@/components/ui/Button";
 import { CustomDropdown } from "@/components/ui/CustomDropdown";
@@ -86,10 +86,6 @@ export function HeroSearch() {
       <div className="relative z-10 max-w-5xl mx-auto">
         {/* Slogan with Typewriter Effect */}
         <div className="text-center max-w-3xl mx-auto mb-6 sm:mb-8">
-          <span className="inline-flex items-center gap-1.5 bg-red-950/60 text-red-100 text-xs font-semibold px-3 py-1 rounded-full mb-3 border border-red-400/30 shadow-xs backdrop-blur-xs">
-            <Sparkles className="w-3.5 h-3.5 text-amber-300" /> Nền tảng Tìm Kiếm & Quản Lý Phòng Trọ Hàng Đầu
-          </span>
-          
           <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold tracking-tight leading-tight mb-2 text-white min-h-[44px] flex items-center justify-center">
             <span>{currentText}</span>
             <span className="inline-block w-1 h-7 md:h-9 bg-amber-400 ml-1 animate-pulse" />

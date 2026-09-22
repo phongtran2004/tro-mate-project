@@ -52,34 +52,117 @@ export function formatToE164(phone: string): string {
 }
 
 /**
+ * Chuyển đổi mã lỗi kỹ thuật từ Firebase/Hệ thống sang tiếng Việt thân thiện, không dùng thuật ngữ chuyên ngành
+ */
+export function getFriendlyAuthErrorMessage(err: any): string {
+  if (!err) return "Có lỗi xảy ra, vui lòng thử lại!";
+
+  // Nếu là thông báo tiếng Việt từ Backend API
+  if (err?.data?.message && typeof err.data.message === "string") {
+    return err.data.message;
+  }
+
+  const raw = (
+    err?.code ||
+    err?.message ||
+    (typeof err === "string" ? err : "")
+  ).toLowerCase();
+
+  if (raw.includes("recaptcha") || raw.includes("already been rendered")) {
+    return "Hệ thống đang chuẩn bị kết nối, vui lòng bấm gửi lại sau 2 giây!";
+  }
+  if (raw.includes("too-many-requests") || raw.includes("quota-exceeded")) {
+    return "Bạn đã yêu cầu gửi mã quá nhiều lần. Vui lòng đợi ít phút trước khi thử lại!";
+  }
+  if (raw.includes("invalid-phone-number") || raw.includes("missing-phone-number")) {
+    return "Số điện thoại không đúng định dạng di động Việt Nam. Vui lòng kiểm tra lại!";
+  }
+  if (raw.includes("invalid-verification-code")) {
+    return "Mã xác thực không chính xác. Vui lòng kiểm tra lại tin nhắn SMS!";
+  }
+  if (raw.includes("code-expired") || raw.includes("session-expired")) {
+    return "Mã xác thực đã hết hiệu lực. Vui lòng bấm 'Gửi lại mã'!";
+  }
+  if (raw.includes("billing-not-enabled") || raw.includes("project-not-found")) {
+    return "Hệ thống gửi tin nhắn SMS đang tạm gián đoạn. Vui lòng thử lại sau ít phút!";
+  }
+  if (raw.includes("network-request-failed") || raw.includes("network") || raw.includes("timeout")) {
+    return "Đường truyền mạng không ổn định. Vui lòng kiểm tra kết nối internet!";
+  }
+  if (raw.includes("popup-closed") || raw.includes("cancelled")) {
+    return "Cửa sổ xác thực đã được đóng. Vui lòng thử lại!";
+  }
+  if (raw.includes("user-disabled") || raw.includes("user-not-found")) {
+    return "Tài khoản không tồn tại hoặc đã bị tạm khóa. Vui lòng liên hệ hỗ trợ!";
+  }
+
+  // Tuyệt đối không hiển thị tiếng Anh kỹ thuật thô cho người dùng phổ thông
+  return "Không thể gửi mã xác thực lúc này. Vui lòng thử lại sau ít phút!";
+}
+
+/**
  * Send real SMS OTP to mobile phone via Firebase Phone Authentication (Google Telecom Infrastructure)
  */
 export async function sendFirebasePhoneOtp(
   phoneNumber: string,
-  containerId: string = "recaptcha-container"
+  _containerId?: string
 ): Promise<ConfirmationResult> {
   if (!firebaseAuth) {
     throw new Error(
-      "Firebase chưa được cấu hình! Vui lòng thêm NEXT_PUBLIC_FIREBASE_API_KEY trong file frontend/.env.local."
+      "Dịch vụ xác thực qua SMS chưa sẵn sàng. Vui lòng thử lại sau ít phút!"
     );
   }
 
   const formattedPhone = formatToE164(phoneNumber);
 
-  // Setup invisible reCAPTCHA verifier
-  if (!window.recaptchaVerifier) {
-    window.recaptchaVerifier = new RecaptchaVerifier(firebaseAuth, containerId, {
+  // 1. Dọn dẹp verifier cũ một cách an toàn
+  if (window.recaptchaVerifier) {
+    try {
+      window.recaptchaVerifier.clear();
+    } catch (e) {
+      // bỏ qua lỗi clear nếu verifier đã bị hủy
+    }
+    window.recaptchaVerifier = undefined;
+  }
+
+  // 2. Sử dụng một host container độc lập ngoài cây React DOM để tránh lỗi NotFoundError khi unmount/logout
+  if (typeof document !== "undefined") {
+    let host = document.getElementById("__tromate_recaptcha_host__");
+    if (!host) {
+      host = document.createElement("div");
+      host.id = "__tromate_recaptcha_host__";
+      host.style.display = "none";
+      document.body.appendChild(host);
+    }
+    // Xóa sạch phần tử bên trong host mà không đụng chạm đến bất kỳ node nào của React
+    host.innerHTML = "";
+
+    // 3. Tạo một target DOM mới tinh bên trong host container
+    const freshTarget = document.createElement("div");
+    freshTarget.id = `recaptcha-target-${Date.now()}`;
+    host.appendChild(freshTarget);
+
+    // 4. Khởi tạo RecaptchaVerifier với target mới
+    const verifier = new RecaptchaVerifier(firebaseAuth, freshTarget, {
       size: "invisible",
       callback: () => {
-        // reCAPTCHA solved - will proceed with phone submit
+        // reCAPTCHA solved
       },
       "expired-callback": () => {
         if (window.recaptchaVerifier) {
-          window.recaptchaVerifier.clear();
+          try {
+            window.recaptchaVerifier.clear();
+          } catch (e) {}
           window.recaptchaVerifier = undefined;
         }
       },
     });
+
+    window.recaptchaVerifier = verifier;
+  }
+
+  if (!window.recaptchaVerifier) {
+    throw new Error("Không thể khởi tạo phiên xác thực bảo mật.");
   }
 
   const confirmation = await signInWithPhoneNumber(

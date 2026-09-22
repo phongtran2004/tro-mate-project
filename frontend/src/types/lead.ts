@@ -33,6 +33,7 @@ export interface InteractionLogItem {
 
 export interface CustomerLead {
   id: string;
+  userId?: string;
   customerName: string;
   phoneNumber: string;
   email?: string;
@@ -40,14 +41,21 @@ export interface CustomerLead {
   listingTitle: string;
   listingImage?: string;
   listingPrice?: number;
-  source: "WEBSITE_CALL" | "ZALO_CHAT" | "DIRECT_FORM" | "AI_ASSISTANT";
+  landlord?: {
+    id?: string;
+    name?: string;
+    phoneNumber?: string;
+  };
   status: LeadStatus;
   notes: string;
   budget?: number;
   moveInDate?: string;
   appointmentTime?: string;
   appointmentStatus?: AppointmentStatus;
+  appointmentId?: string;
+  appointmentScheduledAt?: string;
   interactionLogs: InteractionLogItem[];
   createdAt: string;
   updatedAt: string;
 }
+

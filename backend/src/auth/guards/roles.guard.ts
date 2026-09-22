@@ -29,14 +29,14 @@ export class RolesGuard implements CanActivate {
 
     if (!user || !user.role) {
       throw new ForbiddenException(
-        'Bạn không có quyền truy cập tài nguyên này',
+        'Bạn không có quyền thực hiện chức năng này',
       );
     }
 
     const hasRole = requiredRoles.includes(user.role);
     if (!hasRole) {
       throw new ForbiddenException(
-        'Bạn không có quyền truy cập tài nguyên này (Yêu cầu quyền hạn cao hơn)',
+        'Tài khoản của bạn không đủ quyền hạn để thực hiện thao tác này',
       );
     }
 

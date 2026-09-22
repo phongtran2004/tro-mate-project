@@ -807,7 +807,7 @@ const LEAD_LABELS = [
 
 const LEAD_NOTES = [
   'Muốn xem phòng cuối tuần, liên hệ qua Zalo.',
-  'Quan tâm giá điện nước, hỏi về hợp đồng.',
+  'Quan tâm giá điện nước, thủ tục nhận phòng.',
   'Đã xem ảnh, muốn đến xem thực tế sáng thứ 7.',
   'Hỏi về chính sách nuôi thú cưng, muốn ở 1 mình.',
   'Tìm phòng ở ghép 2 người, hỏi giá chia đôi.',

@@ -12,6 +12,7 @@ import {
   Sparkles,
   Building
 } from "lucide-react";
+import DashboardPromoBanner from "@/components/dashboard/DashboardPromoBanner";
 import { useAuth } from "@/context/AuthContext";
 import { useListings } from "@/context/ListingContext";
 import { useLeads } from "@/context/LeadContext";
@@ -34,8 +35,8 @@ export default function DashboardOverviewPage() {
       {/* Welcome Banner */}
       <div className="bg-[#b91c1c] rounded-xl p-6 sm:p-8 text-white shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <span className="inline-flex items-center gap-1.5 bg-red-900/70 text-amber-300 text-xs font-semibold px-3 py-0.5 rounded-full mb-2 border border-amber-300/30">
-            <Sparkles className="w-3.5 h-3.5" /> Trung tâm Quản trị Chủ trọ
+          <span className="inline-flex items-center bg-red-900/70 text-amber-300 text-xs font-semibold px-3 py-0.5 rounded-full mb-2 border border-amber-300/30">
+            Trung tâm Quản trị Chủ trọ
           </span>
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight">
             Xin chào, {user?.fullName || "Trần Phong"} 👋
@@ -52,6 +53,9 @@ export default function DashboardOverviewPage() {
           <PlusCircle className="w-4 h-4" /> Đăng tin phòng mới
         </Link>
       </div>
+
+      {/* Banner giới thiệu dịch vụ hệ thống (Tự động luân chuyển) */}
+      <DashboardPromoBanner />
 
       {/* 4 Stats Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

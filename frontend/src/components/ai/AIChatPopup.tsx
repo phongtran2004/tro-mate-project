@@ -78,11 +78,24 @@ export function AIChatPopup() {
       {!isOpen && (
         <button
           onClick={() => setIsOpen(true)}
-          className="group flex items-center justify-center bg-[#e03c31] hover:bg-[#c82b21] text-white w-13 h-13 sm:w-14 sm:h-14 rounded-full shadow-lg transition-transform hover:scale-105 active:scale-95 cursor-pointer"
+          className="group relative flex items-center justify-center w-14 h-14 sm:w-15 sm:h-15 rounded-full bg-white shadow-xl hover:shadow-2xl border border-slate-200/80 transition-all duration-200 hover:scale-110 active:scale-95 cursor-pointer p-1"
           title="Trợ lý AI Trọ Mate"
           aria-label="Trợ lý AI Trọ Mate"
         >
-          <Bot className="w-6 h-6 sm:w-7 sm:h-7" />
+          <div className="relative w-full h-full rounded-full overflow-hidden flex items-center justify-center bg-white">
+            <Image
+              src="/logoAI.png"
+              alt="Trợ lý AI Trọ Mate"
+              fill
+              sizes="60px"
+              className="object-contain p-0.5 transition-transform duration-200 group-hover:scale-105"
+            />
+          </div>
+          {/* Green Online status badge - positioned fully visible without being clipped */}
+          <span className="absolute top-0 right-0 -mt-0.5 -mr-0.5 flex h-4 w-4 z-20">
+            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+            <span className="relative inline-flex rounded-full h-4 w-4 bg-emerald-500 border-2 border-white shadow-xs" />
+          </span>
         </button>
       )}
 
@@ -93,8 +106,14 @@ export function AIChatPopup() {
           {/* Header */}
           <div className="bg-[#b91c1c] text-white p-3.5 flex items-center justify-between shadow-xs">
             <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-red-900/60 flex items-center justify-center text-white border border-red-400/20">
-                <Bot className="w-4 h-4 text-amber-300" />
+              <div className="w-8 h-8 rounded-lg bg-white flex items-center justify-center overflow-hidden p-0.5 shadow-xs border border-white/40 shrink-0">
+                <Image
+                  src="/logoAI.png"
+                  alt="Trợ lý AI Trọ Mate"
+                  width={28}
+                  height={28}
+                  className="object-contain"
+                />
               </div>
               <div>
                 <div className="flex items-center gap-1.5">

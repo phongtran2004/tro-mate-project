@@ -25,6 +25,7 @@ import { DepositModal } from "@/components/billing/DepositModal";
 import { PhoneVerifiedBanner } from "@/components/auth/PhoneVerifiedBanner";
 import { NotificationDropdown } from "./NotificationDropdown";
 import { SavedDropdown } from "./SavedDropdown";
+import { AppointmentsDropdown } from "./AppointmentsDropdown";
 import { formatCurrency } from "@/lib/utils";
 
 export function Header() {
@@ -74,7 +75,18 @@ export function Header() {
         <div className="w-full px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
           {/* Left Group: Logo & Desktop Nav Links */}
           <div className="flex items-center gap-6 xl:gap-8 min-w-0">
-            <Link href="/" className="flex items-center gap-2.5 shrink-0 group">
+            <a
+              href="/"
+              onClick={(e) => {
+                e.preventDefault();
+                if (window.location.pathname === "/") {
+                  window.location.reload();
+                } else {
+                  window.location.href = "/";
+                }
+              }}
+              className="flex items-center gap-2.5 shrink-0 group cursor-pointer"
+            >
               <div className="w-8 h-8 rounded-lg overflow-hidden border border-slate-200 bg-white shrink-0 flex items-center justify-center">
                 <Image
                   src="/logo.jpg"
@@ -85,14 +97,15 @@ export function Header() {
                 />
               </div>
               <div className="flex flex-col">
-                <span className="font-bold text-lg tracking-tight text-[#e03c31] leading-none">
-                  Trọ<span className="text-slate-900 ml-0.5">Mate</span>
+                <span className="font-extrabold text-[15px] tracking-tight leading-none">
+                  <span className="text-[#165037]">Trọ</span>
+                  <span className="text-[#ECA110] ml-0.5">Mate</span>
                 </span>
-                <span className="text-[9px] font-semibold text-slate-400 tracking-wider">
+                <span className="text-[8.5px] font-semibold text-slate-400 tracking-wider mt-0.5">
                   TÌM & QUẢN LÝ PHÒNG TRỌ
                 </span>
               </div>
-            </Link>
+            </a>
 
             {/* Desktop Navigation Links */}
             <nav className="hidden lg:flex items-center gap-5 xl:gap-7">
@@ -121,6 +134,9 @@ export function Header() {
           <div className="flex items-center gap-3 sm:gap-4 shrink-0">
             {/* Wishlist Dropdown */}
             <SavedDropdown />
+
+            {/* My Scheduled Appointments Dropdown */}
+            <AppointmentsDropdown />
 
             {/* Notification Dropdown */}
             <NotificationDropdown />

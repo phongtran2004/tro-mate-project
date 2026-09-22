@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { ViewingAppointmentStatus } from '@prisma/client';
+import { LeadStatus, ViewingAppointmentStatus } from '@prisma/client';
 import {
   IsDateString,
   IsEnum,
@@ -20,6 +20,10 @@ export class CreateLeadDto extends ListingIdDto {
   @IsString()
   @MaxLength(1000)
   note?: string;
+  @ApiPropertyOptional({ enum: LeadStatus, default: LeadStatus.NEW })
+  @IsOptional()
+  @IsEnum(LeadStatus)
+  status?: LeadStatus;
 }
 export class UpdateLeadDto {
   @ApiPropertyOptional()
@@ -32,6 +36,10 @@ export class UpdateLeadDto {
   @IsString()
   @MaxLength(1000)
   note?: string;
+  @ApiPropertyOptional({ enum: LeadStatus })
+  @IsOptional()
+  @IsEnum(LeadStatus)
+  status?: LeadStatus;
 }
 export class CreateAppointmentDto {
   @ApiProperty({
@@ -64,3 +72,25 @@ export class UpdateAppointmentDto {
   @MaxLength(1000)
   note?: string;
 }
+
+export class LeadQueryDto {
+  @ApiPropertyOptional({ enum: ['landlord', 'renter'], description: 'Filter leads as landlord (incoming CRM) or renter (outgoing inquiries)' })
+  @IsOptional()
+  @IsEnum(['landlord', 'renter'])
+  scope?: 'landlord' | 'renter';
+
+  @ApiPropertyOptional({ default: 1 })
+  @IsOptional()
+  page?: number;
+
+  @ApiPropertyOptional({ default: 20 })
+  @IsOptional()
+  limit?: number;
+
+  get skip(): number {
+    const p = Math.max(1, Number(this.page) || 1);
+    const l = Math.max(1, Math.min(100, Number(this.limit) || 20));
+    return (p - 1) * l;
+  }
+}
+

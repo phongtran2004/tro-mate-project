@@ -412,7 +412,10 @@ export function usePostListingForm() {
       toast.success("Đăng tin phòng trọ thành công lên hệ thống!");
     } catch (err: any) {
       console.error("Submit listing error:", err);
-      toast.error(err.message || "Có lỗi xảy ra trong quá trình đăng tin. Vui lòng thử lại.");
+      const message =
+        (typeof err?.data?.message === "string" && err.data.message) ||
+        "Có lỗi xảy ra trong quá trình đăng tin. Vui lòng thử lại sau ít phút.";
+      toast.error(message);
     } finally {
       setIsSubmitting(false);
     }

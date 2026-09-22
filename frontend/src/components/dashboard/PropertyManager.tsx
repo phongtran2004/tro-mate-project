@@ -486,10 +486,10 @@ export function PropertyManager() {
             <span className="text-[11px] text-slate-400">/ tháng</span>
           </div>
 
-          {/* Chi Tiết Hợp Đồng & Người Ở Ghép */}
+          {/* Chi Tiết Cư Dân & Người Đại Diện */}
           {isOccupied && tenant ? (
             <div className="bg-slate-50 p-2.5 rounded-lg border border-slate-200/80 text-xs space-y-2">
-              {/* Chủ hợp đồng */}
+              {/* Người đại diện phòng */}
               <div>
                 <div className="flex items-center justify-between">
                   <span className="font-bold text-slate-900 flex items-center gap-1">
@@ -990,7 +990,7 @@ export function PropertyManager() {
         <form onSubmit={handleAssignTenantSubmit} className="space-y-4">
           <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-3">
             <span className="text-xs font-bold text-slate-900 block">
-              1. Người đại diện ký hợp đồng (Nhận hóa đơn Zalo):
+              1. Người đại diện phòng (Nhận thông báo & hóa đơn Zalo):
             </span>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1052,21 +1052,21 @@ export function PropertyManager() {
         </form>
       </Modal>
 
-      {/* Modal 5: Quản Lý & Chỉnh Sửa Người Ở (Chủ HĐ & Bạn Cùng Phòng) */}
+      {/* Modal 5: Quản Lý & Chỉnh Sửa Cư Dân & Người Đại Diện */}
       <Modal
         isOpen={isManageMembersModalOpen}
         onClose={() => setIsManageMembersModalOpen(false)}
-        title={`Quản Lý Cư Dân & Cập Nhật Hợp Đồng - Phòng ${activeRoom?.roomNumber}`}
+        title={`Quản Lý Cư Dân & Thông Tin Thuê - Phòng ${activeRoom?.roomNumber}`}
         maxWidth="md"
       >
         {activeRoom && activeRoom.currentTenant && (
           <div className="space-y-4">
-            {/* 1. Thông tin & Chỉnh sửa Người đại diện hợp đồng */}
+            {/* 1. Thông tin & Chỉnh sửa Người đại diện phòng */}
             <div className="p-3.5 bg-blue-50/60 rounded-xl border border-blue-200 text-xs space-y-2.5">
               <div className="flex items-center justify-between">
                 <span className="font-bold text-blue-950 flex items-center gap-1.5 text-sm">
                   <Shield className="w-4 h-4 text-blue-600" />
-                  Đại diện HĐ: {activeRoom.currentTenant.fullName}
+                  Đại diện phòng: {activeRoom.currentTenant.fullName}
                 </span>
 
                 <button

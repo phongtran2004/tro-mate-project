@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import {
   isFirebaseConfigured,
   sendFirebasePhoneOtp,
+  getFriendlyAuthErrorMessage,
 } from "@/lib/firebase";
 
 export function PhoneVerifiedBanner() {
@@ -46,34 +47,16 @@ export function PhoneVerifiedBanner() {
         throw new Error("Firebase chưa được cấu hình!");
       }
 
-      // Ensure recaptcha container exists in DOM
-      if (!document.getElementById("recaptcha-container-banner")) {
-        const div = document.createElement("div");
-        div.id = "recaptcha-container-banner";
-        document.body.appendChild(div);
-      }
-
       toast.loading("Đang gửi mã xác thực qua SMS...", { id: "send-otp-banner" });
       // This sets window.confirmationResult — required for OTPModal to confirm later
-      await sendFirebasePhoneOtp(phone, "recaptcha-container-banner");
+      await sendFirebasePhoneOtp(phone);
       toast.dismiss("send-otp-banner");
-      toast.success("Đã gửi mã OTP xác thực tới số điện thoại!");
+      toast.success("Đã gửi mã xác thực OTP tới số điện thoại!");
       setIsModalOpen(true);
       setIsInputOpen(false);
     } catch (err: any) {
       toast.dismiss("send-otp-banner");
-      const raw = (err?.code || err?.message || "").toLowerCase();
-      let msg = "Không thể gửi mã OTP, vui lòng thử lại!";
-      if (raw.includes("too-many-requests")) {
-        msg = "Bạn đã gửi quá nhiều yêu cầu. Vui lòng chờ ít phút!";
-      } else if (raw.includes("invalid-phone-number")) {
-        msg = "Số điện thoại không hợp lệ, vui lòng kiểm tra lại!";
-      } else if (raw.includes("billing-not-enabled")) {
-        msg = "Hệ thống SMS tạm thời gián đoạn, vui lòng thử lại sau!";
-      } else if (err?.message) {
-        msg = err.message;
-      }
-      toast.error(msg);
+      toast.error(getFriendlyAuthErrorMessage(err));
     } finally {
       setIsSending(false);
     }
@@ -81,9 +64,6 @@ export function PhoneVerifiedBanner() {
 
   return (
     <>
-      {/* Hidden recaptcha container for Firebase phone auth */}
-      <div id="recaptcha-container-banner" style={{ display: "none" }} />
-
       <div className="bg-amber-50 border-b border-amber-200 px-4 py-3 sm:px-6">
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 text-amber-900 text-xs sm:text-sm">

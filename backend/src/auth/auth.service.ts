@@ -366,7 +366,7 @@ export class AuthService {
         }
       } else {
         throw new UnauthorizedException(
-          'Mã xác thực Google (ID Token) không hợp lệ hoặc đã hết hạn từ Google.',
+          'Mã xác thực Google không hợp lệ hoặc phiên đăng nhập đã hết hạn.',
         );
       }
     } catch (err: any) {
@@ -374,8 +374,7 @@ export class AuthService {
         throw err;
       }
       throw new UnauthorizedException(
-        'Không thể kết nối hoặc xác thực với máy chủ Google: ' +
-          (err?.message || ''),
+        'Không thể kết nối với dịch vụ Google. Vui lòng thử lại sau ít phút.',
       );
     }
 
@@ -676,7 +675,7 @@ export class AuthService {
       });
     } catch {
       throw new UnauthorizedException(
-        'Refresh token không hợp lệ hoặc đã hết hạn',
+        'Phiên làm việc đã hết hạn. Vui lòng đăng nhập lại.',
       );
     }
 
