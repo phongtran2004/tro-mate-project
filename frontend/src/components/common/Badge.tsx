@@ -215,9 +215,17 @@ export function ListingStatusBadge({
   ...props
 }: ListingStatusBadgeProps) {
   const statusConfig: Record<string, { label: string; style: string }> = {
+    PUBLISHED: {
+      label: "Đang hiển thị",
+      style: "bg-emerald-50 text-emerald-700 border border-emerald-200/80",
+    },
     ACTIVE: {
       label: "Đang hiển thị",
       style: "bg-emerald-50 text-emerald-700 border border-emerald-200/80",
+    },
+    PENDING: {
+      label: "Chờ duyệt",
+      style: "bg-amber-50 text-amber-700 border border-amber-200/80",
     },
     PENDING_APPROVAL: {
       label: "Chờ duyệt",
@@ -227,8 +235,12 @@ export function ListingStatusBadge({
       label: "Chờ thanh toán",
       style: "bg-sky-50 text-sky-700 border border-sky-200/80",
     },
+    DRAFT: {
+      label: "Bản nháp",
+      style: "bg-slate-100 text-slate-600 border border-slate-200",
+    },
     EXPIRED: {
-      label: "Đã hết hạn",
+      label: "Hết hạn",
       style: "bg-slate-100 text-slate-600 border border-slate-200",
     },
     REJECTED: {

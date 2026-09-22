@@ -370,11 +370,6 @@ export default function ListingDetailPage() {
                 {listing.vipTier && listing.vipTier !== "NORMAL" && (
                   <VipBadge tier={listing.vipTier} size="sm" />
                 )}
-                {listing.vipTier === "VIP_SILVER" && (
-                  <span className="bg-slate-600 text-white text-xs font-bold px-2 py-0.5 rounded-md">
-                    VIP BẠC
-                  </span>
-                )}
               </div>
 
               <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight leading-snug break-words overflow-hidden" style={{ overflowWrap: 'anywhere' }}>

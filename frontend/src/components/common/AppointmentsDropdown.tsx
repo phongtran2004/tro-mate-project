@@ -34,11 +34,16 @@ export function AppointmentsDropdown() {
       <button
         type="button"
         onClick={handleOpen}
-        className="p-2 rounded-full hover:bg-slate-100 text-slate-700 transition-colors cursor-pointer"
+        className="relative p-2 rounded-full hover:bg-slate-100 text-slate-700 transition-colors cursor-pointer"
         title="Lịch hẹn xem phòng của tôi"
         aria-label="Lịch hẹn xem phòng"
       >
         <CalendarCheck className="w-5 h-5" />
+        {isAuthenticated && appointments.length > 0 && (
+          <span className="absolute top-1 right-1 bg-[#e03c31] text-white text-[10px] font-bold w-4 h-4 rounded-full flex items-center justify-center ring-2 ring-white">
+            {appointments.length > 9 ? "9+" : appointments.length}
+          </span>
+        )}
       </button>
 
       {isOpen && (

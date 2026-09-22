@@ -159,9 +159,9 @@ export function ListingManager() {
     { id: "PUBLISHED", label: "Đang hiển thị", count: landlordListings.filter((l) => l.status === "PUBLISHED").length },
     { id: "EXPIRED", label: "Hết hạn", count: landlordListings.filter((l) => l.status === "EXPIRED").length },
     { id: "PENDING", label: "Chờ duyệt", count: landlordListings.filter((l) => l.status === "PENDING").length },
-    { id: "DRAFT", label: "Nháp", count: landlordListings.filter((l) => l.status === "DRAFT").length },
-    { id: "REJECTED", label: "Không duyệt", count: landlordListings.filter((l) => l.status === "REJECTED").length },
-    { id: "HIDDEN", label: "Đã hạ", count: landlordListings.filter((l) => l.status === "HIDDEN").length },
+    { id: "DRAFT", label: "Bản nháp", count: landlordListings.filter((l) => l.status === "DRAFT").length },
+    { id: "REJECTED", label: "Bị từ chối", count: landlordListings.filter((l) => l.status === "REJECTED").length },
+    { id: "HIDDEN", label: "Đã ẩn", count: landlordListings.filter((l) => l.status === "HIDDEN").length },
   ];
 
   return (
@@ -358,24 +358,24 @@ export function ListingManager() {
                         Xem trên web <ExternalLink className="w-3 h-3" />
                       </Link>
                     </div>
-                    {/* Visual meter bar */}
-                    <div className="w-full bg-slate-200 h-1.5 rounded-full my-1.5 overflow-hidden flex">
+                    {/* Visual meter bar with multi-color gradient progression */}
+                    <div className="w-full bg-slate-200/80 h-2 rounded-full my-1.5 overflow-hidden p-[1px] flex">
                       {item.vipTier === "VIP_DIAMOND" ? (
-                        <div className="bg-red-500 w-full h-full" />
+                        <div className="bg-gradient-to-r from-slate-400 via-emerald-500 via-amber-400 to-rose-600 w-full h-full rounded-full transition-all duration-500 shadow-2xs" />
                       ) : item.vipTier === "VIP_GOLD" ? (
-                        <div className="bg-amber-500 w-4/5 h-full" />
+                        <div className="bg-gradient-to-r from-slate-400 via-emerald-400 to-amber-500 w-4/5 h-full rounded-full transition-all duration-500" />
                       ) : item.vipTier === "VIP_SILVER" ? (
-                        <div className="bg-blue-500 w-3/5 h-full" />
+                        <div className="bg-gradient-to-r from-slate-400 via-sky-400 to-emerald-500 w-3/5 h-full rounded-full transition-all duration-500" />
                       ) : (
-                        <div className="bg-slate-400 w-1/3 h-full" />
+                        <div className="bg-gradient-to-r from-slate-300 to-slate-400 w-1/3 h-full rounded-full transition-all duration-500" />
                       )}
                     </div>
                     <span className={`text-[10px] font-medium ${item.vipTier === "VIP_DIAMOND"
-                        ? "text-red-600"
+                        ? "text-rose-600 font-semibold"
                         : item.vipTier === "VIP_GOLD"
-                          ? "text-amber-600"
+                          ? "text-amber-700 font-semibold"
                           : item.vipTier === "VIP_SILVER"
-                            ? "text-blue-600"
+                            ? "text-emerald-700 font-semibold"
                             : "text-slate-500"
                       }`}>
                       {item.vipTier === "VIP_DIAMOND" && "🌟 Đang ưu tiên vị trí cao nhất trên toàn hệ thống"}

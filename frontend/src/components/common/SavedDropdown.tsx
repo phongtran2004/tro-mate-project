@@ -5,21 +5,39 @@ import Image from "next/image";
 import Link from "next/link";
 import { Heart, ArrowRight, Clock } from "lucide-react";
 import { useSaved } from "@/context/SavedContext";
+import { useAuth } from "@/context/AuthContext";
 import { timeAgo, formatPrice } from "@/lib/utils";
 
 export function SavedDropdown() {
   const [isOpen, setIsOpen] = useState(false);
   const { savedListings } = useSaved();
+  const { isAuthenticated, openAuthModal } = useAuth();
+
+  const handleOpen = () => {
+    if (!isAuthenticated) {
+      openAuthModal("LOGIN");
+      return;
+    }
+    setIsOpen(!isOpen);
+  };
+
+  const count = savedListings.length;
 
   return (
     <div className="relative">
       <button
         type="button"
-        onClick={() => setIsOpen(!isOpen)}
-        className="p-2 rounded-full hover:bg-slate-100 text-slate-700 transition-colors cursor-pointer"
+        onClick={handleOpen}
+        className="relative p-2 rounded-full hover:bg-slate-100 text-slate-700 transition-colors cursor-pointer"
         title="Tin đăng đã lưu"
+        aria-label="Tin đăng đã lưu"
       >
         <Heart className="w-5 h-5" />
+        {isAuthenticated && count > 0 && (
+          <span className="absolute top-1 right-1 bg-[#e03c31] text-white text-[10px] font-bold w-4 h-4 rounded-full flex items-center justify-center ring-2 ring-white">
+            {count > 9 ? "9+" : count}
+          </span>
+        )}
       </button>
 
       {isOpen && (
