@@ -59,9 +59,9 @@
   border-color: #e03c31;
 }
 
-/* MapLibre GL Custom Clean Popups - Always Float on Top (z-index 9999) */
+/* MapLibre GL Custom Clean Popups - Float above markers (z-index 28), under toolbars & dropdowns */
 .maplibregl-popup {
-  z-index: 9999 !important;
+  z-index: 28 !important;
 }
 
 .maplibregl-popup-content {

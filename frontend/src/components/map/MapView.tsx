@@ -20,6 +20,7 @@ import {
   VIETNAM_BOUNDS,
   VIETNAM_BOUNDARY_GEOJSON,
   PROVINCE_CENTROIDS,
+  PROVINCES,
 } from "@/lib/geo";
 
 // Cấu hình URL Web Worker cho MapLibre GL 6 trong môi trường Next.js/Webpack
@@ -45,6 +46,7 @@ interface MapViewProps {
   centerLandmark?: LandmarkPoint | null;
   radiusKm?: number | null;
   selectedProvince?: string;
+  resetTrigger?: number;
   onViewportChange?: (bounds: maplibregl.LngLatBounds, zoom: number) => void;
   onResetCenter?: () => void;
   className?: string;
@@ -217,6 +219,7 @@ export function MapView({
   centerLandmark = null,
   radiusKm = null,
   selectedProvince = "",
+  resetTrigger = 0,
   onViewportChange,
   onResetCenter,
   className = "",
@@ -431,6 +434,73 @@ export function MapView({
     }
   }, [centerLandmark, radiusKm, isLoaded]);
 
+  const prevProvinceRef = useRef(selectedProvince);
+
+  // 3b. Fly camera to selected Province centroid when user picks a province
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !isLoaded) return;
+
+    // Center landmark takes priority if already selected
+    if (centerLandmark) return;
+
+    if (!selectedProvince) {
+      if (prevProvinceRef.current) {
+        prevProvinceRef.current = "";
+        map.flyTo({
+          center: VIETNAM_CENTER,
+          zoom: VIETNAM_DEFAULT_ZOOM,
+          pitch: 0,
+          bearing: 0,
+          duration: 1000,
+          essential: true,
+        });
+      }
+      return;
+    }
+
+    prevProvinceRef.current = selectedProvince;
+
+    const prov = PROVINCES.find(
+      (p) =>
+        p.name.toLowerCase() === selectedProvince.toLowerCase() ||
+        selectedProvince.toLowerCase().includes(p.name.toLowerCase()) ||
+        p.name.toLowerCase().includes(selectedProvince.toLowerCase())
+    );
+
+    if (prov && prov.coordinates) {
+      map.flyTo({
+        center: [prov.coordinates.lng, prov.coordinates.lat],
+        zoom: 11,
+        duration: 1200,
+        essential: true,
+      });
+    }
+  }, [selectedProvince, isLoaded, centerLandmark]);
+
+  // 3c. Khi người dùng bấm nút "Đặt lại" trên Top Filter Bar -> Lập tức bay về góc nhìn toàn cảnh mặc định
+  useEffect(() => {
+    if (!resetTrigger) return;
+    const map = mapRef.current;
+    if (!map || !isLoaded) return;
+
+    if (popupRef.current) {
+      popupRef.current.remove();
+      popupRef.current = null;
+    }
+
+    setIs3DMode(false);
+
+    map.flyTo({
+      center: VIETNAM_CENTER,
+      zoom: VIETNAM_DEFAULT_ZOOM,
+      pitch: 0,
+      bearing: 0,
+      duration: 1000,
+      essential: true,
+    });
+  }, [resetTrigger, isLoaded]);
+
   // 4. Render / Update Center Landmark Custom Pin
   // Chuẩn Senior: Ẩn ghim trường học khi zoom ra toàn cảnh (< 8.5); Tránh hover jitter bằng cấu trúc con
   useEffect(() => {
@@ -446,6 +516,7 @@ export function MapView({
     if (centerLandmark && currentZoom >= ZOOM_MARKER_THRESHOLD) {
       const el = document.createElement("div");
       el.className = "cursor-pointer group select-none";
+      el.style.zIndex = "26";
       el.innerHTML = `
         <div class="flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-full bg-slate-900/95 text-white shadow-2xl border border-white/40 backdrop-blur-md transition-all duration-200 group-hover:scale-105 group-hover:bg-slate-950">
           <div class="w-6 h-6 rounded-full bg-[#e03c31] text-white flex items-center justify-center shrink-0 shadow-sm">
@@ -569,24 +640,24 @@ export function MapView({
         // Khi nhấp vào: giữ nguyên trạng thái phóng to (scale-110), viền trắng tinh tế, BỎ HOÀN TOÀN VIỀN ĐỎ
         pillStyle = "bg-slate-950 text-white border-2 border-white shadow-2xl scale-110 font-extrabold";
         beakColor = "border-t-slate-950";
-        el.style.zIndex = "1000";
+        el.style.zIndex = "25";
       } else if (isDiamond) {
         pillStyle = "bg-slate-900 text-white shadow-md hover:bg-slate-950 hover:scale-105 font-bold border-[1.5px] border-white";
         beakColor = "border-t-slate-900";
-        el.style.zIndex = "500";
+        el.style.zIndex = "20";
       } else if (isGold) {
         pillStyle = "bg-slate-900 text-white shadow-md hover:bg-slate-950 hover:scale-105 font-bold border-[1.5px] border-white";
         beakColor = "border-t-slate-900";
-        el.style.zIndex = "400";
+        el.style.zIndex = "15";
       } else if (isSilver) {
         pillStyle = "bg-slate-900 text-white shadow-md hover:bg-slate-950 hover:scale-105 font-bold border-[1.5px] border-white";
         beakColor = "border-t-slate-900";
-        el.style.zIndex = "300";
+        el.style.zIndex = "10";
       } else {
         // Tin thường: Nền tối thanh lịch, viền trắng, hover phóng to nhẹ, KHÔNG có nhãn VIP
         pillStyle = "bg-slate-900 text-white shadow-md hover:bg-slate-950 hover:scale-105 font-semibold border-[1.5px] border-white";
         beakColor = "border-t-slate-900";
-        el.style.zIndex = "100";
+        el.style.zIndex = "5";
       }
 
       el.innerHTML = `
@@ -720,32 +791,6 @@ export function MapView({
     popupRef.current = popup;
   }, [selectedListing, isLoaded, currentZoom, onSelectListing]);
 
-  // 7. Handle Province Filter Change: Di chuyển camera đến trung tâm Tỉnh/Thành CHỈ KHI tỉnh thành thay đổi
-  const prevProvinceRef = useRef<string>(selectedProvince);
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map || !isLoaded || centerLandmark) return;
-
-    if (prevProvinceRef.current === selectedProvince) return;
-    prevProvinceRef.current = selectedProvince;
-
-    if (selectedProvince && PROVINCE_CENTROIDS[selectedProvince.toLowerCase()]) {
-      const coords = PROVINCE_CENTROIDS[selectedProvince.toLowerCase()];
-      map.flyTo({
-        center: [coords.lng, coords.lat],
-        zoom: 12.2,
-        duration: 1000,
-        essential: true,
-      });
-    } else if (!selectedProvince) {
-      map.flyTo({
-        center: VIETNAM_CENTER,
-        zoom: VIETNAM_DEFAULT_ZOOM,
-        duration: 1000,
-        essential: true,
-      });
-    }
-  }, [selectedProvince, isLoaded, centerLandmark]);
 
   // 8. Tự động đóng popup khi zoom ra xa (< 8.5)
   useEffect(() => {
@@ -780,33 +825,16 @@ export function MapView({
     }
   };
 
-  // 11. Reset Center to Full Vietnam Overview (Về toàn cảnh Việt Nam có lớp phủ xanh)
-  const handleResetCenter = () => {
-    const map = mapRef.current;
-    if (!map) return;
-    map.flyTo({
-      center: VIETNAM_CENTER,
-      zoom: VIETNAM_DEFAULT_ZOOM,
-      pitch: 0,
-      bearing: 0,
-      duration: 1000,
-    });
-    onSelectListing(null);
-    if (onResetCenter) {
-      onResetCenter();
-    }
-  };
-
   return (
     <div
       ref={containerWrapperRef}
-      className={`relative w-full h-full min-h-[500px] overflow-hidden bg-slate-100 ${className}`}
+      className={`relative w-full h-full min-h-[500px] overflow-hidden bg-slate-100 isolate [&_.maplibregl-ctrl-top-right]:!z-30 ${className}`}
     >
       {/* Map Container Target (WebGL Canvas Rendered at 60-120 FPS natively) */}
       <div ref={mapContainerRef} className="absolute inset-0 w-full h-full" />
 
       {/* Top Floating Control Toolbar (Trái) */}
-      <div className="absolute top-3 left-3 z-20 flex flex-wrap items-center gap-2">
+      <div className="absolute top-3 left-3 z-30 flex flex-wrap items-center gap-2 pointer-events-auto">
         <div className="bg-white/95 backdrop-blur-xs px-3 py-1.5 rounded-lg shadow-sm border border-slate-200/90 flex items-center gap-1.5 text-xs font-semibold text-slate-800">
           <Home className="w-3.5 h-3.5 text-slate-700" />
           <span>{listings.length} phòng trọ trong khu vực</span>
@@ -821,7 +849,7 @@ export function MapView({
       </div>
 
       {/* Action Buttons Toolbar (Phải) */}
-      <div className="absolute top-3 right-12 z-20 flex items-center gap-1.5 bg-white/95 backdrop-blur-xs p-1 rounded-lg border border-slate-200/90 shadow-sm text-xs font-semibold text-slate-700">
+      <div className="absolute top-3 right-12 z-30 flex items-center gap-1.5 bg-white/95 backdrop-blur-xs p-1 rounded-lg border border-slate-200/90 shadow-sm text-xs font-semibold text-slate-700 pointer-events-auto">
         {/* Đổi Layer: Bản đồ / Vệ tinh chuẩn Batdongsan */}
         <button
           type="button"
@@ -855,26 +883,16 @@ export function MapView({
         >
           {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
         </button>
-
-        {/* Về trọng tâm */}
-        <button
-          type="button"
-          onClick={handleResetCenter}
-          className="px-2 py-1 rounded-md hover:bg-slate-100 transition-colors cursor-pointer text-slate-600"
-          title="Khôi phục góc nhìn mặc định"
-        >
-          Trọng tâm
-        </button>
       </div>
 
       {/* Toast thông báo chuẩn Batdongsan theo Zoom Level (Hình 1, 2 & 3) */}
       {currentZoom < ZOOM_MARKER_THRESHOLD ? (
-        <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 bg-slate-900/85 backdrop-blur-xs text-white px-4 py-1.5 rounded-full text-xs font-medium shadow-lg flex items-center gap-1.5 pointer-events-none animate-in fade-in slide-in-from-bottom-2 duration-200">
+        <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-30 bg-slate-900/85 backdrop-blur-xs text-white px-4 py-1.5 rounded-full text-xs font-medium shadow-lg flex items-center gap-1.5 pointer-events-none animate-in fade-in slide-in-from-bottom-2 duration-200">
           <Info className="w-3.5 h-3.5 text-amber-400" />
           <span>Phóng to vào khu vực Việt Nam để xem tin đăng trên bản đồ</span>
         </div>
       ) : currentZoom < 12 ? (
-        <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 bg-slate-900/85 backdrop-blur-xs text-white px-4 py-1.5 rounded-full text-xs font-medium shadow-lg flex items-center gap-1.5 pointer-events-none animate-in fade-in slide-in-from-bottom-2 duration-200">
+        <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-30 bg-slate-900/85 backdrop-blur-xs text-white px-4 py-1.5 rounded-full text-xs font-medium shadow-lg flex items-center gap-1.5 pointer-events-none animate-in fade-in slide-in-from-bottom-2 duration-200">
           <Info className="w-3.5 h-3.5 text-amber-400" />
           <span>Phóng to bản đồ để xem thêm tin đăng khác</span>
         </div>

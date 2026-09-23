@@ -115,7 +115,7 @@ export function CustomDropdown({
           "w-full flex items-center justify-between gap-2 rounded-lg border transition-all select-none text-left",
           isForm
             ? "px-3.5 py-2 min-h-[40px] text-xs sm:text-sm bg-white shadow-xs"
-            : "px-3 py-2 text-xs font-medium",
+            : "h-9 px-3 text-xs font-medium",
           disabled
             ? "cursor-not-allowed"
             : "cursor-pointer",
@@ -146,7 +146,7 @@ export function CustomDropdown({
       {isOpen && !disabled && (
         <div
           className={cn(
-            "absolute top-full left-0 mt-1.5 bg-white rounded-xl shadow-2xl border border-slate-200/90 py-1.5 z-[70] animate-in fade-in zoom-in-95 duration-100",
+            "absolute top-full left-0 mt-1.5 bg-white rounded-xl shadow-2xl border border-slate-200/90 py-1.5 z-[100] animate-in fade-in zoom-in-95 duration-100",
             isForm || popoverFullWidth
               ? "w-full min-w-[220px]"
               : "w-full min-w-[200px] max-w-[320px]"

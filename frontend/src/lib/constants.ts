@@ -30,50 +30,9 @@ export const AMENITIES_LIST: Amenity[] = [
   { id: "bep-rieng", name: "Khu bếp riêng", iconName: "Utensils", category: "INTERIOR" },
 ];
 
-export const PROVINCES = [
-  {
-    name: "TP. Hồ Chí Minh",
-    code: "hcm",
-    image: "https://images.unsplash.com/photo-1583417319070-4a69db38a482?auto=format&fit=crop&w=800&q=80",
-    totalCount: 52125,
-    districts: [
-      "Quận 1", "Quận 3", "Quận 4", "Quận 5", "Quận 6", "Quận 7", "Quận 8", "Quận 10", 
-      "Quận 11", "Quận 12", "Quận Bình Thạnh", "Quận Gò Vấp", "Quận Tân Bình", "Quận Tân Phú", 
-      "Quận Phú Nhuận", "TP. Thủ Đức", "Huyện Bình Chánh", "Huyện Hóc Môn", "Huyện Nhà Bè"
-    ]
-  },
-  {
-    name: "Hà Nội",
-    code: "hn",
-    image: "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?auto=format&fit=crop&w=800&q=80",
-    totalCount: 38412,
-    districts: [
-      "Quận Cầu Giấy", "Quận Đống Đa", "Quận Ba Đình", "Quận Hai Bà Trưng", "Quận Hoàng Mai",
-      "Quận Thanh Xuân", "Quận Nam Từ Liêm", "Quận Bắc Từ Liêm", "Quận Tây Hồ", "Quận Long Biên", "Quận Hà Đông"
-    ]
-  },
-  {
-    name: "Đà Nẵng",
-    code: "dn",
-    image: "https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?auto=format&fit=crop&w=800&q=80",
-    totalCount: 6984,
-    districts: ["Quận Hải Châu", "Quận Thanh Khê", "Quận Sơn Trà", "Quận Ngũ Hành Sơn", "Quận Liên Chiểu", "Quận Cẩm Lệ"]
-  },
-  {
-    name: "Bình Dương",
-    code: "bd",
-    image: "https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=800&q=80",
-    totalCount: 4210,
-    districts: ["TP. Thủ Dầu Một", "TP. Thuận An", "TP. Dĩ An", "TP. Bến Cát", "TP. Tân Uyên"]
-  },
-  {
-    name: "Cần Thơ",
-    code: "ct",
-    image: "https://images.unsplash.com/photo-1571003123894-1f0594d2b5d9?auto=format&fit=crop&w=800&q=80",
-    totalCount: 2850,
-    districts: ["Quận Ninh Kiều", "Quận Bình Thủy", "Quận Cái Răng", "Quận Ô Môn", "Quận Thốt Nốt"]
-  }
-];
+// Master Data Địa lý Quốc gia & Khu vực nổi bật
+export { PROVINCES, FEATURED_PROVINCES } from "./geo/provinces";
+export type { ProvinceItem } from "./geo/provinces";
 
 export const PRICE_RANGES: PriceRangeOption[] = [
   { label: "Tất cả mức giá" },

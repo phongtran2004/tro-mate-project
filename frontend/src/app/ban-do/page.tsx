@@ -21,6 +21,7 @@ import type * as maplibregl from "maplibre-gl";
 import {
   POPULAR_LANDMARKS,
   LandmarkPoint,
+  getLandmarkProvinceShort,
   calculateHaversineDistanceKm,
   formatDistance,
 } from "@/lib/geo";
@@ -61,6 +62,7 @@ export default function MapSearchPage() {
   const [selectedCategory, setSelectedCategory] = useState("ALL");
   const [priceRange, setPriceRange] = useState("");
   const [sortBy, setSortBy] = useState<"DEFAULT" | "DISTANCE_ASC" | "PRICE_ASC" | "PRICE_DESC">("DEFAULT");
+  const [resetKey, setResetKey] = useState(0);
 
   const listContainerRef = useRef<HTMLDivElement>(null);
 
@@ -77,9 +79,8 @@ export default function MapSearchPage() {
       const lm = POPULAR_LANDMARKS.find((l) => l.id === selectedLandmarkId);
       if (lm && province) {
         const match =
-          (province.includes("Hồ Chí Minh") && lm.province === "TP. Hồ Chí Minh") ||
-          (province.includes("Hà Nội") && lm.province === "Hà Nội") ||
-          (province.includes("Đà Nẵng") && lm.province === "Đà Nẵng");
+          province.toLowerCase().includes(lm.province.toLowerCase()) ||
+          lm.province.toLowerCase().includes(province.toLowerCase());
         if (!match) {
           setSelectedLandmarkId("");
           setSelectedRadiusKm(null);
@@ -103,7 +104,7 @@ export default function MapSearchPage() {
     }
   };
 
-  // Reset all filters
+  // Reset all filters and view
   const handleResetFilters = () => {
     setKeyword("");
     setSelectedProvince("");
@@ -114,6 +115,8 @@ export default function MapSearchPage() {
     setSelectedRadiusKm(null);
     setSortBy("DEFAULT");
     setSelectedListing(null);
+    setViewportBounds(null);
+    setResetKey((prev) => prev + 1);
   };
 
   // Auto-scroll list when a pin is clicked on the map
@@ -257,36 +260,47 @@ export default function MapSearchPage() {
   const landmarkOptions = useMemo(() => {
     const filtered = selectedProvince
       ? POPULAR_LANDMARKS.filter((lm) => {
-          if (selectedProvince.includes("Hồ Chí Minh")) return lm.province === "TP. Hồ Chí Minh";
-          if (selectedProvince.includes("Hà Nội")) return lm.province === "Hà Nội";
-          if (selectedProvince.includes("Đà Nẵng")) return lm.province === "Đà Nẵng";
-          return true;
+          return (
+            selectedProvince.toLowerCase().includes(lm.province.toLowerCase()) ||
+            lm.province.toLowerCase().includes(selectedProvince.toLowerCase())
+          );
         })
       : POPULAR_LANDMARKS;
 
     return [
-      { label: "📍 Tất cả trường học / địa điểm", value: "" },
+      { label: "Tất cả trường học / địa điểm", value: "" },
       ...filtered.map((lm) => ({
-        label: `🏫 [${lm.province.includes("Hồ Chí Minh") ? "TP.HCM" : "Hà Nội"}] ${lm.name}`,
+        label: `[${getLandmarkProvinceShort(lm.province)}] ${lm.name}`,
         value: lm.id,
       })),
     ];
   }, [selectedProvince]);
 
+  // Kiểm tra có bất kỳ bộ lọc nào đang được kích hoạt hay không
+  const hasActiveFilters = Boolean(
+    keyword ||
+    selectedProvince ||
+    selectedCategory !== "ALL" ||
+    priceRange ||
+    selectedLandmarkId ||
+    selectedRadiusKm ||
+    isVerifiedOnly
+  );
+
   return (
     <div className="h-[calc(100vh-64px)] flex flex-col bg-slate-100 overflow-hidden">
       {/* Top Filter Bar (Sắp xếp theo đúng phễu nhu cầu: Từ khóa -> Tỉnh/TP -> Trường học/Điểm nút -> Bán kính -> Loại phòng -> Giá -> Xác thực) */}
-      <div className="bg-white border-b border-slate-200 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5 shrink-0 z-40 shadow-xs relative">
+      <div className="bg-white border-b border-slate-200 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5 shrink-0 z-50 shadow-xs relative">
         <div className="flex items-center gap-2 flex-wrap flex-1 min-w-[300px]">
           {/* 1. Keyword Search Input */}
-          <div className="relative min-w-[190px] flex-1 max-w-xs">
+          <div className="relative min-w-[190px] flex-1 max-w-xs h-9">
             <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
               placeholder="Tìm theo đường, quận, từ khóa..."
               value={keyword}
               onChange={(e) => setKeyword(e.target.value)}
-              className="w-full pl-8 pr-7 py-1.5 bg-slate-50 text-xs rounded-lg border border-slate-300 focus:border-[#e03c31] focus:bg-white outline-none transition-colors"
+              className="w-full h-full pl-8 pr-7 bg-slate-50 text-xs rounded-lg border border-slate-300 focus:border-[#e03c31] focus:bg-white outline-none transition-colors"
             />
             {keyword && (
               <button
@@ -322,7 +336,7 @@ export default function MapSearchPage() {
 
           {/* 4. Bán Kính Quanh Trường (Chỉ hiện khi đã chọn Trường ĐH; loại bỏ nút "Tất cả" thừa thãi) */}
           {currentLandmark && (
-            <div className="flex items-center gap-1 bg-amber-50/90 px-2 py-1 rounded-lg border border-amber-200/90 shrink-0 animate-in fade-in duration-150">
+            <div className="flex items-center gap-1 bg-amber-50/90 px-2.5 h-9 rounded-lg border border-amber-200/90 shrink-0 animate-in fade-in duration-150">
               <span className="text-[11px] font-bold text-amber-900 flex items-center gap-1 mr-0.5">
                 <Navigation2 className="w-3 h-3 text-amber-600" />
                 Bán kính:
@@ -372,7 +386,7 @@ export default function MapSearchPage() {
           />
 
           {/* 7. Verified Switch */}
-          <div className="hidden lg:flex items-center gap-1.5 bg-slate-50 px-2.5 py-1 rounded-lg border border-slate-300 shrink-0">
+          <div className="hidden lg:flex items-center gap-2 bg-slate-50 px-3 h-9 rounded-lg border border-slate-300 shrink-0">
             <ToggleSwitch
               size="sm"
               checked={isVerifiedOnly}
@@ -380,12 +394,32 @@ export default function MapSearchPage() {
               label="Tin xác thực"
             />
           </div>
+
+          {/* 8. Nút Đặt lại toàn bộ bộ lọc và bản đồ (Luôn cố định vị trí, disabled khi chưa có lọc) */}
+          <button
+            type="button"
+            disabled={!hasActiveFilters}
+            onClick={handleResetFilters}
+            title={
+              hasActiveFilters
+                ? "Đặt lại toàn bộ bộ lọc và góc nhìn bản đồ về mặc định"
+                : "Chưa có bộ lọc nào được áp dụng"
+            }
+            className={`inline-flex items-center gap-1.5 px-3 h-9 rounded-lg border text-xs font-semibold transition-all shrink-0 select-none ${
+              hasActiveFilters
+                ? "bg-white border-slate-300 text-slate-700 hover:text-[#e03c31] hover:border-[#e03c31]/40 hover:bg-slate-50 cursor-pointer shadow-2xs"
+                : "bg-slate-50 border-slate-200 text-slate-400 cursor-not-allowed opacity-60"
+            }`}
+          >
+            <RotateCcw className={`w-3.5 h-3.5 ${hasActiveFilters ? "text-slate-500" : "text-slate-400"}`} />
+            <span>Đặt lại</span>
+          </button>
         </div>
 
         {/* Nút thoát bản đồ */}
         <Link
           href="/phong-tro"
-          className="inline-flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-white px-3 py-1.5 rounded-lg text-xs font-bold transition-colors shrink-0 shadow-xs"
+          className="inline-flex items-center justify-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-white px-3.5 h-9 rounded-lg text-xs font-bold transition-colors shrink-0 shadow-xs"
         >
           <X className="w-3.5 h-3.5" />
           <span>Đóng bản đồ</span>
@@ -526,6 +560,7 @@ export default function MapSearchPage() {
             centerLandmark={currentLandmark}
             radiusKm={selectedRadiusKm}
             selectedProvince={selectedProvince}
+            resetTrigger={resetKey}
             onViewportChange={(bounds, zoom) => {
               setViewportBounds(bounds);
               setViewportZoom(zoom);
