@@ -3,13 +3,16 @@
 import React, { useState, useRef, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { X, Send, Bot, Sparkles, ArrowUpRight, Smile } from "lucide-react";
+import { X, Send, Sparkles, ArrowUpRight, Smile } from "lucide-react";
+import { usePathname } from "next/navigation";
 import { AI_INITIAL_MESSAGES, AI_KNOWLEDGE_BASE, AIChatMessage, matchRealListings } from "@/data/aiData";
 import { useListings } from "@/context/ListingContext";
 import { formatPrice } from "@/lib/utils";
 
 export function AIChatPopup() {
+  const pathname = usePathname();
   const { listings } = useListings();
+
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState<AIChatMessage[]>(AI_INITIAL_MESSAGES);
   const [input, setInput] = useState("");
@@ -21,6 +24,11 @@ export function AIChatPopup() {
       messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
     }
   }, [messages, isOpen]);
+
+  // Ẩn popup chatbot trôi nổi khi đang ở trang bản đồ (/ban-do) để bản đồ thoáng đãng, không bị che góc
+  if (pathname === "/ban-do") {
+    return null;
+  }
 
   const handleSendMessage = (textToSend?: string) => {
     const userText = textToSend || input.trim();

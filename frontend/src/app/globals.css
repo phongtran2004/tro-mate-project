@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "maplibre-gl/dist/maplibre-gl.css";
 
 @theme {
   --radius-sm: 0.1875rem; /* 3px - was 4px */
@@ -56,6 +57,22 @@
 
 .border-brand-red {
   border-color: #e03c31;
+}
+
+/* MapLibre GL Custom Clean Popups - Always Float on Top (z-index 9999) */
+.maplibregl-popup {
+  z-index: 9999 !important;
+}
+
+.maplibregl-popup-content {
+  padding: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  border-radius: 12px !important;
+}
+
+.maplibregl-popup-tip {
+  border-top-color: #ffffff !important;
 }
 
 .hover\:bg-brand-red-hover:hover {
