@@ -90,7 +90,7 @@ export function CustomDropdown({
   }, [options, searchQuery]);
 
   return (
-    <div className={cn("relative", isOpen ? "z-40" : "z-10", className)} ref={dropdownRef}>
+    <div className={cn("relative", isOpen ? "z-[60]" : "z-10", className)} ref={dropdownRef}>
       {label && (
         <label
           className={cn(
@@ -146,7 +146,7 @@ export function CustomDropdown({
       {isOpen && !disabled && (
         <div
           className={cn(
-            "absolute top-full left-0 mt-1.5 bg-white rounded-xl shadow-xl border border-slate-200 py-1.5 z-50 animate-in fade-in zoom-in-95 duration-100",
+            "absolute top-full left-0 mt-1.5 bg-white rounded-xl shadow-2xl border border-slate-200/90 py-1.5 z-[70] animate-in fade-in zoom-in-95 duration-100",
             isForm || popoverFullWidth
               ? "w-full min-w-[220px]"
               : "w-full min-w-[200px] max-w-[320px]"

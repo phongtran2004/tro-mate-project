@@ -10,6 +10,7 @@ import {
   Maximize2,
   Minimize2,
   Info,
+  Home,
 } from "lucide-react";
 import { RoomListing } from "@/types/listing";
 import { formatArea, formatPrice } from "@/lib/utils";
@@ -45,6 +46,7 @@ interface MapViewProps {
   radiusKm?: number | null;
   selectedProvince?: string;
   onViewportChange?: (bounds: maplibregl.LngLatBounds, zoom: number) => void;
+  onResetCenter?: () => void;
   className?: string;
 }
 
@@ -216,6 +218,7 @@ export function MapView({
   radiusKm = null,
   selectedProvince = "",
   onViewportChange,
+  onResetCenter,
   className = "",
 }: MapViewProps) {
   const containerWrapperRef = useRef<HTMLDivElement>(null);
@@ -260,11 +263,10 @@ export function MapView({
       attributionControl: false,
     });
 
-    // Add Navigation Control (Zoom + Compass)
+    // Add Navigation Control (Chỉ giữ lại nút + / - phóng to thu nhỏ chuẩn Batdongsan, ẩn la bàn dư thừa)
     map.addControl(
       new maplibregl.NavigationControl({
-        showCompass: true,
-        visualizePitch: true,
+        showCompass: false,
       }),
       "top-right"
     );
@@ -430,6 +432,7 @@ export function MapView({
   }, [centerLandmark, radiusKm, isLoaded]);
 
   // 4. Render / Update Center Landmark Custom Pin
+  // Chuẩn Senior: Ẩn ghim trường học khi zoom ra toàn cảnh (< 8.5); Tránh hover jitter bằng cấu trúc con
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !isLoaded) return;
@@ -439,22 +442,34 @@ export function MapView({
       landmarkMarkerRef.current = null;
     }
 
-    if (centerLandmark) {
+    // Chỉ hiển thị ghim trường học khi đang ở mức zoom khu vực (>= 8.5)
+    if (centerLandmark && currentZoom >= ZOOM_MARKER_THRESHOLD) {
       const el = document.createElement("div");
-      el.className =
-        "flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-900 text-white font-extrabold text-xs shadow-xl border-2 border-amber-400 cursor-pointer transform -translate-x-1/2 -translate-y-1/2 transition-transform hover:scale-110 z-40";
+      el.className = "cursor-pointer group select-none";
       el.innerHTML = `
-        <span class="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span>
-        <span>🏫 ${centerLandmark.shortName}</span>
+        <div class="flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-full bg-slate-900/95 text-white shadow-2xl border border-white/40 backdrop-blur-md transition-all duration-200 group-hover:scale-105 group-hover:bg-slate-950">
+          <div class="w-6 h-6 rounded-full bg-[#e03c31] text-white flex items-center justify-center shrink-0 shadow-sm">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/>
+              <path d="M22 10v6"/>
+              <path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/>
+            </svg>
+          </div>
+          <div class="flex flex-col text-left">
+            <span class="text-[9px] font-extrabold text-amber-300 uppercase tracking-wider leading-none">Trọng tâm</span>
+            <span class="text-xs font-bold text-white mt-0.5 whitespace-nowrap">${escapeHtml(centerLandmark.shortName)}</span>
+          </div>
+        </div>
+        <div class="w-0 h-0 border-x-4 border-x-transparent border-t-[6px] border-t-slate-900 mx-auto -mt-[1px]"></div>
       `;
 
-      const marker = new maplibregl.Marker({ element: el, anchor: "center" })
+      const marker = new maplibregl.Marker({ element: el, anchor: "bottom" })
         .setLngLat([centerLandmark.coordinates.lng, centerLandmark.coordinates.lat])
         .addTo(map);
 
       landmarkMarkerRef.current = marker;
     }
-  }, [centerLandmark, isLoaded]);
+  }, [centerLandmark, isLoaded, currentZoom]);
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !isLoaded) return;
@@ -777,6 +792,9 @@ export function MapView({
       duration: 1000,
     });
     onSelectListing(null);
+    if (onResetCenter) {
+      onResetCenter();
+    }
   };
 
   return (
@@ -789,13 +807,13 @@ export function MapView({
 
       {/* Top Floating Control Toolbar (Trái) */}
       <div className="absolute top-3 left-3 z-20 flex flex-wrap items-center gap-2">
-        <div className="bg-white/95 backdrop-blur-xs px-3 py-1.5 rounded-lg shadow-sm border border-slate-200/90 flex items-center gap-2 text-xs font-semibold text-slate-800">
-          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-          <span>{listings.length} phòng trọ hiển thị</span>
+        <div className="bg-white/95 backdrop-blur-xs px-3 py-1.5 rounded-lg shadow-sm border border-slate-200/90 flex items-center gap-1.5 text-xs font-semibold text-slate-800">
+          <Home className="w-3.5 h-3.5 text-slate-700" />
+          <span>{listings.length} phòng trọ trong khu vực</span>
         </div>
 
-        {centerLandmark && radiusKm && (
-          <div className="bg-red-50/95 backdrop-blur-xs px-3 py-1.5 rounded-lg shadow-sm border border-red-200/90 flex items-center gap-1.5 text-xs font-bold text-[#e03c31]">
+        {centerLandmark && radiusKm && currentZoom >= ZOOM_MARKER_THRESHOLD && (
+          <div className="bg-red-50/95 backdrop-blur-xs px-3 py-1.5 rounded-lg shadow-sm border border-red-200/90 flex items-center gap-1.5 text-xs font-bold text-[#e03c31] animate-in fade-in duration-200">
             <GraduationCap className="w-3.5 h-3.5" />
             <span>Bán kính {radiusKm}km quanh {centerLandmark.shortName}</span>
           </div>
