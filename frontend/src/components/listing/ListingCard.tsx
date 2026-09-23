@@ -3,7 +3,7 @@
 import React from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Heart, MapPin, Camera } from "lucide-react";
+import { Heart, MapPin, Camera, GraduationCap } from "lucide-react";
 import { RoomListing } from "@/types/listing";
 import { formatArea, formatPrice, timeAgo } from "@/lib/utils";
 import { useSaved } from "@/context/SavedContext";
@@ -12,9 +12,18 @@ import { VerifiedBadge, VipBadge } from "@/components/common/Badge";
 interface ListingCardProps {
   listing: RoomListing;
   layout?: "grid" | "list";
+  distanceText?: string;
+  disableNavigation?: boolean;
+  target?: string;
 }
 
-export function ListingCard({ listing, layout = "grid" }: ListingCardProps) {
+export function ListingCard({
+  listing,
+  layout = "grid",
+  distanceText,
+  disableNavigation = false,
+  target,
+}: ListingCardProps) {
   const { isSaved, toggleSave } = useSaved();
   const saved = isSaved(listing.id);
 
@@ -24,53 +33,84 @@ export function ListingCard({ listing, layout = "grid" }: ListingCardProps) {
     toggleSave(listing.id);
   };
 
+  const imageClass = `relative block overflow-hidden bg-slate-100 ${
+    layout === "grid"
+      ? "w-full aspect-[4/3]"
+      : "w-full sm:w-60 aspect-[4/3] sm:aspect-auto shrink-0"
+  }`;
+
+  const imageContent = (
+    <>
+      <Image
+        src={listing.images[0] || "/images/room-fallback.svg"}
+        alt={listing.title}
+        fill
+        sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+        className="object-cover group-hover:scale-[1.03] transition-transform duration-500 ease-out"
+        onError={(e) => {
+          (e.target as HTMLImageElement).src = "/images/room-fallback.svg";
+        }}
+      />
+
+      {/* Top Badges (Sử dụng hệ thống Badge chuẩn hóa) */}
+      <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5 z-10">
+        {listing.isVerified && <VerifiedBadge overlay size="xs" />}
+        {listing.vipTier && listing.vipTier !== "NORMAL" && (
+          <VipBadge tier={listing.vipTier} overlay size="xs" />
+        )}
+      </div>
+
+      {/* Photo Count badge */}
+      <div className="absolute bottom-2.5 right-2.5 bg-black/60 backdrop-blur-xs text-white text-[10px] px-2 py-0.5 rounded-full flex items-center gap-1">
+        <Camera className="w-3 h-3 text-slate-300" />
+        <span>{listing.images.length}</span>
+      </div>
+    </>
+  );
+
   return (
     <>
       <div
-        className={`group bg-white rounded-xl border border-slate-200/80 hover:border-slate-300 transition-all duration-200 overflow-hidden flex ${layout === "grid" ? "flex-col" : "flex-col sm:flex-row"
-          }`}
+        className={`group bg-white rounded-xl border border-slate-200/80 hover:border-slate-300 transition-all duration-200 overflow-hidden flex ${
+          layout === "grid" ? "flex-col" : "flex-col sm:flex-row"
+        }`}
       >
         {/* Image Container */}
-        <Link
-          href={`/phong-tro/${listing.slug}`}
-          className={`relative block overflow-hidden bg-slate-100 ${layout === "grid" ? "w-full aspect-[4/3]" : "w-full sm:w-60 aspect-[4/3] sm:aspect-auto shrink-0"
-            }`}
-        >
-          <Image
-            src={listing.images[0] || "/images/room-fallback.svg"}
-            alt={listing.title}
-            fill
-            sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-            className="object-cover group-hover:scale-[1.03] transition-transform duration-500 ease-out"
-            onError={(e) => {
-              (e.target as HTMLImageElement).src = "/images/room-fallback.svg";
-            }}
-          />
-
-          {/* Top Badges (Sử dụng hệ thống Badge chuẩn hóa) */}
-          <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5 z-10">
-            {listing.isVerified && <VerifiedBadge overlay size="xs" />}
-            {listing.vipTier && listing.vipTier !== "NORMAL" && (
-              <VipBadge tier={listing.vipTier} overlay size="xs" />
-            )}
-          </div>
-
-          {/* Photo Count badge */}
-          <div className="absolute bottom-2.5 right-2.5 bg-black/60 backdrop-blur-xs text-white text-[10px] px-2 py-0.5 rounded-full flex items-center gap-1">
-            <Camera className="w-3 h-3 text-slate-300" />
-            <span>{listing.images.length}</span>
-          </div>
-        </Link>
+        {disableNavigation ? (
+          <div className={imageClass}>{imageContent}</div>
+        ) : (
+          <Link
+            href={`/phong-tro/${listing.slug}`}
+            target={target}
+            rel={target === "_blank" ? "noopener noreferrer" : undefined}
+            className={imageClass}
+          >
+            {imageContent}
+          </Link>
+        )}
 
         {/* Details Container */}
         <div className="p-3.5 sm:p-4 flex-1 flex flex-col justify-between">
           <div>
-            {/* Title (Cố định chiều cao h-10 để các card thẳng hàng tăm tắp) */}
-            <Link href={`/phong-tro/${listing.slug}`} className="block">
-              <h3 className="font-semibold text-sm text-slate-800 group-hover:text-amber-600 transition-colors line-clamp-2 h-10 leading-snug mb-1.5">
-                {listing.title}
-              </h3>
-            </Link>
+            {/* Title */}
+            {disableNavigation ? (
+              <div className="block">
+                <h3 className="font-semibold text-sm text-slate-800 group-hover:text-amber-600 transition-colors line-clamp-2 h-10 leading-snug mb-1.5">
+                  {listing.title}
+                </h3>
+              </div>
+            ) : (
+              <Link
+                href={`/phong-tro/${listing.slug}`}
+                target={target}
+                rel={target === "_blank" ? "noopener noreferrer" : undefined}
+                className="block"
+              >
+                <h3 className="font-semibold text-sm text-slate-800 group-hover:text-amber-600 transition-colors line-clamp-2 h-10 leading-snug mb-1.5">
+                  {listing.title}
+                </h3>
+              </Link>
+            )}
 
             {/* Price & Area */}
             <div className="flex items-baseline gap-2 mb-1.5">
@@ -89,6 +129,14 @@ export function ListingCard({ listing, layout = "grid" }: ListingCardProps) {
                 {listing.location.district}, {listing.location.province}
               </span>
             </div>
+
+            {/* Landmark Distance Badge (Nếu có truyền) */}
+            {distanceText && (
+              <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 font-semibold text-[11px] mb-2 border border-amber-200/70 w-fit">
+                <GraduationCap className="w-3 h-3 text-amber-600 shrink-0" />
+                <span className="truncate">{distanceText}</span>
+              </div>
+            )}
           </div>
 
           {/* Card Footer: Thời gian đăng & Nút Lưu tin tối giản (bỏ icon cảnh báo) */}

@@ -8,6 +8,7 @@
  */
 import { baseApi } from './baseApi';
 import type { RoomListing, RoomCategory, VIPTier, ListingStatus } from '@/types/listing';
+import { resolveCoordinates } from '@/lib/geo';
 
 // ===== Backend API Response Types =====
 
@@ -279,10 +280,13 @@ export function transformApiListing(api: ApiListing): RoomListing {
       ward: property.ward,
       street: property.address,
       fullAddress,
-      coordinates: {
-        lat: Number(property.latitude) || 0,
-        lng: Number(property.longitude) || 0,
-      },
+      coordinates: resolveCoordinates(
+        property.latitude,
+        property.longitude,
+        property.district,
+        property.province,
+        api.id
+      ),
     },
 
     amenities: api.room.amenities.map((a) => a.name),
