@@ -1,7 +1,7 @@
 import React from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { PROVINCES } from "@/lib/constants";
+import { FEATURED_PROVINCES } from "@/lib/constants";
 
 export function LocationSection() {
   return (
@@ -18,7 +18,7 @@ export function LocationSection() {
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3.5 sm:gap-4">
-        {PROVINCES.map((prov) => (
+        {FEATURED_PROVINCES.map((prov) => (
           <Link
             key={prov.code}
             href={`/phong-tro?province=${encodeURIComponent(prov.name)}`}

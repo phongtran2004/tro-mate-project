@@ -11,10 +11,9 @@ export type ListingStatus =
 
 export type RoomCategory = 
   | "PHONG_TRO"       // Phòng trọ khép kín / truyền thống
-  | "KTX_SLEEPBOX"    // Ký túc xá / Sleepbox cao cấp
   | "CAN_HO_MINI"     // Căn hộ mini / Studio full nội thất
-  | "O_GHEP"          // Tìm bạn ở ghép
-  | "NHA_NGUYEN_CAN"; // Nhà nguyên căn chia phòng
+  | "KTX_SLEEPBOX"    // Ký túc xá / Sleepbox cao cấp
+  | "O_GHEP";         // Tìm bạn ở ghép
 
 export interface Amenity {
   id: string;

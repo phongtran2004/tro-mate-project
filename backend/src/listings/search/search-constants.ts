@@ -193,28 +193,64 @@ export const DISTRICT_SYNONYMS: Array<{
   // TP. Hồ Chí Minh — Named districts
   { dbName: 'Quận Bình Thạnh', province: 'TP. Hồ Chí Minh', patterns: ['binh thanh', 'quan binh thanh'] },
   { dbName: 'Quận Tân Bình', province: 'TP. Hồ Chí Minh', patterns: ['tan binh', 'quan tan binh'] },
+  { dbName: 'Quận Tân Phú', province: 'TP. Hồ Chí Minh', patterns: ['tan phu', 'quan tan phu'] },
   { dbName: 'Quận Phú Nhuận', province: 'TP. Hồ Chí Minh', patterns: ['phu nhuan', 'quan phu nhuan'] },
   { dbName: 'Quận Gò Vấp', province: 'TP. Hồ Chí Minh', patterns: ['go vap', 'quan go vap'] },
   { dbName: 'Quận Bình Tân', province: 'TP. Hồ Chí Minh', patterns: ['binh tan', 'quan binh tan'] },
-  { dbName: 'Thành phố Thủ Đức', province: 'TP. Hồ Chí Minh', patterns: ['thu duc', 'tp thu duc', 'thanh pho thu duc', 'tp. thu duc'] },
+  { dbName: 'Thành phố Thủ Đức', province: 'TP. Hồ Chí Minh', patterns: ['thu duc', 'tp thu duc', 'thanh pho thu duc', 'tp. thu duc', 'quan 2', 'quan 9'] },
 
-  // TP. Hồ Chí Minh — Numbered districts
+  // TP. Hồ Chí Minh — Numbered districts & suburbs
   { dbName: 'Quận 1', province: 'TP. Hồ Chí Minh', patterns: ['quan 1', 'q1', 'q 1', 'q.1'] },
   { dbName: 'Quận 3', province: 'TP. Hồ Chí Minh', patterns: ['quan 3', 'q3', 'q 3', 'q.3'] },
+  { dbName: 'Quận 4', province: 'TP. Hồ Chí Minh', patterns: ['quan 4', 'q4', 'q 4', 'q.4'] },
+  { dbName: 'Quận 5', province: 'TP. Hồ Chí Minh', patterns: ['quan 5', 'q5', 'q 5', 'q.5'] },
+  { dbName: 'Quận 6', province: 'TP. Hồ Chí Minh', patterns: ['quan 6', 'q6', 'q 6', 'q.6'] },
   { dbName: 'Quận 7', province: 'TP. Hồ Chí Minh', patterns: ['quan 7', 'q7', 'q 7', 'q.7'] },
+  { dbName: 'Quận 8', province: 'TP. Hồ Chí Minh', patterns: ['quan 8', 'q8', 'q 8', 'q.8'] },
   { dbName: 'Quận 10', province: 'TP. Hồ Chí Minh', patterns: ['quan 10', 'q10', 'q 10', 'q.10'] },
+  { dbName: 'Quận 11', province: 'TP. Hồ Chí Minh', patterns: ['quan 11', 'q11', 'q 11', 'q.11'] },
   { dbName: 'Quận 12', province: 'TP. Hồ Chí Minh', patterns: ['quan 12', 'q12', 'q 12', 'q.12'] },
+  { dbName: 'Huyện Bình Chánh', province: 'TP. Hồ Chí Minh', patterns: ['binh chanh', 'huyen binh chanh'] },
+  { dbName: 'Huyện Hóc Môn', province: 'TP. Hồ Chí Minh', patterns: ['hoc mon', 'huyen hoc mon'] },
+  { dbName: 'Huyện Nhà Bè', province: 'TP. Hồ Chí Minh', patterns: ['nha be', 'huyen nha be'] },
 
   // Hà Nội
+  { dbName: 'Quận Cầu Giấy', province: 'Hà Nội', patterns: ['cau giay', 'quan cau giay'] },
   { dbName: 'Quận Đống Đa', province: 'Hà Nội', patterns: ['dong da', 'quan dong da'] },
   { dbName: 'Quận Thanh Xuân', province: 'Hà Nội', patterns: ['thanh xuan', 'quan thanh xuan'] },
   { dbName: 'Quận Hai Bà Trưng', province: 'Hà Nội', patterns: ['hai ba trung', 'quan hai ba trung'] },
+  { dbName: 'Quận Nam Từ Liêm', province: 'Hà Nội', patterns: ['nam tu liem', 'quan nam tu liem'] },
+  { dbName: 'Quận Bắc Từ Liêm', province: 'Hà Nội', patterns: ['bac tu liem', 'quan bac tu liem'] },
+  { dbName: 'Quận Hà Đông', province: 'Hà Nội', patterns: ['ha dong', 'quan ha dong'] },
+  { dbName: 'Quận Hoàng Mai', province: 'Hà Nội', patterns: ['hoang mai', 'quan hoang mai'] },
+  { dbName: 'Quận Ba Đình', province: 'Hà Nội', patterns: ['ba dinh', 'quan ba dinh'] },
+  { dbName: 'Quận Tây Hồ', province: 'Hà Nội', patterns: ['tay ho', 'quan tay ho'] },
+  { dbName: 'Quận Long Biên', province: 'Hà Nội', patterns: ['long bien', 'quan long bien'] },
+  { dbName: 'Huyện Gia Lâm', province: 'Hà Nội', patterns: ['gia lam', 'huyen gia lam'] },
+  { dbName: 'Huyện Đông Anh', province: 'Hà Nội', patterns: ['dong anh', 'huyen dong anh'] },
 
   // Đà Nẵng
   { dbName: 'Quận Hải Châu', province: 'Đà Nẵng', patterns: ['hai chau', 'quan hai chau'] },
+  { dbName: 'Quận Liên Chiểu', province: 'Đà Nẵng', patterns: ['lien chieu', 'quan lien chieu'] },
+  { dbName: 'Quận Ngũ Hành Sơn', province: 'Đà Nẵng', patterns: ['ngu hanh son', 'quan ngu hanh son'] },
+  { dbName: 'Quận Sơn Trà', province: 'Đà Nẵng', patterns: ['son tra', 'quan son tra'] },
+  { dbName: 'Quận Cẩm Lệ', province: 'Đà Nẵng', patterns: ['cam le', 'quan cam le'] },
+  { dbName: 'Quận Thanh Khê', province: 'Đà Nẵng', patterns: ['thanh khe', 'quan thanh khe'] },
 
   // Cần Thơ
   { dbName: 'Quận Ninh Kiều', province: 'Cần Thơ', patterns: ['ninh kieu', 'quan ninh kieu'] },
+  { dbName: 'Quận Cái Răng', province: 'Cần Thơ', patterns: ['cai rang', 'quan cai rang'] },
+  { dbName: 'Quận Bình Thủy', province: 'Cần Thơ', patterns: ['binh thuy', 'quan binh thuy'] },
+
+  // Bình Dương
+  { dbName: 'TP. Thủ Dầu Một', province: 'Bình Dương', patterns: ['thu dau mot', 'tp thu dau mot'] },
+  { dbName: 'TP. Thuận An', province: 'Bình Dương', patterns: ['thuan an', 'tp thuan an'] },
+  { dbName: 'TP. Dĩ An', province: 'Bình Dương', patterns: ['di an', 'tp di an'] },
+  { dbName: 'TP. Bến Cát', province: 'Bình Dương', patterns: ['ben cat', 'tp ben cat'] },
+  { dbName: 'TP. Tân Uyên', province: 'Bình Dương', patterns: ['tan uyen', 'tp tan uyen'] },
+
+  // Đồng Nai
+  { dbName: 'TP. Biên Hòa', province: 'Đồng Nai', patterns: ['bien hoa', 'tp bien hoa'] },
 ];
 
 // ═══════════════════════════════════════════════════
@@ -228,7 +264,15 @@ export const PROVINCE_SYNONYMS: Array<{
   { dbName: 'TP. Hồ Chí Minh', patterns: ['tphcm', 'tp hcm', 'tp.hcm', 'ho chi minh', 'sai gon', 'tp. ho chi minh', 'thanh pho ho chi minh'] },
   { dbName: 'Hà Nội', patterns: ['ha noi', 'hn'] },
   { dbName: 'Đà Nẵng', patterns: ['da nang', 'dn'] },
+  { dbName: 'Bình Dương', patterns: ['binh duong', 'bd'] },
   { dbName: 'Cần Thơ', patterns: ['can tho', 'ct'] },
+  { dbName: 'Đồng Nai', patterns: ['dong nai'] },
+  { dbName: 'Hải Phòng', patterns: ['hai phong', 'hp'] },
+  { dbName: 'Thừa Thiên Huế', patterns: ['hue', 'thua thien hue'] },
+  { dbName: 'Khánh Hòa', patterns: ['khanh hoa', 'nha trang'] },
+  { dbName: 'Lâm Đồng', patterns: ['lam dong', 'da lat'] },
+  { dbName: 'Bà Rịa - Vũng Tàu', patterns: ['vung tau', 'ba ria vung tau'] },
+  { dbName: 'Thái Nguyên', patterns: ['thai nguyen'] },
 ];
 
 // ═══════════════════════════════════════════════════
