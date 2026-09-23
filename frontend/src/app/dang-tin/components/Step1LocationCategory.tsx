@@ -287,8 +287,8 @@ export const Step1LocationCategory: React.FC<Step1Props> = ({
           Loại hình phòng <span className="text-rose-500">*</span>
         </label>
 
-        {/* Categories selector: NO text truncation, clean flexible grid */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+        {/* Categories selector: NO text truncation, clean 4-column balanced grid */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-4 gap-3">
           {CATEGORIES_CONFIG.map((cat) => {
             const isSelected = formData.category === cat.id;
             const CatIcon = getCategoryIcon(cat.id);

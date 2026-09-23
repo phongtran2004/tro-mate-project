@@ -184,8 +184,6 @@ export function mapCategoryToRoomType(
       return 'STUDIO';
     case 'O_GHEP':
       return undefined; // Handled by rentalType=SHARED
-    case 'NHA_NGUYEN_CAN':
-      return 'HOUSE';
     case 'ALL':
     default:
       return undefined;

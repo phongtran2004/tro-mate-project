@@ -8,10 +8,9 @@ export const SUPPORT_EMAIL = "hotro@tromate.vn";
 
 export const CATEGORIES_CONFIG: { id: RoomCategory; name: string; slug: string; description: string; count: number }[] = [
   { id: "PHONG_TRO", name: "Phòng trọ khép kín", slug: "phong-tro-khep-kin", description: "Phòng trọ riêng tư, có WC riêng, lối đi riêng", count: 18450 },
-  { id: "KTX_SLEEPBOX", name: "KTX & Sleepbox cao cấp", slug: "ktx-sleepbox", description: "Mô hình giường tầng hiện đại, đầy đủ tiện nghi, giá rẻ cho sinh viên", count: 8210 },
   { id: "CAN_HO_MINI", name: "Căn hộ mini / Studio", slug: "can-ho-mini-studio", description: "Căn hộ mini 1-2 phòng ngủ, Studio full nội thất cao cấp", count: 12600 },
+  { id: "KTX_SLEEPBOX", name: "KTX & Sleepbox cao cấp", slug: "ktx-sleepbox", description: "Mô hình giường tầng hiện đại, đầy đủ tiện nghi, giá rẻ cho sinh viên", count: 8210 },
   { id: "O_GHEP", name: "Tìm bạn ở ghép", slug: "tim-ban-o-ghep", description: "Chia sẻ tiền phòng, kết nối sinh viên và người đi làm văn minh", count: 4320 },
-  { id: "NHA_NGUYEN_CAN", name: "Nhà nguyên căn chia phòng", slug: "nha-nguyen-can", description: "Nhà phố, biệt thự nguyên căn cho thuê theo tầng hoặc theo nhóm", count: 5120 },
 ];
 
 export const AMENITIES_LIST: Amenity[] = [

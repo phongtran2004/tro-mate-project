@@ -288,8 +288,6 @@ export function usePostListingForm(options?: UsePostListingFormOptions) {
         return { roomType: "SLEEPBOX", rentalType: "SHARED" };
       case "O_GHEP":
         return { roomType: "HOUSE", rentalType: "SHARED" };
-      case "NHA_NGUYEN_CAN":
-        return { roomType: "HOUSE", rentalType: "PRIVATE" };
       case "PHONG_TRO":
       default:
         return { roomType: "HOUSE", rentalType: "PRIVATE" };
