@@ -1086,6 +1086,14 @@ cd frontend && npm run lint && npm run type-check && npm run test
   - ✅ `/bang-gia` luôn giữ đủ ba card giá. Gói đang dùng có badge và CTA gia hạn; các gói cao hơn giữ CTA nâng cấp; gói thấp hơn được làm chìm (opacity, grayscale, blur nhẹ) và khóa tương tác.
   - ✅ Bổ sung unit test cho credit nâng cấp, hủy entitlement cũ và chặn hạ cấp; backend build, billing tests và frontend type-check đều pass.
 
+- **2026-09-24 (Milestone 10 - Quyền lợi Gói hội viên thực thi server-side)**:
+  - ✅ Bổ sung `EntitlementService` làm nguồn sự thật duy nhất cho gói hội viên còn hiệu lực, quota kích hoạt VIP, giảm giá dịch vụ tin đăng và voucher hội viên.
+  - ✅ `FREE_LISTING` được chuẩn hóa thành quota kích hoạt VIP theo chu kỳ subscription: Cơ bản dùng đến VIP Bạc, VIP Pro đến VIP Vàng và Kim Cương đến VIP Kim Cương; quota được tiêu thụ atomically, không vượt mức khi có request đồng thời.
+  - ✅ `LISTING_DISCOUNT` và voucher một lần được tính hoàn toàn tại backend cho tạo tin VIP/nâng cấp VIP; giá, số dư, hạn dùng và trạng thái voucher không tin dữ liệu từ client.
+  - ✅ Thêm `MembershipVoucher`: phát hành theo mỗi lượt thanh toán/gia hạn/nâng cấp gói có quyền lợi voucher, chỉ dùng cho dịch vụ listing/VIP, hết hạn cùng subscription và không hồi tố voucher cho gói cũ.
+  - ✅ Khóa lỗ hổng tạo tin VIP từ client: listing thường luôn miễn phí; listing VIP chỉ được publish sau khi backend xử lý quota hoặc transaction trừ ví hợp lệ. UI voucher chuyển sang API `GET /entitlements/vouchers`; card bảng giá chỉ giữ quyền lợi đã được hệ thống thực thi.
+  - ✅ Migration `20260924000000_add_membership_entitlements` và migration backfill `20260924001000_backfill_membership_benefit_tiers` đã được áp dụng; Prisma validate/migrate status, backend build, backend 82/82 tests, frontend type-check và frontend 7/7 tests đều pass.
+
 
 - **2026-09-24 (Milestone 7 - Đột phá Hiệu năng Bản đồ WebGL 120 FPS, GADM 4.1 Boundary, Multi-tab UX & Tinh chỉnh Không gian Chuẩn Batdongsan.com.vn)**:
   - ✅ **Tối ưu hóa Lớp phủ Quốc gia Native WebGL (GPU Accelerated Pipeline)**:
@@ -1439,3 +1447,21 @@ cd frontend && npm run lint && npm run type-check && npm run test
   - ✅ Cấu hình Swagger UI (`/api/docs`), Helmet, CORS, Global Filter & Interceptor.
   - ✅ Cấu hình hệ thống kiểm thử tự động: Vitest (Unit test) + Playwright (E2E).
   - ✅ Thiết lập CI Pipeline tự động trên GitHub Actions.
+- **2026-09-24 (Bugfix - VIP Listing Voucher/Quota Priority)**:
+  - Fixed: `ListingsService.create()` previously tried the `FREE_LISTING` quota before checking an explicit `voucherCode`, so the voucher could be silently ignored when quota was available.
+  - New behavior: with `voucherCode`, the server skips quota and atomically debits the wallet plus consumes the voucher; without a voucher, it tries quota first and falls back to the discounted paid path.
+  - `create()` returns a server-calculated `_pricing` breakdown so the frontend does not rely on client arithmetic.
+  - Added coverage for both branches, idempotent voucher consumption, quota race protection, and failed-payment rollback.
+  - Backend: 86/86 tests pass. Frontend: type-check and tests pass.
+- **2026-09-24 (Bugfix - Listing Voucher Submission)**:
+  - Fixed Step 4 listing submission not forwarding the selected voucher ID as `voucherCode`; the UI total and backend charge could therefore diverge.
+  - Frontend now sends the real voucher identifier to the server so atomic voucher consumption and pricing logic are applied.
+- **2026-09-24 (Bugfix - Retry After Partial Room Creation)**:
+  - Refreshed the owner property list before resolving a room during submission, preventing duplicate-room errors when a previous attempt created the room but failed later.
+- **2026-09-24 (UX - Grouped Membership Vouchers)**:
+  - Grouped vouchers with the same value into one card showing the total remaining uses and nearest expiry; individual voucher records remain separate for one-time redemption and auditability.
+- **2026-09-24 (Migration - Per-User MembershipVoucher Page & Legacy Promotion Cleanup)**:
+  - MembershipVoucher remains the canonical per-user, one-time voucher model tied to a subscription cycle.
+  - The service management page now displays exact active voucher count, grouped denominations, remaining uses, nearest expiry, and total active value.
+  - Removed legacy Promotion APIs, DTOs, seed data, model, enum, and Transaction relation; added migration 20260924002000_remove_legacy_promotion.
+  - Validation: backend build and 87/87 tests pass; frontend type-check and 7/7 tests pass; Prisma reports no pending migrations.

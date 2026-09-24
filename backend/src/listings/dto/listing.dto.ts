@@ -67,6 +67,11 @@ export class CreateListingDto {
   @Type(() => ListingImageDto)
   images?: ListingImageDto[];
 
+  @ApiPropertyOptional({ description: 'MembershipVoucher ID to apply (listing/VIP services only)' })
+  @IsOptional()
+  @IsString()
+  voucherCode?: string;
+
   // Service fee pricing
   @ApiPropertyOptional()
   @IsOptional()

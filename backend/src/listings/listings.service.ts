@@ -31,6 +31,7 @@ import {
   RELEVANCE_THRESHOLD,
   RELEVANCE_WEIGHTS,
 } from './search/search-constants';
+import { EntitlementService } from '../accounts/billing/entitlement.service';
 
 const listingInclude = {
   images: { orderBy: { sortOrder: 'asc' as const } },
@@ -59,6 +60,7 @@ export class ListingsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly queryParser: QueryParserService,
+    private readonly entitlementService: EntitlementService,
   ) { }
 
   async findAll(query: ListingQueryDto) {
@@ -545,40 +547,112 @@ export class ListingsService {
     if (!room) throw new NotFoundException('Không tìm thấy thông tin phòng');
     if (room.property.ownerId !== userId)
       throw new ForbiddenException('Bạn chỉ có thể đăng tin cho phòng trọ thuộc sở hữu của mình');
-    const { images, availableFrom, packageCode, durationDays, ...data } = dto;
+    const { images, availableFrom, packageCode, durationDays, vipTier, voucherCode, ...data } = dto;
     this.validateCoverImages(images);
 
     const effectiveDuration = durationDays && durationDays > 0 ? durationDays : 30;
     const now = new Date();
     const expiredAt = new Date(now.getTime() + effectiveDuration * 24 * 60 * 60 * 1000);
 
-    let resolvedTier: ListingPackageTier = dto.vipTier || ListingPackageTier.NORMAL;
-    let resolvedPriority = 0;
-    let pkgExpiredAt: Date | null = null;
+    // ── Resolve requested VIP tier (server-authoritative) ─────────────────
+    const TIER_PRI: Record<ListingPackageTier, number> = {
+      NORMAL: 0, VIP_SILVER: 1, VIP_GOLD: 2, VIP_DIAMOND: 3,
+    };
+    const rawTier = (vipTier || packageCode as any || ListingPackageTier.NORMAL) as ListingPackageTier;
+    const resolvedTier: ListingPackageTier = rawTier in TIER_PRI ? rawTier : ListingPackageTier.NORMAL;
+    const resolvedPriority = TIER_PRI[resolvedTier];
+    const isVip = resolvedTier !== ListingPackageTier.NORMAL;
 
-    if (packageCode && packageCode !== 'NORMAL') {
-      if (packageCode === 'VIP_DIAMOND' || packageCode === 'Gói VIP Kim Cương') {
-        resolvedTier = ListingPackageTier.VIP_DIAMOND;
-        resolvedPriority = 3;
-        pkgExpiredAt = expiredAt;
-      } else if (packageCode === 'VIP_GOLD' || packageCode === 'Gói VIP Vàng') {
-        resolvedTier = ListingPackageTier.VIP_GOLD;
-        resolvedPriority = 2;
-        pkgExpiredAt = expiredAt;
-      } else if (packageCode === 'VIP_SILVER' || packageCode === 'Gói VIP Bạc') {
-        resolvedTier = ListingPackageTier.VIP_SILVER;
-        resolvedPriority = 1;
-        pkgExpiredAt = expiredAt;
-      }
-    } else if (resolvedTier !== ListingPackageTier.NORMAL) {
-      if (resolvedTier === ListingPackageTier.VIP_DIAMOND) resolvedPriority = 3;
-      else if (resolvedTier === ListingPackageTier.VIP_GOLD) resolvedPriority = 2;
-      else if (resolvedTier === ListingPackageTier.VIP_SILVER) resolvedPriority = 1;
-      pkgExpiredAt = expiredAt;
+    // ── NORMAL listing: always free, no wallet debit ───────────────────────
+    if (!isVip) {
+      return this.prisma.$transaction(async (tx) => {
+        return tx.listing.create({
+          data: {
+            ...data,
+            posterId: userId,
+            status: ListingStatus.PUBLISHED,
+            publishedAt: now,
+            expiredAt,
+            priorityLevel: 0,
+            vipTier: ListingPackageTier.NORMAL,
+            packageExpiredAt: null,
+            availableFrom: new Date(availableFrom),
+            images: images ? { create: images } : undefined,
+          },
+          include: listingInclude,
+        });
+      });
     }
 
+    // ── VIP listing: entitlement-authoritative ────────────────────────────
+    const entitlement = await this.entitlementService.getActiveEntitlement(userId);
+
+    // Pre-tx voucher check (early error feedback)
+    let voucherPrecheck = 0;
+    if (voucherCode) {
+      voucherPrecheck = await this.entitlementService.validateVoucher(voucherCode, userId);
+    }
+
+    // Look up the canonical ListingPackage for this tier
+    const pkgRecord = await this.prisma.listingPackage.findFirst({
+      where: { tier: resolvedTier, status: 'ACTIVE' },
+    });
+    if (!pkgRecord) throw new BadRequestException('Gói VIP không tồn tại hoặc đã bị vô hiệu hóa');
+
+    const baseAmount = Math.round(Number(pkgRecord.dailyPrice) * effectiveDuration);
+
+    // Compute pricing outside the transaction (shared across both branches).
+    // Branch A: explicit voucherCode -> skip quota, apply discount+voucher, go paid.
+    // Branch B: no voucherCode       -> try quota; if quota exhausted, go paid (discount only).
+    const useVoucherPath = !!(voucherCode && voucherPrecheck > 0);
+
+    // Pre-compute the paid-path price (branch A always; branch B when quota fails).
+    const voucherAmt = useVoucherPath ? voucherPrecheck : 0;
+    const paidCalc = this.entitlementService.calculatePrice(baseAmount, entitlement, voucherAmt);
+
     return this.prisma.$transaction(async (tx) => {
-      const listing = await tx.listing.create({
+      let pricePaid = 0;
+      let usedVoucherAmount = 0;
+      let quotaConsumed = false;
+
+      if (useVoucherPath) {
+        // Branch A: user explicitly chose a voucher — skip quota, go paid.
+        pricePaid = paidCalc.finalAmount;
+      } else {
+        // Branch B: no voucher — try free quota first.
+        if (entitlement) {
+          quotaConsumed = await this.entitlementService.tryConsumeQuotaActivation(
+            entitlement.subscriptionId, resolvedTier, entitlement, tx as any,
+          );
+        }
+        if (!quotaConsumed) {
+          // Quota unavailable — paid path (membership discount only, no voucher).
+          pricePaid = paidCalc.finalAmount;
+        }
+      }
+
+      if (pricePaid < 0) throw new BadRequestException('Gia tinh toan khong hop le');
+
+      // Wallet debit (only when there is a real charge)
+      if (pricePaid > 0) {
+        const wallet = await this.prisma.wallet.findUnique({ where: { userId } });
+        if (!wallet) throw new BadRequestException('Khong tim thay vi nguoi dung');
+        if (wallet.status !== WalletStatus.ACTIVE)
+          throw new BadRequestException('Vi cua ban dang bi khoa');
+        if (Number(wallet.balance) < pricePaid)
+          throw new BadRequestException(
+            `So du vi khong du. Can ${pricePaid.toLocaleString('vi-VN')}d, hien co ${Number(wallet.balance).toLocaleString('vi-VN')}d`,
+          );
+        const debit = await (tx as any).wallet.updateMany({
+          where: { id: wallet.id, status: WalletStatus.ACTIVE, balance: { gte: pricePaid } },
+          data: { balance: { decrement: pricePaid } },
+        });
+        if (debit.count !== 1)
+          throw new BadRequestException('So du vi khong du hoac vi bi khoa');
+      }
+
+      // Create listing
+      const listing = await (tx as any).listing.create({
         data: {
           ...data,
           posterId: userId,
@@ -587,41 +661,68 @@ export class ListingsService {
           expiredAt,
           priorityLevel: resolvedPriority,
           vipTier: resolvedTier,
-          packageExpiredAt: pkgExpiredAt,
+          packageExpiredAt: expiredAt,
           availableFrom: new Date(availableFrom),
           images: images ? { create: images } : undefined,
         },
         include: listingInclude,
       });
 
-      if (packageCode && packageCode !== 'NORMAL') {
-        const pkg = await tx.listingPackage.findFirst({
-          where: {
-            OR: [
-              { code: packageCode },
-              { tier: packageCode as any },
-            ],
-          },
-        });
+      // Create ListingPackagePurchase
+      const purchase = await (tx as any).listingPackagePurchase.create({
+        data: {
+          listingId: listing.id,
+          listingPackageId: pkgRecord.id,
+          daysCount: effectiveDuration,
+          pricePaid,
+          startedAt: now,
+          expiredAt,
+          status: 'ACTIVE',
+        },
+      });
 
-        if (pkg) {
-          await tx.listingPackagePurchase.create({
-            data: {
-              listingId: listing.id,
-              listingPackageId: pkg.id,
-              daysCount: effectiveDuration,
-              pricePaid: Number(pkg.dailyPrice) * effectiveDuration,
-              startedAt: now,
-              expiredAt,
-              status: 'ACTIVE',
-            },
-          });
-        }
+      // Atomically consume voucher AFTER debit (branch A only)
+      if (useVoucherPath) {
+        usedVoucherAmount = await this.entitlementService.consumeVoucher(
+          tx as any, voucherCode!, userId, purchase.id,
+        );
       }
 
-      return tx.listing.findUniqueOrThrow({
+      // Record Transaction if wallet was charged
+      if (pricePaid > 0) {
+        const walletRow = await this.prisma.wallet.findUnique({ where: { userId }, select: { id: true } });
+        await (tx as any).transaction.create({
+          data: {
+            walletId: walletRow!.id,
+            amount: pricePaid,
+            type: TransactionType.LISTING_PACKAGE_PAYMENT,
+            status: TransactionStatus.COMPLETED,
+            paymentMethod: PaymentMethod.QR_PAYMENT,
+            referenceCode: `VIP-${Date.now().toString().slice(-10)}`,
+            completedAt: now,
+            listingPackagePurchaseId: purchase.id,
+          },
+        });
+      }
+
+      this.logger.log(
+        `VIP listing: id=${listing.id} tier=${resolvedTier} quotaUsed=${quotaConsumed} voucherUsed=${useVoucherPath} paid=${pricePaid} voucherAmt=${usedVoucherAmount}`,
+      );
+
+      const listingResult = await (tx as any).listing.findUniqueOrThrow({
         where: { id: listing.id },
         include: listingInclude,
+      });
+
+      return Object.assign(listingResult, {
+        _pricing: {
+          baseAmount,
+          discountPercent: paidCalc.discountPercent,
+          discountAmount: (useVoucherPath || !quotaConsumed) ? paidCalc.discountAmount : 0,
+          voucherAmount: usedVoucherAmount,
+          finalAmount: pricePaid,
+          quotaConsumed,
+        },
       });
     });
   }
@@ -774,9 +875,20 @@ export class ListingsService {
       throw new NotFoundException(`Không tìm thấy gói VIP cho hạng ${dto.targetTier}`);
     }
 
-    // 4. Calculate total price
+    // 4. Server-authoritative price calculation with LISTING_DISCOUNT + voucher
     const dailyPrice = Number(listingPackage.dailyPrice);
-    const totalPrice = dailyPrice * dto.durationDays;
+    const baseAmount = Math.round(dailyPrice * dto.durationDays);
+
+    const entitlement = await this.entitlementService.getActiveEntitlement(userId);
+
+    // Pre-tx voucher validation
+    let voucherPrecheck = 0;
+    if (dto.voucherCode) {
+      voucherPrecheck = await this.entitlementService.validateVoucher(dto.voucherCode, userId);
+    }
+
+    const calc = this.entitlementService.calculatePrice(baseAmount, entitlement, voucherPrecheck);
+    const totalPrice = calc.finalAmount;
 
     // 5. Verify wallet balance
     const wallet = await this.prisma.wallet.findUnique({ where: { userId } });
@@ -801,11 +913,15 @@ export class ListingsService {
     const referenceCode = `VIP-${orderCodeNum}`;
 
     const result = await this.prisma.$transaction(async (tx) => {
-      // 6a. Deduct wallet balance
-      await tx.wallet.update({
-        where: { id: wallet.id },
-        data: { balance: { decrement: totalPrice } },
-      });
+      // 6a. Deduct wallet balance (atomic conditional)
+      if (totalPrice > 0) {
+        const debit = await tx.wallet.updateMany({
+          where: { id: wallet.id, status: WalletStatus.ACTIVE, balance: { gte: totalPrice } },
+          data: { balance: { decrement: totalPrice } },
+        });
+        if (debit.count !== 1)
+          throw new BadRequestException('Số dư ví không đủ hoặc ví bị khóa');
+      }
 
       // 6b. Create ListingPackagePurchase
       const purchase = await tx.listingPackagePurchase.create({
@@ -846,6 +962,13 @@ export class ListingsService {
         include: listingInclude,
       });
 
+      // 6e. Consume voucher atomically after debit succeeded
+      if (dto.voucherCode && voucherPrecheck > 0) {
+        await this.entitlementService.consumeVoucher(
+          tx as any, dto.voucherCode, userId, purchase.id,
+        );
+      }
+
       return { listing: updatedListing, transaction, purchase };
     });
 
@@ -870,6 +993,13 @@ export class ListingsService {
         pricePaid: Number(result.purchase.pricePaid),
         startedAt: result.purchase.startedAt,
         expiredAt: result.purchase.expiredAt,
+      },
+      pricing: {
+        baseAmount: calc.baseAmount,
+        discountPercent: calc.discountPercent,
+        discountAmount: calc.discountAmount,
+        voucherAmount: calc.voucherAmount,
+        finalAmount: calc.finalAmount,
       },
       wallet: {
         newBalance: Number(updatedWallet?.balance || 0),

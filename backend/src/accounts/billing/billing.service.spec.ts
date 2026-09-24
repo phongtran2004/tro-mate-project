@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+﻿import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { BillingService } from './billing.service';
 import { TransactionStatus, TransactionType, WalletStatus } from '@prisma/client';
 
@@ -49,7 +49,12 @@ describe('BillingService - Deposit & Payment Flow', () => {
       verifyWebhook: vi.fn((body) => body.data || body),
     };
 
-    billingService = new BillingService(mockPrisma, mockPayos);
+    const mockEntitlement = {
+      issueVoucher: vi.fn().mockResolvedValue(undefined),
+      getActiveEntitlement: vi.fn().mockResolvedValue(null),
+    } as any;
+
+    billingService = new BillingService(mockPrisma, mockPayos, mockEntitlement);
   });
 
   describe('createDeposit', () => {

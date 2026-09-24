@@ -4,12 +4,16 @@ import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { Public } from '../../auth/decorators/public.decorator';
 import { CreateDepositDto, PurchaseMembershipDto, UpgradeMembershipDto, TransactionQueryDto } from '../dto/account.dto';
 import { BillingService } from './billing.service';
+import { EntitlementService } from './entitlement.service';
 
 @ApiTags('Billing')
 @ApiBearerAuth('JWT-auth')
 @Controller()
 export class BillingController {
-  constructor(private readonly service: BillingService) {}
+  constructor(
+    private readonly service: BillingService,
+    private readonly entitlementService: EntitlementService,
+  ) {}
 
   @Get('wallet/me')
   @ApiOperation({ summary: 'Get my wallet' })
@@ -83,5 +87,11 @@ export class BillingController {
   @ApiOperation({ summary: 'List my listing package purchases' })
   purchases(@CurrentUser('id') id: string) {
     return this.service.listingPackagePurchases(id);
+  }
+
+  @Get('entitlements/vouchers')
+  @ApiOperation({ summary: 'Get my active membership vouchers (usable for listing/VIP services)' })
+  myVouchers(@CurrentUser('id') id: string) {
+    return this.entitlementService.getActiveVouchers(id);
   }
 }
