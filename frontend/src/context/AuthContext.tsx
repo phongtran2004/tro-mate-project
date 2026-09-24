@@ -52,7 +52,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [dispatch]);
 
   // Query backend for fresh profile when authenticated
-  const { data: meData, refetch: refetchMe } = useGetMeQuery(undefined, {
+  const { data: meData } = useGetMeQuery(undefined, {
     skip: !auth.accessToken,
     refetchOnMountOrArgChange: true,
   });
@@ -60,7 +60,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // ═══ Realtime Wallet Sync via RTK Query ═══
   // This query auto-refetches when any mutation invalidates the 'Wallet' tag
   // (e.g., upgradeListingVip, depositWallet, createListing with VIP, etc.)
-  const { data: walletData } = useGetWalletMeQuery(undefined, {
+  const { data: walletData, refetch: refetchWalletMe } = useGetWalletMeQuery(undefined, {
     skip: !auth.accessToken,
   });
 
@@ -156,14 +156,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const refreshWallet = async () => {
     try {
-      const res = await refetchMe();
-      if (res.data?.data?.wallet) {
-        setLocalWallet({
-          mainBalance: Number(res.data.data.wallet.balance) || 0,
-          promoBalance: 0,
-          virtualAccountNumber: `TM${(res.data.data.id || "00000000").slice(0, 8).toUpperCase()}`,
-        });
-      }
+      // Refetch the canonical /wallet/me RTK Query cache.
+      // This propagates to all consumers via walletData → wallet → localWallet chain.
+      await refetchWalletMe();
     } catch (err) {
       console.error("Failed to refresh wallet", err);
     }

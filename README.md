@@ -909,7 +909,7 @@ Các nhóm API hiện có:
 | Preferences & Notifications | `/preferences/me`, `/notifications` | JWT |
 | Reports | `GET/POST /reports`, `PATCH /reports/{id}/resolve` | JWT; resolve cần ADMIN |
 | Discovery | `/searches`, `/recommendations` | JWT |
-| Billing | `/wallet/me`, `/wallet/deposit`, `/billing/webhook`, `/billing/transactions/:orderCode/status`, `/transactions/me`, `/subscriptions/me` | JWT cho giao dịch người dùng, Public cho Webhook PayOS |
+| Billing | `/wallet/me`, `/wallet/deposit`, `/billing/webhook`, `/billing/transactions/:orderCode/status`, `/transactions/me`, `POST /subscriptions`, `POST /subscriptions/upgrade`, `/subscriptions/me` | JWT cho giao dịch người dùng, Public cho Webhook PayOS |
 | Catalog | `/catalog/amenities`, `/catalog/*-packages`, `/catalog/promotions` | Public read; write cần ADMIN |
 | Admin Users | `/users`, `/users/{id}/status` | ADMIN |
 
@@ -1070,6 +1070,21 @@ cd frontend && npm run lint && npm run type-check && npm run test
 ---
 
 ## 📝 14. Nhật ký cập nhật kiến trúc (Changelog)
+
+
+- **2026-09-24 (Milestone 8 - Thanh toán gói Hội viên bằng Ví)**:
+  - ✅ Bổ sung `POST /api/v1/subscriptions`: chỉ nhận `packageId`; server tự kiểm tra gói `ACTIVE`, ví `ACTIVE`, số dư và giá gói từ database.
+  - ✅ Giao dịch mua gói chạy trong một Prisma transaction: trừ ví có điều kiện số dư, tạo `Subscription` `ACTIVE` và `Transaction` `MEMBERSHIP_PAYMENT` `COMPLETED`.
+  - ✅ Gia hạn không chồng lấn: nếu còn gói active, kỳ mới bắt đầu từ `endAt` xa nhất; nếu không, bắt đầu từ thời điểm thanh toán.
+  - ✅ Trang `/bang-gia` chuyển sang RTK Query mutation, khóa nút khi đang xử lý, tự mở nạp tiền khi thiếu số dư và đồng bộ số dư ví từ backend. Voucher được hiển thị là chưa khả dụng, không còn giảm giá giả lập ở client.
+  - ✅ Bổ sung unit test cho mua thành công, ví thiếu tiền, gói inactive và gia hạn; backend build, backend billing tests và frontend type-check đều pass.
+  - ℹ️ Full frontend build vẫn có lỗi tồn tại ở `/dang-tin` vì `useSearchParams()` chưa được bọc `Suspense`; không thuộc luồng membership.
+
+- **2026-09-24 (Milestone 9 - Nâng cấp gói hiệu lực ngay)**:
+  - ✅ Bổ sung `POST /api/v1/subscriptions/upgrade`: server xác thực gói đích có priority cao hơn, tính credit theo phần thời gian chưa sử dụng của gói hiện tại, trừ ví theo giá ròng và kích hoạt gói mới ngay trong transaction.
+  - ✅ Gói cũ được hủy quyền lợi ngay khi nâng cấp; API mua thường chặn hạ cấp và chặn bỏ qua luồng nâng cấp.
+  - ✅ `/bang-gia` luôn giữ đủ ba card giá. Gói đang dùng có badge và CTA gia hạn; các gói cao hơn giữ CTA nâng cấp; gói thấp hơn được làm chìm (opacity, grayscale, blur nhẹ) và khóa tương tác.
+  - ✅ Bổ sung unit test cho credit nâng cấp, hủy entitlement cũ và chặn hạ cấp; backend build, billing tests và frontend type-check đều pass.
 
 
 - **2026-09-24 (Milestone 7 - Đột phá Hiệu năng Bản đồ WebGL 120 FPS, GADM 4.1 Boundary, Multi-tab UX & Tinh chỉnh Không gian Chuẩn Batdongsan.com.vn)**:
@@ -1377,6 +1392,12 @@ cd frontend && npm run lint && npm run type-check && npm run test
   - ✅ Nâng cấp Full-Text Search Relevance Scoring: Tự động cộng điểm thưởng (boost) cho VIP (+20, +12, +6) và Xác thực (+10) trong câu Raw SQL.
   - ✅ Cập nhật toàn diện dữ liệu mẫu `seed.ts` và `seed-data.ts`: Phủ đủ 8 ma trận kiểm thử (4 cấp VIP × 2 trạng thái xác thực), kèm bản ghi `ListingPackagePurchase` cho các tin VIP.
   - ✅ Vượt qua 100% kiểm thử Type-Check và xác minh thứ tự hiển thị bằng script kiểm toán dữ liệu thực tế.
+
+- **2026-09-24 (Hotfix - Real-time wallet balance after top-up)**:
+  - ✅ **Root cause**: `refreshWallet()` in `AuthContext` was refetching `/auth/me`, while every balance display subscribes to the separate `getWalletMe` RTK Query cache. A webhook-confirmed top-up therefore left the displayed balance stale until reload.
+  - ✅ **Fix**: `refreshWallet()` now refetches the canonical `/wallet/me` query. `DepositModal` waits for that refresh before showing the receipt, so the receipt and all wallet consumers, including `/bang-gia`, render the confirmed balance without F5.
+  - ✅ **Idempotency**: a per-modal `completedRef` allows exactly one completion path for repeated polling responses or a race between simulation and polling; it prevents duplicate refresh, confetti and success handling.
+  - ✅ **Verification**: frontend `npx tsc --noEmit` passes with 0 errors.
 
 - **2026-09-10 (Milestone 4 - Phân hệ Membership & Listing Package theo Class Diagram mới)**:
   - ✅ Nâng cấp mô hình dữ liệu lên **26 Models** và **24 Enums** bám sát Class Diagram & Enums mới nhất.

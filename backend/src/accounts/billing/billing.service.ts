@@ -12,7 +12,7 @@ import {
 } from '@prisma/client';
 import { paginate } from '../../common/interfaces/paginated-result.interface';
 import { PrismaService } from '../../prisma/prisma.service';
-import { CreateDepositDto, TransactionQueryDto } from '../dto/account.dto';
+import { CreateDepositDto, PurchaseMembershipDto, UpgradeMembershipDto, TransactionQueryDto } from '../dto/account.dto';
 import { PayosService } from './payos.service';
 
 @Injectable()
@@ -339,6 +339,258 @@ export class BillingService {
     };
   }
 
+  /**
+   * Mua gói Hội viên: trừ ví, tạo Subscription + Transaction (atomic)
+   */
+  async purchaseMembership(userId: string, dto: PurchaseMembershipDto) {
+    // 1. Lấy thông tin gói hội viên
+    const pkg = await this.prisma.membershipPackage.findUnique({
+      where: { id: dto.packageId },
+      include: { benefits: true },
+    });
+    if (!pkg) throw new NotFoundException('Không tìm thấy gói hội viên');
+    if (pkg.status !== 'ACTIVE')
+      throw new BadRequestException('Gói hội viên này hiện không khả dụng');
+
+    const now = new Date();
+    const currentSubscription = await this.prisma.subscription.findFirst({
+      where: { userId, status: 'ACTIVE', endAt: { gt: now } },
+      include: { membershipPackage: true },
+      orderBy: [
+        { membershipPackage: { priorityLevel: 'desc' } },
+        { endAt: 'desc' },
+      ],
+    });
+
+    if (currentSubscription) {
+      const currentPriority = currentSubscription.membershipPackage.priorityLevel;
+      if (pkg.priorityLevel < currentPriority) {
+        throw new BadRequestException(
+          'Không thể mua gói thấp hơn khi gói hiện tại còn hiệu lực.',
+        );
+      }
+      if (pkg.priorityLevel > currentPriority) {
+        throw new BadRequestException(
+          'Vui lòng dùng luồng nâng cấp để gói mới có hiệu lực ngay.',
+        );
+      }
+    }
+
+    // 2. Lấy ví
+    const wallet = await this.prisma.wallet.findUnique({ where: { userId } });
+    if (!wallet) throw new NotFoundException('Không tìm thấy ví người dùng');
+    if (wallet.status !== WalletStatus.ACTIVE)
+      throw new BadRequestException('Ví của bạn đang bị khóa');
+
+    const price = Number(pkg.price);
+
+    // 4. Kiểm tra số dư ví
+    if (Number(wallet.balance) < price) {
+      throw new BadRequestException(
+        `Số dư ví không đủ. Cần ${price.toLocaleString('vi-VN')}đ, hiện có ${Number(wallet.balance).toLocaleString('vi-VN')}đ`,
+      );
+    }
+
+    // 5. Thực thi atomic: trừ ví + tạo Subscription + tạo Transaction
+    const timestampSuffix = Date.now().toString().slice(-6);
+    const randomSuffix = Math.floor(1000 + Math.random() * 9000).toString();
+    const orderCodeNum = Number(`${timestampSuffix}${randomSuffix}`);
+    const referenceCode = `MEM-${orderCodeNum}`;
+
+    const result = await this.prisma.$transaction(async (tx) => {
+      const debit = await tx.wallet.updateMany({
+        where: { id: wallet.id, status: WalletStatus.ACTIVE, balance: { gte: price } },
+        data: { balance: { decrement: price } },
+      });
+      if (debit.count !== 1) throw new BadRequestException('Số dư ví không đủ hoặc ví đã bị khóa');
+
+      const activeSubscription = await tx.subscription.findFirst({
+        where: { userId, status: 'ACTIVE', endAt: { gt: now } },
+        orderBy: [
+          { membershipPackage: { priorityLevel: 'desc' } },
+          { endAt: 'desc' },
+        ],
+      });
+      const startAt = activeSubscription?.endAt ?? now;
+      const endAt = new Date(startAt.getTime() + pkg.durationDays * 24 * 60 * 60 * 1000);
+
+      // Tạo Subscription
+      const subscription = await tx.subscription.create({
+        data: {
+          userId,
+          membershipPackageId: pkg.id,
+          startAt,
+          endAt,
+          status: 'ACTIVE',
+        },
+      });
+
+      // Tạo Transaction record
+      const transaction = await tx.transaction.create({
+        data: {
+          walletId: wallet.id,
+          amount: price,
+          type: TransactionType.MEMBERSHIP_PAYMENT,
+          status: TransactionStatus.COMPLETED,
+          paymentMethod: PaymentMethod.QR_PAYMENT,
+          referenceCode,
+          orderCode: BigInt(orderCodeNum),
+          completedAt: now,
+          subscriptionId: subscription.id,
+        },
+      });
+
+      const updatedWallet = await tx.wallet.findUniqueOrThrow({ where: { id: wallet.id } });
+      return { subscription, transaction, updatedWallet };
+    });
+
+    this.logger.log(
+      `✅ Membership purchased: userId=${userId}, package=${pkg.name}, price=${price}, sub=${result.subscription.id}`,
+    );
+
+    return {
+      message: `Đăng ký gói ${pkg.name} thành công!`,
+      subscription: { ...result.subscription },
+      transaction: { ...result.transaction, amount: Number(result.transaction.amount), orderCode: result.transaction.orderCode?.toString() },
+      currentBalance: Number(result.updatedWallet.balance),
+    };
+  }
+
+
+  /**
+   * Nâng c?p gói H?i viên ngay l?p t?c (Immediate Upgrade with Proration)
+   * - Tính credit t? ngày c̣n l?i c?a sub hi?n t?i (prorated by day)
+   * - Cancel sub cu ngay, t?o sub m?i b?t d?u t? now
+   * - User ch? tr? ph?n chênh l?ch sau khi tr? credit
+   */
+  async upgradeSubscription(userId: string, dto: UpgradeMembershipDto) {
+    const now = new Date();
+
+    // 1. L?y sub ACTIVE hi?n t?i
+    const activeSub = await this.prisma.subscription.findFirst({
+      where: { userId, status: 'ACTIVE', endAt: { gt: now } },
+      include: { membershipPackage: true },
+      orderBy: [
+        { membershipPackage: { priorityLevel: 'desc' } },
+        { endAt: 'desc' },
+      ],
+    });
+    if (!activeSub) {
+      throw new BadRequestException(
+        'B?n chua có gói h?i viên dang ho?t d?ng. Vui ḷng mua gói m?i thay v́ nâng c?p.',
+      );
+    }
+
+    // 2. L?y thông tin gói m?i
+    const newPkg = await this.prisma.membershipPackage.findUnique({
+      where: { id: dto.newPackageId },
+      include: { benefits: true },
+    });
+    if (!newPkg) throw new NotFoundException('Không t́m th?y gói h?i viên m?i');
+    if (newPkg.status !== 'ACTIVE')
+      throw new BadRequestException('Gói h?i viên này hi?n không kh? d?ng');
+    if (newPkg.id === activeSub.membershipPackageId)
+      throw new BadRequestException('B?n dang dùng gói này r?i.');
+    if (newPkg.priorityLevel <= activeSub.membershipPackage.priorityLevel)
+      throw new BadRequestException(
+        'Ch? có th? nâng c?p lên gói có d? uu tiên cao hon. Đ? h? c?p, vui ḷng d?i gói hi?n t?i h?t h?n.',
+      );
+
+    // 3. Tính prorated credit (làm tṛn xu?ng có l?i cho business)
+    const totalDays = activeSub.membershipPackage.durationDays;
+    const msRemaining = activeSub.endAt.getTime() - now.getTime();
+    const daysRemaining = Math.max(0, msRemaining / (24 * 60 * 60 * 1000));
+    const dailyRate = Number(activeSub.membershipPackage.price) / totalDays;
+    const proratedCredit = Math.floor(dailyRate * daysRemaining);
+
+    // 4. Tính s? ti?n th?c ph?i tr?
+    const newPkgPrice = Number(newPkg.price);
+    const amountDue = Math.max(0, newPkgPrice - proratedCredit);
+
+    // 5. L?y ví và ki?m tra s? du
+    const wallet = await this.prisma.wallet.findUnique({ where: { userId } });
+    if (!wallet) throw new NotFoundException('Không t́m th?y ví ngu?i dùng');
+    if (wallet.status !== WalletStatus.ACTIVE)
+      throw new BadRequestException('Ví c?a b?n dang b? khóa');
+    if (Number(wallet.balance) < amountDue) {
+      throw new BadRequestException(
+        `S? du ví không d?. C?n thêm ${amountDue.toLocaleString('vi-VN')}d d? nâng c?p, hi?n có ${Number(wallet.balance).toLocaleString('vi-VN')}d`,
+      );
+    }
+
+    // 6. Atomic transaction
+    const endAt = new Date(now.getTime() + newPkg.durationDays * 24 * 60 * 60 * 1000);
+    const timestampSuffix = Date.now().toString().slice(-6);
+    const randomSuffix = Math.floor(1000 + Math.random() * 9000).toString();
+    const orderCodeNum = Number(`${timestampSuffix}${randomSuffix}`);
+    const referenceCode = `UPG-${orderCodeNum}`;
+
+    const result = await this.prisma.$transaction(async (tx) => {
+      // Cancel sub cu ngay l?p t?c
+      await tx.subscription.update({
+        where: { id: activeSub.id },
+        data: { status: 'CANCELLED', endAt: now },
+      });
+
+      // Tr? ví (ch? khi amountDue > 0)
+      if (amountDue > 0) {
+        const debit = await tx.wallet.updateMany({
+          where: { id: wallet.id, status: WalletStatus.ACTIVE, balance: { gte: amountDue } },
+          data: { balance: { decrement: amountDue } },
+        });
+        if (debit.count !== 1)
+          throw new BadRequestException('S? du ví không d? ho?c ví dă b? khóa');
+      }
+
+      // T?o sub m?i b?t d?u t? now
+      const newSub = await tx.subscription.create({
+        data: {
+          userId,
+          membershipPackageId: newPkg.id,
+          startAt: now,
+          endAt,
+          status: 'ACTIVE',
+        },
+      });
+
+      // Ghi nh?n transaction dù amountDue = 0
+      const transaction = await tx.transaction.create({
+        data: {
+          walletId: wallet.id,
+          amount: amountDue,
+          type: TransactionType.MEMBERSHIP_PAYMENT,
+          status: TransactionStatus.COMPLETED,
+          paymentMethod: PaymentMethod.QR_PAYMENT,
+          referenceCode,
+          orderCode: BigInt(orderCodeNum),
+          completedAt: now,
+          subscriptionId: newSub.id,
+        },
+      });
+
+      const updatedWallet = await tx.wallet.findUniqueOrThrow({ where: { id: wallet.id } });
+      return { newSub, transaction, updatedWallet };
+    });
+
+    this.logger.log(
+      `Membership upgraded: userId=${userId}, ${activeSub.membershipPackage.name} -> ${newPkg.name}, credit=${proratedCredit}, paid=${amountDue}`,
+    );
+
+    return {
+      message: `Nâng cấp lên gói ${newPkg.name} thành công!`,
+      previousPackage: activeSub.membershipPackage.name,
+      newPackage: newPkg.name,
+      proratedCredit,
+      amountDue,
+      subscription: result.newSub,
+      transaction: {
+        ...result.transaction,
+        amount: Number(result.transaction.amount),
+        orderCode: result.transaction.orderCode?.toString(),
+      },
+      currentBalance: Number(result.updatedWallet.balance),
+    };
+  }
   subscriptions(userId: string) {
     return this.prisma.subscription.findMany({
       where: { userId },

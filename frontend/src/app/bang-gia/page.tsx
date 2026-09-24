@@ -1,109 +1,212 @@
 "use client";
 
 import React, { useState } from "react";
-import Link from "next/link";
 import {
   Check,
   Crown,
-  Sparkles,
   Ticket,
-  Zap,
   CreditCard,
-  QrCode,
-  ShieldCheck,
-  Copy,
-  ArrowRight,
-  Gift
+  ArrowUpCircle,
+  RefreshCw,
+  Info,
 } from "lucide-react";
 import { formatCurrency } from "@/lib/utils";
 import { useAuth } from "@/context/AuthContext";
 import { useGetMembershipPackagesQuery } from "@/store/api/catalogApi";
-import { VoucherModal, VoucherItem } from "@/components/common/VoucherModal";
+import {
+  usePurchaseMembershipMutation,
+  useUpgradeMembershipMutation,
+  useGetMySubscriptionsQuery,
+} from "@/store/api/billingApi";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { DepositModal } from "@/components/billing/DepositModal";
 import { toast } from "sonner";
 import confetti from "canvas-confetti";
 
+// ─── Types ────────────────────────────────────────────────────────────────────
+type ActionKind = "buy" | "renew" | "upgrade" | "downgrade";
+
+interface PkgDisplay {
+  id: string;
+  name: string;
+  tagline: string;
+  monthlyPrice: number;
+  originalPrice: number;
+  discountPercent: number;
+  priorityLevel: number;
+  isPopular: boolean;
+  features: string[];
+  benefits: string[];
+}
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+function proratedCredit(
+  price: number,
+  durationDays: number,
+  endAt: string
+): number {
+  const msRemaining = new Date(endAt).getTime() - Date.now();
+  const daysRemaining = Math.max(0, msRemaining / (24 * 60 * 60 * 1000));
+  const dailyRate = price / durationDays;
+  return Math.floor(dailyRate * daysRemaining);
+}
+
+// ─── Page ─────────────────────────────────────────────────────────────────────
 export default function PricingPage() {
-  const { wallet, depositWallet, deductWallet, user } = useAuth();
+  const { wallet, isAuthenticated, openAuthModal } = useAuth();
   const [isDepositModalOpen, setIsDepositModalOpen] = useState(false);
-  const { data: dbPackages, isLoading: isPkgLoading } = useGetMembershipPackagesQuery();
 
-  const packages = React.useMemo(() => {
-    if (dbPackages && dbPackages.length > 0) {
-      return dbPackages.map((pkg) => {
-        const monthlyPrice = Number(pkg.price);
-        const originalPrice = Math.round((monthlyPrice * 1.35) / 10000) * 10000;
-        const discountPercent = Math.round(((originalPrice - monthlyPrice) / originalPrice) * 100);
-        return {
-          id: pkg.id,
-          name: pkg.name,
-          tagline: pkg.description,
-          monthlyPrice,
-          originalPrice,
-          discountPercent,
-          isPopular: pkg.priorityLevel === 5,
-          features: [
-            "Đăng tin nhanh chóng không giới hạn",
-            "Hỗ trợ viết nội dung bằng AI Trọ Mate",
-            "Hỗ trợ gắn vị trí chính xác trên bản đồ",
-            `Độ ưu tiên hiển thị xếp hạng cấp ${pkg.priorityLevel}`,
-          ],
-          benefits: pkg.benefits?.map((b) => b.description) || [],
-        };
-      });
-    }
-    return [];
+  const { data: dbPackages, isLoading: isPkgLoading } =
+    useGetMembershipPackagesQuery();
+  const { data: mySubscriptions = [] } = useGetMySubscriptionsQuery(
+    undefined,
+    { skip: !isAuthenticated }
+  );
+
+  const [purchaseMembership, { isLoading: isPurchasing }] =
+    usePurchaseMembershipMutation();
+  const [upgradeMembership, { isLoading: isUpgrading }] =
+    useUpgradeMembershipMutation();
+
+  const isActioning = isPurchasing || isUpgrading;
+
+  // Active subscription — highest-priority, not yet expired
+  const activeSub = React.useMemo(() => {
+    const now = Date.now();
+    return (
+      mySubscriptions
+        .filter(
+          (s) => s.status === "ACTIVE" && new Date(s.endAt).getTime() > now
+        )
+        .sort(
+          (a, b) =>
+            b.membershipPackage.priorityLevel -
+            a.membershipPackage.priorityLevel
+        )[0] ?? null
+    );
+  }, [mySubscriptions]);
+
+  const activeLevel = activeSub?.membershipPackage.priorityLevel ?? -1;
+  const activeEndAt = activeSub?.endAt ?? null;
+
+  // All packages — always show all three columns
+  const packages = React.useMemo<PkgDisplay[]>(() => {
+    if (!dbPackages?.length) return [];
+    return dbPackages.map((pkg) => {
+      const monthlyPrice = Number(pkg.price);
+      const originalPrice = Math.round((monthlyPrice * 1.35) / 10000) * 10000;
+      const discountPercent = Math.round(
+        ((originalPrice - monthlyPrice) / originalPrice) * 100
+      );
+      return {
+        id: pkg.id,
+        name: pkg.name,
+        tagline: pkg.description,
+        monthlyPrice,
+        originalPrice,
+        discountPercent,
+        priorityLevel: pkg.priorityLevel,
+        isPopular: pkg.priorityLevel === 5,
+        features: [
+          "Đăng tin nhanh chóng không giới hạn",
+          "Hỗ trợ viết nội dung bằng AI Trọ Mate",
+          "Gắn vị trí chính xác trên bản đồ",
+          `Độ ưu tiên hiển thị xếp hạng cấp ${pkg.priorityLevel}`,
+        ],
+        benefits: pkg.benefits?.map((b) => b.description) || [],
+      };
+    });
   }, [dbPackages]);
-  const [depositAmount, setDepositAmount] = useState(500000);
 
-  // Buy Package Modal State
-  const [selectedPkg, setSelectedPkg] = useState<{ name: string; price: number } | null>(null);
-  const [appliedVoucher, setAppliedVoucher] = useState<VoucherItem | null>(null);
-  const [isVoucherModalOpen, setIsVoucherModalOpen] = useState(false);
-  const [isBuyModalOpen, setIsBuyModalOpen] = useState(false);
+  // ─── Modal state ──────────────────────────────────────────────────────────
+  const [selectedPkg, setSelectedPkg] = useState<PkgDisplay | null>(null);
+  const [actionKind, setActionKind] = useState<ActionKind>("buy");
+  const [isModalOpen, setIsModalOpen] = useState(false);
 
-  const handleOpenBuy = (pkgName: string, price: number) => {
-    setSelectedPkg({ name: pkgName, price });
-    setAppliedVoucher(null);
-    setIsBuyModalOpen(true);
-  };
+  const upgradeCredit = React.useMemo(() => {
+    if (actionKind !== "upgrade" || !activeSub || !selectedPkg) return 0;
+    return proratedCredit(
+      activeSub.membershipPackage.price,
+      activeSub.membershipPackage.durationDays,
+      activeSub.endAt
+    );
+  }, [actionKind, activeSub, selectedPkg]);
 
-  const calculateFinalPrice = () => {
-    if (!selectedPkg) return 0;
-    let price = selectedPkg.price;
-    if (appliedVoucher) {
-      if (appliedVoucher.discountAmount) {
-        price = Math.max(0, price - appliedVoucher.discountAmount);
-      } else if (appliedVoucher.discountPercent) {
-        price = Math.max(0, Math.round(price * (1 - appliedVoucher.discountPercent / 100)));
+  const amountDue = React.useMemo(() => {
+    if (actionKind !== "upgrade" || !selectedPkg)
+      return selectedPkg?.monthlyPrice ?? 0;
+    return Math.max(0, selectedPkg.monthlyPrice - upgradeCredit);
+  }, [actionKind, selectedPkg, upgradeCredit]);
+
+  // ─── Per-card action resolution ───────────────────────────────────────────
+  function resolveAction(pkg: PkgDisplay): ActionKind {
+    if (!isAuthenticated || activeLevel < 0) return "buy";
+    if (pkg.priorityLevel === activeLevel) return "renew";
+    if (pkg.priorityLevel > activeLevel) return "upgrade";
+    return "downgrade"; // lower tier — keep visible but disabled
+  }
+
+  function handleCardAction(pkg: PkgDisplay) {
+    const kind = resolveAction(pkg);
+    if (kind === "downgrade") return; // no-op; button is disabled
+    if (!isAuthenticated) {
+      openAuthModal("LOGIN");
+      return;
+    }
+    setSelectedPkg(pkg);
+    setActionKind(kind);
+    setIsModalOpen(true);
+  }
+
+  // ─── Confirm ──────────────────────────────────────────────────────────────
+  async function handleConfirm() {
+    if (!selectedPkg) return;
+    try {
+      if (actionKind === "upgrade") {
+        const res = await upgradeMembership({
+          newPackageId: selectedPkg.id,
+        }).unwrap();
+        confetti({ particleCount: 140, spread: 90, origin: { y: 0.55 } });
+        toast.success(
+          `⬆️ ${res.message} Hiệu lực đến ${new Date(
+            res.subscription.endAt
+          ).toLocaleDateString("vi-VN")}.`
+        );
+      } else {
+        const res = await purchaseMembership({
+          packageId: selectedPkg.id,
+        }).unwrap();
+        confetti({ particleCount: 120, spread: 80, origin: { y: 0.6 } });
+        toast.success(
+          `🎉 ${res.message} Đã thanh toán ${formatCurrency(
+            res.transaction.amount
+          )}. Hiệu lực đến ${new Date(
+            res.subscription.endAt
+          ).toLocaleDateString("vi-VN")}.`
+        );
+      }
+      setIsModalOpen(false);
+    } catch (err: any) {
+      const msg: string =
+        err?.data?.message || err?.message || "Thanh toán thất bại";
+      if (
+        msg.toLowerCase().includes("số dư") ||
+        msg.toLowerCase().includes("không đủ")
+      ) {
+        toast.error("Số dư ví không đủ! Vui lòng nạp thêm tiền.");
+        setIsModalOpen(false);
+        setIsDepositModalOpen(true);
+      } else {
+        toast.error(msg);
       }
     }
-    return price;
-  };
+  }
 
-  const handleConfirmBuy = () => {
-    if (!selectedPkg) return;
-    const finalPrice = calculateFinalPrice();
-    const success = deductWallet(finalPrice);
-    if (success) {
-      confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } });
-      toast.success(
-        `Đăng ký thành công ${selectedPkg.name}! Đã thanh toán ${formatCurrency(finalPrice)}${
-          appliedVoucher ? ` (Tiết kiệm ${formatCurrency(selectedPkg.price - finalPrice)})` : ""
-        }.`
-      );
-      setIsBuyModalOpen(false);
-    } else {
-      toast.error("Số dư trong ví không đủ! Vui lòng nạp thêm tiền vào tài khoản.");
-      setIsBuyModalOpen(false);
-      setIsDepositModalOpen(true);
-    }
-  };
-
+  // ─── Render ───────────────────────────────────────────────────────────────
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6 sm:space-y-8">
+
       {/* Top Banner */}
       <div className="rounded-xl bg-[#b91c1c] text-white p-6 sm:p-10 shadow-xs">
         <div className="max-w-2xl space-y-3">
@@ -111,13 +214,13 @@ export default function PricingPage() {
             <span className="bg-white text-[#e03c31] text-[11px] font-bold px-2.5 py-0.5 rounded-md">
               MỚI
             </span>
-            <span className="text-xs font-semibold text-red-100">Gói Hội viên 30 ngày linh hoạt dành cho Chủ trọ</span>
+            <span className="text-xs font-semibold text-red-100">
+              Gói Hội viên 30 ngày linh hoạt dành cho Chủ trọ
+            </span>
           </div>
-
           <h1 className="text-2xl sm:text-4xl font-bold tracking-tight leading-tight">
             Gói Hội viên - Tiết kiệm đến 39%
           </h1>
-
           <ul className="space-y-1.5 text-xs sm:text-sm text-red-100">
             <li className="flex items-center gap-2">
               <Check className="w-4 h-4 text-amber-300 shrink-0" />
@@ -125,39 +228,32 @@ export default function PricingPage() {
             </li>
             <li className="flex items-center gap-2">
               <Check className="w-4 h-4 text-amber-300 shrink-0" />
-              <span>Tặng kèm bộ Voucher VIP Kim Cương & Đẩy tin tự động hàng ngày</span>
+              <span>Tặng kèm bộ Voucher VIP Kim Cương &amp; Đẩy tin tự động hàng ngày</span>
             </li>
             <li className="flex items-center gap-2">
               <Check className="w-4 h-4 text-amber-300 shrink-0" />
-              <span>Mở khóa các tính năng quản lý khách hàng (CRM) và Trợ lý AI độc quyền</span>
+              <span>Mở khóa CRM khách hàng và Trợ lý AI độc quyền</span>
             </li>
           </ul>
-
           <p className="text-[11px] text-red-200 italic pt-1">
             * Giá các gói bên dưới đã bao gồm ưu đãi ra mắt.
           </p>
         </div>
       </div>
 
-      {/* Wallet Summary Strip */}
+      {/* Wallet Strip */}
       <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
         <div className="flex items-center gap-3.5">
           <div className="w-11 h-11 rounded-lg bg-red-50 text-[#e03c31] border border-red-100 flex items-center justify-center shrink-0">
             <CreditCard className="w-5 h-5" />
           </div>
           <div>
-            <p className="text-xs text-slate-500 font-medium">Số dư ví khả dụng hiện tại:</p>
+            <p className="text-xs text-slate-500 font-medium">Số dư ví khả dụng:</p>
             <p className="text-xl font-bold text-slate-900">
               {formatCurrency(wallet.mainBalance)}
-              {wallet.promoBalance > 0 && (
-                <span className="text-xs font-normal text-slate-500 ml-2">
-                  (+ {formatCurrency(wallet.promoBalance)} khuyến mãi)
-                </span>
-              )}
             </p>
           </div>
         </div>
-
         <Button
           onClick={() => setIsDepositModalOpen(true)}
           variant="primary"
@@ -168,193 +264,308 @@ export default function PricingPage() {
         </Button>
       </div>
 
-      {/* Membership Packages 3-Cols Grid */}
+      {/* Active-sub info bar */}
+      {activeSub && (
+        <div className="bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-3 flex items-center gap-3 text-xs text-emerald-800">
+          <Crown className="w-4 h-4 text-amber-500 shrink-0" />
+          <span>
+            Bạn đang dùng{" "}
+            <strong>{activeSub.membershipPackage.name}</strong> · Hết hạn{" "}
+            {new Date(activeSub.endAt).toLocaleDateString("vi-VN")} · Gia
+            hạn hoặc nâng cấp bất cứ lúc nào bên dưới.
+          </span>
+        </div>
+      )}
+
+      {/* ── 3-Column Package Cards — always three columns ─────────────────── */}
       {isPkgLoading ? (
         <div className="py-16 text-center text-sm text-slate-400">
-          Đang tải danh sách gói hội viên từ hệ thống...
+          Đang tải danh sách gói hội viên...
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5 sm:gap-6 items-stretch">
           {packages.map((pkg) => {
+            const kind = resolveAction(pkg);
+            const isCurrentPlan = kind === "renew";
+            const isDisabled = kind === "downgrade";
+
             return (
               <div
                 key={pkg.id}
-              className={`bg-white rounded-xl border p-5 sm:p-6 flex flex-col justify-between transition-all duration-150 relative ${pkg.isPopular
-                  ? "border-[#e03c31] ring-1 ring-red-200 shadow-sm"
-                  : "border-slate-200 shadow-xs hover:border-slate-300"
+                className={`rounded-xl border p-5 sm:p-6 flex flex-col justify-between transition-all duration-150 relative ${
+                  isDisabled
+                    ? "bg-slate-50 border-slate-200 shadow-none opacity-50"
+                    : isCurrentPlan
+                    ? "bg-white border-emerald-400 ring-1 ring-emerald-200 shadow-sm"
+                    : kind === "upgrade"
+                    ? "bg-white border-amber-300 ring-1 ring-amber-100 shadow-sm"
+                    : pkg.isPopular
+                    ? "bg-white border-[#e03c31] ring-1 ring-red-200 shadow-sm"
+                    : "bg-white border-slate-200 shadow-xs hover:border-slate-300"
                 }`}
-            >
-              {pkg.isPopular && (
-                <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-amber-500 text-white text-[11px] font-bold px-3 py-0.5 rounded-full shadow-xs">
-                  BÁN CHẠY NHẤT
-                </div>
-              )}
-
-              <div>
-                <h3 className="text-lg sm:text-xl font-bold text-slate-900 mb-1">{pkg.name}</h3>
-                <p className="text-xs text-slate-500 min-h-[32px]">{pkg.tagline}</p>
-
-                {/* Price */}
-                <div className="my-4 pb-4 border-b border-slate-100">
-                  <div className="flex items-baseline gap-1.5">
-                    <span className="text-2xl font-bold text-slate-900">
-                      {formatCurrency(pkg.monthlyPrice)}
-                    </span>
-                    <span className="text-xs text-slate-500">/tháng</span>
+              >
+                {/* "ĐANG DÙNG" badge */}
+                {isCurrentPlan && (
+                  <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-emerald-500 text-white text-[10px] font-bold px-3 py-0.5 rounded-full shadow whitespace-nowrap">
+                    ✓ ĐANG DÙNG ·{" "}
+                    {Math.max(
+                      0,
+                      Math.ceil(
+                        (new Date(activeEndAt!).getTime() - Date.now()) /
+                          86_400_000
+                      )
+                    )}{" "}
+                    NGÀY CÒN LẠI
                   </div>
-                  <div className="flex items-center gap-2 mt-1">
-                    <span className="text-xs text-slate-400 line-through">
-                      {formatCurrency(pkg.originalPrice)}
-                    </span>
-                    <span className="text-[11px] font-bold text-rose-600 bg-rose-50 px-2 py-0.2 rounded">
-                      -{pkg.discountPercent}%
-                    </span>
+                )}
+
+                {/* "BÁN CHẠY NHẤT" badge (only when not current plan) */}
+                {!isCurrentPlan && pkg.isPopular && (
+                  <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-amber-500 text-white text-[11px] font-bold px-3 py-0.5 rounded-full shadow-xs">
+                    BÁN CHẠY NHẤT
+                  </div>
+                )}
+
+                <div>
+                  <h3 className="text-lg sm:text-xl font-bold text-slate-900 mb-1">
+                    {pkg.name}
+                  </h3>
+                  <p className="text-xs text-slate-500 min-h-[32px]">
+                    {pkg.tagline}
+                  </p>
+
+                  {/* Price */}
+                  <div className="my-4 pb-4 border-b border-slate-100">
+                    <div className="flex items-baseline gap-1.5">
+                      <span className="text-2xl font-bold text-slate-900">
+                        {formatCurrency(pkg.monthlyPrice)}
+                      </span>
+                      <span className="text-xs text-slate-500">/tháng</span>
+                    </div>
+                    <div className="flex items-center gap-2 mt-1">
+                      <span className="text-xs text-slate-400 line-through">
+                        {formatCurrency(pkg.originalPrice)}
+                      </span>
+                      <span className="text-[11px] font-bold text-rose-600 bg-rose-50 px-2 rounded">
+                        -{pkg.discountPercent}%
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Voucher benefits */}
+                  {pkg.benefits.length > 0 && (
+                    <div className="space-y-2 mb-5">
+                      <p className="text-xs font-bold text-slate-800 uppercase tracking-wider">
+                        Gói voucher 30 ngày:
+                      </p>
+                      <ul className="space-y-1.5 text-xs text-slate-700">
+                        {pkg.benefits.map((b, i) => (
+                          <li key={i} className="flex items-start gap-2">
+                            <div className="w-4 h-4 rounded bg-red-50 text-[#e03c31] flex items-center justify-center shrink-0 mt-0.5">
+                              <Ticket className="w-2.5 h-2.5" />
+                            </div>
+                            <span>{b}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {/* Feature list */}
+                  <div className="space-y-2 mb-5 pt-4 border-t border-slate-100">
+                    <p className="text-xs font-bold text-slate-800 uppercase tracking-wider">
+                      Tính năng &amp; Quyền lợi:
+                    </p>
+                    <ul className="space-y-1.5 text-xs text-slate-600">
+                      {pkg.features.map((f, i) => (
+                        <li key={i} className="flex items-center gap-2">
+                          <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                          <span>{f}</span>
+                        </li>
+                      ))}
+                    </ul>
                   </div>
                 </div>
 
-                {/* Voucher bundles */}
-                <div className="space-y-2 mb-5">
-                  <p className="text-xs font-bold text-slate-800 uppercase tracking-wider">
-                    Gói voucher 30 ngày:
-                  </p>
-                  <ul className="space-y-1.5 text-xs text-slate-700">
-                    {pkg.benefits.map((b, i) => (
-                      <li key={i} className="flex items-start gap-2">
-                        <div className="w-4 h-4 rounded bg-red-50 text-[#e03c31] flex items-center justify-center shrink-0 mt-0.5">
-                          <Ticket className="w-2.5 h-2.5" />
-                        </div>
-                        <span>{b}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-
-                {/* Key features */}
-                <div className="space-y-2 mb-5 pt-4 border-t border-slate-100">
-                  <p className="text-xs font-bold text-slate-800 uppercase tracking-wider">
-                    Tính năng & Quyền lợi:
-                  </p>
-                  <ul className="space-y-1.5 text-xs text-slate-600">
-                    {pkg.features.map((f, i) => (
-                      <li key={i} className="flex items-center gap-2">
-                        <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                        <span>{f}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </div>
-
-              {/* Action Button */}
-              <div className="pt-4 border-t border-slate-100">
-                <Button
-                  onClick={() => handleOpenBuy(pkg.name, pkg.monthlyPrice)}
-                  variant="primary"
-                  size="md"
-                  className={`w-full font-bold ${pkg.isPopular
-                      ? "bg-[#e03c31] hover:bg-[#c82b21]"
-                      : "bg-slate-900 hover:bg-slate-800"
+                {/* CTA Button */}
+                <div className="pt-4 border-t border-slate-100">
+                  <Button
+                    onClick={() => handleCardAction(pkg)}
+                    disabled={isDisabled}
+                    variant="primary"
+                    size="md"
+                    className={`w-full font-bold transition-colors ${
+                      isDisabled
+                        ? "!bg-slate-100 !text-slate-400 cursor-not-allowed"
+                        : isCurrentPlan
+                        ? "bg-emerald-600 hover:bg-emerald-700"
+                        : kind === "upgrade"
+                        ? "bg-amber-500 hover:bg-amber-600"
+                        : pkg.isPopular
+                        ? "bg-[#e03c31] hover:bg-[#c82b21]"
+                        : "bg-slate-900 hover:bg-slate-800"
                     }`}
-                >
-                  Mua gói 1 tháng
-                </Button>
+                  >
+                    {isDisabled ? (
+                      "Hạ cấp khi hết hạn"
+                    ) : isCurrentPlan ? (
+                      <span className="flex items-center justify-center gap-1.5">
+                        <RefreshCw className="w-3.5 h-3.5" /> Gia hạn thêm 1 tháng
+                      </span>
+                    ) : kind === "upgrade" ? (
+                      <span className="flex items-center justify-center gap-1.5">
+                        <ArrowUpCircle className="w-3.5 h-3.5" /> Nâng cấp ngay
+                      </span>
+                    ) : (
+                      "Mua gói 1 tháng"
+                    )}
+                  </Button>
+                </div>
               </div>
-            </div>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
       )}
 
-      {/* Modal: Buy Package & Apply Voucher */}
+      {/* ── Checkout Modal ────────────────────────────────────────────────── */}
       <Modal
-        isOpen={isBuyModalOpen}
-        onClose={() => setIsBuyModalOpen(false)}
-        title="Thanh toán gói Hội viên"
-        description="Đăng ký gói hội viên để nhận bộ voucher đăng tin và quyền lợi độc quyền"
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        title={
+          actionKind === "upgrade"
+            ? "Nâng cấp gói Hội viên"
+            : actionKind === "renew"
+            ? "Gia hạn gói Hội viên"
+            : "Mua gói Hội viên"
+        }
+        description={
+          actionKind === "upgrade"
+            ? "Thanh toán phần chênh lệch sau khi hoàn tiền theo ngày còn lại"
+            : "Đăng ký gói hội viên để nhận voucher và quyền lợi độc quyền"
+        }
       >
         {selectedPkg && (
           <div className="space-y-4">
-            <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
-              <div className="flex justify-between text-xs sm:text-sm">
-                <span className="text-slate-500">Gói đăng ký:</span>
-                <span className="font-bold text-slate-900">{selectedPkg.name}</span>
-              </div>
-              <div className="flex justify-between text-xs sm:text-sm">
-                <span className="text-slate-500">Giá gốc gói:</span>
-                <span className="font-bold text-slate-900">{formatCurrency(selectedPkg.price)}</span>
-              </div>
-              {appliedVoucher && (
-                <div className="flex justify-between text-xs text-emerald-600 font-bold">
-                  <span>Voucher giảm giá ({appliedVoucher.code}):</span>
-                  <span>
-                    - {formatCurrency(
-                      appliedVoucher.discountAmount ||
-                        Math.round((selectedPkg.price * (appliedVoucher.discountPercent || 0)) / 100)
-                    )}
-                  </span>
-                </div>
+            <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-2 text-xs sm:text-sm">
+              {actionKind === "upgrade" && activeSub && (
+                <>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Gói hiện tại:</span>
+                    <span className="font-semibold text-slate-700">
+                      {activeSub.membershipPackage.name}
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Nâng cấp lên:</span>
+                    <span className="font-bold text-slate-900">
+                      {selectedPkg.name}
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Giá gói mới:</span>
+                    <span className="font-semibold">
+                      {formatCurrency(selectedPkg.monthlyPrice)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between text-emerald-700 font-semibold">
+                    <span className="flex items-center gap-1">
+                      <Info className="w-3 h-3" /> Hoàn tiền ngày còn lại:
+                    </span>
+                    <span>- {formatCurrency(upgradeCredit)}</span>
+                  </div>
+                  <div className="pt-2 border-t border-slate-200 flex justify-between items-baseline">
+                    <span className="text-xs font-bold text-slate-900">
+                      Chỉ trả thêm:
+                    </span>
+                    <span className="text-lg font-bold text-amber-600">
+                      {formatCurrency(amountDue)}
+                    </span>
+                  </div>
+                </>
               )}
-              <div className="pt-2 border-t border-slate-200 flex justify-between items-baseline">
-                <span className="text-xs font-bold text-slate-900">Tổng thanh toán:</span>
-                <span className="text-lg font-bold text-[#e03c31]">
-                  {formatCurrency(calculateFinalPrice())}
-                </span>
-              </div>
+
+              {(actionKind === "buy" || actionKind === "renew") && (
+                <>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">
+                      {actionKind === "renew" ? "Gia hạn gói:" : "Gói đăng ký:"}
+                    </span>
+                    <span className="font-bold text-slate-900">
+                      {selectedPkg.name}
+                    </span>
+                  </div>
+                  {actionKind === "renew" && activeEndAt && (
+                    <div className="flex justify-between text-xs text-slate-500">
+                      <span>Bắt đầu sau khi gói hiện tại hết hạn</span>
+                      <span>
+                        {new Date(activeEndAt).toLocaleDateString("vi-VN")}
+                      </span>
+                    </div>
+                  )}
+                  <div className="pt-2 border-t border-slate-200 flex justify-between items-baseline">
+                    <span className="text-xs font-bold text-slate-900">
+                      Tổng thanh toán:
+                    </span>
+                    <span className="text-lg font-bold text-[#e03c31]">
+                      {formatCurrency(selectedPkg.monthlyPrice)}
+                    </span>
+                  </div>
+                </>
+              )}
             </div>
 
-            {/* Voucher apply banner */}
-            <div className="p-3 rounded-xl border border-dashed border-red-200 bg-red-50/50 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <Ticket className="w-4 h-4 text-[#e03c31]" />
-                <span className="text-xs font-bold text-slate-900">
-                  {appliedVoucher ? appliedVoucher.code : "Mã giảm giá & Voucher"}
+            {/* Low-balance warning */}
+            {wallet.mainBalance < amountDue && (
+              <div className="flex items-start gap-2 p-3 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-800">
+                <Info className="w-3.5 h-3.5 mt-0.5 shrink-0" />
+                <span>
+                  Số dư ví ({formatCurrency(wallet.mainBalance)}) thấp hơn số
+                  tiền cần trả. Vui lòng nạp thêm trước khi xác nhận.
                 </span>
               </div>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setIsVoucherModalOpen(true)}
-                className="text-xs border-[#e03c31] text-[#e03c31] hover:bg-red-50"
-              >
-                {appliedVoucher ? "Đổi mã" : "Chọn voucher"}
-              </Button>
-            </div>
+            )}
 
             <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
-              <Button variant="secondary" size="sm" onClick={() => setIsBuyModalOpen(false)}>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setIsModalOpen(false)}
+                disabled={isActioning}
+              >
                 Hủy
               </Button>
               <Button
                 variant="primary"
                 size="sm"
-                onClick={handleConfirmBuy}
-                className="bg-[#e03c31] hover:bg-[#c82b21] font-bold"
+                onClick={handleConfirm}
+                disabled={isActioning}
+                className={`font-bold ${
+                  actionKind === "upgrade"
+                    ? "bg-amber-500 hover:bg-amber-600"
+                    : actionKind === "renew"
+                    ? "bg-emerald-600 hover:bg-emerald-700"
+                    : "bg-[#e03c31] hover:bg-[#c82b21]"
+                }`}
               >
-                Xác nhận thanh toán
+                {isActioning
+                  ? "Đang xử lý..."
+                  : actionKind === "upgrade"
+                  ? "Xác nhận nâng cấp"
+                  : actionKind === "renew"
+                  ? "Xác nhận gia hạn"
+                  : "Xác nhận mua gói"}
               </Button>
             </div>
           </div>
         )}
       </Modal>
 
-      {/* Voucher Selector Modal */}
-      <VoucherModal
-        isOpen={isVoucherModalOpen}
-        onClose={() => setIsVoucherModalOpen(false)}
-        onSelectVoucher={(v) => setAppliedVoucher(v)}
-        selectedVoucherCode={appliedVoucher?.code}
-        filterType="VIP"
-      />
-
-      {/* Modal: Deposit Wallet */}
+      {/* Deposit Modal */}
       <DepositModal
         isOpen={isDepositModalOpen}
         onClose={() => setIsDepositModalOpen(false)}
-        defaultAmount={depositAmount}
+        defaultAmount={500000}
       />
     </div>
   );
 }
-
-

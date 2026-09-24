@@ -2,7 +2,7 @@ import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { Public } from '../../auth/decorators/public.decorator';
-import { CreateDepositDto, TransactionQueryDto } from '../dto/account.dto';
+import { CreateDepositDto, PurchaseMembershipDto, UpgradeMembershipDto, TransactionQueryDto } from '../dto/account.dto';
 import { BillingService } from './billing.service';
 
 @ApiTags('Billing')
@@ -55,6 +55,24 @@ export class BillingController {
     return this.service.simulatePaymentSuccess(orderCode);
   }
 
+  @Post('subscriptions')
+  @ApiOperation({ summary: 'Purchase a membership package using wallet balance' })
+  purchaseMembership(
+    @CurrentUser('id') id: string,
+    @Body() dto: PurchaseMembershipDto,
+  ) {
+    return this.service.purchaseMembership(id, dto);
+  }
+
+
+  @Post('subscriptions/upgrade')
+  @ApiOperation({ summary: 'Upgrade active membership to a higher-tier package with prorated credit' })
+  upgradeMembership(
+    @CurrentUser('id') id: string,
+    @Body() dto: UpgradeMembershipDto,
+  ) {
+    return this.service.upgradeSubscription(id, dto);
+  }
   @Get('subscriptions/me')
   @ApiOperation({ summary: 'List my membership subscriptions' })
   subscriptions(@CurrentUser('id') id: string) {

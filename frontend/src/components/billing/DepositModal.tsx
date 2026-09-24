@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Copy, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import confetti from "canvas-confetti";
@@ -39,7 +39,15 @@ export function DepositModal({
   const [createDeposit, { isLoading: isCreating }] = useCreateDepositMutation();
   const [simulateSuccess, { isLoading: isSimulating }] = useSimulatePaymentSuccessMutation();
 
+  // Idempotency guard: ensures triggerSuccess fires exactly once per deposit,
+  // even if polling fires multiple times or simulate + polling both complete.
+  const completedRef = useRef(false);
+
   const triggerSuccess = useCallback(async () => {
+    if (completedRef.current) return; // already handled
+    completedRef.current = true;
+
+    await refreshWallet();
     setStep("SUCCESS");
     try {
       confetti({
@@ -51,7 +59,6 @@ export function DepositModal({
     } catch {
       // ignore
     }
-    await refreshWallet();
   }, [refreshWallet]);
 
   const { data: txStatus } = useGetTransactionStatusQuery(
@@ -99,6 +106,11 @@ export function DepositModal({
       setTimeLeft(15 * 60);
     }
   }, [isOpen, defaultAmount]);
+
+  // Reset idempotency guard whenever modal opens for a new deposit
+  useEffect(() => {
+    if (isOpen) completedRef.current = false;
+  }, [isOpen]);
 
   const handleSelectPreset = (val: number) => {
     setAmount(val);

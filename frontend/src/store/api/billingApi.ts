@@ -32,6 +32,41 @@ export interface WalletResponse {
   userId: string;
 }
 
+export interface SubscriptionItem {
+  id: string;
+  startAt: string;
+  endAt: string;
+  status: 'PENDING' | 'ACTIVE' | 'EXPIRED' | 'CANCELLED';
+  createdAt: string;
+  membershipPackage: {
+    id: string;
+    name: string;
+    description: string;
+    price: number;
+    durationDays: number;
+    priorityLevel: number;
+    benefits: Array<{ id: string; type: string; value: number; description: string }>;
+  };
+}
+
+export interface PurchaseMembershipResponse {
+  message: string;
+  subscription: SubscriptionItem;
+  transaction: { id: string; amount: number; referenceCode: string; createdAt: string; orderCode?: string };
+  currentBalance: number;
+}
+
+export interface UpgradeMembershipResponse {
+  message: string;
+  previousPackage: string;
+  newPackage: string;
+  proratedCredit: number;
+  amountDue: number;
+  subscription: SubscriptionItem;
+  transaction: { id: string; amount: number; referenceCode: string; orderCode?: string };
+  currentBalance: number;
+}
+
 export interface ApiResponse<T = any> {
   success?: boolean;
   statusCode?: number;
@@ -40,6 +75,7 @@ export interface ApiResponse<T = any> {
 }
 
 export const billingApi = baseApi.injectEndpoints({
+  overrideExisting: true,
   endpoints: (builder) => ({
     getWalletMe: builder.query<WalletResponse, void>({
       query: () => '/wallet/me',
@@ -88,6 +124,47 @@ export const billingApi = baseApi.injectEndpoints({
       transformResponse: (response: any) => response?.data || response,
       providesTags: ['Wallet'],
     }),
+
+    purchaseMembership: builder.mutation<
+      PurchaseMembershipResponse,
+      { packageId: string }
+    >({
+      query: (body) => ({
+        url: '/subscriptions',
+        method: 'POST',
+        body,
+      }),
+      transformResponse: (response: any) => response?.data || response,
+      invalidatesTags: ['Wallet', 'Subscription'],
+    }),
+
+    upgradeMembership: builder.mutation<
+      UpgradeMembershipResponse,
+      { newPackageId: string }
+    >({
+      query: (body) => ({
+        url: '/subscriptions/upgrade',
+        method: 'POST',
+        body,
+      }),
+      transformResponse: (response: any) => response?.data || response,
+      invalidatesTags: ['Wallet', 'Subscription'],
+    }),
+
+    getMySubscriptions: builder.query<SubscriptionItem[], void>({
+      query: () => '/subscriptions/me',
+      transformResponse: (response: any) => {
+        const items = response?.data || response || [];
+        return items.map((s: any) => ({
+          ...s,
+          membershipPackage: {
+            ...s.membershipPackage,
+            price: Number(s.membershipPackage?.price || 0),
+          },
+        }));
+      },
+      providesTags: ['Subscription'],
+    }),
   }),
 });
 
@@ -97,4 +174,7 @@ export const {
   useGetTransactionStatusQuery,
   useSimulatePaymentSuccessMutation,
   useGetMyTransactionsQuery,
+  usePurchaseMembershipMutation,
+  useUpgradeMembershipMutation,
+  useGetMySubscriptionsQuery,
 } = billingApi;

@@ -1,4 +1,4 @@
-import { ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { UserRole, UserStatus } from '@prisma/client';
 import { IsEnum, IsNumber, IsOptional, IsString, Min } from 'class-validator';
 import { PaginationQueryDto } from '../../common/dto/pagination-query.dto';
@@ -14,11 +14,13 @@ export class UserQueryDto extends PaginationQueryDto {
   @IsEnum(UserStatus)
   status?: UserStatus;
 }
+
 export class UpdateUserStatusDto {
   @ApiPropertyOptional({ enum: UserStatus })
   @IsEnum(UserStatus)
   status!: UserStatus;
 }
+
 export class TransactionQueryDto extends PaginationQueryDto {}
 
 export class CreateDepositDto {
@@ -37,6 +39,24 @@ export class CreateDepositDto {
   @IsOptional()
   @IsString()
   description?: string;
+}
+
+export class PurchaseMembershipDto {
+  @ApiProperty({
+    description: 'ID của gói hội viên muốn mua',
+    example: 'uuid-of-package',
+  })
+  @IsString()
+  packageId!: string;
+}
+
+export class UpgradeMembershipDto {
+  @ApiProperty({
+    description: 'ID của gói hội viên mới muốn nâng cấp lên (phải có priorityLevel cao hơn gói hiện tại)',
+    example: 'uuid-of-new-package',
+  })
+  @IsString()
+  newPackageId!: string;
 }
 
 export class PayosWebhookDto {
