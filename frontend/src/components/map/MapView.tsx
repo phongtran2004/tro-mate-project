@@ -577,12 +577,19 @@ export function MapView({
     const placedBoxes: { x: number; y: number; id: string }[] = [];
     const MIN_DISTANCE_X = currentZoom >= 15 ? 45 : 70;
     const MIN_DISTANCE_Y = 26;
+    const currentBounds = map.getBounds();
 
     sortedListings.forEach((listing, index) => {
       const coords = listing.location?.coordinates;
       if (!coords || !coords.lat || !coords.lng) return;
 
       const isSelected = selectedListing?.id === listing.id;
+
+      // Hiệu năng chuẩn Senior: Bỏ qua tính toán cho các tin nằm ngoài tầm nhìn camera hiện tại
+      if (!isSelected && currentBounds && !currentBounds.contains([coords.lng, coords.lat])) {
+        return;
+      }
+
       const isDiamond = listing.vipTier === "VIP_DIAMOND";
       const isGold = listing.vipTier === "VIP_GOLD";
       const isSilver = listing.vipTier === "VIP_SILVER";

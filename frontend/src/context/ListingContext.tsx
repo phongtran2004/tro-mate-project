@@ -25,9 +25,9 @@ interface ListingContextType {
 const ListingContext = createContext<ListingContextType | undefined>(undefined);
 
 export function ListingProvider({ children }: { children: React.ReactNode }) {
-  // Fetch listings from backend API (page 1, limit 100 for homepage/browse)
+  // Fetch listings from backend API (fetch all database listings for nationwide map/browse coverage)
   const { data: apiData, isLoading, error: apiError } = useSearchListingsQuery(
-    { limit: 100 },
+    { limit: 3000 },
     { refetchOnMountOrArgChange: 300 }, // refetch every 5 minutes
   );
 
