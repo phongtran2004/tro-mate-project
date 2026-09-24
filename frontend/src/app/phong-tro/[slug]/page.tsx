@@ -35,7 +35,7 @@ import { useListings } from "@/context/ListingContext";
 import { useSaved } from "@/context/SavedContext";
 import { useAuth } from "@/context/AuthContext";
 import { AMENITIES_LIST, VIP_TIER_CONFIG } from "@/lib/constants";
-import { formatArea, formatCurrency, formatPrice, timeAgo } from "@/lib/utils";
+import { formatArea, formatCurrency, formatDeposit, formatPrice, timeAgo } from "@/lib/utils";
 import { ContactLandlordModal } from "@/components/listing/ContactLandlordModal";
 import { ReportModal } from "@/components/listing/ReportModal";
 import { ListingCard } from "@/components/listing/ListingCard";
@@ -478,7 +478,7 @@ export default function ListingDetailPage() {
                 <div className="p-3 bg-slate-50 rounded-lg border border-slate-200">
                   <span className="text-slate-500 block">Tiền cọc:</span>
                   <strong className="text-[#e03c31]">
-                    {listing.price.deposit ? formatPrice(listing.price.deposit) : "1 tháng tiền phòng"}
+                    {listing.price.deposit ? formatDeposit(listing.price.deposit) : "1 tháng tiền phòng"}
                   </strong>
                 </div>
               </div>

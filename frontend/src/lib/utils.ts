@@ -36,6 +36,29 @@ export function formatCurrency(amount: number): string {
 }
 
 /**
+ * Format security deposit without /tháng suffix (e.g. 1 triệu, 3,5 triệu, or 500.000 đ)
+ */
+export function formatDeposit(deposit: number, compact: boolean = true): string {
+  if (!deposit || deposit <= 0) return "Không yêu cầu cọc";
+
+  if (compact) {
+    if (deposit >= 1_000_000_000) {
+      const billions = deposit / 1_000_000_000;
+      return `${billions.toLocaleString("vi-VN", { maximumFractionDigits: 1 })} tỷ`;
+    }
+    if (deposit >= 1_000_000) {
+      const millions = deposit / 1_000_000;
+      return `${millions.toLocaleString("vi-VN", { maximumFractionDigits: 1 })} triệu`;
+    }
+    if (deposit >= 1_000) {
+      return `${(deposit / 1_000).toLocaleString("vi-VN")} nghìn`;
+    }
+  }
+
+  return formatCurrency(deposit);
+}
+
+/**
  * Format area in m²
  */
 export function formatArea(area: number): string {

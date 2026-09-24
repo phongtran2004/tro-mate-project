@@ -47,7 +47,7 @@ import {
   ResidentMember,
   UtilityIndex,
 } from "@/types/property";
-import { formatCurrency, formatPrice } from "@/lib/utils";
+import { formatCurrency, formatDeposit, formatPrice } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { Input } from "@/components/ui/Input";
@@ -503,7 +503,7 @@ export function PropertyManager() {
                 <div className="text-slate-500 text-[11px] mt-0.5 flex items-center justify-between">
                   <span>SĐT: <strong className="text-slate-700">{tenant.phone}</strong></span>
                   {tenant.depositAmount && (
-                    <span>Cọc: <strong className="text-slate-700">{formatPrice(tenant.depositAmount)}</strong></span>
+                    <span>Cọc: <strong className="text-slate-700">{formatDeposit(tenant.depositAmount)}</strong></span>
                   )}
                 </div>
               </div>
@@ -1147,7 +1147,7 @@ export function PropertyManager() {
                 <div className="space-y-1 pt-1 border-t border-blue-200/60">
                   <div className="flex items-center justify-between text-slate-700">
                     <span>SĐT: <strong>{activeRoom.currentTenant.phone}</strong></span>
-                    <span>Cọc: <strong>{formatPrice(activeRoom.currentTenant.depositAmount || 0)}</strong></span>
+                    <span>Cọc: <strong>{formatDeposit(activeRoom.currentTenant.depositAmount || 0)}</strong></span>
                   </div>
                   <div className="flex items-center justify-between text-slate-500 text-[11px]">
                     <span>CCCD: {activeRoom.currentTenant.idCardNumber || "Chưa ghi"}</span>
