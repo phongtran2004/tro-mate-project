@@ -1359,6 +1359,9 @@ async function main() {
               description: roomData.listing.description,
               rentalPrice: roomData.listing.rentalPrice,
               deposit: roomData.listing.deposit,
+              electricityPrice: roomData.listing.electricityPrice ?? null,
+              waterPrice: roomData.listing.waterPrice ?? null,
+              internetPrice: roomData.listing.internetPrice ?? null,
               availableFrom: roomData.listing.availableFrom,
               status: roomData.listing.status,
               publishedAt:

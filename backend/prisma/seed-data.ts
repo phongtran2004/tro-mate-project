@@ -45,6 +45,9 @@ export interface ListingSeed {
   vipTier: ListingPackageTier;
   priorityLevel: number;
   packageExpiredAt?: Date;
+  electricityPrice?: number;
+  waterPrice?: number;
+  internetPrice?: number;
   images: ImageSeed[];
 }
 
@@ -1413,12 +1416,35 @@ export function generateBulkProperties(): PropertySeed[] {
         const availableFrom = new Date();
         availableFrom.setDate(availableFrom.getDate() + daysOffset);
 
+        // Đơn giá dịch vụ chuẩn thực tế theo mô hình phòng trọ Việt Nam
+        let electricityPrice: number | undefined = undefined;
+        let waterPrice: number | undefined = undefined;
+        let internetPrice: number | undefined = undefined;
+
+        if (roomType === RoomType.STUDIO) {
+          electricityPrice = rng.pick([3500, 3800, 4000]); // VNĐ/kWh
+          waterPrice = rng.pick([80000, 100000, 120000]);   // VNĐ/tháng
+          internetPrice = rng.pick([50000, 80000, 100000]); // VNĐ/tháng
+        } else if (roomType === RoomType.APARTMENT) {
+          electricityPrice = rng.pick([3800, 4000, 4200]);
+          waterPrice = rng.pick([100000, 120000, 150000]);
+          internetPrice = rng.pick([80000, 100000, undefined]); // Căn hộ cao cấp có thể miễn phí wifi
+        } else if (roomType === RoomType.HOUSE) {
+          electricityPrice = rng.pick([3000, 3500]);
+          waterPrice = rng.pick([70000, 80000, 100000]);
+          internetPrice = rng.pick([50000, 80000]);
+        }
+        // DORMITORY & SLEEPBOX (KTX giường tầng): Giữ undefined (chuẩn thực tế: bao trọn gói chi phí trong giá phòng)
+
         const listing: ListingSeed | undefined = hasListing
           ? {
             title: generateTitle(rng, roomType, area, rentalPrice, street, dist.district, dist.landmarks),
             description: generateDescription(rng, roomType, area, floor, rentalPrice, amenityNames, street, ward, dist.district, dist.province, dist.landmarks),
             rentalPrice,
             deposit: rentalPrice,
+            electricityPrice,
+            waterPrice,
+            internetPrice,
             availableFrom,
             status,
             vipTier,
