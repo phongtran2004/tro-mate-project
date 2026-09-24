@@ -84,6 +84,20 @@ export class ListingsService {
       this.logger.debug(`Search parsed: ${JSON.stringify(parsed)}`);
     }
 
+    // Ưu tiên tiêu đề khớp nguyên cụm từ. Tin đăng thực tế đôi khi ghi khu vực/
+    // giá trong tiêu đề nhưng metadata (Property/Room) chưa đồng bộ; nếu vẫn áp
+    // hard-filter các trường đã parse thì tin đúng tiêu đề bị loại oan.
+    let exactTitleListingIds: string[] | undefined;
+    if (parsed?.normalizedQuery && parsed.normalizedQuery.length >= 8) {
+      exactTitleListingIds = await this.searchExactTitles(parsed.normalizedQuery);
+      if (exactTitleListingIds.length === 0) exactTitleListingIds = undefined;
+    }
+    const canUseExactTitleFallback = !!exactTitleListingIds &&
+      !query.province && !query.district && !query.roomType && !query.rentalType &&
+      query.minPrice === undefined && query.maxPrice === undefined &&
+      query.minArea === undefined && !query.amenityIds?.length &&
+      query.isVerified === undefined && !query.vipTier;
+
     // ══════════════════════════════════════════════
     //  STEP 2: Merge parsed fields with UI filters
     //  Rule: Explicit UI filter takes priority
@@ -264,7 +278,26 @@ export class ListingsService {
         where,
         select: { id: true },
       });
-      const matchingIdSet = new Set(allMatchingIds.map((l) => l.id));
+      // Nếu metadata parse không đồng bộ với nội dung tiêu đề, vẫn trả về tin
+      // khớp nguyên tiêu đề thay vì hiển thị trạng thái "không tìm thấy".
+      const matchingIds = allMatchingIds.length > 0 || !canUseExactTitleFallback
+        ? allMatchingIds
+        : await this.prisma.listing.findMany({
+          where: {
+            status: ListingStatus.PUBLISHED,
+            id: { in: exactTitleListingIds },
+            ...(effectiveMinPrice !== undefined || effectiveMaxPrice !== undefined
+              ? {
+                rentalPrice: {
+                  ...(effectiveMinPrice !== undefined && { gte: effectiveMinPrice }),
+                  ...(effectiveMaxPrice !== undefined && { lte: effectiveMaxPrice }),
+                },
+              }
+              : {}),
+          },
+          select: { id: true },
+        });
+      const matchingIdSet = new Set(matchingIds.map((l) => l.id));
 
       // Intersect: ranked IDs that also pass hard filters (ranked first)
       // + unranked IDs that pass hard filters (after ranked ones)
@@ -276,7 +309,7 @@ export class ListingsService {
           rankedInFilterSet.add(id);
         }
       }
-      const unrankedIds = allMatchingIds
+      const unrankedIds = matchingIds
         .filter((l) => !rankedInFilterSet.has(l.id))
         .map((l) => l.id);
       const sortedIds = [...rankedInFilter, ...unrankedIds];
@@ -321,6 +354,30 @@ export class ListingsService {
       this.prisma.listing.count({ where }),
     ]);
 
+    // Explicit sort (ví dụ frontend gửi `newest`) bỏ qua nhánh relevance;
+    // vẫn cần fallback tiêu đề chính xác trong trường hợp metadata lệch.
+    if (total === 0 && canUseExactTitleFallback && exactTitleListingIds?.length) {
+      const exactItems = await this.prisma.listing.findMany({
+        where: {
+          status: ListingStatus.PUBLISHED,
+          id: { in: exactTitleListingIds },
+          ...(effectiveMinPrice !== undefined || effectiveMaxPrice !== undefined
+            ? {
+              rentalPrice: {
+                ...(effectiveMinPrice !== undefined && { gte: effectiveMinPrice }),
+                ...(effectiveMaxPrice !== undefined && { lte: effectiveMaxPrice }),
+              },
+            }
+            : {}),
+        },
+        skip: query.skip,
+        take: query.limit,
+        orderBy,
+        include: listingInclude,
+      });
+      return paginate(exactItems, exactItems.length, query.page, query.limit);
+    }
+
     // Target price ranking boost: sort listings closer to target price higher
     if (parsed?.targetPrice && !query.sortBy) {
       this.applyTargetPriceRanking(items, parsed.targetPrice);
@@ -338,6 +395,17 @@ export class ListingsService {
    * Uses 2-phase approach: exact phrase → tokenized AND.
    * Returns listing IDs ordered by relevance score.
    */
+  private async searchExactTitles(searchText: string): Promise<string[]> {
+    const escaped = searchText.replace(/[%_\\]/g, '\\$&');
+    const rows = await this.prisma.$queryRawUnsafe<{ id: string }[]>(
+      `SELECT l.id FROM "Listing" l
+       WHERE l.status = 'PUBLISHED'
+         AND immutable_unaccent(LOWER(l.title)) LIKE '%' || immutable_unaccent(LOWER($1)) || '%'`,
+      escaped,
+    );
+    return rows.map((row) => row.id);
+  }
+
   private async textSearch(searchText: string): Promise<string[]> {
     const escaped = searchText.replace(/[%_\\]/g, '\\$&');
 

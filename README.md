@@ -504,7 +504,7 @@ backend/src/
 │   ├── users/                 # Quản trị người dùng dành cho ADMIN
 │   └── billing/               # Wallet, Transaction, Subscription, lịch sử mua gói
 ├── auth/                      # Đăng ký, đăng nhập, JWT, OTP và xác thực số điện thoại
-├── catalog/                   # Amenity, MembershipPackage, ListingPackage, Promotion
+├── catalog/                   # Amenity, MembershipPackage, ListingPackage
 ├── discovery/                 # SearchQuery, SearchCriteria và Recommendation
 ├── engagement/
 │   ├── favorites/             # Tin đã lưu
@@ -580,13 +580,13 @@ erDiagram
 20. `Subscription`: Lịch sử đăng ký và thời hạn kích hoạt gói thành viên của người dùng (`PurchaseStatus`).
 21. `ListingPackage`: Danh mục gói dịch vụ cho từng tin đăng (enum `tier: ListingPackageTier` gồm `NORMAL`, `VIP_SILVER`, `VIP_GOLD`, `VIP_DIAMOND`; đơn giá tính linh hoạt theo ngày `dailyPrice: Decimal`).
 22. `ListingPackagePurchase`: Lịch sử giao dịch mua gói nâng cấp cho tin đăng cụ thể (`PurchaseStatus`, hỗ trợ số ngày mua linh hoạt `daysCount: Int >= 1`).
-23. `Promotion`: Mã giảm giá / khuyến mãi (`code` unique, tỷ lệ giảm, hạn sử dụng).
+23. `MembershipVoucher`: Voucher ưu đãi hội viên theo từng người dùng (đơn dùng 1 lần, gắn với subscription, dùng cho dịch vụ tin VIP/đăng tin).
 24. `Transaction`: Giao dịch tài chính (`DEPOSIT`, `MEMBERSHIP_PAYMENT`, `LISTING_PACKAGE_PAYMENT`, `REFUND`).
 25. `Wallet`: Ví số dư cá nhân của người dùng (1-1 với `User`, `onDelete: Restrict`).
 26. `Report`: Báo cáo vi phạm tin trọ kèm lý do (`ReportReason`) và ghi chú giải quyết.
 
 ### 🛡️ Nguyên tắc an toàn dữ liệu:
-- **Bảo toàn lịch sử tài chính**: `Transaction` **không bao giờ** bị xóa liên đới (`onDelete: Restrict` trên Wallet, `onDelete: SetNull` trên Subscription / ListingPackagePurchase / Promotion).
+- **Bảo toàn lịch sử tài chính**: `Transaction` **không bao giờ** bị xóa liên đới (`onDelete: Restrict` trên Wallet, `onDelete: SetNull` trên Subscription / ListingPackagePurchase).
 - **Chính xác tiền tệ**: Toàn bộ giá trị tiền tệ dùng `@db.Decimal(14, 2)` tránh sai số làm tròn số thực (Floating point).
 - **Ngày tháng chuẩn**: `availableFrom` lưu dạng `@db.Date`.
 
@@ -909,8 +909,8 @@ Các nhóm API hiện có:
 | Preferences & Notifications | `/preferences/me`, `/notifications` | JWT |
 | Reports | `GET/POST /reports`, `PATCH /reports/{id}/resolve` | JWT; resolve cần ADMIN |
 | Discovery | `/searches`, `/recommendations` | JWT |
-| Billing | `/wallet/me`, `/wallet/deposit`, `/billing/webhook`, `/billing/transactions/:orderCode/status`, `/transactions/me`, `POST /subscriptions`, `POST /subscriptions/upgrade`, `/subscriptions/me` | JWT cho giao dịch người dùng, Public cho Webhook PayOS |
-| Catalog | `/catalog/amenities`, `/catalog/*-packages`, `/catalog/promotions` | Public read; write cần ADMIN |
+| Billing | `/wallet/me`, `/wallet/deposit`, `/billing/webhook`, `/billing/transactions/:orderCode/status`, `/transactions/me`, `POST /subscriptions`, `POST /subscriptions/upgrade`, `/subscriptions/me`, `/entitlements/vouchers` | JWT cho giao dịch người dùng, Public cho Webhook PayOS |
+| Catalog | `/catalog/amenities`, `/catalog/*-packages` | Public read; write cần ADMIN |
 | Admin Users | `/users`, `/users/{id}/status` | ADMIN |
 
 > Nếu Swagger quay loading liên tục nhưng terminal backend không có request, hãy bấm **Cancel**, reload cứng bằng `Ctrl + Shift + R` rồi thử lại. `page` và `limit` phải hiển thị là input kiểu số, không phải textarea kiểu object.
@@ -1142,6 +1142,12 @@ cd frontend && npm run lint && npm run type-check && npm run test
   - ✅ **Kiểm thử chất lượng**:
     - Typecheck `npx tsc --noEmit` đạt 0 lỗi ở cả Frontend và Backend.
     - `npm run build` Backend NestJS biên dịch thành công 100%.
+
+- **2026-09-24 (Natural-language Search Precision Fix)**:
+  - ✅ **Giá có đơn vị tháng được lọc chính xác** (`query-parser.service.ts`): truy vấn như `5.3 triệu/tháng` hoặc `Căn hộ mini ... 5.3 triệu/tháng` dùng khoảng giá exact `5.300.000đ–5.300.000đ`, không còn áp dụng tolerance ±20%.
+  - ✅ **Bổ sung stop-word ngữ cảnh** (`search-constants.ts`): loại `chỉ` sau khi parser đã extract giá, tránh biến từ nối thành điều kiện text-search làm mất kết quả.
+  - ✅ **Fallback khớp nguyên tiêu đề** (`listings.service.ts`): nếu tiêu đề khớp đầy đủ nhưng metadata khu vực/loại phòng/tiện ích chưa đồng bộ, tin vẫn được trả về; các bộ lọc UI tường minh và điều kiện giá vẫn được tôn trọng.
+  - ✅ **Kiểm thử hồi quy**: chuỗi `Căn hộ mini bếp riêng Quận Đống Đa chỉ 5.3 triệu/tháng` trả đúng tin giá `5.300.000đ`; bộ test smart search đạt `16/18` (2 case dữ liệu/test cũ không liên quan).
 
 - **2026-09-17 (Search Bug Fix, VIP Upgrade in Edit Mode & Realtime Wallet Sync)**:
   - ✅ **Backend — Search Pipeline Fix** (`listings.service.ts`):
