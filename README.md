@@ -675,6 +675,7 @@ sequenceDiagram
 | `POST` | `/api/v1/auth/phone/change` | Xác nhận mật khẩu & OTP để hoàn tất đổi SĐT | `Bearer JWT` |
 | `POST` | `/api/v1/auth/logout` | Đăng xuất người dùng | `Bearer JWT` |
 | `GET` | `/api/v1/auth/me` | Lấy thông tin tài khoản hiện tại kèm trạng thái SĐT | `Bearer JWT` |
+| `POST` | `/api/v1/auth/password/change` | Đổi mật khẩu, kiểm tra mật khẩu hiện tại và lưu hash bcrypt mới | `Bearer JWT` |
 
 ---
 
@@ -1148,6 +1149,10 @@ cd frontend && npm run lint && npm run type-check && npm run test
   - ✅ **Bổ sung stop-word ngữ cảnh** (`search-constants.ts`): loại `chỉ` sau khi parser đã extract giá, tránh biến từ nối thành điều kiện text-search làm mất kết quả.
   - ✅ **Fallback khớp nguyên tiêu đề** (`listings.service.ts`): nếu tiêu đề khớp đầy đủ nhưng metadata khu vực/loại phòng/tiện ích chưa đồng bộ, tin vẫn được trả về; các bộ lọc UI tường minh và điều kiện giá vẫn được tôn trọng.
   - ✅ **Kiểm thử hồi quy**: chuỗi `Căn hộ mini bếp riêng Quận Đống Đa chỉ 5.3 triệu/tháng` trả đúng tin giá `5.300.000đ`; bộ test smart search đạt `16/18` (2 case dữ liệu/test cũ không liên quan).
+  - ✅ **Cài đặt tài khoản — cập nhật hồ sơ & đổi mật khẩu** (`/quan-ly/tai-khoan`, `authApi.ts`, `auth.service.ts`): lưu họ tên/avatar qua `PATCH /api/v1/auth/profile`; đổi mật khẩu qua `POST /api/v1/auth/password/change` với kiểm tra mật khẩu hiện tại, độ dài tối thiểu và bcrypt hash mới.
+  - ✅ **Bảo vệ khu vực quản lý sau đăng xuất** (`quan-ly/layout.tsx`, `AuthContext.tsx`): chờ hydrate auth state để tránh nhấp nháy, tự chuyển về trang công khai khi session không còn; không thể giữ lại nội dung dashboard bằng nút Back hoặc truy cập URL trực tiếp.
+  - ✅ **Xóa dữ liệu form đăng nhập sau logout** (`AuthModal.tsx`): mỗi lần mở modal sẽ reset số điện thoại/email, mật khẩu, dữ liệu đăng ký và trạng thái OTP, tránh hiển thị lại thông tin của tài khoản vừa đăng xuất.
+  - ✅ **Upload ảnh đại diện lên Cloudinary** (`quan-ly/tai-khoan/page.tsx`): chọn JPG/PNG/WebP/AVIF tối đa 5MB bằng cách bấm vào toàn bộ vòng avatar/nút camera hoặc liên kết thay đổi ảnh, upload qua backend vào folder `tro-mate/avatars`, sau đó lưu URL CDN vào profile; có trạng thái đang tải và thông báo lỗi/thành công.
 
 - **2026-09-17 (Search Bug Fix, VIP Upgrade in Edit Mode & Realtime Wallet Sync)**:
   - ✅ **Backend — Search Pipeline Fix** (`listings.service.ts`):

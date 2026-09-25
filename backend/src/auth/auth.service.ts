@@ -17,6 +17,7 @@ import {
 import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../prisma/prisma.service';
 import { ChangePhoneDto } from './dto/change-phone.dto';
+import { ChangePasswordDto } from './dto/change-password.dto';
 import { GoogleLoginDto } from './dto/google-login.dto';
 import { LoginDto } from './dto/login.dto';
 import { RegisterSendOtpDto } from './dto/register-send-otp.dto';
@@ -772,6 +773,30 @@ export class AuthService {
           }
         : null,
     };
+  }
+
+  async changePassword(userId: string, dto: ChangePasswordDto) {
+    if (dto.currentPassword === dto.newPassword) {
+      throw new BadRequestException('Mật khẩu mới phải khác mật khẩu hiện tại');
+    }
+
+    const identity = await this.prisma.authIdentity.findFirst({
+      where: { userId, provider: AuthProvider.PHONE },
+      select: { id: true, passwordHash: true },
+    });
+    if (!identity?.passwordHash) {
+      throw new BadRequestException('Tài khoản chưa thiết lập mật khẩu đăng nhập');
+    }
+    if (!(await bcrypt.compare(dto.currentPassword, identity.passwordHash))) {
+      throw new UnauthorizedException('Mật khẩu hiện tại không chính xác');
+    }
+
+    const passwordHash = await bcrypt.hash(dto.newPassword, 10);
+    await this.prisma.authIdentity.update({
+      where: { id: identity.id },
+      data: { passwordHash },
+    });
+    return { success: true, message: 'Đổi mật khẩu thành công' };
   }
 
   /**

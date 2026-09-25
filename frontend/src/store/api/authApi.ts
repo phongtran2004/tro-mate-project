@@ -88,6 +88,17 @@ export const authApi = baseApi.injectEndpoints({
       invalidatesTags: ['User'],
     }),
 
+    changePassword: builder.mutation<
+      ApiResponse<{ success: boolean; message: string }>,
+      { currentPassword: string; newPassword: string }
+    >({
+      query: (body) => ({
+        url: '/auth/password/change',
+        method: 'POST',
+        body,
+      }),
+    }),
+
     sendAddPhoneOtp: builder.mutation<
       ApiResponse<{ success: boolean; message: string; otp?: string }>,
       { phoneNumber: string }
@@ -152,6 +163,7 @@ export const {
   useGetMeQuery,
   useLazyGetMeQuery,
   useUpdateProfileMutation,
+  useChangePasswordMutation,
   useSendAddPhoneOtpMutation,
   useVerifyAndAddPhoneMutation,
   useSendChangePhoneOtpMutation,
