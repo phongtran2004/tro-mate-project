@@ -1413,6 +1413,7 @@ cd frontend && npm run lint && npm run type-check && npm run test
   - 🧪 **Kiểm thử tự động & Build**:
     - Backend: 72/72 Vitest unit tests passed (bổ sung test cases phân loại `isLandlord` cho multi-room property và single-listing subleaser).
     - Frontend: 8/8 Vitest unit tests passed, Next.js Turbopack production build thành công 19/19 routes (đã bọc `<Suspense>` chuẩn hóa cho `/dang-tin`).
+  - 📖 **Tài liệu Kỹ thuật Chi tiết**: Xem toàn bộ phân tích nghiệp vụ, thuật toán và sơ đồ tuần tự tại [docs/co-che-phan-quyen-va-dieu-huong-thong-minh.md](docs/co-che-phan-quyen-va-dieu-huong-thong-minh.md).
 
 - **2026-09-24 (Hotfix - Real-time wallet balance after top-up)**:
   - ✅ **Root cause**: `refreshWallet()` in `AuthContext` was refetching `/auth/me`, while every balance display subscribes to the separate `getWalletMe` RTK Query cache. A webhook-confirmed top-up therefore left the displayed balance stale until reload.
