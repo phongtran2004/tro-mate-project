@@ -174,7 +174,7 @@ export function Header() {
                 {isUserMenuOpen && (
                   <>
                     <div className="fixed inset-0 z-30" onClick={() => setIsUserMenuOpen(false)} />
-                    <div className="absolute right-0 mt-2 w-72 bg-white rounded-xl shadow-xl border border-slate-200 border-t-2 border-t-[#e03c31] z-40 overflow-hidden animate-in fade-in zoom-in-95 duration-100">
+                    <div className="absolute right-0 mt-2 w-72 bg-white rounded-xl shadow-xl border border-slate-200 z-40 overflow-hidden animate-in fade-in zoom-in-95 duration-100">
                       {/* User Info Header - Chuẩn Batdongsan với điểm nhấn đỏ thương hiệu */}
                       <div className="p-4 border-b border-slate-100 bg-gradient-to-b from-red-50/30 via-white to-white">
                         <div className="flex items-center gap-3">
