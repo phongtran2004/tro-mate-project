@@ -229,6 +229,8 @@ flowchart TD
 
 ### 🗺️ 2.5. Kiến trúc Bản đồ Số Thông minh & Tìm kiếm Không gian (Smart Map Discovery & Spatial Radius Engine)
 
+> 📖 **Tài liệu Kỹ thuật & Nghiệp vụ Chi tiết**: [docs/chuc-nang-ban-do-so-tim-phong.md](docs/chuc-nang-ban-do-so-tim-phong.md)
+
 Hệ thống bản đồ tương tác (`/ban-do`) được xây dựng theo chuẩn **WebGL 2.0 / GPU Accelerated** với **MapLibre GL JS v6** kết hợp hai nguồn bản đồ chất lượng cao (**Google Roadmap & Google Satellite Hybrid**) cùng cơ chế phân luồng **Dedicated Web Worker tĩnh**, đạt hiệu năng 60–120 FPS phần cứng mượt mà, độ phân giải sắc nét chuẩn Retina và tối ưu hóa 100% theo phong cách tinh tế của các sàn BĐS hàng đầu (Batdongsan.com.vn):
 
 ```mermaid
@@ -297,6 +299,15 @@ flowchart TD
 8. **Tối ưu Vòng đời & Triệt tiêu Render Thrashing (Lifecycle & Event Throttling)**:
    - Chuyển đổi bộ lắng nghe sự kiện `zoom` liên tục sang `zoomend` / `moveend`, ngăn chặn hàng chục lượt re-render React thừa thãi trong quá trình người dùng lăn chuột thu phóng.
    - Dọn dẹp bộ nhớ triệt để (`markersRef.current.forEach(m => m.remove())` và giải phóng `popupRef`, `landmarkMarkerRef`) ngay trong hook dọn dẹp khi unmount, bảo đảm không rò rỉ detached DOM nodes.
+
+
+---
+
+### 🧭 2.6. Cơ Chế Nhận Diện Vai Trò Kép & Điều Hướng Thông Minh (Smart Dual-Role & Context-Preserved Navigation)
+
+> 📖 **Tài liệu Kỹ thuật & Nghiệp vụ Chi tiết**: [docs/co-che-phan-quyen-va-dieu-huong-thong-minh.md](docs/co-che-phan-quyen-va-dieu-huong-thong-minh.md)
+
+Hệ thống định danh nhị phân tự động phân biệt giữa **Chủ trọ / Doanh nghiệp** và **Người thuê / Người nhượng phòng** tại thời điểm đăng nhập bằng thuật toán Deterministic Persona Classification (< 1.5ms, không scoring, không write amplification), kết hợp cơ chế bảo toàn tuyệt đối 100% ngữ cảnh tìm kiếm của người dùng và bộ chuyển đổi vai trò thông minh (Dual-Role Switcher) trên Header.
 
 ---
 
