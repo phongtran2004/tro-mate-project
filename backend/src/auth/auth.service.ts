@@ -713,6 +713,8 @@ export class AuthService {
       throw new UnauthorizedException('Người dùng không tồn tại');
     }
 
+    const roleMeta = await this.calculateUserRoleMetadata(user.id);
+
     return {
       id: user.id,
       fullName: user.fullName,
@@ -724,6 +726,9 @@ export class AuthService {
       phoneVerified: user.phoneNumber !== null,
       hasVerifiedPhone: user.phoneNumber !== null,
       createdAt: user.createdAt,
+      isLandlord: roleMeta.isLandlord,
+      hasActiveListing: roleMeta.hasActiveListing,
+      listingCount: roleMeta.listingCount,
       wallet: user.wallet
         ? {
             id: user.wallet.id,
@@ -753,6 +758,8 @@ export class AuthService {
       },
     });
 
+    const roleMeta = await this.calculateUserRoleMetadata(user.id);
+
     return {
       id: user.id,
       fullName: user.fullName,
@@ -764,6 +771,9 @@ export class AuthService {
       phoneVerified: user.phoneNumber !== null,
       hasVerifiedPhone: user.phoneNumber !== null,
       createdAt: user.createdAt,
+      isLandlord: roleMeta.isLandlord,
+      hasActiveListing: roleMeta.hasActiveListing,
+      listingCount: roleMeta.listingCount,
       wallet: user.wallet
         ? {
             id: user.wallet.id,
@@ -771,6 +781,41 @@ export class AuthService {
             status: user.wallet.status,
           }
         : null,
+    };
+  }
+
+  /**
+   * Internal Helper: Deterministic Landlord & Listing Metadata Calculation
+   * Only classifies as Landlord if user owns a multi-room property (>= 2 rooms)
+   * or has >= 2 active listings.
+   */
+  private async calculateUserRoleMetadata(userId: string): Promise<{
+    isLandlord: boolean;
+    hasActiveListing: boolean;
+    listingCount: number;
+  }> {
+    const [multiRoomProperty, activeListingCount] = await Promise.all([
+      this.prisma.property.findFirst({
+        where: { ownerId: userId },
+        include: { _count: { select: { rooms: true } } },
+      }),
+      this.prisma.listing.count({
+        where: {
+          posterId: userId,
+          status: { in: ['PUBLISHED', 'PENDING'] },
+        },
+      }),
+    ]);
+
+    const isLandlord = Boolean(
+      (multiRoomProperty && multiRoomProperty._count.rooms >= 2) ||
+      activeListingCount >= 2,
+    );
+
+    return {
+      isLandlord,
+      hasActiveListing: activeListingCount > 0,
+      listingCount: activeListingCount,
     };
   }
 
@@ -787,7 +832,7 @@ export class AuthService {
       role: user.role,
     };
 
-    const [accessToken, refreshToken] = await Promise.all([
+    const [accessToken, refreshToken, roleMeta] = await Promise.all([
       this.jwtService.signAsync(payload, {
         secret: this.accessSecret,
         expiresIn: this.accessExpiresIn as any,
@@ -799,6 +844,7 @@ export class AuthService {
           expiresIn: this.refreshExpiresIn as any,
         },
       ),
+      this.calculateUserRoleMetadata(user.id),
     ]);
 
     return {
@@ -816,6 +862,9 @@ export class AuthService {
         phoneNumber: verifiedPhoneNumber,
         phoneVerified: verifiedPhoneNumber !== null,
         hasVerifiedPhone: verifiedPhoneNumber !== null,
+        isLandlord: roleMeta.isLandlord,
+        hasActiveListing: roleMeta.hasActiveListing,
+        listingCount: roleMeta.listingCount,
         createdAt: user.createdAt,
       },
     };

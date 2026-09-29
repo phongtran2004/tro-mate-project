@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
@@ -22,7 +22,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useGetListingByIdForOwnerQuery } from "@/store/api/listingApi";
 import { Button } from "@/components/ui/Button";
 
-export default function PostListingPage() {
+function PostListingContent() {
   const [isMounted, setIsMounted] = useState(false);
   const { user, isAuthenticated, isPhoneVerified } = useAuth();
   const searchParams = useSearchParams();
@@ -224,5 +224,19 @@ export default function PostListingPage() {
         />
       )}
     </div>
+  );
+}
+
+export default function PostListingPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-slate-50 flex items-center justify-center">
+          <Loader2 className="w-8 h-8 animate-spin text-[#e03c31]" />
+        </div>
+      }
+    >
+      <PostListingContent />
+    </Suspense>
   );
 }

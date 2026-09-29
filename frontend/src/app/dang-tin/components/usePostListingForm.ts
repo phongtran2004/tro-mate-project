@@ -65,7 +65,7 @@ const INITIAL_FORM_DATA: PostListingFormData = {
 export function usePostListingForm(options?: UsePostListingFormOptions) {
   const { editListingId, existingListing } = options || {};
   const isEditMode = !!editListingId;
-  const { user, isAuthenticated, refreshWallet } = useAuth();
+  const { user, isAuthenticated, refreshWallet, updateProfile } = useAuth();
 
   const [formData, setFormData] = useState<PostListingFormData>(INITIAL_FORM_DATA);
   const [currentStep, setCurrentStep] = useState<PostListingStep>(1);
@@ -573,6 +573,16 @@ export function usePostListingForm(options?: UsePostListingFormOptions) {
         tier: formData.selectedTier,
         address: `${formData.street}, ${formData.ward}, ${formData.district}, ${formData.province}`,
       });
+
+      // 6. Cập nhật ngay lập tức state đếm tin của user để Header phản hồi tức thì
+      if (!isEditMode) {
+        const newCount = (user?.listingCount || 0) + 1;
+        updateProfile({
+          hasActiveListing: true,
+          listingCount: newCount,
+          isLandlord: user?.isLandlord || newCount >= 2,
+        });
+      }
 
       toast.success(isEditMode ? "Cập nhật tin đăng thành công!" : "Đăng tin phòng trọ thành công lên hệ thống!");
     } catch (err: any) {

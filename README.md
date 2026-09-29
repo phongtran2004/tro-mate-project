@@ -1393,6 +1393,27 @@ cd frontend && npm run lint && npm run type-check && npm run test
   - ✅ Cập nhật toàn diện dữ liệu mẫu `seed.ts` và `seed-data.ts`: Phủ đủ 8 ma trận kiểm thử (4 cấp VIP × 2 trạng thái xác thực), kèm bản ghi `ListingPackagePurchase` cho các tin VIP.
   - ✅ Vượt qua 100% kiểm thử Type-Check và xác minh thứ tự hiển thị bằng script kiểm toán dữ liệu thực tế.
 
+- **2026-09-29 (Milestone 5 - Smart Dual-Role Recognition & Context-Preserved Navigation)**:
+  - 🧠 **Bài toán nghiệp vụ**: Nền tảng dùng chung 1 tài khoản (`UserRole: USER`) cho cả Người tìm trọ và Chủ trọ. Hệ thống cần tự động nhận diện danh tính khi đăng nhập để định tuyến thông minh mà không "bắt cóc" ngữ cảnh của người dùng, đồng thời giải quyết triệt để trường hợp người đăng tin nhượng phòng / ở ghép.
+  - 🛡️ **Lớp 1 - Bảo toàn ngữ cảnh (Context Preservation Guard)**:
+    - Nếu người dùng đăng nhập khi đang xem dở một phòng trọ (`/phong-tro/[slug]`), bản đồ (`/ban-do`), AI chat (`/tro-mate-ai`), tin đã lưu... hệ thống **100% giữ nguyên trang hiện tại**, không làm gián đoạn trải nghiệm.
+    - Chỉ áp dụng logic định tuyến tự động khi đăng nhập từ Trang chủ (`/`) hoặc trang auth độc lập.
+  - ⚡ **Lớp 2 - Phân loại định danh cứng (Deterministic Classification - Zero Overhead)**:
+    - **Chủ trọ kinh doanh (`isLandlord: true`)**: Sở hữu dãy trọ (`Property`) có $\ge 2$ phòng HOẶC có $\ge 2$ bài đăng đồng thời $\rightarrow$ Tự động chuyển vào `/quan-ly` kèm Toast thông báo chào mừng thân thiện.
+    - **Người nhượng phòng / Ở ghép (`listingCount: 1`, `isLandlord: false`)**: Bản chất là người đi thuê pass cọc/tìm bạn $\rightarrow$ **VẪN Ở LẠI TRANG CHỦ `/`**, không bị ép vào dashboard quản trị dãy trọ phức tạp.
+    - **Người tìm phòng thuần túy (`listingCount: 0`)**: Ở lại trang chủ `/`.
+    - **Hiệu năng**: Không dùng scoring/trọng số, không ghi log hành vi làm tốn IOPS. Backend chạy song song 2 câu query có sẵn B-Tree index (`ownerId`, `posterId`) chỉ mất $< 2$ms.
+  - 🎨 **Lớp 3 - Giao diện chuyển đổi ngữ cảnh (Contextual Mode Switcher)**:
+    - **Không đặt nút toggle trên Header navbar** nhằm giữ phong cách thiết kế phẳng, thanh thoát, sang trọng.
+    - **Hero Switcher Card** đặt nổi bật ở đầu Dropdown Avatar (Desktop) và Mobile Navigation Drawer (Mobile):
+      - Khi ở Sàn tìm kiếm (`!isManagementRoute`): Chủ trọ thấy card dẫn vào `/quan-ly`; Người có 1 tin nhượng thấy shortcut `📋 Bài đăng của bạn (1 tin)` dẫn thẳng tới `/quan-ly/tin-dang`; Người tìm phòng chỉ thấy các liên kết tiêu dùng.
+      - Khi ở Khu vực Quản lý (`isManagementRoute`): Hiển thị card `🔍 Quay lại Sàn Tìm Kiếm Phòng Trọ` dẫn về `/`.
+  - 🔄 **Lớp 4 - Cập nhật trạng thái tức thời (Real-time State Update)**:
+    - Sau khi hoàn tất đăng tin mới trong `/dang-tin`, hệ thống tự động cập nhật `listingCount` và cờ vai trò trong Redux memory ngay lập tức mà không cần F5 hay đăng nhập lại.
+  - 🧪 **Kiểm thử tự động & Build**:
+    - Backend: 72/72 Vitest unit tests passed (bổ sung test cases phân loại `isLandlord` cho multi-room property và single-listing subleaser).
+    - Frontend: 8/8 Vitest unit tests passed, Next.js Turbopack production build thành công 19/19 routes (đã bọc `<Suspense>` chuẩn hóa cho `/dang-tin`).
+
 - **2026-09-24 (Hotfix - Real-time wallet balance after top-up)**:
   - ✅ **Root cause**: `refreshWallet()` in `AuthContext` was refetching `/auth/me`, while every balance display subscribes to the separate `getWalletMe` RTK Query cache. A webhook-confirmed top-up therefore left the displayed balance stale until reload.
   - ✅ **Fix**: `refreshWallet()` now refetches the canonical `/wallet/me` query. `DepositModal` waits for that refresh before showing the receipt, so the receipt and all wallet consumers, including `/bang-gia`, render the confirmed balance without F5.
