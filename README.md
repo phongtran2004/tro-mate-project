@@ -311,6 +311,17 @@ Hệ thống định danh nhị phân tự động phân biệt giữa **Chủ t
 
 ---
 
+### 💳 2.7. Luồng Nạp Tiền Ví Tự Động Qua Cổng Thanh Toán PayOS & VietQR (Automated Wallet Deposit Engine)
+
+> 📖 **Tài liệu Kỹ thuật & Nghiệp vụ Chi tiết**: [docs/luong-nap-tien-vi-payos.md](docs/luong-nap-tien-vi-payos.md)
+
+Hệ thống thanh toán ví điện tử tự động kết hợp chuẩn Open Banking VietQR và cổng thanh toán PayOS:
+- **Kiến trúc Chế độ kép (Dual Mode)**: Tự động chuyển đổi mượt mà giữa chế độ Sandbox/Mock (hỗ trợ nút 1-click giả lập nạp tiền không tốn chi phí cho local dev) và Live Mode kết nối Napas 24/7.
+- **Xác nhận Kênh đôi (Dual-Channel Confirmation)**: Kết hợp Webhook bảo mật bằng chữ ký số HMAC SHA256 với cơ chế Polling chủ động truy vấn PayOS API (Proactive Polling) giúp giao dịch tự động hoàn tất ngay cả trên môi trường localhost không có domain công khai hay ngrok tunnel.
+- **Bảo toàn Toàn vẹn Tài chính (Idempotency Guard)**: Khóa trạng thái giao dịch ở tầng PostgreSQL (`Transaction.orderCode` BigInt) kết hợp `prisma.$transaction` đảm bảo tuyệt đối không phát sinh lỗi cộng tiền 2 lần.
+
+---
+
 ## 🛠️ 3. Công nghệ sử dụng & Vai trò
 
 ### 🎨 Frontend
