@@ -186,7 +186,7 @@ export function Header() {
                             )}
                           </div>
                           <div className="min-w-0">
-                            <p className="font-bold text-sm text-slate-900 truncate">{user.fullName}</p>
+                            <p className="font-semibold text-sm text-slate-900 truncate">{user.fullName}</p>
                             <p className="text-xs text-slate-500 truncate">{user.phoneNumber || user.email}</p>
                           </div>
                         </div>
@@ -220,7 +220,7 @@ export function Header() {
                           <Link
                             href="/"
                             onClick={() => setIsUserMenuOpen(false)}
-                            className="flex items-center gap-3 px-4 py-2.5 text-sm font-normal text-slate-800 hover:bg-slate-50 hover:text-[#e03c31] transition-colors group"
+                            className="flex items-center gap-3 px-4 py-2.5 text-sm font-medium text-slate-800 hover:bg-slate-50 hover:text-[#e03c31] transition-colors group"
                           >
                             <RefreshCw className="w-4 h-4 text-slate-500 group-hover:text-[#e03c31] transition-colors shrink-0" />
                             <span>Chuyển sang tìm phòng</span>
@@ -229,7 +229,7 @@ export function Header() {
                           <Link
                             href="/quan-ly"
                             onClick={() => setIsUserMenuOpen(false)}
-                            className="flex items-center gap-3 px-4 py-2.5 text-sm font-normal text-slate-800 hover:bg-slate-50 hover:text-[#e03c31] transition-colors group"
+                            className="flex items-center gap-3 px-4 py-2.5 text-sm font-medium text-slate-800 hover:bg-slate-50 hover:text-[#e03c31] transition-colors group"
                           >
                             <RefreshCw className="w-4 h-4 text-slate-500 group-hover:text-[#e03c31] transition-colors shrink-0" />
                             <span>Chuyển sang trang quản lý</span>
@@ -238,7 +238,7 @@ export function Header() {
                           <Link
                             href="/quan-ly/tin-dang"
                             onClick={() => setIsUserMenuOpen(false)}
-                            className="flex items-center gap-3 px-4 py-2.5 text-sm font-normal text-slate-800 hover:bg-slate-50 hover:text-[#e03c31] transition-colors group"
+                            className="flex items-center gap-3 px-4 py-2.5 text-sm font-medium text-slate-800 hover:bg-slate-50 hover:text-[#e03c31] transition-colors group"
                           >
                             <RefreshCw className="w-4 h-4 text-slate-500 group-hover:text-[#e03c31] transition-colors shrink-0" />
                             <span>Chuyển sang quản lý tin đăng</span>
@@ -247,7 +247,7 @@ export function Header() {
                           <Link
                             href="/dang-tin"
                             onClick={() => setIsUserMenuOpen(false)}
-                            className="flex items-center gap-3 px-4 py-2.5 text-sm font-normal text-slate-800 hover:bg-slate-50 hover:text-[#e03c31] transition-colors group"
+                            className="flex items-center gap-3 px-4 py-2.5 text-sm font-medium text-slate-800 hover:bg-slate-50 hover:text-[#e03c31] transition-colors group"
                           >
                             <RefreshCw className="w-4 h-4 text-slate-500 shrink-0" />
                             <span>Chuyển sang đăng tin</span>
@@ -262,7 +262,7 @@ export function Header() {
                             <Link
                               href="/quan-ly"
                               onClick={() => setIsUserMenuOpen(false)}
-                              className="flex items-center gap-3 px-4 py-2.5 text-sm font-normal text-slate-800 hover:bg-slate-50 hover:text-slate-900 transition-colors"
+                              className="flex items-center gap-3 px-4 py-2.5 text-sm font-medium text-slate-800 hover:bg-slate-50 hover:text-slate-900 transition-colors"
                             >
                               <Layers className="w-4 h-4 text-slate-500 shrink-0" />
                               <span>Tổng quan</span>
@@ -270,7 +270,7 @@ export function Header() {
                             <Link
                               href="/quan-ly/tin-dang"
                               onClick={() => setIsUserMenuOpen(false)}
-                              className="flex items-center gap-3 px-4 py-2.5 text-sm font-normal text-slate-800 hover:bg-slate-50 hover:text-slate-900 transition-colors"
+                              className="flex items-center gap-3 px-4 py-2.5 text-sm font-medium text-slate-800 hover:bg-slate-50 hover:text-slate-900 transition-colors"
                             >
                               <Building2 className="w-4 h-4 text-slate-500 shrink-0" />
                               <span>Quản lý tin đăng</span>
@@ -278,7 +278,7 @@ export function Header() {
                             <Link
                               href="/quan-ly/khach-hang"
                               onClick={() => setIsUserMenuOpen(false)}
-                              className="flex items-center gap-3 px-4 py-2.5 text-sm font-normal text-slate-800 hover:bg-slate-50 hover:text-slate-900 transition-colors"
+                              className="flex items-center gap-3 px-4 py-2.5 text-sm font-medium text-slate-800 hover:bg-slate-50 hover:text-slate-900 transition-colors"
                             >
                               <Users className="w-4 h-4 text-slate-500 shrink-0" />
                               <span>Quản lý khách hàng</span>
@@ -286,7 +286,7 @@ export function Header() {
                             <Link
                               href="/quan-ly/day-tro"
                               onClick={() => setIsUserMenuOpen(false)}
-                              className="flex items-center gap-3 px-4 py-2.5 text-sm font-normal text-slate-800 hover:bg-slate-50 hover:text-slate-900 transition-colors"
+                              className="flex items-center gap-3 px-4 py-2.5 text-sm font-medium text-slate-800 hover:bg-slate-50 hover:text-slate-900 transition-colors"
                             >
                               <Home className="w-4 h-4 text-slate-500 shrink-0" />
                               <span>Quản lý dãy trọ & phòng</span>
@@ -297,7 +297,7 @@ export function Header() {
                         <Link
                           href="/bang-gia"
                           onClick={() => setIsUserMenuOpen(false)}
-                          className="flex items-center justify-between px-4 py-2.5 text-sm font-normal text-slate-800 hover:bg-slate-50 hover:text-slate-900 transition-colors"
+                          className="flex items-center justify-between px-4 py-2.5 text-sm font-medium text-slate-800 hover:bg-slate-50 hover:text-slate-900 transition-colors"
                         >
                           <div className="flex items-center gap-3">
                             <Sparkles className="w-4 h-4 text-slate-500 shrink-0" />
@@ -311,7 +311,7 @@ export function Header() {
                         <Link
                           href="/tin-da-luu"
                           onClick={() => setIsUserMenuOpen(false)}
-                          className="flex items-center gap-3 px-4 py-2.5 text-sm font-normal text-slate-800 hover:bg-slate-50 hover:text-slate-900 transition-colors"
+                          className="flex items-center gap-3 px-4 py-2.5 text-sm font-medium text-slate-800 hover:bg-slate-50 hover:text-slate-900 transition-colors"
                         >
                           <Bookmark className="w-4 h-4 text-slate-500 shrink-0" />
                           <span>Tin đã lưu & Lịch sử</span>
@@ -323,7 +323,7 @@ export function Header() {
                         <Link
                           href="/quan-ly/tai-khoan"
                           onClick={() => setIsUserMenuOpen(false)}
-                          className="flex items-center gap-3 px-4 py-2.5 text-sm font-normal text-slate-800 hover:bg-slate-50 hover:text-slate-900 transition-colors"
+                          className="flex items-center gap-3 px-4 py-2.5 text-sm font-medium text-slate-800 hover:bg-slate-50 hover:text-slate-900 transition-colors"
                         >
                           <Settings className="w-4 h-4 text-slate-500 shrink-0" />
                           <span>Cài đặt tài khoản</span>
@@ -338,7 +338,7 @@ export function Header() {
                             logout();
                             setIsUserMenuOpen(false);
                           }}
-                          className="w-full flex items-center gap-3 px-4 py-2.5 text-sm font-normal text-slate-800 hover:bg-slate-50 hover:text-red-600 transition-colors text-left cursor-pointer"
+                          className="w-full flex items-center gap-3 px-4 py-2.5 text-sm font-medium text-slate-800 hover:bg-slate-50 hover:text-red-600 transition-colors text-left cursor-pointer"
                         >
                           <LogOut className="w-4 h-4 text-slate-500 shrink-0" />
                           <span>Đăng xuất</span>
