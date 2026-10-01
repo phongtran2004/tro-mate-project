@@ -74,6 +74,15 @@ export interface ApiResponse<T = any> {
   data?: T;
 }
 
+export interface MembershipVoucher {
+  id: string;
+  amount: number;
+  status: 'ACTIVE' | 'USED' | 'EXPIRED';
+  expiresAt: string;
+  createdAt: string;
+  subscriptionId: string;
+}
+
 export const billingApi = baseApi.injectEndpoints({
   overrideExisting: true,
   endpoints: (builder) => ({
@@ -135,7 +144,7 @@ export const billingApi = baseApi.injectEndpoints({
         body,
       }),
       transformResponse: (response: any) => response?.data || response,
-      invalidatesTags: ['Wallet', 'Subscription'],
+      invalidatesTags: ['Wallet', 'Subscription', 'Voucher'],
     }),
 
     upgradeMembership: builder.mutation<
@@ -148,7 +157,7 @@ export const billingApi = baseApi.injectEndpoints({
         body,
       }),
       transformResponse: (response: any) => response?.data || response,
-      invalidatesTags: ['Wallet', 'Subscription'],
+      invalidatesTags: ['Wallet', 'Subscription', 'Voucher'],
     }),
 
     getMySubscriptions: builder.query<SubscriptionItem[], void>({
@@ -165,6 +174,12 @@ export const billingApi = baseApi.injectEndpoints({
       },
       providesTags: ['Subscription'],
     }),
+
+    getMyVouchers: builder.query<MembershipVoucher[], void>({
+      query: () => '/entitlements/vouchers',
+      transformResponse: (response: any) => response?.data || response || [],
+      providesTags: ['Voucher'],
+    }),
   }),
 });
 
@@ -177,4 +192,5 @@ export const {
   usePurchaseMembershipMutation,
   useUpgradeMembershipMutation,
   useGetMySubscriptionsQuery,
+  useGetMyVouchersQuery,
 } = billingApi;

@@ -13,6 +13,7 @@ interface AuthContextType {
   user: UserProfile | null;
   wallet: UserWallet;
   isAuthenticated: boolean;
+  isAuthHydrated: boolean;
   isPhoneVerified: boolean;
   isAuthModalOpen: boolean;
   authModalTab: "LOGIN" | "REGISTER";
@@ -170,6 +171,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         user: auth.user,
         wallet: localWallet,
         isAuthenticated: auth.isAuthenticated,
+        isAuthHydrated: auth.isHydrated,
         isPhoneVerified: auth.isPhoneVerified,
         isAuthModalOpen,
         authModalTab,

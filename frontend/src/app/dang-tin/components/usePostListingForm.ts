@@ -83,7 +83,7 @@ export function usePostListingForm(options?: UsePostListingFormOptions) {
   } | null>(null);
 
   // Queries & Mutations
-  const { data: userProperties = [], isLoading: isLoadingProperties } =
+  const { data: userProperties = [], isLoading: isLoadingProperties, refetch: refetchProperties } =
     useGetMyPropertiesQuery();
   const [createProperty] = useCreatePropertyMutation();
   const [createRoom] = useCreateRoomMutation();
@@ -446,7 +446,8 @@ export function usePostListingForm(options?: UsePostListingFormOptions) {
 
       if (!targetRoomId) {
         // Kiểm tra xem phòng số này đã tồn tại trong toà nhà chưa
-        const existingProp = userProperties.find((p) => p.id === targetPropertyId);
+        const latestProperties = await refetchProperties();
+        const existingProp = (latestProperties.data || userProperties).find((p) => p.id === targetPropertyId);
         const matchedRoom = existingProp?.rooms?.find(
           (r) => r.roomNumber.toLowerCase().trim() === (formData.roomNumber || "101").toLowerCase().trim()
         );
@@ -543,6 +544,7 @@ export function usePostListingForm(options?: UsePostListingFormOptions) {
           vipTier: formData.selectedTier,
           packageCode: formData.selectedTier,
           durationDays: formData.durationDays,
+          voucherCode: formData.voucher?.code || undefined,
           electricityPrice: formData.electricity || undefined,
           waterPrice: formData.water || undefined,
           internetPrice: formData.internet || undefined,

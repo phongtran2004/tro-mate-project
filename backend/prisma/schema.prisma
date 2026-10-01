@@ -34,11 +34,6 @@ enum LeadStatus {
   REJECTED
 }
 
-enum PromotionStatus {
-  ACTIVE
-  EXPIRED
-  DEPLETED
-}
 
 enum AmenityStatus {
   ACTIVE
@@ -117,6 +112,12 @@ enum MembershipBenefitType {
   LISTING_DISCOUNT
   VOUCHER
   FREE_LISTING
+}
+
+enum VoucherStatus {
+  ACTIVE
+  USED
+  EXPIRED
 }
 
 enum UserRole {
@@ -209,8 +210,9 @@ model User {
   recommendations  Recommendation[]
   notifications    Notification[]
   searchQueries    SearchQuery[]
-  subscriptions    Subscription[]
-  submittedReports Report[]
+  subscriptions       Subscription[]
+  submittedReports    Report[]
+  membershipVouchers  MembershipVoucher[]
 
   @@index([email])
   @@index([role])
@@ -562,6 +564,8 @@ model MembershipBenefit {
   type                MembershipBenefitType
   value               Decimal               @db.Decimal(14, 2)
   description         String
+  // For FREE_LISTING: the highest VIP tier this quota covers (nullable for LISTING_DISCOUNT/VOUCHER)
+  allowedTier         ListingPackageTier?
 
   membershipPackageId String
   membershipPackage   MembershipPackage     @relation(fields: [membershipPackageId], references: [id], onDelete: Cascade)
@@ -571,25 +575,54 @@ model MembershipBenefit {
 }
 
 model Subscription {
-  id                  String            @id @default(uuid())
-  startAt             DateTime
-  endAt               DateTime
-  status              PurchaseStatus    @default(PENDING)
-  createdAt           DateTime          @default(now())
-  updatedAt           DateTime          @updatedAt
+  id                   String            @id @default(uuid())
+  startAt              DateTime
+  endAt                DateTime
+  status               PurchaseStatus    @default(PENDING)
+  createdAt            DateTime          @default(now())
+  updatedAt            DateTime          @updatedAt
+  // FREE_LISTING quota: counts VIP activations used this subscription cycle
+  freeActivationsUsed  Int               @default(0)
 
-  userId              String
-  user                User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId               String
+  user                 User              @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  membershipPackageId String
-  membershipPackage   MembershipPackage @relation(fields: [membershipPackageId], references: [id], onDelete: Restrict)
+  membershipPackageId  String
+  membershipPackage    MembershipPackage @relation(fields: [membershipPackageId], references: [id], onDelete: Restrict)
 
-  transactions        Transaction[]
+  transactions         Transaction[]
+  membershipVouchers   MembershipVoucher[]
 
   @@index([userId])
   @@index([membershipPackageId])
   @@index([status])
   @@index([endAt])
+}
+
+// Per-user membership voucher — issued on paid membership purchase/upgrade.
+// One-use, scoped to listing/VIP services, expires with issuing subscription.
+model MembershipVoucher {
+  id             String                   @id @default(uuid())
+  amount         Decimal                  @db.Decimal(14, 2)
+  status         VoucherStatus            @default(ACTIVE)
+  expiresAt      DateTime
+  usedAt         DateTime?
+  createdAt      DateTime                 @default(now())
+
+  userId         String
+  user           User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  subscriptionId String
+  subscription   Subscription             @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+
+  // Populated when the voucher is redeemed against a listing purchase
+  listingPackagePurchaseId String?
+  listingPackagePurchase   ListingPackagePurchase? @relation(fields: [listingPackagePurchaseId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([subscriptionId])
+  @@index([status])
+  @@index([expiresAt])
 }
 
 model ListingPackage {
@@ -612,21 +645,22 @@ model ListingPackage {
 }
 
 model ListingPackagePurchase {
-  id               String         @id @default(uuid())
-  daysCount        Int            @default(1)
-  pricePaid        Decimal        @db.Decimal(14, 2)
+  id               String              @id @default(uuid())
+  daysCount        Int                 @default(1)
+  pricePaid        Decimal             @db.Decimal(14, 2)
   startedAt        DateTime
   expiredAt        DateTime
-  status           PurchaseStatus @default(PENDING)
-  createdAt        DateTime       @default(now())
+  status           PurchaseStatus      @default(PENDING)
+  createdAt        DateTime            @default(now())
 
   listingPackageId String
-  listingPackage   ListingPackage @relation(fields: [listingPackageId], references: [id], onDelete: Restrict)
+  listingPackage   ListingPackage      @relation(fields: [listingPackageId], references: [id], onDelete: Restrict)
 
   listingId        String
-  listing          Listing        @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  listing          Listing             @relation(fields: [listingId], references: [id], onDelete: Cascade)
 
-  transactions     Transaction[]
+  transactions         Transaction[]
+  membershipVouchers   MembershipVoucher[]
 
   @@index([listingPackageId])
   @@index([listingId])
@@ -634,24 +668,6 @@ model ListingPackagePurchase {
   @@index([expiredAt])
 }
 
-model Promotion {
-  id                 String          @id @default(uuid())
-  code               String          @unique
-  discountPercent    Float
-  maxDiscountPercent Float?
-  startDate          DateTime
-  endDate            DateTime
-  usageLimit         Int
-  status             PromotionStatus @default(ACTIVE)
-  createdAt          DateTime        @default(now())
-  updatedAt          DateTime        @updatedAt
-
-  transactions       Transaction[]
-
-  @@index([code])
-  @@index([status])
-  @@index([startDate, endDate])
-}
 
 model Transaction {
   id                       String                  @id @default(uuid())
@@ -674,8 +690,7 @@ model Transaction {
   listingPackagePurchaseId String?
   listingPackagePurchase   ListingPackagePurchase? @relation(fields: [listingPackagePurchaseId], references: [id], onDelete: SetNull)
 
-  promotionId              String?
-  promotion                Promotion?              @relation(fields: [promotionId], references: [id], onDelete: SetNull)
+
 
   @@index([walletId])
   @@index([status])
@@ -684,7 +699,7 @@ model Transaction {
   @@index([orderCode])
   @@index([subscriptionId])
   @@index([listingPackagePurchaseId])
-  @@index([promotionId])
+
 }
 
 model Wallet {

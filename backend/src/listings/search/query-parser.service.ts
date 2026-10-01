@@ -201,6 +201,11 @@ export class QueryParserService implements IQueryParser {
     if (simpleMatch) {
       targetPrice = this.parseNumber(simpleMatch[1]) * 1_000_000;
       consumedText = simpleMatch[0];
+      // Khi người dùng ghi rõ đơn vị thuê theo tháng ("5.3 triệu/tháng"),
+      // đây là giá cụ thể chứ không phải khoảng giá ước lượng ±20%.
+      if (/\/\s*thang\b/i.test(simpleMatch[0])) {
+        return { minPrice: targetPrice, maxPrice: targetPrice, targetPrice, consumedText };
+      }
       return { targetPrice, consumedText };
     }
 

@@ -5,6 +5,7 @@ export interface ApiMembershipBenefit {
   type: string;
   value: number;
   description: string;
+  allowedTier?: 'NORMAL' | 'VIP_SILVER' | 'VIP_GOLD' | 'VIP_DIAMOND' | null;
 }
 
 export interface ApiMembershipPackage {
@@ -38,19 +39,10 @@ export const catalogApi = baseApi.injectEndpoints({
       query: () => '/catalog/listing-packages',
       transformResponse: (response: any) => response?.data || response,
     }),
-    getPromotions: builder.query<any[], void>({
-      query: () => '/catalog/promotions',
-      transformResponse: (response: any) => {
-        const items = response?.data || response || [];
-        // Chỉ trả về promotions đang ACTIVE
-        return items.filter((p: any) => p.status === 'ACTIVE');
-      },
-    }),
   }),
 });
 
 export const {
   useGetMembershipPackagesQuery,
   useGetListingPackagesQuery,
-  useGetPromotionsQuery,
 } = catalogApi;

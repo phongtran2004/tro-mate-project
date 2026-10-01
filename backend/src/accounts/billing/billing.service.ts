@@ -1,4 +1,4 @@
-import {
+﻿import {
   BadRequestException,
   Injectable,
   Logger,
@@ -14,6 +14,7 @@ import { paginate } from '../../common/interfaces/paginated-result.interface';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CreateDepositDto, PurchaseMembershipDto, UpgradeMembershipDto, TransactionQueryDto } from '../dto/account.dto';
 import { PayosService } from './payos.service';
+import { EntitlementService } from './entitlement.service';
 
 @Injectable()
 export class BillingService {
@@ -22,6 +23,7 @@ export class BillingService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly payosService: PayosService,
+    private readonly entitlementService: EntitlementService,
   ) {}
 
   async wallet(userId: string) {
@@ -441,6 +443,21 @@ export class BillingService {
       });
 
       const updatedWallet = await tx.wallet.findUniqueOrThrow({ where: { id: wallet.id } });
+
+      // Issue MembershipVoucher if package has a VOUCHER benefit (new subs only, not retroactive)
+      const voucherBenefitValue = pkg.benefits
+        .filter((b) => b.type === 'VOUCHER')
+        .reduce((sum, b) => sum + Number(b.value), 0);
+      if (voucherBenefitValue > 0) {
+        await this.entitlementService.issueVoucher(
+          tx as any,
+          userId,
+          subscription.id,
+          voucherBenefitValue,
+          endAt,
+        );
+      }
+
       return { subscription, transaction, updatedWallet };
     });
 
@@ -569,6 +586,21 @@ export class BillingService {
       });
 
       const updatedWallet = await tx.wallet.findUniqueOrThrow({ where: { id: wallet.id } });
+
+      // Issue MembershipVoucher for the new upgraded subscription if it has a VOUCHER benefit
+      const voucherBenefitValue = newPkg.benefits
+        .filter((b) => b.type === 'VOUCHER')
+        .reduce((sum, b) => sum + Number(b.value), 0);
+      if (voucherBenefitValue > 0) {
+        await this.entitlementService.issueVoucher(
+          tx as any,
+          userId,
+          newSub.id,
+          voucherBenefitValue,
+          endAt,
+        );
+      }
+
       return { newSub, transaction, updatedWallet };
     });
 
