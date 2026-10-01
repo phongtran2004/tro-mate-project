@@ -99,6 +99,33 @@ export default function PricingPage() {
       const discountPercent = Math.round(
         ((originalPrice - monthlyPrice) / originalPrice) * 100
       );
+
+      // Derive honest features from actual benefits returned by backend
+      const freeListing = pkg.benefits?.find((b) => b.type === "FREE_LISTING");
+      const listingDiscount = pkg.benefits?.find(
+        (b) => b.type === "LISTING_DISCOUNT"
+      );
+
+      const features: string[] = [
+        "Đăng tin thuê phòng không giới hạn (NORMAL)",
+      ];
+      if (freeListing) {
+        const tierLabel =
+          freeListing.allowedTier === "VIP_DIAMOND"
+            ? "VIP Kim Cương"
+            : freeListing.allowedTier === "VIP_GOLD"
+            ? "VIP Vàng"
+            : "VIP Bạc";
+        features.push(
+          `${Number(freeListing.value)} lượt kích hoạt ${tierLabel} miễn phí / tháng`
+        );
+      }
+      if (listingDiscount) {
+        features.push(
+          `Giảm ${Number(listingDiscount.value)}% chi phí gói VIP trả phí`
+        );
+      }
+
       return {
         id: pkg.id,
         name: pkg.name,
@@ -108,13 +135,8 @@ export default function PricingPage() {
         discountPercent,
         priorityLevel: pkg.priorityLevel,
         isPopular: pkg.priorityLevel === 5,
-        features: [
-          "Đăng tin nhanh chóng không giới hạn",
-          "Hỗ trợ viết nội dung bằng AI Trọ Mate",
-          "Gắn vị trí chính xác trên bản đồ",
-          `Độ ưu tiên hiển thị xếp hạng cấp ${pkg.priorityLevel}`,
-        ],
-        benefits: pkg.benefits?.map((b) => b.description) || [],
+        features,
+        benefits: pkg.benefits?.filter((b) => b.type === "VOUCHER").map((b) => b.description) || [],
       };
     });
   }, [dbPackages]);
@@ -224,15 +246,15 @@ export default function PricingPage() {
           <ul className="space-y-1.5 text-xs sm:text-sm text-red-100">
             <li className="flex items-center gap-2">
               <Check className="w-4 h-4 text-amber-300 shrink-0" />
-              <span>Tối ưu chi phí đăng tin, gia tăng 3.5x lượt liên hệ thuê phòng</span>
+              <span>Kích hoạt tin VIP Bạc/Vàng/Kim Cương miễn phí theo quota tháng</span>
             </li>
             <li className="flex items-center gap-2">
               <Check className="w-4 h-4 text-amber-300 shrink-0" />
-              <span>Tặng kèm bộ Voucher VIP Kim Cương &amp; Đẩy tin tự động hàng ngày</span>
+              <span>Giảm giá 10–40% trực tiếp vào mọi giao dịch VIP trả phí</span>
             </li>
             <li className="flex items-center gap-2">
               <Check className="w-4 h-4 text-amber-300 shrink-0" />
-              <span>Mở khóa CRM khách hàng và Trợ lý AI độc quyền</span>
+              <span>Voucher dịch vụ đăng tin tặng kèm khi mua gói VIP Pro & Kim Cương</span>
             </li>
           </ul>
           <p className="text-[11px] text-red-200 italic pt-1">
@@ -356,7 +378,7 @@ export default function PricingPage() {
                   {pkg.benefits.length > 0 && (
                     <div className="space-y-2 mb-5">
                       <p className="text-xs font-bold text-slate-800 uppercase tracking-wider">
-                        Gói voucher 30 ngày:
+                        Voucher dịch vụ tặng kèm:
                       </p>
                       <ul className="space-y-1.5 text-xs text-slate-700">
                         {pkg.benefits.map((b, i) => (
@@ -374,7 +396,7 @@ export default function PricingPage() {
                   {/* Feature list */}
                   <div className="space-y-2 mb-5 pt-4 border-t border-slate-100">
                     <p className="text-xs font-bold text-slate-800 uppercase tracking-wider">
-                      Tính năng &amp; Quyền lợi:
+                      Quyền lợi thực tế:
                     </p>
                     <ul className="space-y-1.5 text-xs text-slate-600">
                       {pkg.features.map((f, i) => (

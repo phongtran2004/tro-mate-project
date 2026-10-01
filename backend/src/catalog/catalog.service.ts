@@ -5,11 +5,9 @@ import {
   CreateAmenityDto,
   CreateListingPackageDto,
   CreateMembershipPackageDto,
-  CreatePromotionDto,
   UpdateAmenityDto,
   UpdateListingPackageDto,
   UpdateMembershipPackageDto,
-  UpdatePromotionDto,
 } from './dto/catalog.dto';
 
 @Injectable()
@@ -66,41 +64,5 @@ export class CatalogService {
         data: { ...dto, code: dto.code?.toUpperCase() },
       })
       .catch((e) => rethrowPrismaError(e, 'Listing package'));
-  }
-  promotions() {
-    const now = new Date();
-    return this.prisma.promotion.findMany({
-      where: {
-        status: 'ACTIVE',
-        startDate: { lte: now },
-        endDate: { gte: now },
-      },
-      orderBy: { endDate: 'asc' },
-    });
-  }
-  createPromotion(dto: CreatePromotionDto) {
-    return this.prisma.promotion
-      .create({
-        data: {
-          ...dto,
-          code: dto.code.toUpperCase(),
-          startDate: new Date(dto.startDate),
-          endDate: new Date(dto.endDate),
-        },
-      })
-      .catch((error) => rethrowPrismaError(error, 'Promotion'));
-  }
-  updatePromotion(id: string, dto: UpdatePromotionDto) {
-    return this.prisma.promotion
-      .update({
-        where: { id },
-        data: {
-          ...dto,
-          code: dto.code?.toUpperCase(),
-          startDate: dto.startDate ? new Date(dto.startDate) : undefined,
-          endDate: dto.endDate ? new Date(dto.endDate) : undefined,
-        },
-      })
-      .catch((error) => rethrowPrismaError(error, 'Promotion'));
   }
 }

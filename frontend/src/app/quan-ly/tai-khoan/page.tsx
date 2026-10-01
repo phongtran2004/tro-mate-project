@@ -21,11 +21,13 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useInvoice } from "@/context/InvoiceContext";
+import { useChangePasswordMutation, useUpdateProfileMutation } from "@/store/api/authApi";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
 import { CustomDropdown } from "@/components/ui/CustomDropdown";
 import { ToggleSwitch } from "@/components/ui/ToggleSwitch";
 import { toast } from "sonner";
+import { uploadImage } from "@/lib/cloudinary";
 
 const POPULAR_BANKS = [
   { value: "MB", label: "MB Bank - Ngân hàng TMCP Quân Đội" },
@@ -41,6 +43,8 @@ const POPULAR_BANKS = [
 export default function AccountSettingsPage() {
   const { user, updateProfile } = useAuth();
   const { bankConfig, updateBankConfig } = useInvoice();
+  const [saveProfile, { isLoading: isSavingProfile }] = useUpdateProfileMutation();
+  const [changePassword, { isLoading: isChangingPassword }] = useChangePasswordMutation();
   const [activeTab, setActiveTab] = useState<"PROFILE" | "SECURITY">("PROFILE");
 
   // Profile Form State
@@ -52,6 +56,7 @@ export default function AccountSettingsPage() {
   const [invoiceEmail, setInvoiceEmail] = useState(user?.invoiceEmail || user?.email || "");
   const [companyName, setCompanyName] = useState(user?.companyName || "");
   const [avatar, setAvatar] = useState(user?.avatarUrl || "");
+  const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
 
   // Sync state when authenticated user data is fetched
   React.useEffect(() => {
@@ -91,21 +96,46 @@ export default function AccountSettingsPage() {
   const hasSpecial = /[^A-Za-z0-9]/.test(newPassword);
   const strengthScore = [hasMinLen, hasUpperCase, hasNumber, hasSpecial].filter(Boolean).length;
 
-  const handleSaveProfile = (e: React.FormEvent) => {
+  const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
-    updateProfile({
-      fullName,
-      taxCode,
-      email,
-      invoiceName,
-      invoiceEmail,
-      companyName,
-      avatarUrl: avatar || user?.avatarUrl,
-    });
+    try {
+      const response = await saveProfile({ fullName, avatarUrl: avatar || undefined }).unwrap();
+      updateProfile(response.data);
+    } catch {
+      toast.error("Không thể cập nhật thông tin lúc này. Vui lòng thử lại.");
+      return;
+    }
     toast.success("Đã cập nhật thông tin cá nhân thành công!");
   };
 
-  const handleChangePassword = (e: React.FormEvent) => {
+  const handleAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      toast.error("Vui lòng chọn tệp hình ảnh hợp lệ.");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error("Ảnh đại diện không được vượt quá 5MB.");
+      return;
+    }
+
+    setIsUploadingAvatar(true);
+    try {
+      const uploaded = await uploadImage(file, "tro-mate/avatars");
+      setAvatar(uploaded.url);
+      const response = await saveProfile({ avatarUrl: uploaded.url }).unwrap();
+      updateProfile(response.data);
+      toast.success("Đã cập nhật ảnh đại diện.");
+    } catch (error: any) {
+      toast.error(error?.message || "Không thể tải ảnh lên. Vui lòng thử lại.");
+    } finally {
+      setIsUploadingAvatar(false);
+    }
+  };
+
+  const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!currentPassword) {
       toast.error("Vui lòng nhập mật khẩu hiện tại!");
@@ -120,10 +150,15 @@ export default function AccountSettingsPage() {
       return;
     }
 
-    toast.success("Đổi mật khẩu tài khoản thành công!");
-    setCurrentPassword("");
-    setNewPassword("");
-    setConfirmPassword("");
+    try {
+      await changePassword({ currentPassword, newPassword }).unwrap();
+      toast.success("Đổi mật khẩu tài khoản thành công!");
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+    } catch (error: any) {
+      toast.error(error?.data?.message || "Không thể đổi mật khẩu. Vui lòng thử lại.");
+    }
   };
 
   const handleSaveBankConfig = (e: React.FormEvent) => {
@@ -173,10 +208,14 @@ export default function AccountSettingsPage() {
         <form onSubmit={handleSaveProfile} className="space-y-6 animate-in fade-in duration-150 max-w-4xl">
           {/* Avatar Upload */}
           <div className="flex items-center gap-5 p-4 bg-slate-50 rounded-xl border border-slate-200">
-            <div className="relative group cursor-pointer">
+            <label
+              htmlFor="avatar-upload"
+              className="relative group cursor-pointer"
+              aria-label="Tải ảnh đại diện"
+            >
               <div className="w-16 h-16 rounded-full overflow-hidden border-2 border-slate-200 relative bg-slate-100 flex items-center justify-center text-slate-400">
-                {user?.avatarUrl ? (
-                  <Image src={user.avatarUrl} alt={fullName} fill className="object-cover" />
+                {avatar ? (
+                  <Image src={avatar} alt={fullName} fill className="object-cover" />
                 ) : (
                   <Camera className="w-6 h-6 text-slate-400" />
                 )}
@@ -185,17 +224,24 @@ export default function AccountSettingsPage() {
                 <Camera className="w-3.5 h-3.5 mb-0.5" />
                 <span>Tải ảnh</span>
               </div>
-            </div>
+            </label>
             <div>
               <h4 className="font-bold text-sm text-slate-800">{fullName}</h4>
               <p className="text-xs text-slate-500 mt-0.5">Ảnh đại diện giúp khách thuê và chủ nhà nhận diện uy tín</p>
-              <button
-                type="button"
-                onClick={() => toast.success("Đã chọn ảnh đại diện mới")}
-                className="mt-2 text-xs font-semibold text-[#e03c31] hover:underline"
+              <label
+                htmlFor="avatar-upload"
+                className={`mt-2 inline-block text-xs font-semibold text-[#e03c31] hover:underline cursor-pointer ${isUploadingAvatar ? "pointer-events-none opacity-60" : ""}`}
               >
-                Thay đổi ảnh đại diện
-              </button>
+                {isUploadingAvatar ? "Đang tải ảnh lên..." : "Thay đổi ảnh đại diện"}
+              </label>
+              <input
+                id="avatar-upload"
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/avif"
+                className="sr-only"
+                onChange={handleAvatarChange}
+                disabled={isUploadingAvatar}
+              />
             </div>
           </div>
 
@@ -281,7 +327,7 @@ export default function AccountSettingsPage() {
           </div>
 
           <div className="pt-2">
-            <Button type="submit" variant="primary" size="md" className="bg-[#e03c31] font-bold px-6 text-xs">
+            <Button type="submit" disabled={isSavingProfile} variant="primary" size="md" className="bg-[#e03c31] font-bold px-6 text-xs">
               <Save className="w-4 h-4 mr-1.5" /> Lưu thay đổi hồ sơ
             </Button>
           </div>
@@ -457,7 +503,7 @@ export default function AccountSettingsPage() {
                   </div>
                 </div>
 
-                <Button type="submit" variant="primary" size="md" className="w-full bg-[#e03c31] font-bold text-xs">
+                <Button type="submit" disabled={isChangingPassword} variant="primary" size="md" className="w-full bg-[#e03c31] font-bold text-xs">
                   <Lock className="w-3.5 h-3.5 mr-1.5" /> Cập nhật mật khẩu mới
                 </Button>
               </form>

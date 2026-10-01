@@ -515,7 +515,7 @@ backend/src/
 │   ├── users/                 # Quản trị người dùng dành cho ADMIN
 │   └── billing/               # Wallet, Transaction, Subscription, lịch sử mua gói
 ├── auth/                      # Đăng ký, đăng nhập, JWT, OTP và xác thực số điện thoại
-├── catalog/                   # Amenity, MembershipPackage, ListingPackage, Promotion
+├── catalog/                   # Amenity, MembershipPackage, ListingPackage
 ├── discovery/                 # SearchQuery, SearchCriteria và Recommendation
 ├── engagement/
 │   ├── favorites/             # Tin đã lưu
@@ -591,13 +591,13 @@ erDiagram
 20. `Subscription`: Lịch sử đăng ký và thời hạn kích hoạt gói thành viên của người dùng (`PurchaseStatus`).
 21. `ListingPackage`: Danh mục gói dịch vụ cho từng tin đăng (enum `tier: ListingPackageTier` gồm `NORMAL`, `VIP_SILVER`, `VIP_GOLD`, `VIP_DIAMOND`; đơn giá tính linh hoạt theo ngày `dailyPrice: Decimal`).
 22. `ListingPackagePurchase`: Lịch sử giao dịch mua gói nâng cấp cho tin đăng cụ thể (`PurchaseStatus`, hỗ trợ số ngày mua linh hoạt `daysCount: Int >= 1`).
-23. `Promotion`: Mã giảm giá / khuyến mãi (`code` unique, tỷ lệ giảm, hạn sử dụng).
+23. `MembershipVoucher`: Voucher ưu đãi hội viên theo từng người dùng (đơn dùng 1 lần, gắn với subscription, dùng cho dịch vụ tin VIP/đăng tin).
 24. `Transaction`: Giao dịch tài chính (`DEPOSIT`, `MEMBERSHIP_PAYMENT`, `LISTING_PACKAGE_PAYMENT`, `REFUND`).
 25. `Wallet`: Ví số dư cá nhân của người dùng (1-1 với `User`, `onDelete: Restrict`).
 26. `Report`: Báo cáo vi phạm tin trọ kèm lý do (`ReportReason`) và ghi chú giải quyết.
 
 ### 🛡️ Nguyên tắc an toàn dữ liệu:
-- **Bảo toàn lịch sử tài chính**: `Transaction` **không bao giờ** bị xóa liên đới (`onDelete: Restrict` trên Wallet, `onDelete: SetNull` trên Subscription / ListingPackagePurchase / Promotion).
+- **Bảo toàn lịch sử tài chính**: `Transaction` **không bao giờ** bị xóa liên đới (`onDelete: Restrict` trên Wallet, `onDelete: SetNull` trên Subscription / ListingPackagePurchase).
 - **Chính xác tiền tệ**: Toàn bộ giá trị tiền tệ dùng `@db.Decimal(14, 2)` tránh sai số làm tròn số thực (Floating point).
 - **Ngày tháng chuẩn**: `availableFrom` lưu dạng `@db.Date`.
 
@@ -686,6 +686,7 @@ sequenceDiagram
 | `POST` | `/api/v1/auth/phone/change` | Xác nhận mật khẩu & OTP để hoàn tất đổi SĐT | `Bearer JWT` |
 | `POST` | `/api/v1/auth/logout` | Đăng xuất người dùng | `Bearer JWT` |
 | `GET` | `/api/v1/auth/me` | Lấy thông tin tài khoản hiện tại kèm trạng thái SĐT | `Bearer JWT` |
+| `POST` | `/api/v1/auth/password/change` | Đổi mật khẩu, kiểm tra mật khẩu hiện tại và lưu hash bcrypt mới | `Bearer JWT` |
 
 ---
 
@@ -920,8 +921,8 @@ Các nhóm API hiện có:
 | Preferences & Notifications | `/preferences/me`, `/notifications` | JWT |
 | Reports | `GET/POST /reports`, `PATCH /reports/{id}/resolve` | JWT; resolve cần ADMIN |
 | Discovery | `/searches`, `/recommendations` | JWT |
-| Billing | `/wallet/me`, `/wallet/deposit`, `/billing/webhook`, `/billing/transactions/:orderCode/status`, `/transactions/me`, `POST /subscriptions`, `POST /subscriptions/upgrade`, `/subscriptions/me` | JWT cho giao dịch người dùng, Public cho Webhook PayOS |
-| Catalog | `/catalog/amenities`, `/catalog/*-packages`, `/catalog/promotions` | Public read; write cần ADMIN |
+| Billing | `/wallet/me`, `/wallet/deposit`, `/billing/webhook`, `/billing/transactions/:orderCode/status`, `/transactions/me`, `POST /subscriptions`, `POST /subscriptions/upgrade`, `/subscriptions/me`, `/entitlements/vouchers` | JWT cho giao dịch người dùng, Public cho Webhook PayOS |
+| Catalog | `/catalog/amenities`, `/catalog/*-packages` | Public read; write cần ADMIN |
 | Admin Users | `/users`, `/users/{id}/status` | ADMIN |
 
 > Nếu Swagger quay loading liên tục nhưng terminal backend không có request, hãy bấm **Cancel**, reload cứng bằng `Ctrl + Shift + R` rồi thử lại. `page` và `limit` phải hiển thị là input kiểu số, không phải textarea kiểu object.
@@ -1097,6 +1098,14 @@ cd frontend && npm run lint && npm run type-check && npm run test
   - ✅ `/bang-gia` luôn giữ đủ ba card giá. Gói đang dùng có badge và CTA gia hạn; các gói cao hơn giữ CTA nâng cấp; gói thấp hơn được làm chìm (opacity, grayscale, blur nhẹ) và khóa tương tác.
   - ✅ Bổ sung unit test cho credit nâng cấp, hủy entitlement cũ và chặn hạ cấp; backend build, billing tests và frontend type-check đều pass.
 
+- **2026-09-24 (Milestone 10 - Quyền lợi Gói hội viên thực thi server-side)**:
+  - ✅ Bổ sung `EntitlementService` làm nguồn sự thật duy nhất cho gói hội viên còn hiệu lực, quota kích hoạt VIP, giảm giá dịch vụ tin đăng và voucher hội viên.
+  - ✅ `FREE_LISTING` được chuẩn hóa thành quota kích hoạt VIP theo chu kỳ subscription: Cơ bản dùng đến VIP Bạc, VIP Pro đến VIP Vàng và Kim Cương đến VIP Kim Cương; quota được tiêu thụ atomically, không vượt mức khi có request đồng thời.
+  - ✅ `LISTING_DISCOUNT` và voucher một lần được tính hoàn toàn tại backend cho tạo tin VIP/nâng cấp VIP; giá, số dư, hạn dùng và trạng thái voucher không tin dữ liệu từ client.
+  - ✅ Thêm `MembershipVoucher`: phát hành theo mỗi lượt thanh toán/gia hạn/nâng cấp gói có quyền lợi voucher, chỉ dùng cho dịch vụ listing/VIP, hết hạn cùng subscription và không hồi tố voucher cho gói cũ.
+  - ✅ Khóa lỗ hổng tạo tin VIP từ client: listing thường luôn miễn phí; listing VIP chỉ được publish sau khi backend xử lý quota hoặc transaction trừ ví hợp lệ. UI voucher chuyển sang API `GET /entitlements/vouchers`; card bảng giá chỉ giữ quyền lợi đã được hệ thống thực thi.
+  - ✅ Migration `20260924000000_add_membership_entitlements` và migration backfill `20260924001000_backfill_membership_benefit_tiers` đã được áp dụng; Prisma validate/migrate status, backend build, backend 82/82 tests, frontend type-check và frontend 7/7 tests đều pass.
+
 
 - **2026-09-24 (Milestone 7 - Đột phá Hiệu năng Bản đồ WebGL 120 FPS, GADM 4.1 Boundary, Multi-tab UX & Tinh chỉnh Không gian Chuẩn Batdongsan.com.vn)**:
   - ✅ **Tối ưu hóa Lớp phủ Quốc gia Native WebGL (GPU Accelerated Pipeline)**:
@@ -1145,6 +1154,16 @@ cd frontend && npm run lint && npm run type-check && npm run test
   - ✅ **Kiểm thử chất lượng**:
     - Typecheck `npx tsc --noEmit` đạt 0 lỗi ở cả Frontend và Backend.
     - `npm run build` Backend NestJS biên dịch thành công 100%.
+
+- **2026-09-24 (Natural-language Search Precision Fix)**:
+  - ✅ **Giá có đơn vị tháng được lọc chính xác** (`query-parser.service.ts`): truy vấn như `5.3 triệu/tháng` hoặc `Căn hộ mini ... 5.3 triệu/tháng` dùng khoảng giá exact `5.300.000đ–5.300.000đ`, không còn áp dụng tolerance ±20%.
+  - ✅ **Bổ sung stop-word ngữ cảnh** (`search-constants.ts`): loại `chỉ` sau khi parser đã extract giá, tránh biến từ nối thành điều kiện text-search làm mất kết quả.
+  - ✅ **Fallback khớp nguyên tiêu đề** (`listings.service.ts`): nếu tiêu đề khớp đầy đủ nhưng metadata khu vực/loại phòng/tiện ích chưa đồng bộ, tin vẫn được trả về; các bộ lọc UI tường minh và điều kiện giá vẫn được tôn trọng.
+  - ✅ **Kiểm thử hồi quy**: chuỗi `Căn hộ mini bếp riêng Quận Đống Đa chỉ 5.3 triệu/tháng` trả đúng tin giá `5.300.000đ`; bộ test smart search đạt `16/18` (2 case dữ liệu/test cũ không liên quan).
+  - ✅ **Cài đặt tài khoản — cập nhật hồ sơ & đổi mật khẩu** (`/quan-ly/tai-khoan`, `authApi.ts`, `auth.service.ts`): lưu họ tên/avatar qua `PATCH /api/v1/auth/profile`; đổi mật khẩu qua `POST /api/v1/auth/password/change` với kiểm tra mật khẩu hiện tại, độ dài tối thiểu và bcrypt hash mới.
+  - ✅ **Bảo vệ khu vực quản lý sau đăng xuất** (`quan-ly/layout.tsx`, `AuthContext.tsx`): chờ hydrate auth state để tránh nhấp nháy, tự chuyển về trang công khai khi session không còn; không thể giữ lại nội dung dashboard bằng nút Back hoặc truy cập URL trực tiếp.
+  - ✅ **Xóa dữ liệu form đăng nhập sau logout** (`AuthModal.tsx`): mỗi lần mở modal sẽ reset số điện thoại/email, mật khẩu, dữ liệu đăng ký và trạng thái OTP, tránh hiển thị lại thông tin của tài khoản vừa đăng xuất.
+  - ✅ **Upload ảnh đại diện lên Cloudinary** (`quan-ly/tai-khoan/page.tsx`): chọn JPG/PNG/WebP/AVIF tối đa 5MB bằng cách bấm vào toàn bộ vòng avatar/nút camera hoặc liên kết thay đổi ảnh, upload qua backend vào folder `tro-mate/avatars`, sau đó lưu URL CDN vào profile; có trạng thái đang tải và thông báo lỗi/thành công.
 
 - **2026-09-17 (Search Bug Fix, VIP Upgrade in Edit Mode & Realtime Wallet Sync)**:
   - ✅ **Backend — Search Pipeline Fix** (`listings.service.ts`):
@@ -1472,3 +1491,21 @@ cd frontend && npm run lint && npm run type-check && npm run test
   - ✅ Cấu hình Swagger UI (`/api/docs`), Helmet, CORS, Global Filter & Interceptor.
   - ✅ Cấu hình hệ thống kiểm thử tự động: Vitest (Unit test) + Playwright (E2E).
   - ✅ Thiết lập CI Pipeline tự động trên GitHub Actions.
+- **2026-09-24 (Bugfix - VIP Listing Voucher/Quota Priority)**:
+  - Fixed: `ListingsService.create()` previously tried the `FREE_LISTING` quota before checking an explicit `voucherCode`, so the voucher could be silently ignored when quota was available.
+  - New behavior: with `voucherCode`, the server skips quota and atomically debits the wallet plus consumes the voucher; without a voucher, it tries quota first and falls back to the discounted paid path.
+  - `create()` returns a server-calculated `_pricing` breakdown so the frontend does not rely on client arithmetic.
+  - Added coverage for both branches, idempotent voucher consumption, quota race protection, and failed-payment rollback.
+  - Backend: 86/86 tests pass. Frontend: type-check and tests pass.
+- **2026-09-24 (Bugfix - Listing Voucher Submission)**:
+  - Fixed Step 4 listing submission not forwarding the selected voucher ID as `voucherCode`; the UI total and backend charge could therefore diverge.
+  - Frontend now sends the real voucher identifier to the server so atomic voucher consumption and pricing logic are applied.
+- **2026-09-24 (Bugfix - Retry After Partial Room Creation)**:
+  - Refreshed the owner property list before resolving a room during submission, preventing duplicate-room errors when a previous attempt created the room but failed later.
+- **2026-09-24 (UX - Grouped Membership Vouchers)**:
+  - Grouped vouchers with the same value into one card showing the total remaining uses and nearest expiry; individual voucher records remain separate for one-time redemption and auditability.
+- **2026-09-24 (Migration - Per-User MembershipVoucher Page & Legacy Promotion Cleanup)**:
+  - MembershipVoucher remains the canonical per-user, one-time voucher model tied to a subscription cycle.
+  - The service management page now displays exact active voucher count, grouped denominations, remaining uses, nearest expiry, and total active value.
+  - Removed legacy Promotion APIs, DTOs, seed data, model, enum, and Transaction relation; added migration 20260924002000_remove_legacy_promotion.
+  - Validation: backend build and 87/87 tests pass; frontend type-check and 7/7 tests pass; Prisma reports no pending migrations.

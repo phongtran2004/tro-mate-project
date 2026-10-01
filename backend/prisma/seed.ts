@@ -5,7 +5,6 @@ import {
   WalletStatus,
   AmenityStatus,
   PackageStatus,
-  PromotionStatus,
   PropertyStatus,
   RoomType,
   RentalType,
@@ -339,7 +338,7 @@ async function main() {
     {
       name: 'Gói Chủ Trọ Cơ Bản',
       description:
-        'Dành cho chủ nhà trọ nhỏ với 3 tin đăng miễn phí và chiết khấu đẩy tin',
+        'Dành cho chủ nhà trọ nhỏ với 3 lượt kích hoạt VIP_SILVER miễn phí và chiết khấu đẩy tin',
       price: 99000,
       durationDays: 30,
       priorityLevel: 1,
@@ -348,19 +347,21 @@ async function main() {
         {
           type: MembershipBenefitType.FREE_LISTING,
           value: 3,
-          description: 'Được đăng 3 tin cho thuê miễn phí trong tháng',
+          allowedTier: ListingPackageTier.VIP_SILVER,
+          description: '3 lượt kích hoạt VIP Bạc miễn phí mỗi tháng (hoặc thấp hơn)',
         },
         {
           type: MembershipBenefitType.LISTING_DISCOUNT,
           value: 10,
-          description: 'Giảm giá 10% khi mua các gói đẩy tin / ghim tin',
+          allowedTier: null,
+          description: 'Giảm giá 10% khi mua các gói đẩy tin / ghim tin (áp dụng sau khi hết quota miễn phí)',
         },
       ],
     },
     {
       name: 'Gói Chủ Trọ VIP Pro',
       description:
-        'Dành cho chuỗi nhà trọ chuyên nghiệp, đăng tin không giới hạn và voucher tặng ví',
+        'Dành cho chuỗi nhà trọ chuyên nghiệp, 10 lượt kích hoạt VIP_GOLD và voucher dịch vụ listing',
       price: 299000,
       durationDays: 30,
       priorityLevel: 5,
@@ -369,24 +370,27 @@ async function main() {
         {
           type: MembershipBenefitType.FREE_LISTING,
           value: 10,
-          description: 'Được đăng 10 tin cho thuê phòng VIP trong tháng',
+          allowedTier: ListingPackageTier.VIP_GOLD,
+          description: '10 lượt kích hoạt VIP Vàng miễn phí mỗi tháng (hoặc thấp hơn)',
         },
         {
           type: MembershipBenefitType.LISTING_DISCOUNT,
           value: 25,
+          allowedTier: null,
           description: 'Giảm giá 25% khi mua các gói đẩy tin / ghim tin',
         },
         {
           type: MembershipBenefitType.VOUCHER,
           value: 50000,
-          description: 'Tặng voucher 50.000đ trừ trực tiếp vào giao dịch ví',
+          allowedTier: null,
+          description: 'Voucher 50.000đ dùng cho dịch vụ đăng tin/VIP (1 lần dùng, hết hạn cùng gói)',
         },
       ],
     },
     {
       name: 'Gói Chủ Trọ VIP Kim Cương',
       description:
-        'Dành cho hệ thống chuỗi căn hộ, KTX quy mô lớn (>30 phòng) với vị trí độc quyền bản đồ và CSKH 1:1',
+        'Dành cho hệ thống chuỗi căn hộ, KTX quy mô lớn với 30 lượt kích hoạt VIP_DIAMOND và voucher dịch vụ listing',
       price: 599000,
       durationDays: 30,
       priorityLevel: 10,
@@ -395,17 +399,20 @@ async function main() {
         {
           type: MembershipBenefitType.FREE_LISTING,
           value: 30,
-          description: 'Được đăng 30 tin cho thuê phòng VIP Kim Cương trong tháng',
+          allowedTier: ListingPackageTier.VIP_DIAMOND,
+          description: '30 lượt kích hoạt VIP Kim Cương miễn phí mỗi tháng (hoặc thấp hơn)',
         },
         {
           type: MembershipBenefitType.LISTING_DISCOUNT,
           value: 40,
+          allowedTier: null,
           description: 'Giảm giá 40% khi mua các gói đẩy tin / ghim tin',
         },
         {
           type: MembershipBenefitType.VOUCHER,
           value: 150000,
-          description: 'Tặng voucher 150.000đ trừ trực tiếp vào giao dịch ví',
+          allowedTier: null,
+          description: 'Voucher 150.000đ dùng cho dịch vụ đăng tin/VIP (1 lần dùng, hết hạn cùng gói)',
         },
       ],
     },
@@ -433,6 +440,7 @@ async function main() {
           data: {
             value: benefit.value,
             description: benefit.description,
+            allowedTier: benefit.allowedTier ?? null,
           },
         });
       } else {
@@ -442,6 +450,7 @@ async function main() {
             type: benefit.type,
             value: benefit.value,
             description: benefit.description,
+            allowedTier: benefit.allowedTier ?? null,
           },
         });
       }
@@ -503,37 +512,45 @@ async function main() {
   console.log(`✅ Seeded ${listingPackages.length} listing packages.`);
 
   // ==========================================
-  // 5. SEED PROMOTION CODES
+  // 5. SEED TEST OWNER SUBSCRIPTION & MEMBERSHIP VOUCHERS
   // ==========================================
-  const promotions = [
-    {
-      code: 'TROMATE2026',
-      discountPercent: 20,
-      maxDiscountPercent: 50000,
-      startDate: new Date('2026-01-01T00:00:00.000Z'),
-      endDate: new Date('2026-12-31T23:59:59.000Z'),
-      usageLimit: 1000,
-      status: PromotionStatus.ACTIVE,
-    },
-    {
-      code: 'CHAOBANMOI',
-      discountPercent: 50,
-      maxDiscountPercent: 100000,
-      startDate: new Date('2026-01-01T00:00:00.000Z'),
-      endDate: new Date('2026-12-31T23:59:59.000Z'),
-      usageLimit: 500,
-      status: PromotionStatus.ACTIVE,
-    },
-  ];
-
-  for (const promo of promotions) {
-    await prisma.promotion.upsert({
-      where: { code: promo.code },
-      update: promo,
-      create: promo,
+  const vipProPkg = await prisma.membershipPackage.findUnique({
+    where: { name: 'Gói Chủ Trọ VIP Pro' },
+  });
+  if (vipProPkg) {
+    const subStart = new Date();
+    const subEnd = new Date(subStart.getTime() + 30 * 24 * 60 * 60 * 1000);
+    let sub = await prisma.subscription.findFirst({
+      where: { userId: testOwner.id, status: 'ACTIVE' },
     });
+    if (!sub) {
+      sub = await prisma.subscription.create({
+        data: {
+          userId: testOwner.id,
+          membershipPackageId: vipProPkg.id,
+          startAt: subStart,
+          endAt: subEnd,
+          status: 'ACTIVE',
+          freeActivationsUsed: 0,
+        },
+      });
+    }
+    const existingVoucher = await prisma.membershipVoucher.findFirst({
+      where: { userId: testOwner.id, subscriptionId: sub.id },
+    });
+    if (!existingVoucher) {
+      await prisma.membershipVoucher.create({
+        data: {
+          userId: testOwner.id,
+          subscriptionId: sub.id,
+          amount: 50000,
+          status: 'ACTIVE',
+          expiresAt: subEnd,
+        },
+      });
+      console.log('✅ Seeded active MembershipVoucher for test owner.');
+    }
   }
-  console.log(`✅ Seeded ${promotions.length} promotion codes.`);
 
   // ==========================================
   // 6. SEED REALISTIC PROPERTIES, ROOMS & LISTINGS
@@ -2021,16 +2038,12 @@ async function main() {
       const ownerWallet = await prisma.wallet.findUniqueOrThrow({
         where: { userId: testOwner.id },
       });
-      const promotion = await prisma.promotion.findUnique({
-        where: { code: 'TROMATE2026' },
-      });
       await prisma.transaction.upsert({
         where: { referenceCode: 'SEED-LISTING-PACKAGE-001' },
         update: {},
         create: {
           walletId: ownerWallet.id,
           listingPackagePurchaseId: purchase.id,
-          promotionId: promotion?.id,
           amount: purchase.pricePaid,
           status: TransactionStatus.COMPLETED,
           paymentMethod: PaymentMethod.BANK_TRANSFER,

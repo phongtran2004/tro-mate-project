@@ -340,6 +340,9 @@ export const STOP_WORDS = new Set([
   'duoc', 'nhung', 'ma', 'thi', 'de', 'cac', 'nhu',
   'bao', 'nhieu', 'nao', 'gi', 'day', 'khi', 'vay',
   'khoang',
+  // Từ bổ nghĩa trong câu tìm kiếm tự nhiên ("chỉ 5.3 triệu/tháng")
+  // không mang thêm ngữ nghĩa nội dung sau khi giá đã được extract.
+  'chi',
 ]);
 
 // ═══════════════════════════════════════════════════

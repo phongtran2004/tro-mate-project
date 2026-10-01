@@ -58,6 +58,22 @@ export function AuthModal({
   // Ngăn user click Google nhiều lần liên tiếp (gây FedCM AbortError)
   const [isGooglePending, setIsGooglePending] = useState(false);
 
+  // Mỗi lần mở modal là một phiên đăng nhập mới: không giữ lại thông tin
+  // của tài khoản trước đó, đặc biệt sau khi người dùng đăng xuất.
+  useEffect(() => {
+    if (!isOpen) return;
+    setPhoneOrEmail("");
+    setLoginPassword("");
+    setShowPassword(false);
+    setRegFullName("");
+    setRegEmail("");
+    setRegPhone("");
+    setRegPassword("");
+    setAgreeTerms(true);
+    setIsOtpOpen(false);
+    setIsSubmittingRegister(false);
+  }, [isOpen]);
+
   // RTK Query Mutations
   const [loginMutation, { isLoading: isLoggingIn }] = useLoginMutation();
   const [sendRegisterOtpMutation, { isLoading: isSendingOtp }] =

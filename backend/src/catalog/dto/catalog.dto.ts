@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
-import { AmenityStatus, PackageStatus, PromotionStatus, ListingPackageTier } from '@prisma/client';
+import { AmenityStatus, PackageStatus, ListingPackageTier } from '@prisma/client';
 import { Type } from 'class-transformer';
 import {
   IsEnum,
@@ -77,35 +77,4 @@ export class UpdateListingPackageDto extends PartialType(
   @IsOptional()
   @IsEnum(PackageStatus)
   status?: PackageStatus;
-}
-
-export class CreatePromotionDto {
-  @ApiProperty({ example: 'TROMATE2026' })
-  @IsString()
-  @MaxLength(50)
-  code!: string;
-  @ApiProperty({ example: 20 })
-  @Type(() => Number)
-  @IsNumber()
-  @Min(0)
-  discountPercent!: number;
-  @ApiPropertyOptional({ example: 50000 })
-  @IsOptional()
-  @Type(() => Number)
-  @IsNumber()
-  @Min(0)
-  maxDiscountPercent?: number;
-  @ApiProperty() @IsDateString() startDate!: string;
-  @ApiProperty() @IsDateString() endDate!: string;
-  @ApiProperty({ example: 1000 })
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  usageLimit!: number;
-}
-export class UpdatePromotionDto extends PartialType(CreatePromotionDto) {
-  @ApiPropertyOptional({ enum: PromotionStatus })
-  @IsOptional()
-  @IsEnum(PromotionStatus)
-  status?: PromotionStatus;
 }

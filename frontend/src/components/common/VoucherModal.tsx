@@ -1,12 +1,15 @@
-"use client";
+﻿"use client";
 
-import React, { useState } from "react";
+import React, { useMemo } from "react";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Input";
-import { Ticket, Check, Sparkles, Tag, Clock } from "lucide-react";
+import { Ticket, Check, Sparkles, Clock, Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { useGetMyVouchersQuery, MembershipVoucher } from "@/store/api/billingApi";
+import { useAuth } from "@/context/AuthContext";
+import { formatCurrency } from "@/lib/utils";
 
+// Legacy VoucherItem kept for compatibility with existing callers
 export interface VoucherItem {
   code: string;
   title: string;
@@ -19,34 +22,8 @@ export interface VoucherItem {
   type: "LISTING" | "PUSH" | "VIP" | "ALL";
 }
 
-export const AVAILABLE_VOUCHERS: VoucherItem[] = [
-  {
-    code: "VOUCHER_TROMATE_35K",
-    title: "Giảm 35.000 đ / Tin đăng",
-    description: "Áp dụng cho mọi lần đăng tin mới hoặc gia hạn tin",
-    discountAmount: 35000,
-    remainingCount: 15,
-    expiresAt: "30 ngày",
-    type: "LISTING",
-  },
-  {
-    code: "VOUCHER_PUSH_10K",
-    title: "Giảm 10.000 đ / Lượt Đẩy Tin",
-    description: "Đưa tin đăng lên đầu trang tìm kiếm tức thì",
-    discountAmount: 10000,
-    remainingCount: 15,
-    expiresAt: "30 ngày",
-    type: "PUSH",
-  },
-  {
-    code: "TROMATE2026",
-    title: "Giảm 20% Tổng hóa đơn nạp & đăng tin",
-    description: "Ưu đãi chào đón thành viên Trọ Mate 2026",
-    discountPercent: 20,
-    expiresAt: "60 ngày",
-    type: "ALL",
-  },
-];
+/** @deprecated Use MembershipVoucher directly — kept for backwards-compat only */
+export const AVAILABLE_VOUCHERS: VoucherItem[] = [];
 
 interface VoucherModalProps {
   isOpen: boolean;
@@ -56,42 +33,53 @@ interface VoucherModalProps {
   filterType?: "LISTING" | "PUSH" | "VIP" | "ALL";
 }
 
+/** Convert a real MembershipVoucher to the legacy VoucherItem shape expected by callers. */
+function toVoucherItem(v: MembershipVoucher): VoucherItem {
+  return {
+    code: v.id,
+    title: `Voucher giảm ${formatCurrency(v.amount)}`,
+    description: `Dùng một lần cho dịch vụ đăng tin / VIP`,
+    discountAmount: v.amount,
+    expiresAt: new Date(v.expiresAt).toLocaleDateString("vi-VN"),
+    type: "ALL",
+  };
+}
+
+type VoucherGroup = {
+  amount: number;
+  vouchers: MembershipVoucher[];
+  representative: MembershipVoucher;
+};
+
 export function VoucherModal({
   isOpen,
   onClose,
   onSelectVoucher,
   selectedVoucherCode,
-  filterType = "ALL",
 }: VoucherModalProps) {
-  const [customCode, setCustomCode] = useState("");
-
-  const filteredVouchers = AVAILABLE_VOUCHERS.filter(
-    (v) =>
-      (filterType === "ALL" || v.type === "ALL" || v.type === filterType) &&
-      (v.remainingCount === undefined || v.remainingCount > 0)
-  );
-
-  const handleApplyCustomCode = (e: React.FormEvent) => {
-    e.preventDefault();
-    const trimmed = customCode.trim().toUpperCase();
-    if (!trimmed) {
-      toast.error("Vui lòng nhập mã khuyến mãi!");
-      return;
-    }
-
-    const matched = AVAILABLE_VOUCHERS.find((v) => v.code === trimmed);
-    if (matched) {
-      if (matched.remainingCount !== undefined && matched.remainingCount <= 0) {
-        toast.error(`Voucher ${matched.code} đã hết lượt sử dụng!`);
-        return;
-      }
-      onSelectVoucher(matched);
-      toast.success(`Đã áp dụng mã ưu đãi ${matched.code} thành công!`);
-      onClose();
-    } else {
-      toast.error(`Mã khuyến mãi "${trimmed}" không hợp lệ hoặc đã hết hạn.`);
-    }
-  };
+  const { isAuthenticated } = useAuth();
+  const { data: apiVouchers = [], isLoading, error } = useGetMyVouchersQuery(undefined, {
+    skip: !isAuthenticated || !isOpen,
+  });
+  const voucherGroups = useMemo<VoucherGroup[]>(() => {
+    const groups = new Map<number, MembershipVoucher[]>();
+    apiVouchers.forEach((voucher) => {
+      const group = groups.get(voucher.amount) || [];
+      group.push(voucher);
+      groups.set(voucher.amount, group);
+    });
+    return [...groups.entries()]
+      .map(([amount, vouchers]) => ({
+        amount,
+        vouchers: [...vouchers].sort(
+          (a, b) => new Date(a.expiresAt).getTime() - new Date(b.expiresAt).getTime(),
+        ),
+        representative: [...vouchers].sort(
+          (a, b) => new Date(a.expiresAt).getTime() - new Date(b.expiresAt).getTime(),
+        )[0],
+      }))
+      .sort((a, b) => a.representative.expiresAt.localeCompare(b.representative.expiresAt));
+  }, [apiVouchers]);
 
   return (
     <Modal
@@ -101,89 +89,109 @@ export function VoucherModal({
       title={
         <div className="flex items-center gap-2 text-slate-900">
           <Ticket className="w-5 h-5 text-[#e03c31]" />
-          <span>Chọn mã ưu đãi & Giảm giá</span>
+          <span>Voucher thành viên của bạn</span>
         </div>
       }
-      description="Áp dụng mã ưu đãi để giảm trực tiếp chi phí dịch vụ"
+      description="Mỗi voucher chỉ dùng được 1 lần, áp dụng cho dịch vụ đăng tin / VIP"
     >
       <div className="space-y-4">
-        {/* Input custom voucher code */}
-        <form onSubmit={handleApplyCustomCode} className="flex gap-2">
-          <div className="relative flex-1">
-            <Tag className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input
-              type="text"
-              placeholder="Nhập mã ưu đãi (VD: TROMATE2026)..."
-              value={customCode}
-              onChange={(e) => setCustomCode(e.target.value.toUpperCase())}
-              className="w-full pl-9 pr-3 py-2 bg-slate-50 uppercase text-xs font-bold tracking-wider rounded-lg border border-slate-300 focus:border-[#e03c31] focus:bg-white outline-none"
-            />
-          </div>
-          <Button type="submit" variant="primary" size="sm" className="bg-[#e03c31] text-xs font-bold px-4">
-            Áp dụng
-          </Button>
-        </form>
-
-        {/* Available Vouchers List */}
+        {/* Voucher list from API */}
         <div className="space-y-2.5 max-h-80 overflow-y-auto pr-1">
           <div className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
             <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-            <span>Mã giảm giá có sẵn trong ví của bạn ({filteredVouchers.length}):</span>
+            <span>
+              {isLoading
+                ? "Đang tải voucher…"
+                : apiVouchers.length > 0
+                ? `Voucher có thể dùng (${apiVouchers.length} voucher):`
+                : "Bạn chưa có voucher nào."}
+            </span>
           </div>
 
-          {filteredVouchers.map((voucher) => {
-            const isSelected = selectedVoucherCode === voucher.code;
-            return (
-              <div
-                key={voucher.code}
-                className={`p-3.5 rounded-xl border transition-all flex items-center justify-between gap-3 ${
-                  isSelected
-                    ? "bg-red-50/70 border-[#e03c31] ring-1 ring-red-200"
-                    : "bg-white border-slate-200 hover:border-slate-300 hover:shadow-2xs"
-                }`}
-              >
-                <div className="flex-1 min-w-0 space-y-1">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-mono font-bold text-xs text-[#e03c31] bg-red-100/70 px-2 py-0.5 rounded border border-red-200">
-                      {voucher.code}
-                    </span>
-                    {voucher.remainingCount && (
-                      <span className="text-[10px] font-bold bg-amber-100 text-amber-800 px-1.5 py-0.2 rounded">
-                        Còn {voucher.remainingCount} lượt
-                      </span>
-                    )}
-                  </div>
-                  <h4 className="font-bold text-xs sm:text-sm text-slate-900 line-clamp-1">{voucher.title}</h4>
-                  <p className="text-[11px] text-slate-500 line-clamp-1">{voucher.description}</p>
-                  <p className="text-[10px] text-slate-400 flex items-center gap-1">
-                    <Clock className="w-3 h-3" /> HSD: {voucher.expiresAt}
-                  </p>
-                </div>
+          {isLoading && (
+            <div className="flex items-center justify-center py-8 text-slate-400">
+              <Loader2 className="w-5 h-5 animate-spin mr-2" />
+              <span className="text-sm">Đang tải…</span>
+            </div>
+          )}
 
-                <Button
-                  type="button"
-                  variant={isSelected ? "primary" : "outline"}
-                  size="sm"
-                  onClick={() => {
-                    onSelectVoucher(voucher);
-                    toast.success(`Đã chọn mã giảm giá: ${voucher.code}`);
-                    onClose();
-                  }}
-                  className={`shrink-0 text-xs font-bold px-3 py-1.5 ${
-                    isSelected ? "bg-[#e03c31]" : "border-slate-300 text-slate-700 hover:border-[#e03c31] hover:text-[#e03c31]"
+          {!isLoading && error && (
+            <p className="text-xs text-rose-500 text-center py-4">
+              Không thể tải voucher. Vui lòng thử lại.
+            </p>
+          )}
+
+          {!isLoading && !error && apiVouchers.length === 0 && (
+            <div className="text-center py-6 space-y-2">
+              <Ticket className="w-10 h-10 text-slate-200 mx-auto" />
+              <p className="text-xs text-slate-400">
+                Mua gói hội viên VIP Pro hoặc Kim Cương để nhận voucher dịch vụ.
+              </p>
+            </div>
+          )}
+
+          {!isLoading &&
+            voucherGroups.map((group) => {
+              const voucher = group.representative;
+              const vItem = toVoucherItem(voucher);
+              const isSelected = group.vouchers.some((item) => item.id === selectedVoucherCode);
+              return (
+                <div
+                  key={voucher.amount}
+                  className={`p-3.5 rounded-xl border transition-all flex items-center justify-between gap-3 ${
+                    isSelected
+                      ? "bg-red-50/70 border-[#e03c31] ring-1 ring-red-200"
+                      : "bg-white border-slate-200 hover:border-slate-300 hover:shadow-2xs"
                   }`}
                 >
-                  {isSelected ? (
-                    <>
-                      <Check className="w-3.5 h-3.5 mr-1" /> Đã chọn
-                    </>
-                  ) : (
-                    "Dùng ngay"
-                  )}
-                </Button>
-              </div>
-            );
-          })}
+                  <div className="flex-1 min-w-0 space-y-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-mono font-bold text-xs text-[#e03c31] bg-red-100/70 px-2 py-0.5 rounded border border-red-200">
+                        {formatCurrency(voucher.amount)}
+                      </span>
+                      <span className="text-[10px] font-bold bg-emerald-100 text-emerald-800 px-1.5 rounded">
+                        {group.vouchers.length} voucher
+                      </span>
+                    </div>
+                    <h4 className="font-bold text-xs sm:text-sm text-slate-900">{vItem.title}</h4>
+                    <p className="text-[11px] text-slate-500">{vItem.description}</p>
+                    <p className="text-[10px] text-slate-400 flex items-center gap-1">
+                      <Clock className="w-3 h-3" />
+                      HSD gần nhất: {new Date(voucher.expiresAt).toLocaleDateString("vi-VN")}
+                    </p>
+                    {group.vouchers.length > 1 && (
+                      <p className="text-[10px] text-slate-400">
+                        Các hạn còn lại: {group.vouchers.slice(1).map((item) => new Date(item.expiresAt).toLocaleDateString("vi-VN")).join(", ")}
+                      </p>
+                    )}
+                  </div>
+
+                  <Button
+                    type="button"
+                    variant={isSelected ? "primary" : "outline"}
+                    size="sm"
+                    onClick={() => {
+                      onSelectVoucher(vItem);
+                      toast.success(`Đã chọn voucher ${formatCurrency(voucher.amount)}`);
+                      onClose();
+                    }}
+                    className={`shrink-0 text-xs font-bold px-3 py-1.5 ${
+                      isSelected
+                        ? "bg-[#e03c31]"
+                        : "border-slate-300 text-slate-700 hover:border-[#e03c31] hover:text-[#e03c31]"
+                    }`}
+                  >
+                    {isSelected ? (
+                      <>
+                        <Check className="w-3.5 h-3.5 mr-1" /> Đã chọn
+                      </>
+                    ) : (
+                      "Dùng ngay"
+                    )}
+                  </Button>
+                </div>
+              );
+            })}
         </div>
 
         <div className="flex justify-end pt-2 border-t border-slate-100">

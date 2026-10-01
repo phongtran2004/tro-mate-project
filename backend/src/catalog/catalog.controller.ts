@@ -9,11 +9,9 @@ import {
   CreateAmenityDto,
   CreateListingPackageDto,
   CreateMembershipPackageDto,
-  CreatePromotionDto,
   UpdateAmenityDto,
   UpdateListingPackageDto,
   UpdateMembershipPackageDto,
-  UpdatePromotionDto,
 } from './dto/catalog.dto';
 
 @ApiTags('Catalog')
@@ -62,19 +60,5 @@ export class CatalogController {
     @Body() dto: UpdateListingPackageDto,
   ) {
     return this.service.updateListingPackage(p.id, dto);
-  }
-  @Public() @Get('promotions') promotions() {
-    return this.service.promotions();
-  }
-  @Roles(UserRole.ADMIN) @Post('promotions') createPromotion(
-    @Body() dto: CreatePromotionDto,
-  ) {
-    return this.service.createPromotion(dto);
-  }
-  @Roles(UserRole.ADMIN) @Patch('promotions/:id') updatePromotion(
-    @Param() p: IdParamDto,
-    @Body() dto: UpdatePromotionDto,
-  ) {
-    return this.service.updatePromotion(p.id, dto);
   }
 }
