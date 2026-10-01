@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 
 // Lưu Google access_token để revoke khi logout, tránh Google cache token cũ
 let _lastGoogleAccessToken: string | null = null;
@@ -35,6 +36,7 @@ export function AuthModal({
   onClose,
   initialTab = "LOGIN",
 }: AuthModalProps) {
+  const router = useRouter();
   const { login: setAuthSession } = useAuth();
   const [tab, setTab] = useState<"LOGIN" | "REGISTER">(initialTab);
 
@@ -125,7 +127,16 @@ export function AuthModal({
           res.data.accessToken,
           res.data.refreshToken
         );
-        toast.success(`Chào mừng ${res.data.user.fullName} quay trở lại Trọ Mate!`);
+
+        const currentPath = typeof window !== "undefined" ? window.location.pathname : "/";
+        const isFromHomepage = currentPath === "/";
+
+        if (isFromHomepage && res.data.user.isLandlord) {
+          toast.success("Chào mừng bạn quay lại! Đang chuyển đến trang Quản lý cho chủ trọ...");
+          router.push("/quan-ly");
+        } else {
+          toast.success(`Chào mừng ${res.data.user.fullName} quay trở lại Trọ Mate!`);
+        }
         onClose();
       }
     } catch (err: any) {
@@ -255,9 +266,18 @@ export function AuthModal({
               }).unwrap();
               if (res?.data) {
                 setAuthSession(res.data.user, res.data.accessToken, res.data.refreshToken);
-                toast.success(
-                  `Đăng nhập thành công bằng tài khoản Google (${res.data.user.fullName})!`
-                );
+
+                const currentPath = typeof window !== "undefined" ? window.location.pathname : "/";
+                const isFromHomepage = currentPath === "/";
+
+                if (isFromHomepage && res.data.user.isLandlord) {
+                  toast.success("Chào mừng bạn quay lại! Đang chuyển đến trang Quản lý cho chủ trọ...");
+                  router.push("/quan-ly");
+                } else {
+                  toast.success(
+                    `Đăng nhập thành công bằng tài khoản Google (${res.data.user.fullName})!`
+                  );
+                }
                 onClose();
               }
             }

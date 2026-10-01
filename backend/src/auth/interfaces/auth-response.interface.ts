@@ -16,6 +16,9 @@ export interface UserResponseDto {
     balance: number;
     status: string;
   } | null;
+  isLandlord?: boolean;
+  hasActiveListing?: boolean;
+  listingCount?: number;
 }
 
 export interface AuthTokensResponse {

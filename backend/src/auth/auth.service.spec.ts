@@ -33,6 +33,12 @@ describe('AuthService', () => {
         create: vi.fn(),
         update: vi.fn(),
       },
+      property: {
+        findFirst: vi.fn().mockResolvedValue(null),
+      },
+      listing: {
+        count: vi.fn().mockResolvedValue(0),
+      },
       $transaction: vi.fn().mockImplementation((callback) => callback(prisma)),
     };
 
@@ -285,6 +291,54 @@ describe('AuthService', () => {
       expect(profile.id).toBe('user-1');
       expect(profile.hasVerifiedPhone).toBe(true);
       expect(profile.phoneNumber).toBe('0901234567');
+      expect(profile.isLandlord).toBe(false);
+      expect(profile.hasActiveListing).toBe(false);
+      expect(profile.listingCount).toBe(0);
+    });
+
+    it('should classify as isLandlord = true when user owns a property with >= 2 rooms', async () => {
+      prisma.user.findUnique.mockResolvedValue({
+        id: 'landlord-1',
+        fullName: 'Chủ Trọ A',
+        email: 'chutro@tromate.vn',
+        avatarUrl: null,
+        role: UserRole.USER,
+        status: UserStatus.ACTIVE,
+        createdAt: new Date(),
+        phoneNumber: { number: '0901234567' },
+      });
+      prisma.property.findFirst.mockResolvedValue({
+        id: 'prop-1',
+        _count: { rooms: 5 },
+      });
+      prisma.listing.count.mockResolvedValue(3);
+
+      const profile = await authService.getMe('landlord-1');
+
+      expect(profile.isLandlord).toBe(true);
+      expect(profile.hasActiveListing).toBe(true);
+      expect(profile.listingCount).toBe(3);
+    });
+
+    it('should classify as isLandlord = false when user has exactly 1 listing (sublease/roommate)', async () => {
+      prisma.user.findUnique.mockResolvedValue({
+        id: 'tenant-1',
+        fullName: 'Sinh Viên B',
+        email: 'sinhvien@tromate.vn',
+        avatarUrl: null,
+        role: UserRole.USER,
+        status: UserStatus.ACTIVE,
+        createdAt: new Date(),
+        phoneNumber: { number: '0909876543' },
+      });
+      prisma.property.findFirst.mockResolvedValue(null);
+      prisma.listing.count.mockResolvedValue(1);
+
+      const profile = await authService.getMe('tenant-1');
+
+      expect(profile.isLandlord).toBe(false);
+      expect(profile.hasActiveListing).toBe(true);
+      expect(profile.listingCount).toBe(1);
     });
   });
 });

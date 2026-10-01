@@ -99,4 +99,34 @@ describe('authSlice Redux Reducer', () => {
     // Verify localStorage cleanup
     expect(localStorage.getItem('tromate_access_token')).toBeNull();
   });
+
+  it('should handle isLandlord and listingCount in setCredentials and updateUser', () => {
+    const landlordUser: UserProfile = {
+      ...mockUser,
+      isLandlord: true,
+      hasActiveListing: true,
+      listingCount: 3,
+    };
+
+    const state = authReducer(
+      undefined,
+      setCredentials({
+        accessToken: 'token-landlord',
+        user: landlordUser,
+      })
+    );
+
+    expect(state.user?.isLandlord).toBe(true);
+    expect(state.user?.hasActiveListing).toBe(true);
+    expect(state.user?.listingCount).toBe(3);
+
+    // Update listingCount on creating a new listing
+    const updatedState = authReducer(
+      state,
+      updateUser({ listingCount: 4 })
+    );
+
+    expect(updatedState.user?.listingCount).toBe(4);
+    expect(updatedState.user?.isLandlord).toBe(true);
+  });
 });
