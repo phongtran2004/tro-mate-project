@@ -56,26 +56,26 @@ Chương này trình bày toàn bộ cơ sở lý thuyết, các nguyên lý kho
 ### 2.1. Mô hình Render hỗn hợp (SSR / RSC) với Next.js & React
 Trong kiến trúc Web truyền thống (Client-Side Rendering - CSR), trình duyệt nhận một tệp HTML rỗng và một gói JavaScript kích thước lớn, dẫn đến thời gian hiển thị nội dung đầu tiên (First Contentful Paint - FCP) bị kéo dài và gây cản trở nghiêm trọng cho các công cụ thu thập thông tin tìm kiếm (SEO Web Crawlers).
 
-Đề tài áp dụng kiến trúc **React Server Components (RSC)** và **Server-Side Rendering (SSR)** trên nền tảng **Next.js**:
+Đề tài áp dụng kiến trúc **React Server Components (RSC)** và **Server-Side Rendering (SSR)** trên nền tảng **Next.js** [20]:
 - **Nguyên lý hoạt động**: Các component hiển thị dữ liệu phòng trọ, danh mục khu vực được kết xuất trực tiếp trên máy chủ thành chuỗi HTML tĩnh trước khi truyền về client. Nhờ đó, trình duyệt có thể dựng giao diện ngay lập tức mà không cần chờ nạp toàn bộ mã JavaScript.
 - **Tối ưu SEO**: Các robot tìm kiếm (Googlebot, Bingbot) lập tức phân tích được thẻ meta, cấu trúc tiêu đề `<h1>`–`<h3>` và đánh dấu dữ liệu có cấu trúc Schema.org.
 - **Hydration Selective**: Phía client chỉ tiến hành nạp tương tác (hydration) cho các thành phần động như modal nạp tiền, thanh lọc bộ lọc, bản đồ tương tác.
 
 ### 2.2. Kiến trúc hướng Module & Dependency Injection trong NestJS
-Để đảm bảo khả năng bảo trì, mở rộng và kiểm thử độc lập (Testability), hệ sinh thái Backend được thiết kế theo tiêu chuẩn kiến trúc hướng dịch vụ với nền tảng **NestJS**:
-- **Mẫu thiết kế Inversion of Control (IoC) & Dependency Injection (DI)**: Các lớp dịch vụ (Service) như `BillingService`, `PayosService`, `ListingsService` không trực tiếp khởi tạo các đối tượng phụ thuộc mà ủy quyền hoàn toàn cho IoC Container của NestJS quản lý vòng đời. Giúp giảm thiểu tối đa sự phụ thuộc ghép nối lỏng (Loose Coupling).
-- **Vòng đời xử lý yêu cầu (Request-Response Lifecycle)**: Mọi yêu cầu HTTP đi vào hệ thống đều tuân thủ đường ống tuần tự:
+Để đảm bảo khả năng bảo trì, mở rộng và kiểm thử độc lập (Testability), hệ sinh thái Backend được thiết kế theo tiêu chuẩn kiến trúc phần mềm sạch (Clean Architecture) [15] với nền tảng **NestJS** [18]:
+- **Mẫu thiết kế Inversion of Control (IoC) & Dependency Injection (DI)** [15]: Các lớp dịch vụ (Service) như `BillingService`, `PayosService`, `ListingsService` không trực tiếp khởi tạo các đối tượng phụ thuộc mà ủy quyền hoàn toàn cho IoC Container của NestJS quản lý vòng đời. Giúp giảm thiểu tối đa sự phụ thuộc ghép nối lỏng (Loose Coupling).
+- **Vòng đời xử lý yêu cầu (Request-Response Lifecycle)** [1, 18]: Mọi yêu cầu HTTP đi vào hệ thống đều tuân thủ đường ống tuần tự:
   $$\text{Client Request} \longrightarrow \text{ThrottlerGuard} \longrightarrow \text{JwtAuthGuard} \longrightarrow \text{ValidationPipe} \longrightarrow \text{Controller} \longrightarrow \text{Service} \longrightarrow \text{Interceptor}$$
   Trong đó:
   - `ThrottlerGuard`: Thực hiện thuật toán giới hạn tần suất (Rate Limiting) phòng chống tấn công từ chối dịch vụ (DDoS) và brute-force mật khẩu.
   - `ValidationPipe`: Sử dụng thư viện `class-validator` và `class-transformer` để tự động kiểm tra tính hợp lệ của dữ liệu đầu vào theo lược đồ DTO (Data Transfer Object) nghiêm ngặt trước khi chạm tới tầng xử lý nghiệp vụ.
 
 ### 2.3. Cơ chế ánh xạ đối tượng quan hệ (ORM) & Giao dịch ACID với Prisma & PostgreSQL
-Hệ thống sử dụng cơ sở dữ liệu quan hệ **PostgreSQL** kết hợp công cụ **Prisma ORM**:
-- **Bảo toàn dữ liệu tài chính với chuẩn ACID**:
+Hệ thống sử dụng cơ sở dữ liệu quan hệ **PostgreSQL** [2, 8] kết hợp công cụ **Prisma ORM** [22]:
+- **Bảo toàn dữ liệu tài chính với chuẩn ACID** [8]:
   - *Atomicity (Tính nguyên tử)*: Khi nạp tiền hoặc mua gói hội viên, thao tác trừ/cộng số dư ví và cập nhật trạng thái đơn hàng bắt buộc phải cùng thành công hoặc cùng bị hủy bỏ (Rollback). Hệ thống hiện thực thông qua giao dịch `prisma.$transaction(async (tx) => { ... })`.
   - *Consistency (Tính nhất quán)*: Các ràng buộc khóa ngoại (`Foreign Key`), ràng buộc duy nhất (`Unique Index` trên `orderCode`), kiểu dữ liệu số nguyên lớn (`BigInt`) và số thập phân chính xác cao (`Decimal(14, 2)`) ngăn chặn triệt để hiện tượng sai số làm tròn tài chính.
-  - *Isolation (Tính cô lập)*: Mức độ cô lập giao dịch Read Committed / Serializable ngăn ngừa xung đột dữ liệu khi nhiều tiến trình cùng truy xuất một ví điện tử.
+  - *Isolation (Tính cô lập)*: Mức độ cô lập giao dịch Read Committed / Serializable ngăn ngừa xung đột dữ liệu khi nhiều tiến trình cùng truy xuất một ví điện tử [8].
   - *Durability (Tính bền vững)*: Mọi thay đổi khi giao dịch hoàn tất được ghi xuống ổ đĩa vật lý thông qua Write-Ahead Logging (WAL) của PostgreSQL.
 
 ---
@@ -83,14 +83,14 @@ Hệ thống sử dụng cơ sở dữ liệu quan hệ **PostgreSQL** kết h�
 ## 3. CƠ SỞ LÝ THUYẾT VỀ HỆ THỐNG THÔNG TIN ĐỊA LÝ (GIS) & ĐỒ HỌA BẢN ĐỒ
 
 ### 3.1. Chuẩn định dạng dữ liệu không gian GeoJSON (RFC 7946)
-Dữ liệu ranh giới lãnh thổ Việt Nam và các vùng quét bán kính trường học được chuẩn hóa theo tiêu chuẩn mở quốc tế **GeoJSON (RFC 7946)**, dựa trên hệ quy chiếu tọa độ trắc địa thế giới **WGS 84 (EPSG:4326)**:
+Dữ liệu ranh giới lãnh thổ Việt Nam và các vùng quét bán kính trường học được chuẩn hóa theo tiêu chuẩn mở quốc tế **GeoJSON (RFC 7946)** [10], dựa trên hệ quy chiếu tọa độ trắc địa thế giới **WGS 84 (EPSG:4326)**:
 - Cấu trúc biểu diễn hình học bao gồm các đối tượng hình học nguyên thủy:
   - `Point`: Tọa độ vị trí phòng trọ $[\text{longitude}, \text{latitude}]$.
   - `Polygon`: Vùng ranh giới khép kín hoặc vòng tròn quét bán kính bao gồm mảng các tọa độ đỉnh mà đỉnh đầu và đỉnh cuối trùng nhau.
   - `FeatureCollection`: Tập hợp các thực thể không gian kèm thuộc tính ngữ cảnh (metadata).
 
 ### 3.2. Mô hình tăng tốc phần cứng WebGL 2.0 & GPU Shader Pipeline (MapLibre GL JS)
-Thay vì sử dụng các thư viện bản đồ thế hệ cũ (như Leaflet) thực hiện vẽ đồ họa trên CPU gây hiện tượng giật lag khi số lượng điểm lớn, hệ thống áp dụng **MapLibre GL JS**:
+Thay vì sử dụng các thư viện bản đồ thế hệ cũ (như Leaflet) thực hiện vẽ đồ họa trên CPU gây hiện tượng giật lag khi số lượng điểm lớn, hệ thống áp dụng **MapLibre GL JS** [19]:
 - **Nguyên lý WebGL 2.0**: Chuyển giao toàn bộ tác vụ tính toán ma trận tọa độ, phép chiếu hình học và đổ màu điểm sang bộ xử lý đồ họa rời (**GPU**).
 - **Cơ chế phân lớp (Layer Compositing)**: Khung nhìn bản đồ được kết hợp song song giữa:
   - Lớp bản đồ nền (Raster Tile Layer): Tải các mảnh ảnh gạch $256 \times 256$ pixel từ Google Tile Server.
@@ -100,17 +100,17 @@ Thay vì sử dụng các thư viện bản đồ thế hệ cũ (như Leaflet) 
 
 ### 3.3. Cơ chế tính toán đa luồng bất đồng bộ với Web Worker API
 Trong môi trường trình duyệt, luồng giao diện chính (UI Main Thread) chịu trách nhiệm nhận sự kiện chuột/chạm và hiển thị khung hình. Nếu luồng này phải giải mã các tệp GeoJSON lớn, trình duyệt sẽ bị rơi vào trạng thái "đóng băng" (Jank / Frame Drop).
-- Hệ thống áp dụng công nghệ **Dedicated Web Worker** thông qua tệp mã nguồn độc lập `/maplibre/maplibre-gl-worker.mjs`.
-- Worker này hoạt động tại một luồng CPU nền riêng biệt (Background Thread), đảm nhiệm việc giải nén dữ liệu vector, tính toán cấu trúc dữ liệu không gian và gửi các đỉnh tọa độ đã xử lý về GPU thông qua cơ chế chuyển quyền sở hữu bộ nhớ `Transferable Objects`, giải phóng 100% tài nguyên cho luồng giao diện chính.
+- Dựa trên lý thuyết tính toán song song và phân luồng độc lập [6, 17], hệ thống áp dụng công nghệ **Dedicated Web Worker** thông qua tệp mã nguồn độc lập `/maplibre/maplibre-gl-worker.mjs`.
+- Worker này hoạt động tại một luồng CPU nền riêng biệt (Background Thread) [17], đảm nhiệm việc giải nén dữ liệu vector, tính toán cấu trúc dữ liệu không gian và gửi các đỉnh tọa độ đã xử lý về GPU thông qua cơ chế chuyển quyền sở hữu bộ nhớ `Transferable Objects`, giải phóng 100% tài nguyên cho luồng giao diện chính.
 
 ### 3.4. Thuật toán tính khoảng cách mặt cầu Haversine (Haversine Formula)
-Để tính toán khoảng cách đường chim bay chính xác giữa tọa độ phòng trọ $(\phi_1, \lambda_1)$ và tọa độ trường đại học hoặc cơ sở làm việc $(\phi_2, \lambda_2)$ trên bề mặt Trái Đất (được mô hình hóa như một khối cầu bán kính $R \approx 6.371\text{ km}$), hệ thống áp dụng **Công thức Haversine**:
+Để tính toán khoảng cách đường chim bay chính xác giữa tọa độ phòng trọ $(\phi_1, \lambda_1)$ và tọa độ trường đại học hoặc cơ sở làm việc $(\phi_2, \lambda_2)$ trên bề mặt Trái Đất (được mô hình hóa như một khối cầu bán kính $R \approx 6.371\text{ km}$), hệ thống áp dụng **Công thức Haversine do Roger W. Sinnott công bố** [16]:
 
 $$\Delta\phi = \phi_2 - \phi_1, \quad \Delta\lambda = \lambda_2 - \lambda_1$$
 
 $$a = \sin^2\left(\frac{\Delta\phi}{2}\right) + \cos(\phi_1)\cdot\cos(\phi_2)\cdot\sin^2\left(\frac{\Delta\lambda}{2}\right)$$
 
-$$c = 2 \cdot \operatorname{atan2}\left(\sqrt{a}, \sqrt{1 - a}\right)$$
+$$c = 2 \cdot \text{atan2}\left(\sqrt{a}, \sqrt{1 - a}\right)$$
 
 $$d = R \cdot c$$
 
@@ -118,53 +118,53 @@ $$d = R \cdot c$$
 - $\phi_1, \phi_2$: Vĩ độ của hai điểm (tính bằng Radian).
 - $\lambda_1, \lambda_2$: Kinh độ của hai điểm (tính bằng Radian).
 - $d$: Khoảng cách trắc địa đường chim bay giữa hai vị trí (km).
-- Thuật toán có độ phức tạp thời gian tính toán là $O(1)$, tối ưu hoàn hảo để tính toán lọc hàng ngàn phòng trọ trong thời gian thực.
+- Thuật toán có độ phức tạp thời gian tính toán là $O(1)$ [4], tối ưu hoàn hảo để tính toán lọc hàng ngàn phòng trọ trong thời gian thực.
 
 ### 3.5. Thuật toán tam giác hóa đa giác Earcut (Ear-Clipping Triangulation)
-Phần cứng đồ họa (GPU) chỉ có thể xử lý các hình học nguyên thủy là tam giác. Để kết xuất một đa giác ranh giới phức tạp như bản đồ Việt Nam (4,473 đỉnh) hoặc vòng tròn bán kính 64 đỉnh, hệ thống sử dụng thuật toán **Ear-Clipping (Earcut)**:
-- **Định lý hai tai (Two Ears Theorem - Meisters, 1975)**: Mọi đa giác đơn không tự cắt có từ 4 đỉnh trở lên luôn sở hữu ít nhất hai "tai" (Ear - tam giác tạo bởi 3 đỉnh liên tiếp mà đường nối hai đỉnh không kề nhau hoàn toàn nằm bên trong đa giác và không chứa đỉnh nào khác).
-- **Nguyên lý thuật toán**:
-  1. Xây dựng danh sách liên kết vòng kép chứa các đỉnh của đa giác.
+Phần cứng đồ họa (GPU) chỉ có thể xử lý các hình học nguyên thủy là tam giác. Để kết xuất một đa giác ranh giới phức tạp như bản đồ Việt Nam (4,473 đỉnh) hoặc vòng tròn bán kính 64 đỉnh, hệ thống sử dụng thuật toán **Ear-Clipping (Earcut)** [9, 11]:
+- **Định lý hai tai (Two Ears Theorem - Meisters, 1975)** [9]: Mọi đa giác đơn không tự cắt có từ 4 đỉnh trở lên luôn sở hữu ít nhất hai "tai" (Ear - tam giác tạo bởi 3 đỉnh liên tiếp mà đường nối hai đỉnh không kề nhau hoàn toàn nằm bên trong đa giác và không chứa đỉnh nào khác).
+- **Nguyên lý thuật toán** [11]:
+  1. Xây dựng danh sách liên kết vòng kép chứa các đỉnh của đa giác [4].
   2. Duyệt qua các đỉnh, tìm đỉnh tạo thành một "tai" hợp lệ.
   3. "Cắt" tam giác đó ra, lưu vào chỉ mục đỉnh (Index Buffer) và loại bỏ đỉnh giữa khỏi danh sách liên kết.
   4. Lặp lại cho đến khi đa giác chỉ còn lại 3 đỉnh cuối cùng.
-- Nhờ kết hợp kỹ thuật băm không gian (Spatial Hashing) trên danh sách liên kết, thuật toán đạt độ phức tạp tiệm cận $O(n)$, cho phép phân mảnh các đa giác địa lý trong thời gian dưới $1.5\text{ ms}$.
+- Nhờ kết hợp kỹ thuật băm không gian (Spatial Hashing) trên danh sách liên kết, thuật toán đạt độ phức tạp tiệm cận $O(n)$ [11], cho phép phân mảnh các đa giác địa lý trong thời gian dưới $1.5\text{ ms}$.
 
 ---
 
 ## 4. CƠ SỞ LÝ THUYẾT VỀ AN TOÀN THÔNG TIN & MẬT MÃ ỨNG DỤNG
 
 ### 4.1. Cơ chế xác thực phân tán phi trạng thái với JSON Web Token (JWT - RFC 7519)
-Hệ thống sử dụng tiêu chuẩn **JSON Web Token (JWT)** để thực hiện xác thực người dùng phi trạng thái (Stateless Authentication):
+Hệ thống sử dụng tiêu chuẩn **JSON Web Token (JWT - RFC 7519)** [13] kết hợp lý thuyết kiểm soát truy cập an toàn [5] để thực hiện xác thực người dùng phi trạng thái (Stateless Authentication):
 - Cấu trúc mã hóa gồm 3 phần phân cách bởi dấu chấm: `Header.Payload.Signature`.
-  $$\text{Signature} = \operatorname{HMAC-SHA256}(\operatorname{base64UrlEncode}(\text{Header}) + "." + \operatorname{base64UrlEncode}(\text{Payload}), \text{SecretKey})$$
+  $$\text{Signature} = \text{HMAC-SHA256}\big(\text{base64UrlEncode}(\text{Header}) + "." + \text{base64UrlEncode}(\text{Payload}), \text{SecretKey}\big)$$
 - **Cơ chế cặp khóa Access Token & Refresh Token**:
   - `Access Token`: Có thời hạn sống ngắn (15 phút), lưu trữ trong bộ nhớ tạm nhằm giảm thiểu nguy cơ bị đánh cắp.
   - `Refresh Token`: Có thời hạn dài (7 ngày), lưu trữ trong `AuthIdentity.refreshTokenHash`, dùng để cấp mới Access Token mà không bắt người dùng phải nhập lại mật khẩu.
 
 ### 4.2. Thuật toán băm mật khẩu thích ứng chậm bcrypt & Kỹ thuật Salt
-Hệ thống loại bỏ hoàn toàn các hàm băm nhanh (như MD5, SHA-1, SHA-256) vốn rất dễ bị bẻ khóa bằng bảng băm tính sẵn (Rainbow Table) hoặc phần cứng chuyên dụng ASIC/GPU. Thay vào đó, áp dụng thuật toán **bcrypt**:
-- Được thiết kế dựa trên thuật toán mã hóa khối Blowfish bởi Niels Provos và David Mazières (1999).
+Hệ thống loại bỏ hoàn toàn các hàm băm nhanh (như MD5, SHA-1, SHA-256) vốn rất dễ bị bẻ khóa bằng bảng băm tính sẵn (Rainbow Table) hoặc phần cứng chuyên dụng ASIC/GPU [5]. Thay vào đó, áp dụng thuật toán **bcrypt do Niels Provos và David Mazières phát triển** [14]:
+- Được thiết kế dựa trên thuật toán mã hóa khối Blowfish (1999) [14].
 - **Cơ chế Salt ngẫu nhiên**: Một chuỗi ngẫu nhiên 16 bytes được tự động sinh và ghép vào mật khẩu trước khi băm, đảm bảo cùng một mật khẩu nhưng hai tài khoản khác nhau sẽ có chuỗi băm hoàn toàn khác biệt.
-- **Hệ số chi phí thời gian (Work Factor / Cost)**: Cấu hình `cost = 10` ($2^{10} = 1024$ vòng lặp tính toán sâu), làm chậm đáng kể các cuộc tấn công vét cạn (Brute-force) mà vẫn đảm bảo trải nghiệm đăng nhập nhanh cho người dùng thật.
+- **Hệ số chi phí thời gian (Work Factor / Cost)**: Cấu hình `cost = 10` ($2^{10} = 1024$ vòng lặp tính toán sâu) [14], làm chậm đáng kể các cuộc tấn công vét cạn (Brute-force) mà vẫn đảm bảo trải nghiệm đăng nhập nhanh cho người dùng thật.
 
 ### 4.3. Thuật toán xác thực thông điệp dựa trên hàm băm HMAC SHA-256 (RFC 2104)
-Trong luồng thanh toán với cổng **PayOS**, để bảo vệ endpoint Webhook tiếp nhận kết quả chuyển khoản trước các cuộc tấn công giả mạo dữ liệu (Data Tampering) hoặc gửi lại gói tin (Replay Attack), hệ thống sử dụng thuật toán **HMAC SHA-256**:
+Trong luồng thanh toán với cổng **PayOS** [21], để bảo vệ endpoint Webhook tiếp nhận kết quả chuyển khoản trước các cuộc tấn công giả mạo dữ liệu (Data Tampering) hoặc gửi lại gói tin (Replay Attack), hệ thống sử dụng thuật toán **HMAC SHA-256 theo nghiên cứu của Bellare, Canetti và Krawczyk** [12]:
 - **Công thức toán học**:
-  $$\operatorname{HMAC}(K, m) = \operatorname{H}\Big(\big(K' \oplus \text{opad}\big) \parallel \operatorname{H}\big((K' \oplus \text{ipad}) \parallel m\big)\Big)$$
+  $$\text{HMAC}(K, m) = \text{H}\Big(\big(K' \oplus \text{opad}\big) \parallel \text{H}\big((K' \oplus \text{ipad}) \parallel m\big)\Big)$$
   *Trong đó*:
   - $\text{H}$: Hàm băm mật mã SHA-256.
   - $K$: Khóa bí mật đối xứng (`PAYOS_CHECKSUM_KEY`).
   - $m$: Chuỗi dữ liệu chuẩn hóa từ payload giao dịch được sắp xếp theo thứ tự bảng chữ cái alphabet (`amount`, `cancelUrl`, `description`, `orderCode`, `returnUrl`).
-  - $\text{opad}, \text{ipad}$: Các hằng số đệm ngoài và đệm trong (outer pad $0x5C$, inner pad $0x36$).
-- Máy chủ backend độc lập tính toán lại mã băm HMAC SHA-256 từ payload nhận được và so sánh trực tiếp với trường `signature` đính kèm từ PayOS. Bất kỳ sự sai lệch nào dù chỉ 1 ký tự cũng sẽ lập tức bị từ chối bằng mã phản hồi HTTP `400 Bad Request`.
+  - $\text{opad}, \text{ipad}$: Các hằng số đệm ngoài và đệm trong (outer pad $0x5C$, inner pad $0x36$) [12].
+- Máy chủ backend độc lập tính toán lại mã băm HMAC SHA-256 từ payload nhận được và so sánh trực tiếp với trường `signature` đính kèm từ PayOS [21]. Bất kỳ sự sai lệch nào dù chỉ 1 ký tự cũng sẽ lập tức bị từ chối bằng mã phản hồi HTTP `400 Bad Request`.
 
 ### 4.4. Tính lũy kế (Idempotency) trong xử lý giao dịch phân tán
 Trong hệ thống tài chính phân tán, hiện tượng nghẽn mạng có thể khiến PayOS gửi lại cùng một thông báo Webhook nhiều lần (Network Retries). Để giải quyết triệt để nguy cơ **"cộng tiền hai lần" (Double-crediting)**:
-- Hệ thống áp dụng nguyên lý **Tính lũy kế (Idempotency)**:
+- Hệ thống áp dụng nguyên lý **Tính lũy kế (Idempotency)** trong lý thuyết cơ sở dữ liệu [8]:
   $$\forall n \ge 1: \quad f^n(x) = f(x)$$
 - Trước khi cộng số dư, hệ thống kiểm tra trạng thái của đơn hàng trong PostgreSQL; nếu `Transaction.status === COMPLETED`, hệ thống dừng xử lý ngay lập tức và trả về `200 OK`.
-- Thao tác chuyển đổi trạng thái và tăng số dư ví được thực thi trong một khối lệnh nguyên tử duy nhất:
+- Thao tác chuyển đổi trạng thái và tăng số dư ví được thực thi trong một khối lệnh nguyên tử duy nhất [8]:
   ```typescript
   await this.prisma.$transaction(async (tx) => {
     await tx.wallet.update({ where: { id }, data: { balance: { increment: amount } } });
@@ -177,13 +177,13 @@ Trong hệ thống tài chính phân tán, hiện tượng nghẽn mạng có th
 ## 5. CƠ SỞ LÝ THUYẾT VỀ THANH TOÁN SỐ & OPEN BANKING
 
 ### 5.1. Tiêu chuẩn mã phản hồi nhanh quốc gia VietQR (Napas 24/7)
-VietQR là chuẩn nhận diện thanh toán bằng mã QR của mạng lưới chuyển mạch quốc gia **NAPAS** phối hợp cùng các ngân hàng thương mại Việt Nam (theo Quyết định số 1309/QĐ-NHNN):
+VietQR là chuẩn nhận diện thanh toán bằng mã QR của mạng lưới chuyển mạch quốc gia **NAPAS** phối hợp cùng các ngân hàng thương mại Việt Nam (theo **Quyết định số 1309/QĐ-NHNN** của Ngân hàng Nhà nước) [3]:
 - Cấu trúc chuỗi QR tuân thủ tiêu chuẩn thanh toán di động toàn cầu **EMVCo MPM (Merchant-Presented Mode)**.
 - Chuỗi dữ liệu tích hợp: Mã định danh ngân hàng thụ hưởng (BIN - Bank Identification Number, ví dụ TPBank là `970423`), Số tài khoản thụ hưởng, Số tiền cần chuyển chính xác và Nội dung thanh toán chuẩn hóa `TM{orderCode}`.
 - Ứng dụng ngân hàng quét mã sẽ tự động trích xuất các trường thông tin trên mà không yêu cầu người dùng phải gõ thủ công, triệt tiêu 100% lỗi chuyển nhầm số tài khoản hoặc sai cú pháp đối soát.
 
 ### 5.2. Kiến trúc Webhook thời gian thực & Mô hình đối soát kênh đôi
-Thay vì liên tục tạo tải lên máy chủ đối tác bằng cơ chế Polling truyền thống, hệ thống thiết kế mô hình **Xác nhận kênh đôi (Dual-Channel Confirmation)**:
+Thay vì liên tục tạo tải lên máy chủ đối tác bằng cơ chế Polling truyền thống [1], hệ thống thiết kế mô hình **Xác nhận kênh đôi (Dual-Channel Confirmation)** kết hợp cùng cổng thanh toán PayOS [21]:
 - **Kênh chính (Push)**: Cổng thanh toán chủ động bắn thông báo sự kiện qua Webhook ngay khi hệ thống ngân hàng Napas ghi nhận biến động số dư.
 - **Kênh dự phòng (Proactive Polling)**: Phía máy khách (Client) định kỳ 2.5 giây truy vấn trạng thái giao dịch một lần. Nếu phát hiện đơn hàng vẫn ở trạng thái `PENDING`, Backend sẽ chủ động truy vấn trực tiếp lên API PayOS Cloud (`payos.paymentRequests.get(orderCode)`). Giúp quy trình thanh toán vẫn tự động hoàn tất 100% ngay cả trên môi trường chạy thử nghiệm nội bộ (Localhost) không có địa chỉ IP công khai.
 
@@ -193,7 +193,7 @@ Thay vì liên tục tạo tải lên máy chủ đối tác bằng cơ chế Po
 
 ### 6.1. Nguyên lý Mô hình Ngôn ngữ Lớn (LLM) trong hệ thống gợi ý
 Hệ thống tích hợp trợ lý ảo **Trọ Mate AI** dựa trên mô hình ngôn ngữ lớn tiên tiến (Large Language Models):
-- Mô hình hoạt động dựa trên kiến trúc **Transformer (Vaswani et al., 2017)** với cơ chế tự chú ý (Self-Attention Mechanism), cho phép nắm bắt mối quan hệ ngữ nghĩa phức tạp và nhu cầu tiềm ẩn của khách thuê (ngân sách, khoảng cách di chuyển, tiện nghi sinh hoạt).
+- Mô hình hoạt động dựa trên kiến trúc **Transformer (Vaswani et al., 2017)** [7] với cơ chế tự chú ý (Self-Attention Mechanism), cho phép nắm bắt mối quan hệ ngữ nghĩa phức tạp và nhu cầu tiềm ẩn của khách thuê (ngân sách, khoảng cách di chuyển, tiện nghi sinh hoạt).
 
 ### 6.2. Kỹ nghệ thiết kế lời nhắc theo ngữ cảnh (Contextual Prompt Engineering)
 Do tính chất đặc thù của thị trường phòng trọ (cần thông tin thực tế, cập nhật theo thời gian thực và tránh hiện tượng "ảo giác" - Hallucination của mô hình AI), hệ thống áp dụng kỹ thuật **Context Injection**:
@@ -205,8 +205,8 @@ Do tính chất đặc thù của thị trường phòng trọ (cần thông tin
 ## 7. CÁC CÔNG NGHỆ, CÔNG CỤ VÀ DỊCH VỤ SỬ DỤNG TRONG ĐỀ TÀI
 
 ### 7.1. Nhóm công nghệ Giao diện người dùng (Frontend)
-- **Next.js (v16.x - App Router)**:
-  - *Đặc điểm*: Framework React hàng đầu hiện nay hỗ trợ Server-Side Rendering (SSR), React Server Components (RSC) và Static Site Generation (SSG). Tự động tối ưu hóa tài nguyên (hình ảnh, phông chữ, kịch bản) và định tuyến lồng nhau (Nested Routing).
+- **Next.js (v16.x - App Router)** [20]:
+  - *Đặc điểm*: Framework React hàng đầu hiện nay hỗ trợ Server-Side Rendering (SSR), React Server Components (RSC) và Static Site Generation (SSG) [20]. Tự động tối ưu hóa tài nguyên (hình ảnh, phông chữ, kịch bản) và định tuyến lồng nhau (Nested Routing).
   - *Ứng dụng*: Xây dựng toàn bộ giao diện công khai (Sàn tìm kiếm `/`, Chi tiết phòng `/phong-tro/[slug]`, Bản đồ `/ban-do`) và cổng quản trị chủ trọ (`/quan-ly`).
 - **React (v19.x) & TypeScript (v5.x)**:
   - *Đặc điểm*: Thư viện UI xây dựng trên mô hình Component hướng trạng thái. Kết hợp TypeScript mang lại tính năng kiểm tra kiểu tĩnh (Static Type Checking), tự động gợi ý mã nguồn và loại bỏ 95% các lỗi thường gặp trong quá trình chạy (Runtime Errors).
@@ -216,36 +216,36 @@ Do tính chất đặc thù của thị trường phòng trọ (cần thông tin
 - **Redux Toolkit & RTK Query (v2.x)**:
   - *Đặc điểm*: Giải pháp quản lý trạng thái máy chủ (Server State) và trạng thái ứng dụng toàn cục (Client State) chuẩn mực.
   - *Ứng dụng*: Tự động caching dữ liệu phòng trọ, quản lý phiên làm việc người dùng (`authSlice`), quản lý giao tiếp API ví điện tử (`billingApi`) và tự động kích hoạt refetch dữ liệu thông qua cơ chế gắn nhãn (Tags Invalidation).
-- **MapLibre GL JS (v6.x)**:
-  - *Đặc điểm*: Thư viện mã nguồn mở dựng bản đồ số tương tác trên nền tảng WebGL 2.0 / GPU.
+- **MapLibre GL JS (v6.x)** [19]:
+  - *Đặc điểm*: Thư viện mã nguồn mở dựng bản đồ số tương tác trên nền tảng WebGL 2.0 / GPU [19].
   - *Ứng dụng*: Dựng bản đồ tìm phòng, hiển thị ghim giá động, quét bán kính trường học và hiển thị ranh giới quốc gia.
 
 ### 7.2. Nhóm công nghệ Máy chủ & Cơ sở dữ liệu (Backend & Database)
-- **NestJS (v11.x)**:
-  - *Đặc điểm*: Framework Node.js cấp doanh nghiệp (Enterprise-grade) xây dựng trên nền tảng TypeScript. Kiến trúc học tập từ Angular với mô hình Controller - Service - Module, hỗ trợ mạnh mẽ Dependency Injection, Guards, Interceptors và Pipes.
+- **NestJS (v11.x)** [18]:
+  - *Đặc điểm*: Framework Node.js cấp doanh nghiệp (Enterprise-grade) xây dựng trên nền tảng TypeScript [18]. Kiến trúc học tập từ Angular với mô hình Controller - Service - Module, hỗ trợ mạnh mẽ nguyên lý Clean Architecture và Dependency Injection [15], Guards, Interceptors và Pipes.
   - *Ứng dụng*: Xây dựng toàn bộ kiến trúc RESTful API cho hệ thống Trọ Mate (`auth`, `accounts/billing`, `listings`, `properties`, `leads`, `invoices`, `upload`).
-- **PostgreSQL (v16.x)**:
-  - *Đặc điểm*: Hệ quản trị cơ sở dữ liệu quan hệ đối tượng (ORDBMS) mã nguồn mở mạnh mẽ và đáng tin cậy nhất thế giới, tuân thủ nghiêm ngặt chuẩn SQL và hỗ trợ giao dịch ACID.
+- **PostgreSQL (v16.x)** [2, 8]:
+  - *Đặc điểm*: Hệ quản trị cơ sở dữ liệu quan hệ đối tượng (ORDBMS) mã nguồn mở mạnh mẽ và đáng tin cậy nhất thế giới [2], tuân thủ nghiêm ngặt chuẩn SQL và hỗ trợ giao dịch ACID [8].
   - *Ứng dụng*: Lưu trữ toàn bộ thực thể dữ liệu nghiệp vụ: Người dùng (`User`), Bất động sản (`Property`), Phòng trọ (`Room`), Tin đăng (`Listing`), Ví điện tử (`Wallet`), Giao dịch (`Transaction`), Khách hàng tiềm năng (`Lead`), Hóa đơn (`Invoice`).
-- **Prisma ORM (v6.x)**:
-  - *Đặc điểm*: ORM thế hệ mới (Next-generation ORM) cho Node.js/TypeScript. Tự động sinh mã nguồn truy vấn type-safe dựa trên lược đồ `schema.prisma`, hỗ trợ di chuyển lược đồ tự động (Prisma Migrate) và thực thi giao dịch nguyên tử (`$transaction`).
+- **Prisma ORM (v6.x)** [22]:
+  - *Đặc điểm*: ORM thế hệ mới (Next-generation ORM) cho Node.js/TypeScript [22]. Tự động sinh mã nguồn truy vấn type-safe dựa trên lược đồ `schema.prisma`, hỗ trợ di chuyển lược đồ tự động (Prisma Migrate) và thực thi giao dịch nguyên tử (`$transaction`).
 - **Thư viện Bảo mật & Xác thực**:
-  - `bcrypt` (v5.x): Mã hóa mật khẩu người dùng với salt rounds 10.
-  - `@nestjs/passport` & `passport-jwt`: Xử lý giải mã và xác thực token JWT không trạng thái.
+  - `bcrypt` (v5.x): Mã hóa mật khẩu người dùng với salt rounds 10 [14].
+  - `@nestjs/passport` & `passport-jwt`: Xử lý giải mã và xác thực token JWT không trạng thái [5, 13].
   - `@nestjs/throttler` (v6.x): Giới hạn tần suất gọi API (Rate Limiting) phòng chống brute-force và DDoS.
   - `class-validator` & `class-transformer`: Kiểm tra ràng buộc dữ liệu DTO đầu vào.
 
 ### 7.3. Nhóm dịch vụ bên thứ ba & Cổng thanh toán (Third-party & Open Banking)
-- **Cổng thanh toán PayOS (`@payos/node` v2)**:
-  - *Đặc điểm*: Cổng thanh toán trung gian tiên phong hỗ trợ kết nối Open Banking trực tiếp với các ngân hàng thương mại Việt Nam.
-  - *Ứng dụng*: Khởi tạo yêu cầu nạp tiền, tạo liên kết thanh toán, cung cấp chữ ký số HMAC SHA-256 đối soát Webhook.
-- **Dịch vụ VietQR (`img.vietqr.io` / Napas 24/7)**:
-  - *Đặc điểm*: Dịch vụ sinh ảnh mã QR thanh toán động tuân thủ chuẩn EMVCo và Ngân hàng Nhà nước. Tự động nhúng số tài khoản, số tiền và nội dung chuyển khoản `TM{orderCode}`.
+- **Cổng thanh toán PayOS (`@payos/node` v2)** [21]:
+  - *Đặc điểm*: Cổng thanh toán trung gian tiên phong hỗ trợ kết nối Open Banking trực tiếp với các ngân hàng thương mại Việt Nam [21].
+  - *Ứng dụng*: Khởi tạo yêu cầu nạp tiền, tạo liên kết thanh toán, cung cấp chữ ký số HMAC SHA-256 đối soát Webhook [12].
+- **Dịch vụ VietQR (`img.vietqr.io` / Napas 24/7)** [3]:
+  - *Đặc điểm*: Dịch vụ sinh ảnh mã QR thanh toán động tuân thủ chuẩn EMVCo và Ngân hàng Nhà nước [3]. Tự động nhúng số tài khoản, số tiền và nội dung chuyển khoản `TM{orderCode}`.
 - **Cloudinary CDN**:
   - *Đặc điểm*: Nền tảng điện toán đám mây quản lý và phân phối tệp đa phương tiện chuyên nghiệp. Tự động nén ảnh WebP/AVIF, thay đổi kích thước linh hoạt và phân phối toàn cầu qua mạng lưới CDN.
   - *Ứng dụng*: Lưu trữ toàn bộ hình ảnh phòng trọ, dãy trọ, ảnh định danh CCCD và avatar người dùng.
 - **Google Gemini Generative AI API**:
-  - *Đặc điểm*: Mô hình ngôn ngữ lớn đa phương thức của Google với khả năng suy luận logic ngữ cảnh cao và độ trễ thấp.
+  - *Đặc điểm*: Mô hình ngôn ngữ lớn đa phương thức của Google dựa trên kiến trúc Transformer [7] với khả năng suy luận logic ngữ cảnh cao và độ trễ thấp.
   - *Ứng dụng*: Cung cấp sức mạnh cho trợ lý ảo Trọ Mate AI tư vấn phòng trọ tự động 24/7.
 
 ### 7.4. Nhóm công cụ hỗ trợ phát triển, kiểm thử & Vận hành (DevOps & Tools)
