@@ -152,7 +152,7 @@ Theo tiêu chuẩn quốc tế **RFC 7519** do Michael Jones, John Bradley và N
   - *Header*: Khai báo kiểu token và thuật toán ký mã hóa sử dụng (như HMAC SHA-256).
   - *Payload*: Lưu trữ các thông tin danh tính của người dùng như mã tài khoản (`sub`), vai trò (`role`) và thời điểm hết hạn (`exp`).
   - *Signature*: Chữ ký số dùng để xác minh tính toàn vẹn của dữ liệu, được tính toán từ công thức mật mã đối xứng [11]:
-    $$\text{Signature} = \text{HMAC-SHA256}\big(\text{base64UrlEncode}(\text{Header}) + "." + \text{base64UrlEncode}(\text{Payload}), \text{SecretKey}\big) \qquad (2.5)$$
+    $$\text{Signature} = \text{HMAC-SHA256}\Big(\text{Base64Url}(\text{Header}) \mathbin{\Vert} \text{"."} \mathbin{\Vert} \text{Base64Url}(\text{Payload}), \text{SecretKey}\Big) \qquad (2.5)$$
 - **Mô hình Cặp khóa bảo vệ Token (Access Token & Refresh Token)**:
   - *Access Token*: Có thời hạn hiệu lực ngắn (15 phút), được đính kèm trong tiêu đề HTTP `Authorization: Bearer <Token>`. Máy chủ xác thực người dùng bằng cách kiểm tra chữ ký số với khóa bí mật (`SecretKey`) mà không cần truy vấn lại cơ sở dữ liệu, tối ưu hóa tốc độ xử lý yêu cầu [11].
   - *Refresh Token*: Có thời hạn dài (7 ngày), được bảo vệ an toàn. Khi Access Token hết hạn, ứng dụng client sẽ gửi Refresh Token lên máy chủ để được cấp mới cặp khóa mà không yêu cầu người dùng phải nhập lại mật khẩu.
@@ -167,9 +167,9 @@ Hệ thống áp dụng thuật toán **bcrypt do Niels Provos và David Mazièr
 2. **Kỹ thuật chèn muối ngẫu nhiên (Cryptographic Salt)**:
    Một chuỗi ngẫu nhiên 16 bytes được tự động sinh và ghép vào mật khẩu trước khi băm [15]. Nhờ có muối ngẫu nhiên, hai người dùng có mật khẩu hoàn toàn trùng nhau vẫn sở hữu hai chuỗi băm lưu trữ hoàn toàn khác biệt, vô hiệu hóa hoàn toàn các cuộc tấn công bằng bảng băm Rainbow Table [3].
 3. **Hệ số chi phí thời gian có thể điều chỉnh (Work Factor / Cost)**:
-   bcrypt hỗ trợ tham số cấu hình độ khó $C$. Số vòng lặp xử lý nội bộ tăng theo quy mô hàm mũ:
-   $$\text{Vòng lặp} = 2^C \qquad (2.6)$$
-   Với cấu hình $C = 10$, thuật toán sẽ thực thi $2^{10} = 1.024$ vòng lặp băm sâu [15]. Cơ chế này làm chậm đáng kể các cuộc tấn công vét cạn (Brute-force) mà vẫn duy trì trải nghiệm đăng nhập nhanh chóng cho người dùng hợp lệ.
+   bcrypt hỗ trợ tham số cấu hình độ khó $C \in \mathbb{N}$. Số vòng lặp tính toán nội bộ $N_{\text{iter}}$ của thuật toán Eksblowfish tăng theo quy mô hàm mũ [15]:
+   $$N_{\text{iter}} = 2^C \qquad (2.6)$$
+   Với cấu hình khuyến nghị $C = 10$, hệ thống thực thi $2^{10} = 1.024$ vòng lặp băm sâu. Cơ chế này làm chậm đáng kể các cuộc tấn công vét cạn (Brute-force) mà vẫn duy trì trải nghiệm đăng nhập nhanh chóng cho người dùng hợp lệ.
 
 ---
 
@@ -209,9 +209,9 @@ $$\forall n \ge 1: \quad f^n(x) = f(x) \qquad (2.8)$$
 
 ### 2.4.5. Cơ chế xác thực số điện thoại viễn thông (SMS OTP) và Phòng chống gian lận
 Theo tài liệu kỹ thuật của Google Firebase Authentication [24], việc xác thực số điện thoại di động người dùng thực tế đóng vai trò then chốt trong việc ngăn chặn tài khoản ảo và tin đăng rác:
-1. **Chuẩn hóa số điện thoại quốc tế theo chuẩn ITU-T E.164**:
-   Mọi thuê bao di động nội địa Việt Nam được thuật toán chuyển đổi thành định dạng quốc tế thống nhất: loại bỏ chữ số `0` ở đầu và ghép tiền tố mã quốc gia `+84`:
-   $$P_{\text{E.164}} = \text{"+84"} \mathbin{\Vert} \text{SốThuêBao.slice}(1) \qquad (2.9)$$
+1. **Chuẩn hóa số điện thoại quốc tế theo khuyến nghị ITU-T E.164**:
+   Chuỗi ký hiệu số thuê bao di động nội địa gồm $k$ chữ số được biểu diễn dưới dạng dãy ký tự $S = (s_0, s_1, \dots, s_{k-1})$ với chữ số khởi đầu $s_0 = \text{'0'}$. Định dạng số điện thoại chuẩn hóa quốc tế E.164 được xác định thông qua phép ghép tiền tố mã quốc gia `+84` với chuỗi con đã lược bỏ chữ số $0$ đầu tiên [24]:
+   $$P_{\text{E.164}} = \text{"+84"} \mathbin{\Vert} S_{[1 \dots k-1]} \qquad (2.9)$$
 2. **Cơ chế phòng vệ chống gian lận cước viễn thông (SMS Toll Fraud Prevention)**:
    Để ngăn chặn các công cụ tự động hóa (Bot) kích hoạt liên tục hàng ngàn yêu cầu gửi SMS OTP làm cạn kiệt ngân sách viễn thông (tấn công SMS Bombing), hệ thống tích hợp giải pháp Google reCAPTCHA. Người dùng bắt buộc phải vượt qua thử thách phân tích hành vi người thật trước khi cổng viễn thông phát hành mã OTP 6 chữ số [24].
 3. **Vòng đời bảo mật của mã OTP**:
@@ -326,13 +326,17 @@ Trong các mô hình cung cấp dịch vụ phần mềm dạng thuê bao (SaaS 
 
 Hệ thống áp dụng **Thuật toán khấu hao bù trừ theo tỷ lệ thời gian sử dụng (Prorated Credit Algorithm)**:
 1. **Xác định thời gian sử dụng còn lại chính xác**:
-   $$\text{DaysRemaining} = \max\left(0, \frac{\text{ThờiĐiểmHếtHạn} - \text{ThờiĐiểmHiệnTại}}{86.400.000\text{ ms}}\right) \qquad (2.11)$$
+   Gọi $T_{\text{expire}}$ là mốc thời gian hết hạn của gói dịch vụ hiện tại, $T_{\text{current}}$ là thời điểm yêu cầu nâng cấp (tính bằng đơn vị mili-giây, với $1\text{ ngày} = 86.400.000\text{ ms}$):
+   $$D_{\text{rem}} = \max\left(0, \frac{T_{\text{expire}} - T_{\text{current}}}{86.400.000}\right) \qquad (2.11)$$
 2. **Tính đơn giá sử dụng mỗi ngày của gói dịch vụ hiện tại**:
-   $$\text{DailyRate} = \frac{\text{GiáGóiHiệnTại}}{\text{TổngSốNgàyGóiHiệnTại}} \qquad (2.12)$$
+   Gọi $P_{\text{old}}$ là giá trị thanh toán của gói dịch vụ đang dùng và $N_{\text{old}}$ là tổng thời hạn hiệu lực (tính theo ngày):
+   $$R_{\text{daily}} = \frac{P_{\text{old}}}{N_{\text{old}}} \qquad (2.12)$$
 3. **Tính giá trị tín dụng hoàn bù còn lại (Prorated Credit)**:
-   $$\text{ProratedCredit} = \left\lfloor \text{DaysRemaining} \times \text{DailyRate} \right\rfloor \qquad (2.13)$$
+   Áp dụng hàm làm tròn xuống phần nguyên nhằm bảo đảm tính toàn vẹn của số dư tiền tệ:
+   $$C_{\text{prorated}} = \big\lfloor D_{\text{rem}} \times R_{\text{daily}} \big\rfloor \qquad (2.13)$$
 4. **Tính số tiền thực tế chủ trọ cần thanh toán bổ sung để nâng cấp**:
-   $$\text{SốTiềnCầnThanhToán} = \max\big(0, \text{GiáGóiMới} - \text{ProratedCredit}\big) \qquad (2.14)$$
+   Gọi $P_{\text{new}}$ là giá niêm yết của gói dịch vụ mới được nâng cấp:
+   $$P_{\text{pay}} = \max\big(0, P_{\text{new}} - C_{\text{prorated}}\big) \qquad (2.14)$$
 
 Thuật toán đảm bảo tính minh bạch tuyệt đối, tự động bảo lưu quyền lợi tài chính đã chi trả của khách hàng và kích thích tối đa nhu cầu sử dụng dịch vụ cao cấp trên nền tảng.
 
