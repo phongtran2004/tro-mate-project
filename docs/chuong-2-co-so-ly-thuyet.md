@@ -113,13 +113,13 @@ Theo công bố khoa học của Roger W. Sinnott trên tạp chí *Sky and Tele
 
 **Hệ thức toán học của công thức Haversine** [17]:
 - Hiệu số vĩ độ và kinh độ:
-  $$\Delta\phi = \phi_2 - \phi_1, \quad \Delta\lambda = \lambda_2 - \lambda_1 \tag{2.1}$$
+  $$\Delta\phi = \phi_2 - \phi_1, \quad \Delta\lambda = \lambda_2 - \lambda_1 \qquad (2.1)$$
 - Hệ số góc phân nửa khoảng cách mặt cầu $a$:
-  $$a = \sin^2\left(\frac{\Delta\phi}{2}\right) + \cos(\phi_1)\cdot\cos(\phi_2)\cdot\sin^2\left(\frac{\Delta\lambda}{2}\right) \tag{2.2}$$
+  $$a = \sin^2\left(\frac{\Delta\phi}{2}\right) + \cos(\phi_1)\cdot\cos(\phi_2)\cdot\sin^2\left(\frac{\Delta\lambda}{2}\right) \qquad (2.2)$$
 - Khoảng cách góc tâm $c$ (tính bằng radian):
-  $$c = 2 \cdot \text{atan2}\left(\sqrt{a}, \sqrt{1 - a}\right) \tag{2.3}$$
+  $$c = 2 \cdot \text{atan2}\left(\sqrt{a}, \sqrt{1 - a}\right) \qquad (2.3)$$
 - Khoảng cách đường chim bay thực tế $d$ trên bề mặt Trái Đất:
-  $$d = R \cdot c \tag{2.4}$$
+  $$d = R \cdot c \qquad (2.4)$$
 
 **Phân tích độ phức tạp thuật toán**:
 Theo lý thuyết cấu trúc dữ liệu và giải thuật của Phạm Thế Bảo [2], thuật toán Haversine chỉ sử dụng các phép toán số học và hàm lượng giác cơ bản, đạt độ phức tạp tính toán thời gian là **$O(1)$** và độ phức tạp không gian lưu trữ là **$O(1)$**. Do đó, hệ thống có thể tính toán và sàng lọc hàng chục ngàn phòng trọ trong thời gian thực với độ trễ cực thấp.
@@ -152,7 +152,7 @@ Theo tiêu chuẩn quốc tế **RFC 7519** do Michael Jones, John Bradley và N
   - *Header*: Khai báo kiểu token và thuật toán ký mã hóa sử dụng (như HMAC SHA-256).
   - *Payload*: Lưu trữ các thông tin danh tính của người dùng như mã tài khoản (`sub`), vai trò (`role`) và thời điểm hết hạn (`exp`).
   - *Signature*: Chữ ký số dùng để xác minh tính toàn vẹn của dữ liệu, được tính toán từ công thức mật mã đối xứng [11]:
-    $$\text{Signature} = \text{HMAC-SHA256}\big(\text{base64UrlEncode}(\text{Header}) + "." + \text{base64UrlEncode}(\text{Payload}), \text{SecretKey}\big) \tag{2.5}$$
+    $$\text{Signature} = \text{HMAC-SHA256}\big(\text{base64UrlEncode}(\text{Header}) + "." + \text{base64UrlEncode}(\text{Payload}), \text{SecretKey}\big) \qquad (2.5)$$
 - **Mô hình Cặp khóa bảo vệ Token (Access Token & Refresh Token)**:
   - *Access Token*: Có thời hạn hiệu lực ngắn (15 phút), được đính kèm trong tiêu đề HTTP `Authorization: Bearer <Token>`. Máy chủ xác thực người dùng bằng cách kiểm tra chữ ký số với khóa bí mật (`SecretKey`) mà không cần truy vấn lại cơ sở dữ liệu, tối ưu hóa tốc độ xử lý yêu cầu [11].
   - *Refresh Token*: Có thời hạn dài (7 ngày), được bảo vệ an toàn. Khi Access Token hết hạn, ứng dụng client sẽ gửi Refresh Token lên máy chủ để được cấp mới cặp khóa mà không yêu cầu người dùng phải nhập lại mật khẩu.
@@ -168,7 +168,7 @@ Hệ thống áp dụng thuật toán **bcrypt do Niels Provos và David Mazièr
    Một chuỗi ngẫu nhiên 16 bytes được tự động sinh và ghép vào mật khẩu trước khi băm [15]. Nhờ có muối ngẫu nhiên, hai người dùng có mật khẩu hoàn toàn trùng nhau vẫn sở hữu hai chuỗi băm lưu trữ hoàn toàn khác biệt, vô hiệu hóa hoàn toàn các cuộc tấn công bằng bảng băm Rainbow Table [3].
 3. **Hệ số chi phí thời gian có thể điều chỉnh (Work Factor / Cost)**:
    bcrypt hỗ trợ tham số cấu hình độ khó $C$. Số vòng lặp xử lý nội bộ tăng theo quy mô hàm mũ:
-   $$\text{Vòng lặp} = 2^C \tag{2.6}$$
+   $$\text{Vòng lặp} = 2^C \qquad (2.6)$$
    Với cấu hình $C = 10$, thuật toán sẽ thực thi $2^{10} = 1.024$ vòng lặp băm sâu [15]. Cơ chế này làm chậm đáng kể các cuộc tấn công vét cạn (Brute-force) mà vẫn duy trì trải nghiệm đăng nhập nhanh chóng cho người dùng hợp lệ.
 
 ---
@@ -177,7 +177,7 @@ Hệ thống áp dụng thuật toán **bcrypt do Niels Provos và David Mazièr
 Trong nghiên cứu nền tảng về mật mã học công bố tại hội nghị quốc tế CRYPTO '96, Mihir Bellare, Ran Canetti và Hugo Krawczyk [7] đã đề xuất cơ chế Mã xác thực thông điệp dựa trên hàm băm (HMAC), sau này được chuẩn hóa thành tiêu chuẩn **RFC 2104**.
 
 **Công thức toán học của HMAC** [7]:
-$$\text{HMAC}(K, m) = \text{H}\Big(\big(K' \oplus \text{opad}\big) \parallel \text{H}\big((K' \oplus \text{ipad}) \parallel m\big)\Big) \tag{2.7}$$
+$$\text{HMAC}(K, m) = \text{H}\Big(\big(K' \oplus \text{opad}\big) \parallel \text{H}\big((K' \oplus \text{ipad}) \parallel m\big)\Big) \qquad (2.7)$$
 
 *Trong đó*:
 - $\text{H}$: Hàm băm mật mã an toàn một chiều SHA-256 (độ dài khối 64 bytes).
@@ -197,7 +197,7 @@ Theo giáo trình *Database System Concepts* của Abraham Silberschatz [16], tr
 
 **Định nghĩa toán học của Tính lũy kế (Idempotency)** [16]:
 Một thao tác hoặc hàm số $f$ được định nghĩa là có tính lũy kế nếu việc áp dụng thao tác đó nhiều lần liên tiếp vẫn mang lại kết quả trạng thái hệ thống giống hệt như khi áp dụng đúng một lần duy nhất:
-$$\forall n \ge 1: \quad f^n(x) = f(x) \tag{2.8}$$
+$$\forall n \ge 1: \quad f^n(x) = f(x) \qquad (2.8)$$
 
 **Giải pháp hiện thực trong cơ sở dữ liệu**:
 - Mỗi giao dịch thanh toán nạp tiền được gán một mã định danh đơn hàng duy nhất (`orderCode`).
@@ -211,7 +211,7 @@ $$\forall n \ge 1: \quad f^n(x) = f(x) \tag{2.8}$$
 Theo tài liệu kỹ thuật của Google Firebase Authentication [24], việc xác thực số điện thoại di động người dùng thực tế đóng vai trò then chốt trong việc ngăn chặn tài khoản ảo và tin đăng rác:
 1. **Chuẩn hóa số điện thoại quốc tế theo chuẩn ITU-T E.164**:
    Mọi thuê bao di động nội địa Việt Nam được thuật toán chuyển đổi thành định dạng quốc tế thống nhất: loại bỏ chữ số `0` ở đầu và ghép tiền tố mã quốc gia `+84`:
-   $$P_{\text{E.164}} = \text{"+84"} \mathbin{\Vert} \text{SốThuêBao.slice}(1) \tag{2.9}$$
+   $$P_{\text{E.164}} = \text{"+84"} \mathbin{\Vert} \text{SốThuêBao.slice}(1) \qquad (2.9)$$
 2. **Cơ chế phòng vệ chống gian lận cước viễn thông (SMS Toll Fraud Prevention)**:
    Để ngăn chặn các công cụ tự động hóa (Bot) kích hoạt liên tục hàng ngàn yêu cầu gửi SMS OTP làm cạn kiệt ngân sách viễn thông (tấn công SMS Bombing), hệ thống tích hợp giải pháp Google reCAPTCHA. Người dùng bắt buộc phải vượt qua thử thách phân tích hành vi người thật trước khi cổng viễn thông phát hành mã OTP 6 chữ số [24].
 3. **Vòng đời bảo mật của mã OTP**:
@@ -281,7 +281,7 @@ Trong giáo trình *Speech and Language Processing*, Dan Jurafsky và James H. M
 ### 2.6.3. Mô hình tính điểm độ phù hợp và Xếp hạng tin đăng đa yếu tố (Weighted Relevance Scoring)
 Theo lý thuyết Truy vấn thông tin của Christopher Manning [13], kết quả tìm kiếm cần được sắp xếp theo mức độ liên quan giảm dần dựa trên mô hình gán trọng số cho từng trường dữ liệu kết hợp các chỉ số thương mại của nền tảng:
 
-$$\text{RelevanceScore}(d, q) = \sum_{i} w_i \cdot f_i(d, q) + \text{Boost}_{\text{VIP}}(d) + \text{Boost}_{\text{Verified}}(d) \tag{2.10}$$
+$$\text{RelevanceScore}(d, q) = \sum_{i=1}^{8} w_i \cdot f_i(d, q) + \text{Boost}_{\text{VIP}}(d) + \text{Boost}_{\text{Verified}}(d) \qquad (2.10)$$
 
 *Trong đó*:
 - $q$: Câu truy vấn tìm kiếm của người dùng; $d$: Bản ghi tin đăng phòng trọ trong cơ sở dữ liệu.
@@ -290,16 +290,16 @@ $$\text{RelevanceScore}(d, q) = \sum_{i} w_i \cdot f_i(d, q) + \text{Boost}_{\te
 
 *Bảng 2.1: Bảng trọng số định lượng trong mô hình tính điểm độ phù hợp tin đăng*
 
-| Ký hiệu tiêu chí | Trường dữ liệu so khớp | Trọng số ($w_i$) | Ý nghĩa học thuật trong truy vấn |
-| :--- | :--- | :---: | :--- |
-| `EXACT_TITLE_PHRASE` | Tiêu đề tin đăng | 15 | Khớp nguyên cụm từ người dùng tìm kiếm |
-| `TITLE_TOKEN` | Tiêu đề tin đăng | 10 | Khớp các từ khóa đơn lẻ trong tiêu đề |
-| `DISTRICT` | Quận / Huyện | 8 | Khớp đúng địa giới hành chính cấp quận |
-| `AMENITY` | Tiện ích phòng trọ | 7 | Khớp các tiện nghi yêu cầu (máy lạnh, gác...) |
-| `WARD` | Phường / Xã | 6 | Khớp đúng địa bàn hành chính cấp phường |
-| `PROPERTY_NAME` | Tên dãy trọ / Tòa nhà | 5 | Khớp tên định danh bất động sản |
-| `ADDRESS` | Địa chỉ đường phố | 4 | Khớp tên đường, số nhà |
-| `DESCRIPTION` | Mô tả chi tiết | 2 | Khớp từ khóa trong nội dung giới thiệu |
+| Ký hiệu ($f_i$) | Tên tiêu chí đánh giá | Trường dữ liệu so khớp | Trọng số ($w_i$) | Ý nghĩa học thuật trong truy vấn |
+| :---: | :--- | :--- | :---: | :--- |
+| $f_1$ | Trùng khớp nguyên cụm tiêu đề | Tiêu đề tin đăng | 15 | Khớp nguyên vẹn cụm từ người dùng tìm kiếm |
+| $f_2$ | Trùng khớp từ khóa tiêu đề | Tiêu đề tin đăng | 10 | Khớp các từ khóa đơn lẻ trong tiêu đề |
+| $f_3$ | Trùng khớp địa giới Quận / Huyện | Quận / Huyện | 8 | Khớp đúng địa giới hành chính cấp quận |
+| $f_4$ | Trùng khớp tiện ích phòng trọ | Danh mục tiện nghi | 7 | Khớp các tiện nghi yêu cầu (máy lạnh, gác xép...) |
+| $f_5$ | Trùng khớp địa bàn Phường / Xã | Phường / Xã | 6 | Khớp đúng địa bàn hành chính cấp phường |
+| $f_6$ | Trùng khớp tên tòa nhà / dãy trọ | Tên bất động sản | 5 | Khớp tên định danh cơ sở phòng trọ |
+| $f_7$ | Trùng khớp địa chỉ đường phố | Địa chỉ chi tiết | 4 | Khớp tên đường, số nhà |
+| $f_8$ | Trùng khớp từ khóa mô tả | Nội dung bài đăng | 2 | Khớp từ khóa trong nội dung giới thiệu |
 
 - **Hệ số tăng cường thứ hạng tin đăng thương mại ($\text{Boost}$)**:
   - Tin đăng thuộc gói VIP Kim Cương: $\text{Boost}_{\text{VIP}} = +20$
@@ -326,13 +326,13 @@ Trong các mô hình cung cấp dịch vụ phần mềm dạng thuê bao (SaaS 
 
 Hệ thống áp dụng **Thuật toán khấu hao bù trừ theo tỷ lệ thời gian sử dụng (Prorated Credit Algorithm)**:
 1. **Xác định thời gian sử dụng còn lại chính xác**:
-   $$\text{DaysRemaining} = \max\left(0, \frac{\text{ThờiĐiểmHếtHạn} - \text{ThờiĐiểmHiệnTại}}{86.400.000\text{ mili-giây}}\right) \tag{2.11}$$
+   $$\text{DaysRemaining} = \max\left(0, \frac{\text{ThờiĐiểmHếtHạn} - \text{ThờiĐiểmHiệnTại}}{86.400.000\text{ ms}}\right) \qquad (2.11)$$
 2. **Tính đơn giá sử dụng mỗi ngày của gói dịch vụ hiện tại**:
-   $$\text{DailyRate} = \frac{\text{GiáGóiHiệnTại}}{\text{TổngSốNgàyGóiHiệnTại}} \tag{2.12}$$
+   $$\text{DailyRate} = \frac{\text{GiáGóiHiệnTại}}{\text{TổngSốNgàyGóiHiệnTại}} \qquad (2.12)$$
 3. **Tính giá trị tín dụng hoàn bù còn lại (Prorated Credit)**:
-   $$\text{ProratedCredit} = \left\lfloor \text{DaysRemaining} \times \text{DailyRate} \right\rfloor \tag{2.13}$$
+   $$\text{ProratedCredit} = \left\lfloor \text{DaysRemaining} \times \text{DailyRate} \right\rfloor \qquad (2.13)$$
 4. **Tính số tiền thực tế chủ trọ cần thanh toán bổ sung để nâng cấp**:
-   $$\text{SốTiềnCầnThanhToán} = \max\big(0, \text{GiáGóiMới} - \text{ProratedCredit}\big) \tag{2.14}$$
+   $$\text{SốTiềnCầnThanhToán} = \max\big(0, \text{GiáGóiMới} - \text{ProratedCredit}\big) \qquad (2.14)$$
 
 Thuật toán đảm bảo tính minh bạch tuyệt đối, tự động bảo lưu quyền lợi tài chính đã chi trả của khách hàng và kích thích tối đa nhu cầu sử dụng dịch vụ cao cấp trên nền tảng.
 
