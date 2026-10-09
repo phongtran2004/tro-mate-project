@@ -25,29 +25,37 @@
    - 4.2. Thuật toán băm mật khẩu thích ứng chậm bcrypt & Kỹ thuật Salt
    - 4.3. Thuật toán xác thực thông điệp dựa trên hàm băm HMAC SHA-256 (RFC 2104)
    - 4.4. Tính lũy kế (Idempotency) trong xử lý giao dịch phân tán
+   - 4.5. Cơ chế xác thực số điện thoại viễn thông (SMS OTP) với Firebase Phone Auth & reCAPTCHA
 5. [CƠ SỞ LÝ THUYẾT VỀ THANH TOÁN SỐ & OPEN BANKING](#5-cơ-sở-lý-thuyết-về-thanh-toán-số--open-banking)
    - 5.1. Tiêu chuẩn mã phản hồi nhanh quốc gia VietQR (Napas 24/7)
    - 5.2. Kiến trúc Webhook thời gian thực & Mô hình đối soát kênh đôi
-6. [CƠ SỞ LÝ THUYẾT VỀ TRÍ TUỆ NHÂN TẠO & MÔ HÌNH NGÔN NGỮ LỚN (LLM)](#6-cơ-sở-lý-thuyết-về-trí-tuệ-nhân-tạo--mô-hình-ngôn-ngữ-lớn-llm)
-   - 6.1. Nguyên lý Mô hình Ngôn ngữ Lớn (LLM) trong hệ thống gợi ý
-   - 6.2. Kỹ nghệ thiết kế lời nhắc theo ngữ cảnh (Contextual Prompt Engineering)
-7. [CÁC CÔNG NGHỆ, CÔNG CỤ VÀ DỊCH VỤ SỬ DỤNG TRONG ĐỀ TÀI](#7-các-công-nghệ-công-cụ-và-dịch-vụ-sử-dụng-trong-đề-tài)
-   - 7.1. Nhóm công nghệ Giao diện người dùng (Frontend)
-   - 7.2. Nhóm công nghệ Máy chủ & Cơ sở dữ liệu (Backend & Database)
-   - 7.3. Nhóm dịch vụ bên thứ ba & Cổng thanh toán (Third-party & Open Banking)
-   - 7.4. Nhóm công cụ hỗ trợ phát triển, kiểm thử & Vận hành (DevOps & Tools)
-   - 7.5. Bảng ma trận so sánh & Luận giải lý do lựa chọn công nghệ
-8. [TÀI LIỆU THAM KHẢO (THEO ĐÚNG ĐỊNH DẠNG KHÓA LUẬN)](#tài-liệu-tham-khảo)
+6. [CƠ SỞ LÝ THUYẾT VỀ TRUY VẤN THÔNG TIN (IR) & XỬ LÝ NGÔN NGỮ TỰ NHIÊN (NLP)](#6-cơ-sở-lý-thuyết-về-truy-vấn-thông-tin-ir--xử-lý-ngôn-ngữ-tự-nhiên-nlp)
+   - 6.1. Quy trình chuẩn hóa văn bản tiếng Việt & Lọc từ dừng (Text Normalization & Stop Words)
+   - 6.2. Thuật toán trích xuất thực thể theo quy tắc & Ánh xạ từ đồng nghĩa (Rule-based Slot Extraction)
+   - 6.3. Mô hình tính điểm độ phù hợp & Xếp hạng tin đăng đa yếu tố (Weighted Relevance Scoring)
+   - 6.4. Mẫu thiết kế mở rộng tích hợp Mô hình Ngôn ngữ Lớn (LLM / Strategy Pattern Interface)
+7. [CƠ SỞ LÝ THUYẾT VỀ TÍNH TOÁN NGHIỆP VỤ & TỰ ĐỘNG HÓA VẬN HÀNH](#7-cơ-sở-lý-thuyết-về-tính-toán-nghiệp-vụ--tự-động-hóa-vận-hành)
+   - 7.1. Thuật toán khấu hao gói dịch vụ theo thời gian thực (Prorated Billing / Credit Calculation)
+   - 7.2. Cơ chế lập lịch tác vụ ngầm định kỳ (Task Scheduling với Cron Pattern)
+8. [CÁC CÔNG NGHỆ, CÔNG CỤ VÀ DỊCH VỤ SỬ DỤNG TRONG ĐỀ TÀI](#8-các-công-nghệ-công-cụ-và-dịch-vụ-sử-dụng-trong-đề-tài)
+   - 8.1. Nhóm công nghệ Giao diện người dùng (Frontend)
+   - 8.2. Nhóm công nghệ Máy chủ & Cơ sở dữ liệu (Backend & Database)
+   - 8.3. Nhóm dịch vụ bên thứ ba, Viễn thông & Cổng thanh toán (Third-party & Open Banking)
+   - 8.4. Nhóm công cụ hỗ trợ phát triển, kiểm thử & Vận hành (DevOps & Tools)
+   - 8.5. Bảng ma trận so sánh & Luận giải lý do lựa chọn công nghệ
+9. [TÀI LIỆU THAM KHẢO (THEO ĐÚNG ĐỊNH DẠNG KHÓA LUẬN)](#tài-liệu-tham-khảo)
 
 ---
 
 ## 1. TỔNG QUAN CHƯƠNG
 
-Chương này trình bày toàn bộ cơ sở lý thuyết, các nguyên lý khoa học máy tính, chuẩn công nghiệp quốc tế và thuật toán chuyên ngành được nghiên cứu, áp dụng xuyên suốt trong quá trình xây dựng hệ thống **Trọ Mate**. Các nội dung chính bao gồm:
-- Lý thuyết về kiến trúc ứng dụng Web hiệu năng cao (Full-stack TypeScript, SSR/RSC, Modular Backend, ACID transactions).
-- Lý thuyết về Hệ thống thông tin địa lý (GIS), mô hình kết xuất đồ họa vector trên card màn hình (WebGL/GPU), thuật toán tính khoảng cách trắc địa và xử lý dữ liệu không gian.
-- Các chuẩn mật mã ứng dụng bảo vệ dữ liệu người dùng, xác thực phân tán và bảo vệ chữ ký số thanh toán.
-- Mô hình tích hợp Open Banking thời gian thực và ứng dụng Trí tuệ nhân tạo (LLM).
+Chương này trình bày toàn bộ cơ sở lý thuyết, các nguyên lý khoa học máy tính, chuẩn công nghiệp quốc tế và thuật toán chuyên ngành được nghiên cứu, áp dụng xuyên suốt trong quá trình xây dựng hệ thống **Trọ Mate**. Toàn bộ các công nghệ và thuật toán được trình bày trong chương này đều hiện diện trực tiếp trong mã nguồn thực tế của hệ thống, bao gồm:
+- **Kiến trúc phần mềm Web hiện đại**: Full-stack TypeScript, React Server Components (RSC), kiến trúc hướng Module sạch (Clean Architecture / IoC / DI), mô hình quan hệ dữ liệu và giao dịch ACID.
+- **Hệ thống thông tin địa lý (GIS) & Đồ họa WebGL**: Chuẩn dữ liệu không gian GeoJSON RFC 7946, cơ chế kết xuất đồ họa vector trên GPU, xử lý đa luồng ngầm với Web Worker, thuật toán lượng giác Haversine và thuật toán tam giác hóa đa giác Earcut.
+- **An toàn thông tin & Mật mã ứng dụng**: Chuẩn xác thực phân tán phi trạng thái JWT RFC 7519, thuật toán băm mật khẩu thích ứng chậm bcrypt, thuật toán xác thực thông điệp HMAC SHA-256 RFC 2104, tính lũy kế (Idempotency) và xác thực viễn thông OTP qua chuẩn E.164.
+- **Thanh toán số & Open Banking**: Chuẩn VietQR Napas 24/7 theo Quyết định 1309/QĐ-NHNN, cơ chế kiến trúc Webhook và giải pháp đối soát kênh đôi (Dual-Channel Confirmation).
+- **Truy vấn thông tin (IR) & Xử lý ngôn ngữ tự nhiên (NLP)**: Quy trình chuẩn hóa văn bản tiếng Việt, thuật toán trích xuất thực thể theo mẫu quy tắc (Slot Extraction), mô hình tính điểm độ phù hợp đa yếu tố (Weighted Relevance Scoring) kết hợp xếp hạng ưu tiên tin đăng VIP.
+- **Tính toán tài chính nghiệp vụ & Tự động hóa**: Thuật toán khấu hao gói dịch vụ (Prorated Billing) và cơ chế lập lịch tác vụ ngầm (Cron Scheduling).
 
 ---
 
@@ -172,6 +180,13 @@ Trong hệ thống tài chính phân tán, hiện tượng nghẽn mạng có th
   });
   ```
 
+### 4.5. Cơ chế xác thực số điện thoại viễn thông (SMS OTP) với Firebase Phone Auth & reCAPTCHA
+Nhằm giải quyết bài toán chống tài khoản ảo và tin rác đăng ký hàng loạt (Spam / Fake Listings), hệ thống tích hợp giải pháp xác thực số điện thoại viễn thông di động qua hạ tầng **Firebase Phone Authentication** [23]:
+- **Chuẩn hóa số điện thoại quốc tế ITU-T E.164**: Mọi số điện thoại di động Việt Nam (đầu số `03x`, `05x`, `07x`, `08x`, `09x`) đều được thuật toán chuẩn hóa sang định dạng E.164 chuẩn quốc tế:
+  $$P_{\text{E.164}} = \text{"+84"} \mathbin{\Vert} \text{PhoneNumber.slice}(1)$$
+- **Bảo vệ cổng SMS bằng Google reCAPTCHA (Invisible / v2)**: Để ngăn chặn các cuộc tấn công tự động kích hoạt gửi SMS hàng loạt gây cạn kiệt ngân sách viễn thông (SMS Toll Fraud / SMS Bombing), hệ thống gắn kết cơ chế `RecaptchaVerifier`. Khách hàng chỉ được cấp mã OTP 6 chữ số sau khi vượt qua thử thách phân tích hành vi người dùng thật của Google.
+- **Xác thực phiên hai bước**: Mã OTP được gửi qua hạ tầng mạng viễn thông tới thiết bị di động, người dùng nhập mã để đổi lấy `confirmationResult.confirm(otp)`. Sau khi xác thực thành công, tài khoản được gắn nhãn `isPhoneVerified: true` và kích hoạt đầy đủ quyền đăng tin, quản lý trọ.
+
 ---
 
 ## 5. CƠ SỞ LÝ THUYẾT VỀ THANH TOÁN SỐ & OPEN BANKING
@@ -189,79 +204,142 @@ Thay vì liên tục tạo tải lên máy chủ đối tác bằng cơ chế Po
 
 ---
 
-## 6. CƠ SỞ LÝ THUYẾT VỀ TRÍ TUỆ NHÂN TẠO & MÔ HÌNH NGÔN NGỮ LỚN (LLM)
+## 6. CƠ SỞ LÝ THUYẾT VỀ TRUY VẤN THÔNG TIN (IR) & XỬ LÝ NGÔN NGỮ TỰ NHIÊN (NLP)
 
-### 6.1. Nguyên lý Mô hình Ngôn ngữ Lớn (LLM) trong hệ thống gợi ý
-Hệ thống tích hợp trợ lý ảo **Trọ Mate AI** dựa trên mô hình ngôn ngữ lớn tiên tiến (Large Language Models):
-- Mô hình hoạt động dựa trên kiến trúc **Transformer (Vaswani et al., 2017)** [7] với cơ chế tự chú ý (Self-Attention Mechanism), cho phép nắm bắt mối quan hệ ngữ nghĩa phức tạp và nhu cầu tiềm ẩn của khách thuê (ngân sách, khoảng cách di chuyển, tiện nghi sinh hoạt).
+### 6.1. Quy trình chuẩn hóa văn bản tiếng Việt & Lọc từ dừng (Text Normalization & Stop Words)
+Người tìm trọ thường gõ các câu tự nhiên bằng tiếng Việt có dấu, không dấu, viết hoa tùy tiện hoặc lẫn các lỗi gõ phím đặc thù (ví dụ: *"Studio khép kính Cầu Giấy dưới 4.5tr có máy lạnh"*). Dựa trên nguyên lý tiền xử lý ngôn ngữ tự nhiên (NLP) [7, 24], hệ thống xây dựng quy trình chuẩn hóa chuỗi văn bản (`normalizeQuery`) trong `QueryParserService`:
+1. **Chuyển chữ thường (Lowercasing) & Khử khoảng trắng thừa**: Chuẩn hóa toàn bộ về chữ thường và gộp chuỗi khoảng trắng liên tiếp thành một dấu cách duy nhất.
+2. **Khử dấu tiếng Việt (Vietnamese Diacritics Removal)**: Sử dụng bảng băm ánh xạ ký tự có dấu `DIACRITICS_MAP` (bao gồm 67 biến thể nguyên âm tiếng Việt `à, á, ả, ã, ạ, ă, â, đ...`) thành ký tự ASCII không dấu, giúp việc so khớp không bị phụ thuộc vào kiểu gõ Telex hay VNI.
+3. **Hiệu đính lỗi chính tả ngữ âm thường gặp (Phonetic Misspelling Correction)**: Sửa tự động các cặp từ đồng âm hoặc lỗi gõ phím người Việt hay mắc phải:
+   $$\text{"khep kinh"} \longrightarrow \text{"khep kin"}, \quad \text{"nong lang"} \longrightarrow \text{"nong lanh"}, \quad \text{"khoa van tey"} \longrightarrow \text{"khoa van tay"}$$
+4. **Loại bỏ từ dừng (Stop Words Removal)**: Loại bỏ các hư từ không mang giá trị ngữ nghĩa tìm kiếm (ví dụ: *"cần", "tìm", "thuê", "ở", "gần", "tại", "cho", "giá", "tầm"*) để giữ lại các từ khóa cốt lõi [7].
 
-### 6.2. Kỹ nghệ thiết kế lời nhắc theo ngữ cảnh (Contextual Prompt Engineering)
-Do tính chất đặc thù của thị trường phòng trọ (cần thông tin thực tế, cập nhật theo thời gian thực và tránh hiện tượng "ảo giác" - Hallucination của mô hình AI), hệ thống áp dụng kỹ thuật **Context Injection**:
-- Dữ liệu các phòng trọ đang còn trống được lọc sơ bộ và đóng gói vào cấu trúc System Prompt của mô hình.
-- Mô hình AI được thiết lập vai trò "Chuyên viên tư vấn phòng trọ Trọ Mate", chỉ được phép trích dẫn thông tin, giá cả và liên kết từ tập dữ liệu được cung cấp trong ngữ cảnh, đảm bảo tính xác thực và tin cậy tuyệt đối cho người dùng.
+### 6.2. Thuật toán trích xuất thực thể theo quy tắc & Ánh xạ từ đồng nghĩa (Rule-based Slot Extraction)
+Sau khi chuẩn hóa, câu truy vấn được đưa qua bộ trích xuất khe ngữ nghĩa (Slot-filling Extraction) sử dụng các mẫu biểu thức chính quy (Regex) và từ điển đồng nghĩa (Synonyms Dictionaries) chuyên ngành bất động sản [24]:
+- **Trích xuất loại phòng (`RoomType`)**: So khớp từ điển `ROOM_TYPE_SYNONYMS` ưu tiên các cụm từ đa từ trước (Multi-word First: *"can ho mini", "chung cu mini", "nha nguyen can", "o ghep"* $\rightarrow$ `APARTMENT`, `HOUSE`, `ROOM`).
+- **Trích xuất khoảng giá (`Price Extraction`)**: 
+  - Nhận diện các biểu thức khoảng giá: *"3 - 5 triệu"*, *"3 den 5tr"* $\longrightarrow (\text{minPrice}: 3.000.000, \text{maxPrice}: 5.000.000)$.
+  - Nhận diện giá trần / giá sàn: *"duoi 4 trieu"*, *"nho hon 4.5tr"* $\longrightarrow (\text{maxPrice}: 4.500.000)$.
+  - Nhận diện giá mục tiêu kèm dung sai $\pm 20\%$ (`PRICE_TARGET_TOLERANCE = 0.20`): Khi người dùng nói *"khoang 4 trieu"*, hệ thống tự động suy diễn khoảng giá tìm kiếm phù hợp từ $3.200.000\text{đ}$ đến $4.800.000\text{đ}$.
+- **Trích xuất diện tích (`Area Extraction`)**: Nhận diện các mẫu số đo như *"tren 25m2"*, *"20 den 30 mét vuông"*.
+- **Trích xuất địa danh hành chính & Tiện ích**: Ánh xạ quận/huyện (`DISTRICT_SYNONYMS`), tỉnh/thành (`PROVINCE_SYNONYMS`) và tiện ích phòng (`AMENITY_SYNONYMS` như điều hòa, nóng lạnh, gác xép, ban công, máy giặt, thang máy).
+- Phần văn bản còn lại sau khi bóc tách thực thể (`remainingText`) được dùng làm từ khóa tìm kiếm toàn văn.
+
+### 6.3. Mô hình tính điểm độ phù hợp & Xếp hạng tin đăng đa yếu tố (Weighted Relevance Scoring)
+Dựa trên lý thuyết Truy vấn thông tin (Information Retrieval - IR) [7], kết quả tìm kiếm không chỉ đơn thuần là lọc có/không mà được tính điểm độ phù hợp và xếp hạng theo mô hình trọng số đa tiêu chí:
+
+$$\text{RelevanceScore}(d, q) = \sum_{i} w_i \cdot f_i(d, q) + \text{Boost}_{\text{VIP}}(d) + \text{Boost}_{\text{Verified}}(d)$$
+
+Trong đó, bảng trọng số được tinh chỉnh tối ưu cho hành vi tìm trọ:
+- `EXACT_TITLE_PHRASE` ($w = 15$): Khớp nguyên cụm từ trong tiêu đề tin đăng.
+- `TITLE_TOKEN` ($w = 10$): Khớp từng từ khóa đơn lẻ trong tiêu đề.
+- `DISTRICT` ($w = 8$), `WARD` ($w = 6$): Khớp đúng địa bàn phường/quận.
+- `PROPERTY_NAME` ($w = 5$), `ADDRESS` ($w = 4$): Khớp tên dãy trọ hoặc địa chỉ đường.
+- `AMENITY` ($w = 7$): Khớp tiện ích phòng trọ mong muốn.
+- `DESCRIPTION` ($w = 2$): Khớp từ khóa trong nội dung mô tả chi tiết.
+- **Hệ số tăng cường thứ hạng tin đăng thương mại (Monetization Boost)**:
+  - Tin VIP Kim Cương: $\text{Boost} = +20$.
+  - Tin VIP Vàng: $\text{Boost} = +12$.
+  - Tin VIP Bạc: $\text{Boost} = +6$.
+  - Tin đã được kiểm duyệt xác thực: $\text{Boost} = +10$.
+- Các tin có tổng điểm $\text{RelevanceScore} \ge 2$ (`RELEVANCE_THRESHOLD`) được sắp xếp theo thứ tự giảm dần của điểm số, đảm bảo người dùng luôn nhìn thấy những tin phù hợp nhất và uy tín nhất ở đầu danh sách.
+
+### 6.4. Mẫu thiết kế mở rộng tích hợp Mô hình Ngôn ngữ Lớn (LLM / Strategy Pattern Interface)
+Để đảm bảo khả năng tiến hóa của hệ thống phần mềm mà không phá vỡ kiến trúc hiện tại (nguyên lý Open-Closed Principle trong Clean Architecture [15]), lớp xử lý tìm kiếm được trừu tượng hóa thông qua hợp đồng giao diện `IQueryParser`:
+```typescript
+export interface IQueryParser {
+  parse(keyword: string): ParsedSearchQuery;
+}
+```
+Hiện tại, `QueryParserService` hiện thực bộ phân tích cú pháp quy tắc (Rule-based). Khi nâng cấp lên mô hình trí tuệ nhân tạo thế hệ mới (như Large Language Models - Google Gemini API), nhà phát triển chỉ cần xây dựng `GeminiQueryParser` hiện thực giao diện `IQueryParser` và hoán đổi trong Container Dependency Injection của NestJS mà toàn bộ đường ống tìm kiếm phía sau không cần sửa đổi bất kỳ dòng mã nào.
 
 ---
 
-## 7. CÁC CÔNG NGHỆ, CÔNG CỤ VÀ DỊCH VỤ SỬ DỤNG TRONG ĐỀ TÀI
+## 7. CƠ SỞ LÝ THUYẾT VỀ TÍNH TOÁN NGHIỆP VỤ & TỰ ĐỘNG HÓA VẬN HÀNH
 
-### 7.1. Nhóm công nghệ Giao diện người dùng (Frontend)
-- **Next.js (v16.x - App Router)** [20]:
-  - *Đặc điểm*: Framework React hàng đầu hiện nay hỗ trợ Server-Side Rendering (SSR), React Server Components (RSC) và Static Site Generation (SSG) [20]. Tự động tối ưu hóa tài nguyên (hình ảnh, phông chữ, kịch bản) và định tuyến lồng nhau (Nested Routing).
-  - *Ứng dụng*: Xây dựng toàn bộ giao diện công khai (Sàn tìm kiếm `/`, Chi tiết phòng `/phong-tro/[slug]`, Bản đồ `/ban-do`) và cổng quản trị chủ trọ (`/quan-ly`).
-- **React (v19.x) & TypeScript (v5.x)**:
+### 7.1. Thuật toán khấu hao gói dịch vụ theo thời gian thực (Prorated Billing / Credit Calculation)
+Trong mô hình kinh doanh nền tảng SaaS (Software as a Service) bất động sản, chủ trọ thường có nhu cầu nâng cấp ngay lập tức từ gói hội viên hiện tại (ví dụ: VIP Bạc) lên gói cao hơn (VIP Vàng hoặc VIP Kim Cương) mà không muốn đợi gói cũ hết hạn hoặc bị mất quyền lợi số ngày còn lại.
+
+Hệ thống áp dụng **Thuật toán bù trừ khấu hao theo tỷ lệ ngày sử dụng (Prorated Credit Algorithm)** trong `BillingService`:
+1. Xác định số ngày sử dụng còn lại của gói hiện tại:
+   $$\text{DaysRemaining} = \max\left(0, \frac{\text{Subscription.endAt} - \text{CurrentTime}}{86.400.000\text{ ms}}\right)$$
+2. Tính đơn giá sử dụng mỗi ngày của gói hiện tại:
+   $$\text{DailyRate} = \frac{\text{Package}_{\text{current}}.\text{price}}{\text{Package}_{\text{current}}.\text{durationDays}}$$
+3. Tính giá trị tín dụng khấu hao bù trừ (Prorated Credit):
+   $$\text{ProratedCredit} = \left\lfloor \text{DaysRemaining} \times \text{DailyRate} \right\rfloor$$
+4. Tính số tiền thực tế chủ trọ cần thanh toán thêm:
+   $$\text{UpgradePrice} = \max\big(0, \text{Package}_{\text{new}}.\text{price} - \text{ProratedCredit}\big)$$
+
+Thuật toán đảm bảo tính minh bạch, công bằng tài chính tuyệt đối cho chủ trọ và kích thích tỷ lệ chuyển đổi nâng cấp gói dịch vụ trên nền tảng.
+
+### 7.2. Cơ chế lập lịch tác vụ ngầm định kỳ (Task Scheduling với Cron Pattern)
+Hệ thống vận hành không ngừng nghỉ đòi hỏi các tác vụ bảo trì dữ liệu phải được tự động hóa hoàn toàn mà không cần sự can thiệp thủ công của quản trị viên. Dựa trên mô hình lập lịch định kỳ chuẩn UNIX Cron [18], hệ thống tích hợp module `@nestjs/schedule`:
+- **Quét đồng bộ trạng thái tin hết hạn (`syncExpiredListings`)**: Tự động rà soát các tin đăng đã vượt quá thời hạn hiển thị của gói VIP để hạ về tin thường hoặc ẩn khỏi sàn công khai.
+- **Tác vụ tự động đẩy tin (`AutoRepostCronService`)**: Chạy chu kỳ định kỳ **mỗi 5 phút một lần** (`@Cron(CronExpression.EVERY_5_MINUTES)`):
+  - Truy vấn các tin đăng có bật tính năng tự động đẩy bài (`isAutoRepost = true`).
+  - Kiểm tra điều kiện khoảng thời gian giãn cách tối thiểu giữa hai lần đẩy tin.
+  - Cập nhật thời điểm hiển thị `publishedAt = new Date()` để đưa tin đăng lên đầu trang danh mục tìm kiếm một cách hoàn toàn tự động.
+
+---
+
+## 8. CÁC CÔNG NGHỆ, CÔNG CỤ VÀ DỊCH VỤ SỬ DỤNG TRONG ĐỀ TÀI
+
+### 8.1. Nhóm công nghệ Giao diện người dùng (Frontend)
+- **Next.js (v16.3.2 - App Router)** [20]:
+  - *Đặc điểm*: Framework React hiện đại hỗ trợ Server-Side Rendering (SSR), React Server Components (RSC) và Static Site Generation (SSG). Tự động tối ưu hóa tài nguyên (hình ảnh qua `next/image`, font qua `next/font`), định tuyến lồng nhau (Nested Layouts) và Server Actions.
+  - *Ứng dụng*: Xây dựng toàn bộ giao diện công khai (Sàn tìm kiếm `/`, Chi tiết phòng `/phong-tro/[slug]`, Bản đồ tương tác `/ban-do`) và cổng quản trị chủ trọ (`/quan-ly`).
+- **React (v19.2.8) & TypeScript (v5.x)**:
   - *Đặc điểm*: Thư viện UI xây dựng trên mô hình Component hướng trạng thái. Kết hợp TypeScript mang lại tính năng kiểm tra kiểu tĩnh (Static Type Checking), tự động gợi ý mã nguồn và loại bỏ 95% các lỗi thường gặp trong quá trình chạy (Runtime Errors).
 - **Tailwind CSS (v4.x)**:
-  - *Đặc điểm*: Framework CSS dạng Utility-First thế hệ mới với công cụ biên dịch siêu tốc Oxide dựa trên Rust.
-  - *Ứng dụng*: Thiết kế hệ thống nhận diện Design System chuẩn các sàn bất động sản lớn (Batdongsan.com.vn) với hệ màu chủ đạo `#e03c31`, tối ưu hóa kích thước gói CSS phân phối về client.
-- **Redux Toolkit & RTK Query (v2.x)**:
+  - *Đặc điểm*: Framework CSS dạng Utility-First thế hệ mới với công cụ biên dịch siêu tốc Oxide dựa trên Rust, không yêu cầu file cấu hình rườm rà.
+  - *Ứng dụng*: Thiết kế hệ thống nhận diện Design System chuẩn các sàn bất động sản lớn với hệ màu chủ đạo `#e03c31`, tối ưu hóa kích thước gói CSS phân phối về client.
+- **Redux Toolkit & RTK Query (v2.6.1)**:
   - *Đặc điểm*: Giải pháp quản lý trạng thái máy chủ (Server State) và trạng thái ứng dụng toàn cục (Client State) chuẩn mực.
   - *Ứng dụng*: Tự động caching dữ liệu phòng trọ, quản lý phiên làm việc người dùng (`authSlice`), quản lý giao tiếp API ví điện tử (`billingApi`) và tự động kích hoạt refetch dữ liệu thông qua cơ chế gắn nhãn (Tags Invalidation).
-- **MapLibre GL JS (v6.x)** [19]:
+- **MapLibre GL JS (v6.10.0)** [19]:
   - *Đặc điểm*: Thư viện mã nguồn mở dựng bản đồ số tương tác trên nền tảng WebGL 2.0 / GPU [19].
   - *Ứng dụng*: Dựng bản đồ tìm phòng, hiển thị ghim giá động, quét bán kính trường học và hiển thị ranh giới quốc gia.
 
-### 7.2. Nhóm công nghệ Máy chủ & Cơ sở dữ liệu (Backend & Database)
-- **NestJS (v11.x)** [18]:
-  - *Đặc điểm*: Framework Node.js cấp doanh nghiệp (Enterprise-grade) xây dựng trên nền tảng TypeScript [18]. Kiến trúc học tập từ Angular với mô hình Controller - Service - Module, hỗ trợ mạnh mẽ nguyên lý Clean Architecture và Dependency Injection [15], Guards, Interceptors và Pipes.
+### 8.2. Nhóm công nghệ Máy chủ & Cơ sở dữ liệu (Backend & Database)
+- **NestJS (v11.0.10)** [18]:
+  - *Đặc điểm*: Framework Node.js cấp doanh nghiệp (Enterprise-grade) xây dựng trên nền tảng TypeScript. Cung cấp cấu trúc kiến trúc rõ ràng Controller - Service - Module, hỗ trợ nguyên lý Clean Architecture và Dependency Injection [15], Guards, Interceptors, Pipes và Middleware.
   - *Ứng dụng*: Xây dựng toàn bộ kiến trúc RESTful API cho hệ thống Trọ Mate (`auth`, `accounts/billing`, `listings`, `properties`, `leads`, `invoices`, `upload`).
 - **PostgreSQL (v16.x)** [2, 8]:
-  - *Đặc điểm*: Hệ quản trị cơ sở dữ liệu quan hệ đối tượng (ORDBMS) mã nguồn mở mạnh mẽ và đáng tin cậy nhất thế giới [2], tuân thủ nghiêm ngặt chuẩn SQL và hỗ trợ giao dịch ACID [8].
+  - *Đặc điểm*: Hệ quản trị cơ sở dữ liệu quan hệ đối tượng (ORDBMS) mã nguồn mở mạnh mẽ và đáng tin cậy nhất thế giới, tuân thủ nghiêm ngặt chuẩn SQL và hỗ trợ giao dịch ACID [8].
   - *Ứng dụng*: Lưu trữ toàn bộ thực thể dữ liệu nghiệp vụ: Người dùng (`User`), Bất động sản (`Property`), Phòng trọ (`Room`), Tin đăng (`Listing`), Ví điện tử (`Wallet`), Giao dịch (`Transaction`), Khách hàng tiềm năng (`Lead`), Hóa đơn (`Invoice`).
-- **Prisma ORM (v6.x)** [22]:
-  - *Đặc điểm*: ORM thế hệ mới (Next-generation ORM) cho Node.js/TypeScript [22]. Tự động sinh mã nguồn truy vấn type-safe dựa trên lược đồ `schema.prisma`, hỗ trợ di chuyển lược đồ tự động (Prisma Migrate) và thực thi giao dịch nguyên tử (`$transaction`).
-- **Thư viện Bảo mật & Xác thực**:
-  - `bcrypt` (v5.x): Mã hóa mật khẩu người dùng với salt rounds 10 [14].
-  - `@nestjs/passport` & `passport-jwt`: Xử lý giải mã và xác thực token JWT không trạng thái [5, 13].
-  - `@nestjs/throttler` (v6.x): Giới hạn tần suất gọi API (Rate Limiting) phòng chống brute-force và DDoS.
-  - `class-validator` & `class-transformer`: Kiểm tra ràng buộc dữ liệu DTO đầu vào.
+- **Prisma ORM (v6.4.1 / Client v6.19.3)** [22]:
+  - *Đặc điểm*: ORM thế hệ mới (Next-generation ORM) cho Node.js/TypeScript. Tự động sinh mã nguồn truy vấn type-safe dựa trên lược đồ `schema.prisma`, hỗ trợ di chuyển lược đồ tự động (Prisma Migrate) và thực thi giao dịch nguyên tử (`$transaction`).
+- **Thư viện Bảo mật & Vận hành Backend**:
+  - `bcrypt` (v6.0.0): Mã hóa mật khẩu người dùng với salt rounds 10 [14].
+  - `@nestjs/passport` & `passport-jwt` (v4.0.1): Xử lý giải mã và xác thực token JWT không trạng thái [5, 13].
+  - `@nestjs/throttler` (v6.5.0): Giới hạn tần suất gọi API (Rate Limiting) phòng chống brute-force và tấn công từ chối dịch vụ.
+  - `@nestjs/schedule` (v12.0.2): Lập lịch tác vụ chạy ngầm định kỳ (Cron Jobs).
+  - `class-validator` & `class-transformer`: Kiểm tra ràng buộc dữ liệu DTO đầu vào nghiêm ngặt.
 
-### 7.3. Nhóm dịch vụ bên thứ ba & Cổng thanh toán (Third-party & Open Banking)
-- **Cổng thanh toán PayOS (`@payos/node` v2)** [21]:
-  - *Đặc điểm*: Cổng thanh toán trung gian tiên phong hỗ trợ kết nối Open Banking trực tiếp với các ngân hàng thương mại Việt Nam [21].
+### 8.3. Nhóm dịch vụ bên thứ ba, Viễn thông & Cổng thanh toán (Third-party & Open Banking)
+- **Cổng thanh toán PayOS (`@payos/node` v2.0.5)** [21]:
+  - *Đặc điểm*: Cổng thanh toán trung gian tiên phong hỗ trợ kết nối Open Banking trực tiếp với các ngân hàng thương mại Việt Nam.
   - *Ứng dụng*: Khởi tạo yêu cầu nạp tiền, tạo liên kết thanh toán, cung cấp chữ ký số HMAC SHA-256 đối soát Webhook [12].
 - **Dịch vụ VietQR (`img.vietqr.io` / Napas 24/7)** [3]:
   - *Đặc điểm*: Dịch vụ sinh ảnh mã QR thanh toán động tuân thủ chuẩn EMVCo và Ngân hàng Nhà nước [3]. Tự động nhúng số tài khoản, số tiền và nội dung chuyển khoản `TM{orderCode}`.
-- **Cloudinary CDN**:
+- **Dịch vụ Viễn thông Firebase Phone Authentication (Firebase Client SDK v12.19.0)** [23]:
+  - *Đặc điểm*: Dịch vụ hạ tầng viễn thông toàn cầu của Google hỗ trợ gửi SMS OTP xác thực số điện thoại di động người dùng thật kèm lớp phòng vệ Google reCAPTCHA.
+  - *Ứng dụng*: Định danh và xác thực số điện thoại cho chủ trọ và khách thuê trên hệ thống Trọ Mate.
+- **Cloudinary CDN (`cloudinary` v2.11.0)**:
   - *Đặc điểm*: Nền tảng điện toán đám mây quản lý và phân phối tệp đa phương tiện chuyên nghiệp. Tự động nén ảnh WebP/AVIF, thay đổi kích thước linh hoạt và phân phối toàn cầu qua mạng lưới CDN.
-  - *Ứng dụng*: Lưu trữ toàn bộ hình ảnh phòng trọ, dãy trọ, ảnh định danh CCCD và avatar người dùng.
-- **Google Gemini Generative AI API**:
-  - *Đặc điểm*: Mô hình ngôn ngữ lớn đa phương thức của Google dựa trên kiến trúc Transformer [7] với khả năng suy luận logic ngữ cảnh cao và độ trễ thấp.
-  - *Ứng dụng*: Cung cấp sức mạnh cho trợ lý ảo Trọ Mate AI tư vấn phòng trọ tự động 24/7.
+  - *Ứng dụng*: Tiếp nhận luồng tải tệp đa phần (Multer Memory Storage / Buffer Stream) và lưu trữ toàn bộ hình ảnh phòng trọ, dãy trọ, ảnh định danh CCCD và avatar người dùng.
 
-### 7.4. Nhóm công cụ hỗ trợ phát triển, kiểm thử & Vận hành (DevOps & Tools)
-- **Docker & Docker Compose**:
-  - Đóng gói môi trường cơ sở dữ liệu PostgreSQL chuẩn hóa, đảm bảo tính nhất quán 100% giữa môi trường phát triển cục bộ và môi trường triển khai thực tế.
-- **Git & GitHub**:
-  - Hệ thống quản lý phiên bản phân tán (VCS), áp dụng quy trình phân nhánh (Git Feature Branch Workflow) và chuẩn hóa thông điệp cam kết (Conventional Commits).
-- **Swagger / OpenAPI (v11.x)**:
-  - Tự động sinh tài liệu giao tiếp API tương tác trực tiếp (`/api/docs`), hỗ trợ thử nghiệm trực quan và xác thực Bearer Token.
+### 8.4. Nhóm công cụ hỗ trợ phát triển, kiểm thử & Vận hành (DevOps & Tools)
+- **Docker & Docker Compose**: Đóng gói môi trường cơ sở dữ liệu PostgreSQL chuẩn hóa, đảm bảo tính nhất quán 100% giữa môi trường phát triển cục bộ và môi trường triển khai thực tế.
+- **Git & GitHub**: Hệ thống quản lý phiên bản phân tán (VCS), áp dụng quy trình phân nhánh (Git Feature Branch Workflow) và chuẩn hóa thông điệp cam kết (Conventional Commits).
+- **Swagger / OpenAPI (v11.0.6 & `swagger-ui-express` v5.0.1)**: Tự động sinh tài liệu giao tiếp API tương tác trực tiếp (`/api/docs`), hỗ trợ thử nghiệm trực quan và xác thực Bearer Token.
 - **Vitest & Playwright**:
-  - `Vitest`: Khung kiểm thử đơn vị (Unit Test) siêu tốc trên nền tảng Vite/SWC cho các hàm tiện ích và logic nghiệp vụ.
-  - `Playwright`: Khung kiểm thử tự động hóa đầu cuối (End-to-End Testing) mô phỏng hành vi người dùng thật trên các trình duyệt Chromium, Firefox, WebKit.
+  - `Vitest` (v3.0.6): Khung kiểm thử đơn vị (Unit Test) siêu tốc trên nền tảng Vite/SWC cho các hàm tiện ích và logic nghiệp vụ.
+  - `Playwright` (v1.50.1): Khung kiểm thử tự động hóa đầu cuối (End-to-End Testing) mô phỏng hành vi người dùng thật trên các trình duyệt Chromium, Firefox, WebKit.
 
 ---
 
-### 7.5. Bảng ma trận so sánh & Luận giải lý do lựa chọn công nghệ
+### 8.5. Bảng ma trận so sánh & Luận giải lý do lựa chọn công nghệ
 
 Để làm rõ tính khoa học và thực tiễn trong việc lựa chọn giải pháp công nghệ cho đề tài, bảng ma trận sau đây đối sánh các công nghệ được lựa chọn với các giải pháp thay thế phổ biến:
 
@@ -273,10 +351,11 @@ Do tính chất đặc thù của thị trường phòng trọ (cần thông tin
 | **Database Engine** | **PostgreSQL 16** | MySQL / MongoDB | Dữ liệu phòng trọ có mối quan hệ chặt chẽ (Người dùng - Dãy trọ - Phòng - Tin đăng - Hóa đơn - Ví). PostgreSQL đảm bảo toàn vẹn dữ liệu với chuẩn ACID nghiêm ngặt, hỗ trợ kiểu số nguyên lớn `BigInt`, độ chính xác tiền tệ `Decimal` và khả năng mở rộng không gian địa lý (PostGIS). |
 | **Map Engine** | **MapLibre GL JS (WebGL)** | Leaflet / Google Maps JS API | Google Maps API có chi phí bản quyền rất cao (~5-7$ / 1.000 lượt tải). Leaflet render bằng CPU nên bị giật lag khi tải nhiều điểm. MapLibre GL là mã nguồn mở, tận dụng card đồ họa GPU qua WebGL 2.0 cho hiệu năng 60-120 FPS mượt mà và hoàn toàn miễn phí bản quyền. |
 | **Payment Standard** | **VietQR & PayOS** | Thẻ quốc tế (Stripe) / Ví đóng (MoMo) | Đa số sinh viên và người thuê trọ tại Việt Nam không có thẻ tín dụng quốc tế và ngại cài đặt thêm nhiều app ví điện tử. VietQR quét được bằng 100% ứng dụng ngân hàng nội địa (Napas 24/7), phí giao dịch 0đ và tự động gạch nợ tức thì 1-3 giây. |
+| **Phone Auth** | **Firebase Phone Auth (SMS OTP)** | Tự dựng SMS Gateway nội địa qua Telco API | Thuê đầu số SMS viễn thông trong nước đòi hỏi thủ tục pháp lý doanh nghiệp phức tạp và chi phí duy trì hàng tháng lớn. Firebase cung cấp hạ tầng SMS viễn thông toàn cầu miễn phí hạn mức thử nghiệm, tích hợp sẵn Google reCAPTCHA chống tấn công SMS Bombing. |
 
 ---
 
-## 8. TÀI LIỆU THAM KHẢO
+## 9. TÀI LIỆU THAM KHẢO
 
 *(Được sắp xếp và trình bày đúng theo quy chuẩn định dạng danh mục tài liệu tham khảo Khóa luận tốt nghiệp)*
 
@@ -291,7 +370,7 @@ Do tính chất đặc thù của thị trường phòng trọ (cần thông tin
 ### Các tài liệu Tiếng Anh
 
 6. Amy Apon. *Lecture for Cluster and Grid Computing*. University of Arkansas, 2004.
-7. Ashish Vaswani, Noam Shazeer, Niki Parmar, Jakob Uszkoreit, Llion Jones, Aidan N. Gomez, Łukasz Kaiser, and Illia Polosukhin. "Attention is all you need." *Advances in Neural Information Processing Systems (NeurIPS)*, Vol. 30, pp. 5998–6008, 2017.
+7. Christopher D. Manning, Prabhakar Raghavan, and Hinrich Schütze. *Introduction to Information Retrieval*. Cambridge University Press, 2008.
 8. Abraham Silberschatz, Henry F. Korth, and S. Sudarshan. *Database System Concepts (7th Edition)*. McGraw-Hill Education, 2020.
 9. David Eberly. "Triangulation by Ear Clipping." *Geometric Tools Research Report*, Vol. 1, pp. 1–9, 2002.
 10. Howard Butler, Martin Daly, Allan Doyle, Sean Gillies, Stefan Hagen, and Tim Schaub. "The GeoJSON Format." *RFC 7946, Internet Engineering Task Force (IETF)*, 2016.
@@ -310,3 +389,5 @@ Do tính chất đặc thù của thị trường phòng trọ (cần thông tin
 20. Website: https://nextjs.org/docs (Tài liệu chính thức về kiến trúc Server Components và App Router của Next.js).
 21. Website: https://payos.vn/docs (Tài liệu tích hợp cổng thanh toán và xác thực Webhook của PayOS Gateway).
 22. Website: https://www.prisma.io/docs (Tài liệu hướng dẫn quản lý giao dịch và lược đồ của Prisma ORM).
+23. Website: https://firebase.google.com/docs/auth (Tài liệu chính thức về giải pháp xác thực số điện thoại Phone Authentication của Google Firebase).
+24. Website: https://web.stanford.edu/~jurafsky/slp3 (Tài liệu chuẩn về Xử lý ngôn ngữ tự nhiên và trích xuất thực thể của Đại học Stanford).
