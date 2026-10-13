@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import {
   TrendingUp,
   Eye,
@@ -37,9 +38,33 @@ const DATA_30_DAYS: DailyDataPoint[] = [
   { day: "Tuần 4", fullDate: "07/10 - 13/10", views: 1303, leads: 23 },
 ];
 
-export default function DashboardAnalyticsCharts() {
+export default function DashboardAnalyticsCharts({ isEmpty = false }: { isEmpty?: boolean }) {
   const [timeRange, setTimeRange] = useState<"7d" | "30d">("7d");
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
+
+  if (isEmpty) {
+    return (
+      <div className="bg-white rounded-xl p-6 sm:p-8 border border-slate-200 shadow-xs text-center space-y-3">
+        <div className="w-12 h-12 rounded-xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
+          <TrendingUp className="w-6 h-6" />
+        </div>
+        <div>
+          <h3 className="font-bold text-sm sm:text-base text-slate-800">Chưa có dữ liệu phân tích tương tác</h3>
+          <p className="text-xs text-slate-500 max-w-md mx-auto mt-1">
+            Biểu đồ xu hướng lượt xem và khách liên hệ theo ngày sẽ bắt đầu ghi nhận và hiển thị ngay khi bạn đăng bài phòng trọ đầu tiên.
+          </p>
+        </div>
+        <div className="pt-2">
+          <Link
+            href="/dang-tin"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#e03c31] hover:bg-[#c82b21] text-white text-xs font-bold transition-colors shadow-xs"
+          >
+            Đăng bài ngay để kích hoạt phân tích
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   const currentData = timeRange === "7d" ? DATA_7_DAYS : DATA_30_DAYS;
 

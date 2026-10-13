@@ -99,6 +99,7 @@ export default function DashboardOverviewPage() {
   const [isOnboardingCollapsed, setIsOnboardingCollapsed] = useState(false);
   const [isOnboardingDismissed, setIsOnboardingDismissed] = useState(false);
   const [demoLeads, setDemoLeads] = useState(SAMPLE_DEMO_LEADS);
+  const [viewMode, setViewMode] = useState<"empty" | "active">("empty");
 
   // Lấy tin đăng thực tế của chủ trọ từ API
   const { data: apiMyListings } = useGetMyListingsQuery(
@@ -106,7 +107,10 @@ export default function DashboardOverviewPage() {
     { skip: !isAuthenticated }
   );
 
+  const effectiveBalance = viewMode === "empty" ? 0 : (wallet?.mainBalance ?? 180000);
+
   const displayListings = useMemo(() => {
+    if (viewMode === "empty") return [];
     if (apiMyListings?.items && apiMyListings.items.length > 0) {
       return apiMyListings.items;
     }
@@ -114,14 +118,15 @@ export default function DashboardOverviewPage() {
       return userListings;
     }
     return SAMPLE_DEMO_LISTINGS as any[];
-  }, [apiMyListings, userListings]);
+  }, [viewMode, apiMyListings, userListings]);
 
   const displayLeads = useMemo(() => {
+    if (viewMode === "empty") return [];
     if (leads && leads.length > 0) {
       return leads;
     }
     return demoLeads;
-  }, [leads, demoLeads]);
+  }, [viewMode, leads, demoLeads]);
 
   // Các chỉ số tính toán
   const totalViews = displayListings.reduce((acc, curr) => acc + (curr.performance?.views || 0), 0);
@@ -136,10 +141,10 @@ export default function DashboardOverviewPage() {
   }).length;
 
   // Kiểm tra cảnh báo số dư ví
-  const isLowBalance = (wallet?.mainBalance || 0) < 50000;
+  const isLowBalance = effectiveBalance < 50000;
 
   // Lộ trình 3 bước cho chủ trọ
-  const step1Done = (wallet?.mainBalance || 0) > 0;
+  const step1Done = effectiveBalance > 0;
   const step2Done = activeListingsCount > 0;
   const step3Done = totalLeads > 0;
   const completedSteps = (step1Done ? 1 : 0) + (step2Done ? 1 : 0) + (step3Done ? 1 : 0);
@@ -208,6 +213,41 @@ export default function DashboardOverviewPage() {
 
   return (
     <div className="space-y-5">
+      {/* Thanh chuyển chế độ xem thử nghiệm: Chủ trọ mới vs Đã có hoạt động */}
+      <div className="flex items-center justify-between flex-wrap gap-2.5 bg-white p-2.5 sm:px-4 rounded-xl border border-slate-200 shadow-xs">
+        <div className="flex items-center gap-2">
+          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
+          <p className="text-xs text-slate-600 font-medium">
+            Chế độ xem mẫu:{" "}
+            <span className="font-bold text-slate-900">
+              {viewMode === "empty" ? "Chủ trọ mới (Chưa làm gì hết)" : "Chủ trọ đã có hoạt động"}
+            </span>
+          </p>
+        </div>
+        <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg border border-slate-200">
+          <button
+            onClick={() => setViewMode("empty")}
+            className={`px-3 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer ${
+              viewMode === "empty"
+                ? "bg-white text-slate-900 shadow-xs"
+                : "text-slate-600 hover:text-slate-900"
+            }`}
+          >
+            Chưa làm gì (Mới toanh)
+          </button>
+          <button
+            onClick={() => setViewMode("active")}
+            className={`px-3 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer ${
+              viewMode === "active"
+                ? "bg-white text-slate-900 shadow-xs"
+                : "text-slate-600 hover:text-slate-900"
+            }`}
+          >
+            Đã có tin & khách
+          </button>
+        </div>
+      </div>
+
       {/* Cảnh báo số dư ví thấp (Low Balance Alert) */}
       {isLowBalance && !isAlertDismissed && (
         <div className="bg-amber-50 border border-amber-200/90 rounded-xl p-3 sm:px-4 text-xs flex items-center justify-between gap-3 text-amber-900 shadow-xs">
@@ -217,7 +257,7 @@ export default function DashboardOverviewPage() {
             </div>
             <p className="truncate">
               <span className="font-bold">Số dư ví thấp:</span> Hiện còn{" "}
-              <span className="font-bold text-[#e03c31]">{formatCurrency(wallet?.mainBalance || 0)}</span>. Hãy nạp thêm để đảm bảo dịch vụ tự động đẩy tin không bị gián đoạn.
+              <span className="font-bold text-[#e03c31]">{formatCurrency(effectiveBalance)}</span>. Hãy nạp thêm để đảm bảo dịch vụ tự động đẩy tin không bị gián đoạn.
             </p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
@@ -623,7 +663,7 @@ export default function DashboardOverviewPage() {
       </div>
 
       {/* 4. Khối Biểu đồ Phân tích & Xu hướng tương tác hằng ngày */}
-      <DashboardAnalyticsCharts />
+      <DashboardAnalyticsCharts isEmpty={displayListings.length === 0} />
     </div>
   );
 }
