@@ -20,6 +20,7 @@ import {
   ChevronDown,
   ChevronUp,
   X,
+  User,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useListings } from "@/context/ListingContext";
@@ -483,7 +484,7 @@ export default function DashboardOverviewPage() {
           </div>
 
           {displayLeads.length === 0 ? (
-            <div className="py-8 text-center text-xs text-slate-400 bg-slate-50 rounded-lg border border-slate-200">
+            <div className="h-[220px] flex flex-col items-center justify-center py-8 text-center text-xs text-slate-400 bg-slate-50 rounded-lg border border-slate-200">
               <Users className="w-7 h-7 mx-auto text-slate-300 mb-2" />
               <p className="font-semibold text-slate-600">Chưa có khách hàng liên hệ mới</p>
               <p className="text-[11px] text-slate-400 mt-0.5">
@@ -499,16 +500,21 @@ export default function DashboardOverviewPage() {
                 return (
                   <div
                     key={lead.id}
-                    className="p-3 bg-slate-50 rounded-lg border border-slate-200 flex items-center justify-between gap-3 text-xs"
+                    className="h-[68px] p-3 bg-slate-50 rounded-lg border border-slate-200 flex items-center justify-between gap-3 text-xs"
                   >
-                    <div className="min-w-0">
-                      <p className="font-bold text-slate-900 truncate">{lead.customerName}</p>
-                      <p className="text-[11px] text-slate-500 truncate">
-                        {lead.phoneNumber} · {lead.listingTitle || "Phòng trọ cho thuê"}
-                      </p>
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="w-10 h-10 rounded-lg bg-blue-50 text-blue-600 border border-blue-100 flex items-center justify-center shrink-0">
+                        <User className="w-5 h-5" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="font-bold text-slate-900 truncate leading-snug">{lead.customerName}</p>
+                        <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                          {lead.phoneNumber} · {lead.listingTitle || "Phòng trọ cho thuê"}
+                        </p>
+                      </div>
                     </div>
 
-                      {/* Nút hành động nhanh - Cố định kích thước để thẳng hàng tuyệt đối */}
+                    {/* Nút hành động nhanh - Cố định kích thước để thẳng hàng tuyệt đối */}
                     <div className="flex items-center gap-1.5 shrink-0">
                       <button
                         onClick={(e) => handleCopyPhone(lead.phoneNumber, e)}
@@ -568,7 +574,7 @@ export default function DashboardOverviewPage() {
           </div>
 
           {displayListings.length === 0 ? (
-            <div className="py-8 text-center text-xs text-slate-400 bg-slate-50 rounded-lg border border-slate-200">
+            <div className="h-[220px] flex flex-col items-center justify-center py-8 text-center text-xs text-slate-400 bg-slate-50 rounded-lg border border-slate-200">
               <Layers className="w-7 h-7 mx-auto text-slate-300 mb-2" />
               <p className="font-semibold text-slate-600">Bạn chưa có bài đăng nào</p>
               <p className="text-[11px] text-slate-400 mt-0.5 mb-2.5">
@@ -595,7 +601,7 @@ export default function DashboardOverviewPage() {
                 return (
                   <div
                     key={item.id}
-                    className="p-3 bg-slate-50 rounded-lg border border-slate-200 flex items-center justify-between gap-3 text-xs"
+                    className="h-[68px] p-3 bg-slate-50 rounded-lg border border-slate-200 flex items-center justify-between gap-3 text-xs"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <div className="relative w-10 h-10 rounded-lg overflow-hidden bg-slate-200 shrink-0 border border-slate-200">
