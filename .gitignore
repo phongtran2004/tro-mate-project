@@ -36,6 +36,7 @@ pnpm-debug.log*
 *.pem
 .idea/
 .vscode/
+.antigravity-ui-bridge/
 *.suo
 *.ntvs*
 *.njsproj
