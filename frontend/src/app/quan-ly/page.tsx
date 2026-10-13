@@ -50,7 +50,7 @@ const SAMPLE_DEMO_LISTINGS = [
     images: ["https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?auto=format&fit=crop&w=600&q=80"],
     status: "PUBLISHED",
     performance: { views: 650, leadsCount: 8, savedCount: 32 },
-    expiresAt: new Date(Date.now() + 25 * 24 * 3600 * 1000).toISOString(),
+    expiresAt: new Date(Date.now() - 1 * 24 * 3600 * 1000).toISOString(),
   },
   {
     id: "demo-listing-3",
@@ -134,11 +134,11 @@ export default function DashboardOverviewPage() {
   const totalLeads = displayLeads.length;
   const activeListingsCount = displayListings.filter((l) => l.status === "PUBLISHED").length;
 
-  // Đếm tin sắp hết hạn trong 3 ngày tới
+  // Đếm tin sắp hết hạn trong 3 ngày tới hoặc đã quá hạn
   const expiringListingsCount = displayListings.filter((l) => {
     if (!l.expiresAt) return false;
     const diffDays = (new Date(l.expiresAt).getTime() - Date.now()) / (1000 * 3600 * 24);
-    return diffDays >= 0 && diffDays <= 3;
+    return diffDays <= 3;
   }).length;
 
   // Kiểm tra cảnh báo số dư ví
@@ -178,7 +178,7 @@ export default function DashboardOverviewPage() {
     }
   };
 
-  const handleStatusChange = (leadId: string, newStatusText: string) => {
+  const handleStatusChange = (leadId: string, newStatusText: string, silentToast = false) => {
     if (leads && leads.length > 0) {
       let mappedStatus: any = "NEW";
       if (newStatusText === "ĐÃ GỌI") mappedStatus = "CONTACTED";
@@ -190,7 +190,18 @@ export default function DashboardOverviewPage() {
         prev.map((l) => (l.id === leadId ? { ...l, status: newStatusText } : l))
       );
     }
-    toast.success(`Cập nhật trạng thái khách hàng sang: ${newStatusText}`);
+    if (!silentToast) {
+      toast.success(`Cập nhật trạng thái khách hàng sang: ${newStatusText}`);
+    }
+  };
+
+  // Tự động chuyển khách MỚI sang ĐÃ GỌI khi chủ trọ gọi điện hoặc nhắn Zalo
+  const handleContactClick = (leadId: string, currentStatus?: string) => {
+    const statusDisplay = getLeadStatusDisplay(currentStatus);
+    if (statusDisplay === "MỚI") {
+      handleStatusChange(leadId, "ĐÃ GỌI", true);
+      toast.info("Đã tự động chuyển trạng thái khách sang: ĐÃ GỌI");
+    }
   };
 
   const getLeadStatusBadge = (status: string) => {
@@ -526,6 +537,7 @@ export default function DashboardOverviewPage() {
                       </button>
                       <a
                         href={`tel:${cleanPhone}`}
+                        onClick={() => handleContactClick(lead.id, lead.status)}
                         title="Gọi ngay"
                         className="h-7 w-7 rounded-lg bg-white hover:bg-emerald-50 text-slate-600 hover:text-emerald-600 hover:border-emerald-300 border border-slate-200 flex items-center justify-center transition-colors shrink-0"
                       >
@@ -535,6 +547,7 @@ export default function DashboardOverviewPage() {
                         href={zaloUrl}
                         target="_blank"
                         rel="noopener noreferrer"
+                        onClick={() => handleContactClick(lead.id, lead.status)}
                         title="Chat Zalo"
                         className="h-7 w-7 rounded-lg bg-white hover:bg-blue-50 text-slate-600 hover:text-blue-600 hover:border-blue-300 border border-slate-200 flex items-center justify-center transition-colors shrink-0"
                       >
@@ -598,6 +611,8 @@ export default function DashboardOverviewPage() {
                   ? Math.ceil((new Date(item.expiresAt).getTime() - Date.now()) / (1000 * 3600 * 24))
                   : null;
 
+                const isExpired = daysLeft !== null && daysLeft <= 0;
+
                 return (
                   <div
                     key={item.id}
@@ -629,12 +644,20 @@ export default function DashboardOverviewPage() {
                               <span className="text-slate-300">·</span>
                               <span
                                 className={`text-[10px] font-semibold px-1.5 py-0.2 rounded border ${
-                                  daysLeft <= 3
+                                  daysLeft < 0
+                                    ? "bg-red-50 text-red-700 border-red-200"
+                                    : daysLeft === 0
+                                    ? "bg-amber-50 text-amber-800 border-amber-200"
+                                    : daysLeft <= 3
                                     ? "bg-amber-50 text-amber-800 border-amber-200"
                                     : "bg-slate-100 text-slate-600 border-slate-200"
                                 }`}
                               >
-                                {daysLeft <= 0 ? "Hết hạn hôm nay" : `Còn ${daysLeft} ngày`}
+                                {daysLeft < 0
+                                  ? "Đã hết hạn"
+                                  : daysLeft === 0
+                                  ? "Hết hạn hôm nay"
+                                  : `Còn ${daysLeft} ngày`}
                               </span>
                             </>
                           )}
@@ -653,12 +676,23 @@ export default function DashboardOverviewPage() {
                         <span>Xem</span>
                         <ExternalLink className="w-3 h-3 text-slate-400" />
                       </Link>
-                      <Link
-                        href="/quan-ly/tin-dang"
-                        className="h-7 w-[64px] rounded-lg bg-red-50 hover:bg-red-100 text-[#e03c31] border border-red-200 font-bold text-[11px] flex items-center justify-center transition-colors shrink-0"
-                      >
-                        Đẩy tin
-                      </Link>
+                      {isExpired ? (
+                        <Link
+                          href="/quan-ly/tin-dang"
+                          title="Gia hạn để bài viết hiển thị lại"
+                          className="h-7 w-[64px] rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 font-bold text-[11px] flex items-center justify-center transition-colors shrink-0"
+                        >
+                          Gia hạn
+                        </Link>
+                      ) : (
+                        <Link
+                          href="/quan-ly/tin-dang"
+                          title="Đẩy tin lên đầu trang"
+                          className="h-7 w-[64px] rounded-lg bg-red-50 hover:bg-red-100 text-[#e03c31] border border-red-200 font-bold text-[11px] flex items-center justify-center transition-colors shrink-0"
+                        >
+                          Đẩy tin
+                        </Link>
+                      )}
                     </div>
                   </div>
                 );
