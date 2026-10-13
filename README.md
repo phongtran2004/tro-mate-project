@@ -564,7 +564,7 @@ erDiagram
 4. `Property`: Bất động sản / Nhà trọ (`ownerId` là User chủ nhà, lưu tọa độ `latitude`, `longitude`).
 5. `Room`: Phòng trọ cụ thể trong nhà trọ (Composition từ `Property`).
 6. `Amenity`: Danh mục tiện ích (Wifi, Điều hòa, Thang máy...).
-7. `Listing`: Tin đăng cho thuê phòng (`posterId` là User đăng bài, có thể khác chủ nhà; hỗ trợ phân tầng ưu tiên `priorityLevel: Int (3: Kim Cương, 2: Vàng, 1: Bạc, 0: Thường)`, `vipTier: ListingPackageTier`, `packageExpiredAt: DateTime?`, cờ xác thực uy tín `isVerified: Boolean` và `verifiedAt: DateTime?`; đánh PostgreSQL Composite Index `(status, priorityLevel DESC, isVerified DESC, publishedAt DESC)` phục vụ phân trang tốc độ cao).
+7. `Listing`: Tin đăng cho thuê phòng (`posterId` là User đăng bài, có thể khác chủ nhà; theo dõi lượt xem thực tế `viewCount: Int @default(0)`; hỗ trợ phân tầng ưu tiên `priorityLevel: Int (3: Kim Cương, 2: Vàng, 1: Bạc, 0: Thường)`, `vipTier: ListingPackageTier`, `packageExpiredAt: DateTime?`, cờ xác thực uy tín `isVerified: Boolean` và `verifiedAt: DateTime?`; đánh PostgreSQL Composite Index `(status, priorityLevel DESC, isVerified DESC, publishedAt DESC)` phục vụ phân trang tốc độ cao).
 8. `ListingImage`: Hình ảnh của tin đăng (Composition từ `Listing`).
 9. `Favorite`: Tin đã lưu của người dùng (quan hệ nhiều-nhiều giữa `User` và `Listing`).
 10. `Lead`: Khách hàng tiềm năng thể hiện sự quan tâm đến tin đăng (`UNIQUE(userId, listingId)`).
@@ -1072,6 +1072,22 @@ cd frontend && npm run lint && npm run type-check && npm run test
 
 ## 📝 14. Nhật ký cập nhật kiến trúc (Changelog)
 
+- **2026-10-13 (Milestone 11 - Đo lường Khách hàng Đa kênh, Đếm Lượt Xem Tin Real-time & Chuẩn hóa Dashboard Analytics)**:
+  - ✅ **Hệ thống Đếm Lượt Xem Tin Đăng Real-time (Single Source of Truth)**:
+    - Bổ sung trường `viewCount: Int @default(0)` vào model `Listing` trong database schema (`backend/prisma/schema.prisma`).
+    - Cơ chế tăng view nguyên tử: Tích hợp `prisma.listing.update({ data: { viewCount: { increment: 1 } } })` trong `ListingsService.findOne()` (`GET /api/v1/listings/:id`), mỗi lượt truy cập trang chi tiết phòng trọ được ghi nhận tức thì vào database.
+    - Đồng bộ API Frontend: Cập nhật `ApiListing` và `transformApiListing` trong `listingApi.ts` để đọc trực tiếp `viewCount` từ Backend thay vì sử dụng công thức giả lập.
+    - Dọn dẹp triệt để dữ liệu giả (Mock/Hardcode data): Toàn bộ các chỉ số thống kê trên Dashboard Quản lý (`/quan-ly`) gồm Tổng lượt xem, Số phòng/nhà trọ, Khách liên hệ, Lịch hẹn và Tỷ lệ lấp đầy đều được tính toán 100% từ dữ liệu thực tế trong Database.
+  - ✅ **Theo dõi Khách hàng Đa kênh & Khử trùng lặp Lead (Multi-Channel Lead Tracking)**:
+    - Sửa lỗi ghi đè kênh tương tác (`leads.service.ts`): Khi khách hàng tương tác nhiều hình thức (gọi điện, nhắn Zalo, đặt lịch xem phòng), hệ thống tự động gộp và lưu vết chi tiết danh sách các kênh liên hệ (`channel: "ZALO_CHAT, DIRECT_FORM"`) thay vì ghi đè mất dấu tương tác trước đó.
+    - Phân định rõ ràng hành vi gọi điện trong Modal Quản lý Lead (`LeadManager.tsx`): Tách biệt hành vi *"Khách đã bấm Gọi ngay"* (trên thiết bị di động) và *"Khách đã sao chép số điện thoại"* (trên máy tính bàn/laptop).
+    - Chuẩn hóa tỷ lệ kênh tiếp cận: Hiển thị minh bạch tỷ lệ kèm tổng số khách thực tế (ví dụ: `86% (6/7 khách)`) để chủ trọ dễ dàng theo dõi hiệu quả từng kênh tiếp thị.
+  - ✅ **Biểu đồ Tăng trưởng & Phân tích Động 7 ngày (Dynamic 7-Day Performance Charts)**:
+    - Chuẩn hóa thuật ngữ UI: Đổi *"khách hỏi"* thành *"khách liên hệ"* trên tooltip của biểu đồ trực quan.
+    - Cửa sổ thời gian 7 ngày trượt tự động (Rolling 7-day Window) tính theo `new Date()`, gom nhóm dữ liệu theo dấu thời gian `createdAt` thực tế của từng bản ghi Lead trong database.
+  - ✅ **Kiểm thử & Độ tin cậy**:
+    - TypeScript Type-check (`npx tsc --noEmit`): Đạt 0 lỗi biên dịch trên cả `frontend` và `backend`.
+    - Bảo toàn toàn vẹn cơ sở dữ liệu và tương thích ngược với toàn bộ các tính năng thanh toán, ví, gói tin hiện hữu.
 
 - **2026-09-24 (Milestone 8 - Thanh toán gói Hội viên bằng Ví)**:
   - ✅ Bổ sung `POST /api/v1/subscriptions`: chỉ nhận `packageId`; server tự kiểm tra gói `ACTIVE`, ví `ACTIVE`, số dư và giá gói từ database.

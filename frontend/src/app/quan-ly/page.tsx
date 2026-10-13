@@ -21,9 +21,9 @@ import {
   ChevronUp,
   X,
   User,
+  Loader2,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
-import { useListings } from "@/context/ListingContext";
 import { useLeads } from "@/context/LeadContext";
 import { useGetMyListingsQuery } from "@/store/api/listingApi";
 import { formatCurrency, formatPrice } from "@/lib/utils";
@@ -31,105 +31,34 @@ import { toast } from "sonner";
 import DashboardPromoBanner from "@/components/dashboard/DashboardPromoBanner";
 import DashboardAnalyticsCharts from "@/components/dashboard/DashboardAnalyticsCharts";
 
-const SAMPLE_DEMO_LISTINGS = [
-  {
-    id: "demo-listing-1",
-    slug: "phong-tro-cao-cap-full-noi-that-ban-cong-bach-khoa",
-    title: "Phòng trọ Studio ban công thoáng mát, full tiện nghi - Gần ĐH Bách Khoa",
-    price: { monthly: 3800000 },
-    images: ["https://images.unsplash.com/photo-1522771739844-6a9f6d5f14af?auto=format&fit=crop&w=600&q=80"],
-    status: "PUBLISHED",
-    performance: { views: 420, leadsCount: 5, savedCount: 18 },
-    expiresAt: new Date(Date.now() + 2 * 24 * 3600 * 1000).toISOString(),
-  },
-  {
-    id: "demo-listing-2",
-    slug: "can-ho-mini-studio-tach-bep-may-giat-rieng-cau-giay",
-    title: "Căn hộ mini Studio tách bếp, máy giặt riêng, giờ giấc tự do - Cầu Giấy",
-    price: { monthly: 4500000 },
-    images: ["https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?auto=format&fit=crop&w=600&q=80"],
-    status: "PUBLISHED",
-    performance: { views: 650, leadsCount: 8, savedCount: 32 },
-    expiresAt: new Date(Date.now() + 25 * 24 * 3600 * 1000).toISOString(),
-  },
-  {
-    id: "demo-listing-3",
-    slug: "sleepbox-ktx-cao-cap-bao-tron-goi-dien-nuoc-binh-thanh",
-    title: "Sleepbox / KTX cao cấp bao trọn gói điện nước máy lạnh - Bình Thạnh",
-    price: { monthly: 1600000 },
-    images: ["https://images.unsplash.com/photo-1555854877-bab0e564b8d5?auto=format&fit=crop&w=600&q=80"],
-    status: "PUBLISHED",
-    performance: { views: 210, leadsCount: 3, savedCount: 9 },
-    expiresAt: new Date(Date.now() + 18 * 24 * 3600 * 1000).toISOString(),
-  },
-];
-
-const SAMPLE_DEMO_LEADS = [
-  {
-    id: "lead-demo-1",
-    customerName: "Nguyễn Văn An",
-    phoneNumber: "0982345678",
-    listingTitle: "Phòng trọ Studio ban công thoáng mát - ĐH Bách Khoa",
-    status: "MỚI",
-    createdAt: new Date().toISOString(),
-  },
-  {
-    id: "lead-demo-2",
-    customerName: "Trần Thị Bích Ngọc",
-    phoneNumber: "0913456789",
-    listingTitle: "Căn hộ mini Studio tách bếp, máy giặt riêng - Cầu Giấy",
-    status: "ĐÃ GỌI",
-    createdAt: new Date().toISOString(),
-  },
-  {
-    id: "lead-demo-3",
-    customerName: "Lê Hoàng Minh",
-    phoneNumber: "0978901234",
-    listingTitle: "Sleepbox / KTX cao cấp bao trọn gói điện nước",
-    status: "HẸN XEM",
-    createdAt: new Date().toISOString(),
-  },
-];
-
 export default function DashboardOverviewPage() {
   const { user, wallet, isAuthenticated } = useAuth();
-  const { userListings } = useListings();
-  const { leads, updateLeadStatus } = useLeads();
+  const { leads, updateLeadStatus, isLoading: isLeadsLoading } = useLeads();
 
   const [isAlertDismissed, setIsAlertDismissed] = useState(false);
   const [isOnboardingCollapsed, setIsOnboardingCollapsed] = useState(false);
   const [isOnboardingDismissed, setIsOnboardingDismissed] = useState(false);
-  const [demoLeads, setDemoLeads] = useState(SAMPLE_DEMO_LEADS);
-  const [viewMode, setViewMode] = useState<"empty" | "active">("empty");
 
-  // Lấy tin đăng thực tế của chủ trọ từ API
-  const { data: apiMyListings } = useGetMyListingsQuery(
+  // Lấy tin đăng thực tế của chủ trọ từ API backend
+  const { data: apiMyListings, isLoading: isListingsLoading } = useGetMyListingsQuery(
     undefined,
     { skip: !isAuthenticated }
   );
 
-  const effectiveBalance = viewMode === "empty" ? 0 : (wallet?.mainBalance ?? 180000);
+  // Số dư ví thực tế
+  const balance = wallet?.mainBalance ?? 0;
 
+  // Dữ liệu tin đăng thực tế từ API
   const displayListings = useMemo(() => {
-    if (viewMode === "empty") return [];
-    if (apiMyListings?.items && apiMyListings.items.length > 0) {
-      return apiMyListings.items;
-    }
-    if (userListings && userListings.length > 0) {
-      return userListings;
-    }
-    return SAMPLE_DEMO_LISTINGS as any[];
-  }, [viewMode, apiMyListings, userListings]);
+    return apiMyListings?.items || [];
+  }, [apiMyListings]);
 
+  // Dữ liệu khách hàng thực tế từ API
   const displayLeads = useMemo(() => {
-    if (viewMode === "empty") return [];
-    if (leads && leads.length > 0) {
-      return leads;
-    }
-    return demoLeads;
-  }, [viewMode, leads, demoLeads]);
+    return leads || [];
+  }, [leads]);
 
-  // Các chỉ số tính toán
+  // Các chỉ số tính toán từ dữ liệu thật
   const totalViews = displayListings.reduce((acc, curr) => acc + (curr.performance?.views || 0), 0);
   const totalLeads = displayLeads.length;
   const activeListingsCount = displayListings.filter((l) => l.status === "PUBLISHED").length;
@@ -142,14 +71,15 @@ export default function DashboardOverviewPage() {
   }).length;
 
   // Kiểm tra cảnh báo số dư ví
-  const isLowBalance = effectiveBalance < 50000;
+  const isLowBalance = balance < 50000;
 
-  // Lộ trình 3 bước cho chủ trọ
-  const step1Done = effectiveBalance > 0;
+  // Lộ trình 3 bước cho chủ trọ (tính trên trạng thái thực tế)
+  const step1Done = balance > 0;
   const step2Done = activeListingsCount > 0;
   const step3Done = totalLeads > 0;
   const completedSteps = (step1Done ? 1 : 0) + (step2Done ? 1 : 0) + (step3Done ? 1 : 0);
   const progressPercent = Math.round((completedSteps / 3) * 100);
+  // Chỉ hiển thị khi chưa hoàn thành cả 3 bước và chưa bị tắt
   const showOnboarding = completedSteps < 3 && !isOnboardingDismissed;
 
   const handleCopyPhone = (phone: string, e: React.MouseEvent) => {
@@ -178,29 +108,19 @@ export default function DashboardOverviewPage() {
     }
   };
 
-  const handleStatusChange = (leadId: string, newStatusText: string, silentToast = false) => {
-    if (leads && leads.length > 0) {
-      let mappedStatus: any = "NEW";
-      if (newStatusText === "ĐÃ GỌI") mappedStatus = "CONTACTED";
-      else if (newStatusText === "HẸN XEM") mappedStatus = "APPOINTMENT";
-      else if (newStatusText === "ĐÃ THUÊ") mappedStatus = "RENTED";
-      updateLeadStatus(leadId, mappedStatus);
-    } else {
-      setDemoLeads((prev) =>
-        prev.map((l) => (l.id === leadId ? { ...l, status: newStatusText } : l))
-      );
-    }
-    if (!silentToast) {
-      toast.success(`Cập nhật trạng thái khách hàng sang: ${newStatusText}`);
-    }
-  };
+  const handleStatusChange = async (leadId: string, newStatusText: string, silentToast = false) => {
+    let mappedStatus: any = "NEW";
+    if (newStatusText === "ĐÃ GỌI") mappedStatus = "CONTACTED";
+    else if (newStatusText === "HẸN XEM") mappedStatus = "APPOINTMENT";
+    else if (newStatusText === "ĐÃ THUÊ") mappedStatus = "RENTED";
 
-  // Tự động chuyển khách MỚI sang ĐÃ GỌI khi chủ trọ gọi điện hoặc nhắn Zalo
-  const handleContactClick = (leadId: string, currentStatus?: string) => {
-    const statusDisplay = getLeadStatusDisplay(currentStatus);
-    if (statusDisplay === "MỚI") {
-      handleStatusChange(leadId, "ĐÃ GỌI", true);
-      toast.info("Đã tự động chuyển trạng thái khách sang: ĐÃ GỌI");
+    try {
+      await updateLeadStatus(leadId, mappedStatus);
+      if (!silentToast) {
+        toast.success(`Cập nhật trạng thái khách hàng sang: ${newStatusText}`);
+      }
+    } catch {
+      toast.error("Không thể cập nhật trạng thái khách hàng");
     }
   };
 
@@ -225,41 +145,6 @@ export default function DashboardOverviewPage() {
 
   return (
     <div className="space-y-5">
-      {/* Thanh chuyển chế độ xem thử nghiệm: Chủ trọ mới vs Đã có hoạt động */}
-      <div className="flex items-center justify-between flex-wrap gap-2.5 bg-white p-2.5 sm:px-4 rounded-xl border border-slate-200 shadow-xs">
-        <div className="flex items-center gap-2">
-          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
-          <p className="text-xs text-slate-600 font-medium">
-            Chế độ xem mẫu:{" "}
-            <span className="font-bold text-slate-900">
-              {viewMode === "empty" ? "Chủ trọ mới (Chưa làm gì hết)" : "Chủ trọ đã có hoạt động"}
-            </span>
-          </p>
-        </div>
-        <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg border border-slate-200">
-          <button
-            onClick={() => setViewMode("empty")}
-            className={`px-3 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer ${
-              viewMode === "empty"
-                ? "bg-white text-slate-900 shadow-xs"
-                : "text-slate-600 hover:text-slate-900"
-            }`}
-          >
-            Chưa làm gì (Mới toanh)
-          </button>
-          <button
-            onClick={() => setViewMode("active")}
-            className={`px-3 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer ${
-              viewMode === "active"
-                ? "bg-white text-slate-900 shadow-xs"
-                : "text-slate-600 hover:text-slate-900"
-            }`}
-          >
-            Đã có tin & khách
-          </button>
-        </div>
-      </div>
-
       {/* Cảnh báo số dư ví thấp (Low Balance Alert) */}
       {isLowBalance && !isAlertDismissed && (
         <div className="bg-amber-50 border border-amber-200/90 rounded-xl p-3 sm:px-4 text-xs flex items-center justify-between gap-3 text-amber-900 shadow-xs">
@@ -269,7 +154,7 @@ export default function DashboardOverviewPage() {
             </div>
             <p className="truncate">
               <span className="font-bold">Số dư ví thấp:</span> Hiện còn{" "}
-              <span className="font-bold text-[#e03c31]">{formatCurrency(effectiveBalance)}</span>. Hãy nạp thêm để đảm bảo dịch vụ tự động đẩy tin không bị gián đoạn.
+              <span className="font-bold text-[#e03c31]">{formatCurrency(balance)}</span>. Hãy nạp thêm để đảm bảo dịch vụ tự động đẩy tin không bị gián đoạn.
             </p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
@@ -301,11 +186,13 @@ export default function DashboardOverviewPage() {
             <span className="text-red-100 text-xs">
               {totalLeads > 0
                 ? `${totalLeads} khách hàng quan tâm mới`
-                : "Tất cả tin đăng đang hoạt động bình thường"}
+                : activeListingsCount > 0
+                ? `${activeListingsCount} tin đăng đang hoạt động`
+                : "Sẵn sàng đăng tin và kết nối khách thuê"}
             </span>
           </div>
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight">
-            Xin chào, {user?.fullName || "Trần Phong"} 👋
+            Xin chào, {user?.fullName || "Chủ trọ"} 👋
           </h1>
           <p className="text-xs text-red-100 mt-1">
             Chào mừng bạn quay lại hệ thống quản lý phòng trọ Trọ Mate.
@@ -435,7 +322,9 @@ export default function DashboardOverviewPage() {
           <div>
             <p className="text-xs text-slate-500 font-medium">Tổng lượt xem tin</p>
             <p className="text-xl sm:text-2xl font-bold text-slate-900">{totalViews.toLocaleString("vi-VN")}</p>
-            <span className="text-[10px] text-emerald-600 font-semibold">+18.5% so với tuần trước</span>
+            <span className={`text-[10px] font-medium ${totalViews > 0 ? "text-emerald-600 font-semibold" : "text-slate-400"}`}>
+              {totalViews > 0 ? "Lượt xem tích luỹ" : "Chưa có lượt xem"}
+            </span>
           </div>
         </div>
 
@@ -447,8 +336,8 @@ export default function DashboardOverviewPage() {
           <div>
             <p className="text-xs text-slate-500 font-medium">Khách hàng quan tâm</p>
             <p className="text-xl sm:text-2xl font-bold text-slate-900">{totalLeads}</p>
-            <span className="text-[10px] text-blue-600 font-semibold">
-              {totalLeads > 0 ? "2 khách mới hôm nay" : "Chưa có khách mới"}
+            <span className={`text-[10px] font-medium ${totalLeads > 0 ? "text-blue-600 font-semibold" : "text-slate-400"}`}>
+              {totalLeads > 0 ? `${totalLeads} khách liên hệ` : "Chưa có khách liên hệ"}
             </span>
           </div>
         </div>
@@ -461,7 +350,9 @@ export default function DashboardOverviewPage() {
           <div>
             <p className="text-xs text-slate-500 font-medium">Tin đang hiển thị</p>
             <p className="text-xl sm:text-2xl font-bold text-slate-900">{activeListingsCount}</p>
-            <span className="text-[10px] text-slate-400">100% hoạt động</span>
+            <span className={`text-[10px] font-medium ${activeListingsCount > 0 ? "text-emerald-600 font-semibold" : "text-slate-400"}`}>
+              {activeListingsCount > 0 ? `${activeListingsCount} tin đang hoạt động` : "Chưa có tin hiển thị"}
+            </span>
           </div>
         </div>
 
@@ -473,8 +364,8 @@ export default function DashboardOverviewPage() {
           <div>
             <p className="text-xs text-slate-500 font-medium">Tin sắp hết hạn</p>
             <p className="text-xl sm:text-2xl font-bold text-slate-900">{expiringListingsCount}</p>
-            <span className="text-[10px] text-purple-600 font-semibold">
-              {expiringListingsCount > 0 ? "Cần gia hạn trong 3 ngày" : "Không có tin quá hạn"}
+            <span className={`text-[10px] font-medium ${expiringListingsCount > 0 ? "text-purple-600 font-semibold" : "text-slate-400"}`}>
+              {expiringListingsCount > 0 ? "Cần gia hạn trong 3 ngày" : "Không có tin sắp hết hạn"}
             </span>
           </div>
         </div>
@@ -494,7 +385,12 @@ export default function DashboardOverviewPage() {
             </Link>
           </div>
 
-          {displayLeads.length === 0 ? (
+          {isLeadsLoading ? (
+            <div className="h-[220px] flex flex-col items-center justify-center py-8 text-center text-xs text-slate-400 bg-slate-50 rounded-lg border border-slate-200">
+              <Loader2 className="w-6 h-6 animate-spin text-slate-400 mb-2" />
+              <p className="text-slate-500">Đang tải danh sách khách hàng...</p>
+            </div>
+          ) : displayLeads.length === 0 ? (
             <div className="h-[220px] flex flex-col items-center justify-center py-8 text-center text-xs text-slate-400 bg-slate-50 rounded-lg border border-slate-200">
               <Users className="w-7 h-7 mx-auto text-slate-300 mb-2" />
               <p className="font-semibold text-slate-600">Chưa có khách hàng liên hệ mới</p>
@@ -505,7 +401,7 @@ export default function DashboardOverviewPage() {
           ) : (
             <div className="space-y-2">
               {displayLeads.slice(0, 3).map((lead) => {
-                const cleanPhone = lead.phoneNumber.replace(/[^0-9]/g, "");
+                const cleanPhone = (lead.phoneNumber || "").replace(/[^0-9]/g, "");
                 const zaloUrl = `https://zalo.me/${cleanPhone.replace(/^0/, "84")}`;
 
                 return (
@@ -537,7 +433,6 @@ export default function DashboardOverviewPage() {
                       </button>
                       <a
                         href={`tel:${cleanPhone}`}
-                        onClick={() => handleContactClick(lead.id, lead.status)}
                         title="Gọi ngay"
                         className="h-7 w-7 rounded-lg bg-white hover:bg-emerald-50 text-slate-600 hover:text-emerald-600 hover:border-emerald-300 border border-slate-200 flex items-center justify-center transition-colors shrink-0"
                       >
@@ -547,7 +442,6 @@ export default function DashboardOverviewPage() {
                         href={zaloUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        onClick={() => handleContactClick(lead.id, lead.status)}
                         title="Chat Zalo"
                         className="h-7 w-7 rounded-lg bg-white hover:bg-blue-50 text-slate-600 hover:text-blue-600 hover:border-blue-300 border border-slate-200 flex items-center justify-center transition-colors shrink-0"
                       >
@@ -586,7 +480,12 @@ export default function DashboardOverviewPage() {
             </Link>
           </div>
 
-          {displayListings.length === 0 ? (
+          {isListingsLoading ? (
+            <div className="h-[220px] flex flex-col items-center justify-center py-8 text-center text-xs text-slate-400 bg-slate-50 rounded-lg border border-slate-200">
+              <Loader2 className="w-6 h-6 animate-spin text-slate-400 mb-2" />
+              <p className="text-slate-500">Đang tải danh sách bài đăng...</p>
+            </div>
+          ) : displayListings.length === 0 ? (
             <div className="h-[220px] flex flex-col items-center justify-center py-8 text-center text-xs text-slate-400 bg-slate-50 rounded-lg border border-slate-200">
               <Layers className="w-7 h-7 mx-auto text-slate-300 mb-2" />
               <p className="font-semibold text-slate-600">Bạn chưa có bài đăng nào</p>
@@ -683,7 +582,13 @@ export default function DashboardOverviewPage() {
       </div>
 
       {/* 4. Khối Biểu đồ Phân tích & Xu hướng tương tác hằng ngày */}
-      <DashboardAnalyticsCharts isEmpty={displayListings.length === 0} />
+      <DashboardAnalyticsCharts
+        isEmpty={displayListings.length === 0 && displayLeads.length === 0}
+        totalViews={totalViews}
+        totalLeads={totalLeads}
+        leads={displayLeads}
+        listings={displayListings}
+      />
     </div>
   );
 }

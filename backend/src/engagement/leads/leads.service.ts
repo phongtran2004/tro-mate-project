@@ -81,7 +81,7 @@ export class LeadsService {
 
     const existing = await this.prisma.lead.findUnique({
       where: { userId_listingId: { userId, listingId: dto.listingId } },
-      select: { status: true },
+      select: { status: true, note: true },
     });
     const nextStatus =
       dto.status !== undefined
@@ -90,12 +90,23 @@ export class LeadsService {
         ? LeadStatus.NEW
         : undefined;
 
+    let updatedNote = dto.note;
+    if (existing?.note && dto.note) {
+      if (!existing.note.includes(dto.note)) {
+        updatedNote = `${existing.note} | ${dto.note}`;
+      } else {
+        updatedNote = existing.note;
+      }
+    } else if (existing?.note && !dto.note) {
+      updatedNote = existing.note;
+    }
+
     return this.prisma.lead.upsert({
       where: { userId_listingId: { userId, listingId: dto.listingId } },
       create: { ...dto, userId },
       update: {
         label: dto.label,
-        note: dto.note,
+        note: updatedNote,
         status: nextStatus,
         lastInteractionAt: new Date(),
       },

@@ -568,7 +568,18 @@ export class ListingsService {
       throw new NotFoundException('Tin đăng hiện không khả dụng');
     }
 
-    return listing;
+    // Tự động tăng lượt xem tin trong database
+    this.prisma.listing
+      .update({
+        where: { id },
+        data: { viewCount: { increment: 1 } },
+      })
+      .catch((err) => this.logger.warn(`Failed to increment viewCount for listing ${id}: ${err.message}`));
+
+    return {
+      ...listing,
+      viewCount: (listing.viewCount || 0) + 1,
+    };
   }
 
   /**

@@ -48,6 +48,7 @@ export interface CustomerLead {
   };
   status: LeadStatus;
   notes: string;
+  appointmentNote?: string;
   budget?: number;
   moveInDate?: string;
   appointmentTime?: string;

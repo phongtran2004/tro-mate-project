@@ -40,38 +40,85 @@ export interface ApiLeadItem {
 const FALLBACK_LISTING_IMG = '/images/room-fallback.svg';
 
 /**
- * Phân loại hành động tương tác chính của khách hàng dựa trên lịch hẹn hoặc ghi chú liên hệ
+ * Phân tích và tạo danh sách tương tác chi tiết cho lead (cuộc gọi, zalo, hẹn xem)
  */
-function resolveLeadInteraction(api: ApiLeadItem): {
-  action: InteractionLogItem['action'];
-  actionLabel: string;
-} {
-  if (api.appointments && api.appointments.length > 0) {
-    return {
-      action: 'BOOKED_TOUR',
-      actionLabel: 'Đặt lịch hẹn xem phòng trực tiếp',
-    };
-  }
-
+function buildLeadInteractionLogs(api: ApiLeadItem): InteractionLogItem[] {
+  const logs: InteractionLogItem[] = [];
   const noteLower = (api.note || '').toLowerCase();
+  const formattedTime = new Date(api.lastInteractionAt || api.firstInteractionAt || api.createdAt).toLocaleDateString('vi-VN', {
+    hour: '2-digit',
+    minute: '2-digit',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  });
+  const targetListingTitle = api.listing?.title || 'Phòng trọ cho thuê';
+
+  // 1. Zalo action
   if (noteLower.includes('zalo')) {
-    return {
+    logs.push({
+      id: `log-${api.id}-zalo`,
       action: 'CHAT_ZALO',
       actionLabel: 'Bấm Chat qua Zalo',
-    };
+      timestamp: formattedTime,
+      targetListingId: api.listingId,
+      targetListingTitle,
+    });
   }
 
-  if (noteLower.includes('sao chép') || noteLower.includes('copy')) {
-    return {
+  // 2. Call / Phone action
+  if (
+    noteLower.includes('gọi') ||
+    noteLower.includes('xem số') ||
+    noteLower.includes('hiện số') ||
+    noteLower.includes('sao chép') ||
+    noteLower.includes('copy') ||
+    (!noteLower.includes('zalo') && (!api.appointments || api.appointments.length === 0))
+  ) {
+    const hasCopy = noteLower.includes('sao chép') || noteLower.includes('copy');
+    const hasCall = noteLower.includes('gọi ngay') || noteLower.includes('bấm gọi');
+
+    let actionLabel = '';
+    if (hasCall) {
+      actionLabel = 'Khách đã bấm Gọi ngay';
+    } else if (hasCopy) {
+      actionLabel = 'Khách đã sao chép số điện thoại';
+    }
+
+    logs.push({
+      id: `log-${api.id}-phone`,
       action: 'VIEWED_PHONE',
-      actionLabel: 'Sao chép số điện thoại',
-    };
+      actionLabel,
+      timestamp: formattedTime,
+      targetListingId: api.listingId,
+      targetListingTitle,
+    });
   }
 
-  return {
-    action: 'VIEWED_PHONE',
-    actionLabel: 'Bấm Hiện & Xem số điện thoại chủ nhà',
-  };
+  // 3. Appointment action
+  if (api.appointments && api.appointments.length > 0) {
+    logs.push({
+      id: `log-${api.id}-appt`,
+      action: 'BOOKED_TOUR',
+      actionLabel: 'Đặt lịch hẹn xem phòng trực tiếp',
+      timestamp: formattedTime,
+      targetListingId: api.listingId,
+      targetListingTitle,
+    });
+  }
+
+  if (logs.length === 0) {
+    logs.push({
+      id: `log-${api.id}-default`,
+      action: 'VIEWED_PHONE',
+      actionLabel: 'Liên hệ qua số điện thoại',
+      timestamp: formattedTime,
+      targetListingId: api.listingId,
+      targetListingTitle,
+    });
+  }
+
+  return logs;
 }
 
 export function transformApiLeadToCustomerLead(api: ApiLeadItem, idx: number): CustomerLead {
@@ -117,24 +164,7 @@ export function transformApiLeadToCustomerLead(api: ApiLeadItem, idx: number): C
     }
   }
 
-  const { action, actionLabel } = resolveLeadInteraction(api);
-
-  const logs: InteractionLogItem[] = [
-    {
-      id: `log-${api.id}-1`,
-      action,
-      actionLabel,
-      timestamp: new Date(api.firstInteractionAt).toLocaleDateString('vi-VN', {
-        hour: '2-digit',
-        minute: '2-digit',
-        day: '2-digit',
-        month: '2-digit',
-        year: 'numeric',
-      }),
-      targetListingId: api.listingId,
-      targetListingTitle: api.listing?.title || 'Phòng trọ cho thuê',
-    },
-  ];
+  const logs = buildLeadInteractionLogs(api);
 
   let status: LeadStatus = api.status || 'NEW';
   if (!api.status) {
@@ -166,6 +196,23 @@ export function transformApiLeadToCustomerLead(api: ApiLeadItem, idx: number): C
       }
     : undefined;
 
+  const apptNote = appointment?.note?.trim() || undefined;
+  const isSystemAction = (text?: string | null) => {
+    if (!text) return true;
+    const lower = text.toLowerCase();
+    return (
+      lower.includes("sao chép") ||
+      lower.includes("gọi ngay") ||
+      lower.includes("bấm gọi") ||
+      lower.includes("xem số") ||
+      lower.includes("hiện số") ||
+      lower.includes("chat zalo") ||
+      lower.includes("mở chat")
+    );
+  };
+
+  const cleanNote = apptNote || (!isSystemAction(api.note) ? api.note : undefined);
+
   return {
     id: api.id,
     userId: api.userId,
@@ -181,7 +228,8 @@ export function transformApiLeadToCustomerLead(api: ApiLeadItem, idx: number): C
     appointmentTime,
     appointmentId,
     appointmentScheduledAt,
-    notes: displayNotes,
+    appointmentNote: apptNote,
+    notes: cleanNote || '',
     interactionLogs: logs,
     createdAt: api.createdAt,
     updatedAt: api.updatedAt,
