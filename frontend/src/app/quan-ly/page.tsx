@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import {
@@ -15,12 +15,17 @@ import {
   ExternalLink,
   Copy,
   Sparkles,
+  AlertTriangle,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  X,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useListings } from "@/context/ListingContext";
 import { useLeads } from "@/context/LeadContext";
 import { useGetMyListingsQuery } from "@/store/api/listingApi";
-import { formatPrice } from "@/lib/utils";
+import { formatCurrency, formatPrice } from "@/lib/utils";
 import { toast } from "sonner";
 import DashboardPromoBanner from "@/components/dashboard/DashboardPromoBanner";
 import DashboardAnalyticsCharts from "@/components/dashboard/DashboardAnalyticsCharts";
@@ -86,9 +91,13 @@ const SAMPLE_DEMO_LEADS = [
 ];
 
 export default function DashboardOverviewPage() {
-  const { user, isAuthenticated } = useAuth();
+  const { user, wallet, isAuthenticated } = useAuth();
   const { userListings } = useListings();
-  const { leads } = useLeads();
+  const { leads, updateLeadStatus } = useLeads();
+
+  const [isAlertDismissed, setIsAlertDismissed] = useState(false);
+  const [isOnboardingCollapsed, setIsOnboardingCollapsed] = useState(false);
+  const [demoLeads, setDemoLeads] = useState(SAMPLE_DEMO_LEADS);
 
   // Lấy tin đăng thực tế của chủ trọ từ API
   const { data: apiMyListings } = useGetMyListingsQuery(
@@ -110,8 +119,8 @@ export default function DashboardOverviewPage() {
     if (leads && leads.length > 0) {
       return leads;
     }
-    return SAMPLE_DEMO_LEADS as any[];
-  }, [leads]);
+    return demoLeads;
+  }, [leads, demoLeads]);
 
   // Các chỉ số tính toán
   const totalViews = displayListings.reduce((acc, curr) => acc + (curr.performance?.views || 0), 0);
@@ -125,6 +134,16 @@ export default function DashboardOverviewPage() {
     return diffDays >= 0 && diffDays <= 3;
   }).length;
 
+  // Kiểm tra cảnh báo số dư ví
+  const isLowBalance = (wallet?.mainBalance || 0) < 50000;
+
+  // Lộ trình 3 bước cho chủ trọ
+  const step1Done = (wallet?.mainBalance || 0) > 0;
+  const step2Done = activeListingsCount > 0;
+  const step3Done = totalLeads > 0;
+  const completedSteps = (step1Done ? 1 : 0) + (step2Done ? 1 : 0) + (step3Done ? 1 : 0);
+  const progressPercent = Math.round((completedSteps / 3) * 100);
+
   const handleCopyPhone = (phone: string, e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
@@ -132,21 +151,91 @@ export default function DashboardOverviewPage() {
     toast.success(`Đã sao chép số điện thoại: ${phone}`);
   };
 
+  const getLeadStatusDisplay = (rawStatus?: string) => {
+    switch (rawStatus) {
+      case "NEW":
+      case "MỚI":
+        return "MỚI";
+      case "CONTACTED":
+      case "ĐÃ GỌI":
+        return "ĐÃ GỌI";
+      case "APPOINTMENT":
+      case "HẸN XEM":
+        return "HẸN XEM";
+      case "RENTED":
+      case "ĐÃ THUÊ":
+        return "ĐÃ THUÊ";
+      default:
+        return rawStatus || "MỚI";
+    }
+  };
+
+  const handleStatusChange = (leadId: string, newStatusText: string) => {
+    if (leads && leads.length > 0) {
+      let mappedStatus: any = "NEW";
+      if (newStatusText === "ĐÃ GỌI") mappedStatus = "CONTACTED";
+      else if (newStatusText === "HẸN XEM") mappedStatus = "APPOINTMENT";
+      else if (newStatusText === "ĐÃ THUÊ") mappedStatus = "RENTED";
+      updateLeadStatus(leadId, mappedStatus);
+    } else {
+      setDemoLeads((prev) =>
+        prev.map((l) => (l.id === leadId ? { ...l, status: newStatusText } : l))
+      );
+    }
+    toast.success(`Cập nhật trạng thái khách hàng sang: ${newStatusText}`);
+  };
+
   const getLeadStatusBadge = (status: string) => {
     switch (status) {
       case "MỚI":
+      case "NEW":
         return "bg-emerald-50 text-emerald-800 border-emerald-200/90";
       case "ĐÃ GỌI":
+      case "CONTACTED":
         return "bg-slate-100 text-slate-700 border-slate-200";
       case "HẸN XEM":
+      case "APPOINTMENT":
         return "bg-amber-50 text-amber-800 border-amber-200/90";
+      case "ĐÃ THUÊ":
+      case "RENTED":
+        return "bg-purple-50 text-purple-800 border-purple-200/90";
       default:
         return "bg-slate-100 text-slate-700 border-slate-200";
     }
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
+      {/* Cảnh báo số dư ví thấp (Low Balance Alert) */}
+      {isLowBalance && !isAlertDismissed && (
+        <div className="bg-amber-50 border border-amber-200/90 rounded-xl p-3 sm:px-4 text-xs flex items-center justify-between gap-3 text-amber-900 shadow-xs">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-7 h-7 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+              <AlertTriangle className="w-4 h-4" />
+            </div>
+            <p className="truncate">
+              <span className="font-bold">Số dư ví thấp:</span> Hiện còn{" "}
+              <span className="font-bold text-[#e03c31]">{formatCurrency(wallet?.mainBalance || 0)}</span>. Hãy nạp thêm để đảm bảo dịch vụ tự động đẩy tin không bị gián đoạn.
+            </p>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <Link
+              href="/bang-gia"
+              className="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold text-[11px] transition-colors shadow-xs"
+            >
+              Nạp tiền ngay
+            </Link>
+            <button
+              onClick={() => setIsAlertDismissed(true)}
+              title="Đóng thông báo"
+              className="p-1 hover:bg-amber-100 rounded text-amber-600 transition-colors cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* 1. Welcome Banner - Giữ tone màu đỏ thương hiệu của Trọ Mate nhưng thiết kế tinh gọn, vừa mắt */}
       <div className="bg-[#b91c1c] rounded-xl p-5 sm:p-6 text-white shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -180,6 +269,96 @@ export default function DashboardOverviewPage() {
 
       {/* Banner dịch vụ quảng bá xoay vòng (Đã điều chỉnh nội dung & tốc độ êm ái) */}
       <DashboardPromoBanner />
+
+      {/* Lộ trình 3 bước khởi đầu nhanh cho chủ trọ (Onboarding Guide) */}
+      <div className="bg-white rounded-xl border border-slate-200 shadow-xs p-4 sm:p-4.5 space-y-3">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <div className="w-7 h-7 rounded-lg bg-red-50 text-[#e03c31] border border-red-100 flex items-center justify-center shrink-0">
+              <Sparkles className="w-4 h-4" />
+            </div>
+            <div>
+              <h2 className="font-bold text-xs sm:text-sm text-slate-900">
+                Lộ trình khởi đầu nhanh cùng Trọ Mate (3 bước để có khách thuê)
+              </h2>
+              <p className="text-[11px] text-slate-500">
+                Đã hoàn thành {completedSteps}/3 bước ({progressPercent}%)
+              </p>
+            </div>
+          </div>
+
+          <button
+            onClick={() => setIsOnboardingCollapsed(!isOnboardingCollapsed)}
+            className="text-xs text-slate-500 hover:text-slate-900 flex items-center gap-1 font-medium transition-colors cursor-pointer"
+          >
+            <span>{isOnboardingCollapsed ? "Mở rộng" : "Thu gọn"}</span>
+            {isOnboardingCollapsed ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronUp className="w-3.5 h-3.5" />}
+          </button>
+        </div>
+
+        {/* Thanh tiến độ */}
+        <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+          <div
+            className="h-full bg-emerald-500 rounded-full transition-all duration-500"
+            style={{ width: `${progressPercent}%` }}
+          />
+        </div>
+
+        {!isOnboardingCollapsed && (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 pt-1">
+            {/* Bước 1 */}
+            <div
+              className={`p-3 rounded-lg border text-xs flex items-start gap-2.5 ${
+                step1Done ? "bg-emerald-50/50 border-emerald-200/70" : "bg-slate-50 border-slate-200"
+              }`}
+            >
+              <CheckCircle2
+                className={`w-4 h-4 shrink-0 mt-0.5 ${step1Done ? "text-emerald-600" : "text-slate-300"}`}
+              />
+              <div className="min-w-0">
+                <p className="font-bold text-slate-900 text-[11px]">1. Kích hoạt ví & Nạp tiền</p>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  {step1Done ? "Ví đã sẵn sàng hoạt động" : "Nạp tối thiểu 20k để đẩy tin"}
+                </p>
+              </div>
+            </div>
+
+            {/* Bước 2 */}
+            <div
+              className={`p-3 rounded-lg border text-xs flex items-start gap-2.5 ${
+                step2Done ? "bg-emerald-50/50 border-emerald-200/70" : "bg-slate-50 border-slate-200"
+              }`}
+            >
+              <CheckCircle2
+                className={`w-4 h-4 shrink-0 mt-0.5 ${step2Done ? "text-emerald-600" : "text-slate-300"}`}
+              />
+              <div className="min-w-0">
+                <p className="font-bold text-slate-900 text-[11px]">2. Đăng bài phòng trọ</p>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  {step2Done ? `${activeListingsCount} tin đang hoạt động` : "Tạo bài viết thu hút bằng AI"}
+                </p>
+              </div>
+            </div>
+
+            {/* Bước 3 */}
+            <div
+              className={`p-3 rounded-lg border text-xs flex items-start gap-2.5 ${
+                step3Done ? "bg-emerald-50/50 border-emerald-200/70" : "bg-slate-50 border-slate-200"
+              }`}
+            >
+              <CheckCircle2
+                className={`w-4 h-4 shrink-0 mt-0.5 ${step3Done ? "text-emerald-600" : "text-slate-300"}`}
+              />
+              <div className="min-w-0">
+                <p className="font-bold text-slate-900 text-[11px]">3. Nhận cuộc gọi & chốt phòng</p>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  {step3Done ? `${totalLeads} khách hàng quan tâm` : "Sẵn sàng đón khách xem phòng"}
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
 
       {/* 2. Hàng 4 Thẻ Thống Kê - Đồng bộ 4 màu sắc Đỏ - Xanh dương - Xanh lá - Tím của UI cũ */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -276,7 +455,7 @@ export default function DashboardOverviewPage() {
                       </p>
                     </div>
 
-                    {/* Nút hành động nhanh - Cố định kích thước để thẳng hàng tuyệt đối */}
+                      {/* Nút hành động nhanh - Cố định kích thước để thẳng hàng tuyệt đối */}
                     <div className="flex items-center gap-1.5 shrink-0">
                       <button
                         onClick={(e) => handleCopyPhone(lead.phoneNumber, e)}
@@ -302,13 +481,19 @@ export default function DashboardOverviewPage() {
                       >
                         <MessageSquare className="w-3.5 h-3.5" />
                       </a>
-                      <span
-                        className={`h-7 w-[72px] rounded-lg border flex items-center justify-center text-[10px] font-bold tracking-wide text-center shrink-0 ${getLeadStatusBadge(
+                      <select
+                        value={getLeadStatusDisplay(lead.status)}
+                        onChange={(e) => handleStatusChange(lead.id, e.target.value)}
+                        title="Nhấp để đổi trạng thái khách hàng"
+                        className={`h-7 w-[72px] rounded-lg border text-[10px] font-bold tracking-wide text-center shrink-0 cursor-pointer appearance-none transition-colors px-1 ${getLeadStatusBadge(
                           lead.status || "MỚI"
                         )}`}
                       >
-                        {lead.status || "MỚI"}
-                      </span>
+                        <option value="MỚI">MỚI</option>
+                        <option value="ĐÃ GỌI">ĐÃ GỌI</option>
+                        <option value="HẸN XEM">HẸN XEM</option>
+                        <option value="ĐÃ THUÊ">ĐÃ THUÊ</option>
+                      </select>
                     </div>
                   </div>
                 );
@@ -350,6 +535,10 @@ export default function DashboardOverviewPage() {
                   (typeof item.images?.[0] === "string" ? item.images[0] : (item.images?.[0] as any)?.imageUrl) ||
                   "https://images.unsplash.com/photo-1522771739844-6a9f6d5f14af?auto=format&fit=crop&w=300&q=80";
 
+                const daysLeft = item.expiresAt
+                  ? Math.ceil((new Date(item.expiresAt).getTime() - Date.now()) / (1000 * 3600 * 24))
+                  : null;
+
                 return (
                   <div
                     key={item.id}
@@ -367,15 +556,29 @@ export default function DashboardOverviewPage() {
                       </div>
                       <div className="min-w-0">
                         <p className="font-bold text-slate-900 truncate leading-snug">{item.title}</p>
-                        <div className="flex items-center gap-2 mt-0.5 text-[11px]">
+                        <div className="flex items-center gap-1.5 mt-0.5 text-[11px] flex-wrap">
                           <span className="font-bold text-[#e03c31]">
                             {formatPrice(item.price?.monthly || 0)}
                           </span>
-                          <span className="text-slate-400">·</span>
+                          <span className="text-slate-300">·</span>
                           <span className="text-slate-500 flex items-center gap-0.5">
                             <Eye className="w-3 h-3 text-slate-400" />
                             {item.performance?.views || 0} lượt xem
                           </span>
+                          {daysLeft !== null && (
+                            <>
+                              <span className="text-slate-300">·</span>
+                              <span
+                                className={`text-[10px] font-semibold px-1.5 py-0.2 rounded border ${
+                                  daysLeft <= 3
+                                    ? "bg-amber-50 text-amber-800 border-amber-200"
+                                    : "bg-slate-100 text-slate-600 border-slate-200"
+                                }`}
+                              >
+                                {daysLeft <= 0 ? "Hết hạn hôm nay" : `Còn ${daysLeft} ngày`}
+                              </span>
+                            </>
+                          )}
                         </div>
                       </div>
                     </div>
