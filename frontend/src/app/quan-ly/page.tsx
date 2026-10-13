@@ -97,6 +97,7 @@ export default function DashboardOverviewPage() {
 
   const [isAlertDismissed, setIsAlertDismissed] = useState(false);
   const [isOnboardingCollapsed, setIsOnboardingCollapsed] = useState(false);
+  const [isOnboardingDismissed, setIsOnboardingDismissed] = useState(false);
   const [demoLeads, setDemoLeads] = useState(SAMPLE_DEMO_LEADS);
 
   // Lấy tin đăng thực tế của chủ trọ từ API
@@ -143,6 +144,7 @@ export default function DashboardOverviewPage() {
   const step3Done = totalLeads > 0;
   const completedSteps = (step1Done ? 1 : 0) + (step2Done ? 1 : 0) + (step3Done ? 1 : 0);
   const progressPercent = Math.round((completedSteps / 3) * 100);
+  const showOnboarding = completedSteps < 3 && !isOnboardingDismissed;
 
   const handleCopyPhone = (phone: string, e: React.MouseEvent) => {
     e.preventDefault();
@@ -270,95 +272,106 @@ export default function DashboardOverviewPage() {
       {/* Banner dịch vụ quảng bá xoay vòng (Đã điều chỉnh nội dung & tốc độ êm ái) */}
       <DashboardPromoBanner />
 
-      {/* Lộ trình 3 bước khởi đầu nhanh cho chủ trọ (Onboarding Guide) */}
-      <div className="bg-white rounded-xl border border-slate-200 shadow-xs p-4 sm:p-4.5 space-y-3">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="w-7 h-7 rounded-lg bg-red-50 text-[#e03c31] border border-red-100 flex items-center justify-center shrink-0">
-              <Sparkles className="w-4 h-4" />
+      {/* Lộ trình 3 bước khởi đầu nhanh cho chủ trọ (Onboarding Guide) - Chỉ hiển thị khi chưa xong 3 bước */}
+      {showOnboarding && (
+        <div className="bg-white rounded-xl border border-slate-200 shadow-xs p-4 sm:p-4.5 space-y-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <div className="w-7 h-7 rounded-lg bg-red-50 text-[#e03c31] border border-red-100 flex items-center justify-center shrink-0">
+                <Sparkles className="w-4 h-4" />
+              </div>
+              <div>
+                <h2 className="font-bold text-xs sm:text-sm text-slate-900">
+                  Lộ trình khởi đầu nhanh cùng Trọ Mate (3 bước để có khách thuê)
+                </h2>
+                <p className="text-[11px] text-slate-500">
+                  Đã hoàn thành {completedSteps}/3 bước ({progressPercent}%)
+                </p>
+              </div>
             </div>
-            <div>
-              <h2 className="font-bold text-xs sm:text-sm text-slate-900">
-                Lộ trình khởi đầu nhanh cùng Trọ Mate (3 bước để có khách thuê)
-              </h2>
-              <p className="text-[11px] text-slate-500">
-                Đã hoàn thành {completedSteps}/3 bước ({progressPercent}%)
-              </p>
+
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => setIsOnboardingCollapsed(!isOnboardingCollapsed)}
+                className="text-xs text-slate-500 hover:text-slate-900 flex items-center gap-1 font-medium transition-colors cursor-pointer"
+              >
+                <span>{isOnboardingCollapsed ? "Mở rộng" : "Thu gọn"}</span>
+                {isOnboardingCollapsed ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronUp className="w-3.5 h-3.5" />}
+              </button>
+              <button
+                onClick={() => setIsOnboardingDismissed(true)}
+                title="Ẩn lộ trình"
+                className="p-1 hover:bg-slate-100 rounded text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
             </div>
           </div>
 
-          <button
-            onClick={() => setIsOnboardingCollapsed(!isOnboardingCollapsed)}
-            className="text-xs text-slate-500 hover:text-slate-900 flex items-center gap-1 font-medium transition-colors cursor-pointer"
-          >
-            <span>{isOnboardingCollapsed ? "Mở rộng" : "Thu gọn"}</span>
-            {isOnboardingCollapsed ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronUp className="w-3.5 h-3.5" />}
-          </button>
-        </div>
-
-        {/* Thanh tiến độ */}
-        <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
-          <div
-            className="h-full bg-emerald-500 rounded-full transition-all duration-500"
-            style={{ width: `${progressPercent}%` }}
-          />
-        </div>
-
-        {!isOnboardingCollapsed && (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 pt-1">
-            {/* Bước 1 */}
+          {/* Thanh tiến độ */}
+          <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
             <div
-              className={`p-3 rounded-lg border text-xs flex items-start gap-2.5 ${
-                step1Done ? "bg-emerald-50/50 border-emerald-200/70" : "bg-slate-50 border-slate-200"
-              }`}
-            >
-              <CheckCircle2
-                className={`w-4 h-4 shrink-0 mt-0.5 ${step1Done ? "text-emerald-600" : "text-slate-300"}`}
-              />
-              <div className="min-w-0">
-                <p className="font-bold text-slate-900 text-[11px]">1. Kích hoạt ví & Nạp tiền</p>
-                <p className="text-[11px] text-slate-500 mt-0.5">
-                  {step1Done ? "Ví đã sẵn sàng hoạt động" : "Nạp tối thiểu 20k để đẩy tin"}
-                </p>
-              </div>
-            </div>
-
-            {/* Bước 2 */}
-            <div
-              className={`p-3 rounded-lg border text-xs flex items-start gap-2.5 ${
-                step2Done ? "bg-emerald-50/50 border-emerald-200/70" : "bg-slate-50 border-slate-200"
-              }`}
-            >
-              <CheckCircle2
-                className={`w-4 h-4 shrink-0 mt-0.5 ${step2Done ? "text-emerald-600" : "text-slate-300"}`}
-              />
-              <div className="min-w-0">
-                <p className="font-bold text-slate-900 text-[11px]">2. Đăng bài phòng trọ</p>
-                <p className="text-[11px] text-slate-500 mt-0.5">
-                  {step2Done ? `${activeListingsCount} tin đang hoạt động` : "Tạo bài viết thu hút bằng AI"}
-                </p>
-              </div>
-            </div>
-
-            {/* Bước 3 */}
-            <div
-              className={`p-3 rounded-lg border text-xs flex items-start gap-2.5 ${
-                step3Done ? "bg-emerald-50/50 border-emerald-200/70" : "bg-slate-50 border-slate-200"
-              }`}
-            >
-              <CheckCircle2
-                className={`w-4 h-4 shrink-0 mt-0.5 ${step3Done ? "text-emerald-600" : "text-slate-300"}`}
-              />
-              <div className="min-w-0">
-                <p className="font-bold text-slate-900 text-[11px]">3. Nhận cuộc gọi & chốt phòng</p>
-                <p className="text-[11px] text-slate-500 mt-0.5">
-                  {step3Done ? `${totalLeads} khách hàng quan tâm` : "Sẵn sàng đón khách xem phòng"}
-                </p>
-              </div>
-            </div>
+              className="h-full bg-emerald-500 rounded-full transition-all duration-500"
+              style={{ width: `${progressPercent}%` }}
+            />
           </div>
-        )}
-      </div>
+
+          {!isOnboardingCollapsed && (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 pt-1">
+              {/* Bước 1 */}
+              <div
+                className={`p-3 rounded-lg border text-xs flex items-start gap-2.5 ${
+                  step1Done ? "bg-emerald-50/50 border-emerald-200/70" : "bg-slate-50 border-slate-200"
+                }`}
+              >
+                <CheckCircle2
+                  className={`w-4 h-4 shrink-0 mt-0.5 ${step1Done ? "text-emerald-600" : "text-slate-300"}`}
+                />
+                <div className="min-w-0">
+                  <p className="font-bold text-slate-900 text-[11px]">1. Kích hoạt ví & Nạp tiền</p>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    {step1Done ? "Ví đã sẵn sàng hoạt động" : "Nạp tối thiểu 20k để đẩy tin"}
+                  </p>
+                </div>
+              </div>
+
+              {/* Bước 2 */}
+              <div
+                className={`p-3 rounded-lg border text-xs flex items-start gap-2.5 ${
+                  step2Done ? "bg-emerald-50/50 border-emerald-200/70" : "bg-slate-50 border-slate-200"
+                }`}
+              >
+                <CheckCircle2
+                  className={`w-4 h-4 shrink-0 mt-0.5 ${step2Done ? "text-emerald-600" : "text-slate-300"}`}
+                />
+                <div className="min-w-0">
+                  <p className="font-bold text-slate-900 text-[11px]">2. Đăng bài phòng trọ</p>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    {step2Done ? `${activeListingsCount} tin đang hoạt động` : "Tạo bài viết thu hút bằng AI"}
+                  </p>
+                </div>
+              </div>
+
+              {/* Bước 3 */}
+              <div
+                className={`p-3 rounded-lg border text-xs flex items-start gap-2.5 ${
+                  step3Done ? "bg-emerald-50/50 border-emerald-200/70" : "bg-slate-50 border-slate-200"
+                }`}
+              >
+                <CheckCircle2
+                  className={`w-4 h-4 shrink-0 mt-0.5 ${step3Done ? "text-emerald-600" : "text-slate-300"}`}
+                />
+                <div className="min-w-0">
+                  <p className="font-bold text-slate-900 text-[11px]">3. Nhận cuộc gọi & chốt phòng</p>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    {step3Done ? `${totalLeads} khách hàng quan tâm` : "Sẵn sàng đón khách xem phòng"}
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* 2. Hàng 4 Thẻ Thống Kê - Đồng bộ 4 màu sắc Đỏ - Xanh dương - Xanh lá - Tím của UI cũ */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
