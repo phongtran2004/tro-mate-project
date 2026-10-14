@@ -2,7 +2,7 @@ import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { Public } from '../../auth/decorators/public.decorator';
-import { CreateDepositDto, PurchaseMembershipDto, UpgradeMembershipDto, TransactionQueryDto } from '../dto/account.dto';
+import { CreateDepositDto, CreateWithdrawalDto, LookupBankAccountDto, PurchaseMembershipDto, UpgradeMembershipDto, TransactionQueryDto } from '../dto/account.dto';
 import { BillingService } from './billing.service';
 import { EntitlementService } from './entitlement.service';
 
@@ -27,6 +27,22 @@ export class BillingController {
   })
   deposit(@CurrentUser('id') id: string, @Body() dto: CreateDepositDto) {
     return this.service.createDeposit(id, dto);
+  }
+
+  @Post('wallet/withdraw')
+  @ApiOperation({
+    summary: 'Withdraw funds from wallet to a bank account (Napas 24/7)',
+  })
+  withdraw(@CurrentUser('id') id: string, @Body() dto: CreateWithdrawalDto) {
+    return this.service.createWithdrawal(id, dto);
+  }
+
+  @Post('bank-account/lookup')
+  @ApiOperation({
+    summary: 'Lookup bank account holder name automatically via Napas / VietQR',
+  })
+  lookupAccount(@CurrentUser('id') id: string, @Body() dto: LookupBankAccountDto) {
+    return this.service.lookupBankAccount(id, dto);
   }
 
   @Get('transactions/me')

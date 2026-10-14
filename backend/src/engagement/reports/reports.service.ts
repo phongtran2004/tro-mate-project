@@ -69,8 +69,28 @@ export class ReportsService {
         take: query.limit,
         orderBy: { createdAt: 'desc' },
         include: {
-          listing: { select: { id: true, title: true } },
-          reporter: { select: { id: true, fullName: true } },
+          listing: {
+            select: {
+              id: true,
+              title: true,
+              contactName: true,
+              contactPhone: true,
+              poster: {
+                select: {
+                  id: true,
+                  fullName: true,
+                  phoneNumber: { select: { number: true } },
+                },
+              },
+            },
+          },
+          reporter: {
+            select: {
+              id: true,
+              fullName: true,
+              phoneNumber: { select: { number: true } },
+            },
+          },
         },
       }),
       this.prisma.report.count({ where }),

@@ -48,7 +48,7 @@ export function Badge({
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-full leading-none select-none transition-colors",
+        "inline-flex items-center rounded-full leading-none select-none transition-colors whitespace-nowrap",
         sizeStyles[size],
         variantStyles[variant],
         className
@@ -99,7 +99,7 @@ export function VerifiedBadge({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded-full select-none",
+        "inline-flex items-center gap-1 rounded-full select-none whitespace-nowrap",
         "bg-emerald-50 text-emerald-700 border border-emerald-200/80",
         size === "xs" ? "text-[10.5px] px-2 py-0.5" : "text-xs px-2.5 py-0.5",
         "font-semibold",
@@ -163,7 +163,7 @@ export function VipBadge({
     return (
       <span
         className={cn(
-          "inline-flex items-center gap-1 rounded-full select-none font-bold",
+          "inline-flex items-center gap-1 rounded-full select-none font-bold whitespace-nowrap",
           size === "xs" ? "text-[10px] px-2 py-0.5" : "text-[11px] px-2.5 py-0.5",
           overlayStyle,
           className
@@ -187,7 +187,7 @@ export function VipBadge({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded-full select-none font-semibold",
+        "inline-flex items-center gap-1 rounded-full select-none font-semibold whitespace-nowrap",
         size === "xs" ? "text-[10.5px] px-2 py-0.5" : "text-xs px-2.5 py-0.5",
         lightStyle,
         className
@@ -261,7 +261,7 @@ export function ListingStatusBadge({
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-full select-none font-medium",
+        "inline-flex items-center rounded-full select-none font-medium whitespace-nowrap",
         size === "xs" ? "text-[10px] px-2 py-0.5" : "text-xs px-2.5 py-0.5",
         current.style,
         className

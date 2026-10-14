@@ -41,6 +41,60 @@ export class CreateDepositDto {
   description?: string;
 }
 
+export class CreateWithdrawalDto {
+  @ApiProperty({
+    description: 'Số tiền muốn rút (VNĐ)',
+    example: 400000,
+  })
+  @IsNumber()
+  @Min(10000)
+  amount!: number;
+
+  @ApiProperty({
+    description: 'Mã ngân hàng (VCB, MB, TCB, VPB...)',
+    example: 'MB',
+  })
+  @IsString()
+  bankCode!: string;
+
+  @ApiProperty({
+    description: 'Tên ngân hàng',
+    example: 'MBBank',
+  })
+  @IsString()
+  bankName!: string;
+
+  @ApiProperty({
+    description: 'Số tài khoản ngân hàng thụ hưởng',
+    example: '0987654321',
+  })
+  @IsString()
+  accountNumber!: string;
+
+  @ApiProperty({
+    description: 'Tên chủ tài khoản thụ hưởng',
+    example: 'NGUYEN VAN A',
+  })
+  @IsString()
+  accountHolderName!: string;
+}
+
+export class LookupBankAccountDto {
+  @ApiProperty({
+    description: 'Mã ngân hàng (MB, VCB, TCB...)',
+    example: 'MB',
+  })
+  @IsString()
+  bankCode!: string;
+
+  @ApiProperty({
+    description: 'Số tài khoản ngân hàng thụ hưởng',
+    example: '0358102981',
+  })
+  @IsString()
+  accountNumber!: string;
+}
+
 export class PurchaseMembershipDto {
   @ApiProperty({
     description: 'ID của gói hội viên muốn mua',

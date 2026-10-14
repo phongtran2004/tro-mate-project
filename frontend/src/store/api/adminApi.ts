@@ -1,0 +1,320 @@
+/**
+ * RTK Query API Slice cho Quản Trị Hệ Thống (Trọ Mate Admin)
+ */
+import { baseApi } from './baseApi';
+
+export interface AdminStats {
+  totalUsers: number;
+  landlordsCount: number;
+  tenantsCount: number;
+  totalListings: number;
+  pendingListings: number;
+  publishedListings: number;
+  totalReports: number;
+  pendingReports: number;
+  totalRevenue: number;
+  totalDeposited: number;
+  vipDiamondCount: number;
+  vipGoldCount: number;
+  vipSilverCount: number;
+  normalCount: number;
+  verifiedListings: number;
+}
+
+export interface AdminListing {
+  id: string;
+  title: string;
+  description: string;
+  rentalPrice: number;
+  deposit: number;
+  status: 'DRAFT' | 'PENDING' | 'PUBLISHED' | 'REJECTED' | 'HIDDEN' | 'EXPIRED';
+  isVerified: boolean;
+  verifiedAt: string | null;
+  vipTier: 'NORMAL' | 'VIP_SILVER' | 'VIP_GOLD' | 'VIP_DIAMOND';
+  priorityLevel: number;
+  rejectionReason?: string | null;
+  viewCount: number;
+  createdAt: string;
+  publishedAt?: string | null;
+  expiredAt?: string | null;
+  poster: {
+    id: string;
+    fullName: string;
+    email: string;
+    phoneNumber?: { number: string } | null;
+  };
+  room?: {
+    id: string;
+    roomNumber: string;
+    area: number;
+    roomType: string;
+    property: {
+      id: string;
+      name: string;
+      address: string;
+      ward: string;
+      district: string;
+      province: string;
+    };
+  };
+  images?: { id: string; imageUrl: string; isCover: boolean }[];
+  reports?: { id: string; reason: string; status: string; description: string }[];
+}
+
+export interface AdminUser {
+  id: string;
+  fullName: string;
+  email: string;
+  avatarUrl: string | null;
+  role: 'USER' | 'ADMIN';
+  status: 'ACTIVE' | 'INACTIVE' | 'BANNED';
+  phoneNumber?: { number: string } | null;
+  phoneVerified: boolean;
+  walletBalance: number;
+  listingsCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminReport {
+  id: string;
+  listingId: string;
+  reporterId: string;
+  reason: string;
+  description: string;
+  status: 'PENDING' | 'RESOLVED' | 'REJECTED';
+  resolutionNote?: string | null;
+  resolvedAt?: string | null;
+  createdAt: string;
+  reporter?: {
+    id: string;
+    fullName: string;
+    email: string;
+    phoneNumber?: { number: string } | null;
+  };
+  listing?: {
+    id: string;
+    title: string;
+    rentalPrice: number;
+    status: string;
+    contactName?: string | null;
+    contactPhone?: string | null;
+    poster?: {
+      id: string;
+      fullName: string;
+      email: string;
+      phoneNumber?: { number: string } | null;
+    };
+  };
+}
+
+export interface AdminTransaction {
+  id: string;
+  amount: number;
+  status: 'PENDING' | 'COMPLETED' | 'FAILED' | 'REFUNDED';
+  paymentMethod: 'QR_PAYMENT' | 'BANK_TRANSFER';
+  type: 'DEPOSIT' | 'WITHDRAWAL' | 'MEMBERSHIP_PAYMENT' | 'LISTING_PACKAGE_PAYMENT' | 'REFUND';
+  referenceCode: string;
+  createdAt: string;
+  completedAt?: string | null;
+  userName: string;
+  userPhone: string;
+  userEmail: string;
+}
+
+export interface PaginatedResult<T> {
+  items: T[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+  hasNext: boolean;
+  hasPrev: boolean;
+}
+
+interface BackendResponse<T> {
+  success: boolean;
+  statusCode: number;
+  data: T;
+  timestamp: string;
+}
+
+function normalizePaginated<T>(data: any): PaginatedResult<T> {
+  if (!data) {
+    return { items: [], total: 0, page: 1, limit: 20, totalPages: 1, hasNext: false, hasPrev: false };
+  }
+  const items = Array.isArray(data) ? data : (data.items || []);
+  const meta = data.meta || {};
+  const total = meta.total ?? data.total ?? items.length;
+  const page = meta.page ?? data.page ?? 1;
+  const limit = meta.limit ?? data.limit ?? 20;
+  const totalPages = meta.totalPages ?? data.totalPages ?? Math.max(1, Math.ceil(total / (limit || 1)));
+  const hasNext = meta.hasNext ?? (page < totalPages);
+  const hasPrev = meta.hasPrev ?? (page > 1);
+
+  return {
+    items,
+    total,
+    page,
+    limit,
+    totalPages,
+    hasNext,
+    hasPrev,
+  };
+}
+
+export const adminApi = baseApi.injectEndpoints({
+  endpoints: (builder) => ({
+    getAdminStats: builder.query<AdminStats, void>({
+      query: () => '/users/admin/stats',
+      transformResponse: (res: BackendResponse<AdminStats>) => res.data,
+      providesTags: ['Listing', 'Report', 'User', 'Wallet'],
+    }),
+
+    getAdminListings: builder.query<
+      PaginatedResult<AdminListing>,
+      { page?: number; limit?: number; status?: string; isVerified?: boolean; vipTier?: string; search?: string }
+    >({
+      query: (params) => {
+        const q = new URLSearchParams();
+        if (params.page) q.set('page', String(params.page));
+        if (params.limit) q.set('limit', String(params.limit));
+        if (params.status && params.status !== 'ALL') q.set('status', params.status);
+        if (params.isVerified !== undefined) q.set('isVerified', String(params.isVerified));
+        if (params.vipTier && params.vipTier !== 'ALL') q.set('vipTier', params.vipTier);
+        if (params.search) q.set('search', params.search);
+        return `/listings/admin/all?${q.toString()}`;
+      },
+      transformResponse: (res: BackendResponse<any>) => normalizePaginated<AdminListing>(res.data),
+      providesTags: (result) =>
+        result
+          ? [...result.items.map((i) => ({ type: 'Listing' as const, id: i.id })), { type: 'Listing', id: 'ADMIN_LIST' }]
+          : [{ type: 'Listing', id: 'ADMIN_LIST' }],
+    }),
+
+    updateListingModeration: builder.mutation<
+      AdminListing,
+      { id: string; status?: string; isVerified?: boolean; rejectionReason?: string }
+    >({
+      query: ({ id, ...body }) => ({
+        url: `/listings/${id}`,
+        method: 'PATCH',
+        body,
+      }),
+      transformResponse: (res: BackendResponse<AdminListing>) => res.data,
+      invalidatesTags: (result, error, { id }) => [
+        { type: 'Listing', id },
+        { type: 'Listing', id: 'ADMIN_LIST' },
+        { type: 'Listing', id: 'LIST' },
+      ],
+    }),
+
+    getAdminReports: builder.query<
+      PaginatedResult<AdminReport>,
+      { page?: number; limit?: number; status?: string; reason?: string }
+    >({
+      query: (params) => {
+        const q = new URLSearchParams();
+        if (params.page) q.set('page', String(params.page));
+        if (params.limit) q.set('limit', String(params.limit));
+        if (params.status && params.status !== 'ALL') q.set('status', params.status);
+        if (params.reason && params.reason !== 'ALL') q.set('reason', params.reason);
+        return `/reports?${q.toString()}`;
+      },
+      transformResponse: (res: BackendResponse<any>) => normalizePaginated<AdminReport>(res.data),
+      providesTags: [{ type: 'Report', id: 'ADMIN_LIST' }],
+    }),
+
+    resolveAdminReport: builder.mutation<
+      AdminReport,
+      { id: string; status: 'RESOLVED' | 'REJECTED'; resolutionNote?: string }
+    >({
+      query: ({ id, ...body }) => ({
+        url: `/reports/${id}/resolve`,
+        method: 'PATCH',
+        body,
+      }),
+      transformResponse: (res: BackendResponse<AdminReport>) => res.data,
+      invalidatesTags: [{ type: 'Report', id: 'ADMIN_LIST' }, { type: 'Listing', id: 'ADMIN_LIST' }],
+    }),
+
+    getAdminUsers: builder.query<
+      PaginatedResult<AdminUser>,
+      { page?: number; limit?: number; role?: string; status?: string; search?: string }
+    >({
+      query: (params) => {
+        const q = new URLSearchParams();
+        if (params.page) q.set('page', String(params.page));
+        if (params.limit) q.set('limit', String(params.limit));
+        if (params.role && params.role !== 'ALL') q.set('role', params.role);
+        if (params.status && params.status !== 'ALL') q.set('status', params.status);
+        if (params.search) q.set('search', params.search);
+        return `/users?${q.toString()}`;
+      },
+      transformResponse: (res: BackendResponse<any>) => normalizePaginated<AdminUser>(res.data),
+      providesTags: [{ type: 'User', id: 'ADMIN_LIST' }],
+    }),
+
+    updateAdminUserStatus: builder.mutation<
+      AdminUser,
+      { id: string; status: 'ACTIVE' | 'INACTIVE' | 'BANNED' }
+    >({
+      query: ({ id, status }) => ({
+        url: `/users/${id}/status`,
+        method: 'PATCH',
+        body: { status },
+      }),
+      transformResponse: (res: BackendResponse<AdminUser>) => res.data,
+      invalidatesTags: [{ type: 'User', id: 'ADMIN_LIST' }],
+    }),
+
+    getAdminTransactions: builder.query<
+      PaginatedResult<AdminTransaction>,
+      { page?: number; limit?: number; type?: string; status?: string; search?: string }
+    >({
+      query: (params) => {
+        const q = new URLSearchParams();
+        if (params.page) q.set('page', String(params.page));
+        if (params.limit) q.set('limit', String(params.limit));
+        if (params.type && params.type !== 'ALL') q.set('type', params.type);
+        if (params.status && params.status !== 'ALL') q.set('status', params.status);
+        if (params.search) q.set('search', params.search);
+        return `/users/admin/transactions?${q.toString()}`;
+      },
+      transformResponse: (res: BackendResponse<any>) => normalizePaginated<AdminTransaction>(res.data),
+      providesTags: ['Wallet'],
+    }),
+
+    getAdminListingPackages: builder.query<any[], void>({
+      query: () => '/catalog/listing-packages',
+      transformResponse: (res: BackendResponse<any>) => Array.isArray(res.data) ? res.data : (res.data?.items || []),
+      providesTags: ['Package'],
+    }),
+
+    updateAdminListingPackage: builder.mutation<
+      any,
+      { id: string; dailyPrice?: number; priorityLevel?: number; status?: string; description?: string }
+    >({
+      query: ({ id, ...body }) => ({
+        url: `/catalog/listing-packages/${id}`,
+        method: 'PATCH',
+        body,
+      }),
+      transformResponse: (res: BackendResponse<any>) => res.data,
+      invalidatesTags: ['Package'],
+    }),
+  }),
+});
+
+export const {
+  useGetAdminStatsQuery,
+  useGetAdminListingsQuery,
+  useUpdateListingModerationMutation,
+  useGetAdminReportsQuery,
+  useResolveAdminReportMutation,
+  useGetAdminUsersQuery,
+  useUpdateAdminUserStatusMutation,
+  useGetAdminTransactionsQuery,
+  useGetAdminListingPackagesQuery,
+  useUpdateAdminListingPackageMutation,
+} = adminApi;

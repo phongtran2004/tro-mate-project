@@ -1,10 +1,19 @@
+"use client";
+
 import React from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { Phone, Mail, MapPin, Headphones, QrCode } from "lucide-react";
 import { HOTLINE, SUPPORT_EMAIL } from "@/lib/constants";
 
 export function Footer() {
+  const pathname = usePathname();
+
+  // Ẩn Footer công cộng trên trang Quản trị Admin để tạo không gian Back-Office chuyên nghiệp
+  if (pathname?.startsWith("/admin")) {
+    return null;
+  }
   return (
     <footer className="bg-white border-t border-slate-200 mt-16 text-slate-600 text-xs">
       {/* Top Contact Bar */}

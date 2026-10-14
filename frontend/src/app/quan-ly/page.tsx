@@ -25,24 +25,32 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useLeads } from "@/context/LeadContext";
+import { useSocket } from "@/context/SocketContext";
+import { LeadStatus } from "@/types/lead";
 import { useGetMyListingsQuery } from "@/store/api/listingApi";
 import { formatCurrency, formatPrice } from "@/lib/utils";
 import { toast } from "sonner";
+import { ZaloIcon } from "@/components/common/ZaloIcon";
 import DashboardPromoBanner from "@/components/dashboard/DashboardPromoBanner";
 import DashboardAnalyticsCharts from "@/components/dashboard/DashboardAnalyticsCharts";
 
 export default function DashboardOverviewPage() {
   const { user, wallet, isAuthenticated } = useAuth();
   const { leads, updateLeadStatus, isLoading: isLeadsLoading } = useLeads();
+  const { isConnected } = useSocket();
 
   const [isAlertDismissed, setIsAlertDismissed] = useState(false);
   const [isOnboardingCollapsed, setIsOnboardingCollapsed] = useState(false);
   const [isOnboardingDismissed, setIsOnboardingDismissed] = useState(false);
 
-  // Lấy tin đăng thực tế của chủ trọ từ API backend
+  // Lấy tin đăng thực tế của chủ trọ từ API backend (kèm auto-refetch)
   const { data: apiMyListings, isLoading: isListingsLoading } = useGetMyListingsQuery(
     undefined,
-    { skip: !isAuthenticated }
+    {
+      skip: !isAuthenticated,
+      refetchOnFocus: true,
+      refetchOnReconnect: true,
+    }
   );
 
   // Số dư ví thực tế
@@ -89,57 +97,21 @@ export default function DashboardOverviewPage() {
     toast.success(`Đã sao chép số điện thoại: ${phone}`);
   };
 
-  const getLeadStatusDisplay = (rawStatus?: string) => {
-    switch (rawStatus) {
-      case "NEW":
-      case "MỚI":
-        return "MỚI";
-      case "CONTACTED":
-      case "ĐÃ GỌI":
-        return "ĐÃ GỌI";
-      case "APPOINTMENT":
-      case "HẸN XEM":
-        return "HẸN XEM";
-      case "RENTED":
-      case "ĐÃ THUÊ":
-        return "ĐÃ THUÊ";
-      default:
-        return rawStatus || "MỚI";
-    }
-  };
 
-  const handleStatusChange = async (leadId: string, newStatusText: string, silentToast = false) => {
-    let mappedStatus: any = "NEW";
-    if (newStatusText === "ĐÃ GỌI") mappedStatus = "CONTACTED";
-    else if (newStatusText === "HẸN XEM") mappedStatus = "APPOINTMENT";
-    else if (newStatusText === "ĐÃ THUÊ") mappedStatus = "RENTED";
-
-    try {
-      await updateLeadStatus(leadId, mappedStatus);
-      if (!silentToast) {
-        toast.success(`Cập nhật trạng thái khách hàng sang: ${newStatusText}`);
-      }
-    } catch {
-      toast.error("Không thể cập nhật trạng thái khách hàng");
-    }
-  };
-
-  const getLeadStatusBadge = (status: string) => {
+  const getLeadStatusBadge = (status?: string) => {
     switch (status) {
-      case "MỚI":
       case "NEW":
-        return "bg-emerald-50 text-emerald-800 border-emerald-200/90";
-      case "ĐÃ GỌI":
+        return "bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100";
       case "CONTACTED":
-        return "bg-slate-100 text-slate-700 border-slate-200";
-      case "HẸN XEM":
+        return "bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100";
       case "APPOINTMENT":
-        return "bg-amber-50 text-amber-800 border-amber-200/90";
-      case "ĐÃ THUÊ":
+        return "bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100";
       case "RENTED":
-        return "bg-purple-50 text-purple-800 border-purple-200/90";
+        return "bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100";
+      case "REJECTED":
+        return "bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200";
       default:
-        return "bg-slate-100 text-slate-700 border-slate-200";
+        return "bg-blue-50 text-blue-700 border-blue-200";
     }
   };
 
@@ -187,8 +159,8 @@ export default function DashboardOverviewPage() {
               {totalLeads > 0
                 ? `${totalLeads} khách hàng quan tâm mới`
                 : activeListingsCount > 0
-                ? `${activeListingsCount} tin đăng đang hoạt động`
-                : "Sẵn sàng đăng tin và kết nối khách thuê"}
+                  ? `${activeListingsCount} tin đăng đang hoạt động`
+                  : "Sẵn sàng đăng tin và kết nối khách thuê"}
             </span>
           </div>
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight">
@@ -259,9 +231,8 @@ export default function DashboardOverviewPage() {
             <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 pt-1">
               {/* Bước 1 */}
               <div
-                className={`p-3 rounded-lg border text-xs flex items-start gap-2.5 ${
-                  step1Done ? "bg-emerald-50/50 border-emerald-200/70" : "bg-slate-50 border-slate-200"
-                }`}
+                className={`p-3 rounded-lg border text-xs flex items-start gap-2.5 ${step1Done ? "bg-emerald-50/50 border-emerald-200/70" : "bg-slate-50 border-slate-200"
+                  }`}
               >
                 <CheckCircle2
                   className={`w-4 h-4 shrink-0 mt-0.5 ${step1Done ? "text-emerald-600" : "text-slate-300"}`}
@@ -276,9 +247,8 @@ export default function DashboardOverviewPage() {
 
               {/* Bước 2 */}
               <div
-                className={`p-3 rounded-lg border text-xs flex items-start gap-2.5 ${
-                  step2Done ? "bg-emerald-50/50 border-emerald-200/70" : "bg-slate-50 border-slate-200"
-                }`}
+                className={`p-3 rounded-lg border text-xs flex items-start gap-2.5 ${step2Done ? "bg-emerald-50/50 border-emerald-200/70" : "bg-slate-50 border-slate-200"
+                  }`}
               >
                 <CheckCircle2
                   className={`w-4 h-4 shrink-0 mt-0.5 ${step2Done ? "text-emerald-600" : "text-slate-300"}`}
@@ -293,9 +263,8 @@ export default function DashboardOverviewPage() {
 
               {/* Bước 3 */}
               <div
-                className={`p-3 rounded-lg border text-xs flex items-start gap-2.5 ${
-                  step3Done ? "bg-emerald-50/50 border-emerald-200/70" : "bg-slate-50 border-slate-200"
-                }`}
+                className={`p-3 rounded-lg border text-xs flex items-start gap-2.5 ${step3Done ? "bg-emerald-50/50 border-emerald-200/70" : "bg-slate-50 border-slate-200"
+                  }`}
               >
                 <CheckCircle2
                   className={`w-4 h-4 shrink-0 mt-0.5 ${step3Done ? "text-emerald-600" : "text-slate-300"}`}
@@ -312,7 +281,18 @@ export default function DashboardOverviewPage() {
         </div>
       )}
 
-      {/* 2. Hàng 4 Thẻ Thống Kê - Đồng bộ 4 màu sắc Đỏ - Xanh dương - Xanh lá - Tím của UI cũ */}
+      {/* 2. Hàng 4 Thẻ Thống Kê - Cập nhật Realtime qua WebSocket */}
+      {/* <div className="flex items-center justify-between pb-0.5">
+        <h2 className="text-xs sm:text-sm font-bold text-slate-800 tracking-tight">
+          Hiệu quả hoạt động tin đăng
+        </h2>
+        <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-semibold bg-white border border-slate-200 shadow-2xs">
+          <span className={`w-2 h-2 rounded-full ${isConnected ? "bg-emerald-500 animate-pulse" : "bg-amber-400"}`} />
+          <span className={isConnected ? "text-emerald-700 font-bold" : "text-slate-500 font-medium"}>
+            {isConnected ? "Realtime đang bật" : "Đang kết nối..."}
+          </span>
+        </div>
+      </div> */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Thẻ 1: Tổng lượt xem tin (Tone Đỏ thương hiệu) */}
         <div className="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-xs flex items-center gap-3.5">
@@ -426,7 +406,7 @@ export default function DashboardOverviewPage() {
                       <button
                         onClick={(e) => handleCopyPhone(lead.phoneNumber, e)}
                         title="Sao chép SĐT"
-                        className="h-7 w-[82px] rounded-lg bg-white hover:bg-slate-100 text-slate-700 text-[11px] font-medium border border-slate-200 flex items-center justify-center gap-1.5 transition-colors cursor-pointer shrink-0"
+                        className="h-7 w-[78px] rounded-lg bg-white hover:bg-slate-100 text-slate-700 text-[11px] font-medium border border-slate-200 flex items-center justify-center gap-1 transition-colors cursor-pointer shrink-0"
                       >
                         <Copy className="w-3 h-3 text-slate-400" />
                         <span>Sao chép</span>
@@ -434,6 +414,11 @@ export default function DashboardOverviewPage() {
                       <a
                         href={`tel:${cleanPhone}`}
                         title="Gọi ngay"
+                        onClick={() => {
+                          if (lead.status === "NEW") {
+                            updateLeadStatus(lead.id, "CONTACTED");
+                          }
+                        }}
                         className="h-7 w-7 rounded-lg bg-white hover:bg-emerald-50 text-slate-600 hover:text-emerald-600 hover:border-emerald-300 border border-slate-200 flex items-center justify-center transition-colors shrink-0"
                       >
                         <Phone className="w-3.5 h-3.5" />
@@ -442,23 +427,29 @@ export default function DashboardOverviewPage() {
                         href={zaloUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        title="Chat Zalo"
-                        className="h-7 w-7 rounded-lg bg-white hover:bg-blue-50 text-slate-600 hover:text-blue-600 hover:border-blue-300 border border-slate-200 flex items-center justify-center transition-colors shrink-0"
+                        title="Nhắn tin Zalo"
+                        onClick={() => {
+                          if (lead.status === "NEW") {
+                            updateLeadStatus(lead.id, "CONTACTED");
+                          }
+                        }}
+                        className="h-7 w-7 rounded-lg bg-white hover:bg-blue-50 text-slate-600 hover:border-blue-300 border border-slate-200 flex items-center justify-center transition-colors shrink-0"
                       >
-                        <MessageSquare className="w-3.5 h-3.5" />
+                        <ZaloIcon size={16} />
                       </a>
                       <select
-                        value={getLeadStatusDisplay(lead.status)}
-                        onChange={(e) => handleStatusChange(lead.id, e.target.value)}
+                        value={lead.status || "NEW"}
+                        onChange={(e) => updateLeadStatus(lead.id, e.target.value as LeadStatus)}
                         title="Nhấp để đổi trạng thái khách hàng"
-                        className={`h-7 w-[72px] rounded-lg border text-[10px] font-bold tracking-wide text-center shrink-0 cursor-pointer appearance-none transition-colors px-1 ${getLeadStatusBadge(
-                          lead.status || "MỚI"
+                        className={`h-7 w-[96px] rounded-lg border text-[10px] font-bold tracking-tight text-center shrink-0 cursor-pointer appearance-none transition-colors px-1 ${getLeadStatusBadge(
+                          lead.status
                         )}`}
                       >
-                        <option value="MỚI">MỚI</option>
-                        <option value="ĐÃ GỌI">ĐÃ GỌI</option>
-                        <option value="HẸN XEM">HẸN XEM</option>
-                        <option value="ĐÃ THUÊ">ĐÃ THUÊ</option>
+                        <option value="NEW">Mới liên hệ</option>
+                        <option value="CONTACTED">Đã tư vấn</option>
+                        <option value="APPOINTMENT">Đã hẹn xem</option>
+                        <option value="RENTED">Đã chốt thuê</option>
+                        <option value="REJECTED">Hủy / Từ chối</option>
                       </select>
                     </div>
                   </div>
@@ -540,11 +531,10 @@ export default function DashboardOverviewPage() {
                             <>
                               <span className="text-slate-300">·</span>
                               <span
-                                className={`text-[10px] font-semibold px-1.5 py-0.2 rounded border ${
-                                  daysLeft <= 3
+                                className={`text-[10px] font-semibold px-1.5 py-0.2 rounded border ${daysLeft <= 3
                                     ? "bg-amber-50 text-amber-800 border-amber-200"
                                     : "bg-slate-100 text-slate-600 border-slate-200"
-                                }`}
+                                  }`}
                               >
                                 {daysLeft <= 0 ? "Hết hạn hôm nay" : `Còn ${daysLeft} ngày`}
                               </span>

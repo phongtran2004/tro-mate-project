@@ -120,9 +120,23 @@ export class UpdateListingDto extends PartialType(CreateListingDto) {
   @IsEnum(ListingStatus)
   status?: ListingStatus;
 
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  isVerified?: boolean;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  rejectionReason?: string;
 }
 
 export class ListingQueryDto extends PaginationQueryDto {
+  @ApiPropertyOptional({ enum: ListingStatus })
+  @IsOptional()
+  @IsEnum(ListingStatus)
+  status?: ListingStatus;
+
   @ApiPropertyOptional() @IsOptional() @IsString() search?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() province?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() district?: string;
@@ -160,8 +174,12 @@ export class ListingQueryDto extends PaginationQueryDto {
   amenityIds?: string[];
   @ApiPropertyOptional()
   @IsOptional()
-  @Transform(({ value }) => value === 'true' || value === true)
-  @IsBoolean()
+  @Type(() => String)
+  @Transform(({ value }) => {
+    if (value === 'true' || value === true || value === 1 || value === '1') return true;
+    if (value === 'false' || value === false || value === 0 || value === '0') return false;
+    return undefined;
+  })
   isVerified?: boolean;
   @ApiPropertyOptional({ enum: ListingPackageTier })
   @IsOptional()

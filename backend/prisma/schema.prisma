@@ -13,6 +13,7 @@ datasource db {
 
 enum TransactionType {
   DEPOSIT
+  WITHDRAWAL
   MEMBERSHIP_PAYMENT
   LISTING_PACKAGE_PAYMENT
   REFUND

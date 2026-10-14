@@ -20,10 +20,14 @@ import {
   UpdateAppointmentDto,
   UpdateLeadDto,
 } from '../dto/engagement.dto';
+import { RealtimeGateway } from '../../realtime/realtime.gateway';
 
 @Injectable()
 export class LeadsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly realtimeGateway?: RealtimeGateway,
+  ) {}
   async findAll(userId: string, query: LeadQueryDto) {
     let where: Prisma.LeadWhereInput;
     if (query.scope === 'renter') {
@@ -101,7 +105,7 @@ export class LeadsService {
       updatedNote = existing.note;
     }
 
-    return this.prisma.lead.upsert({
+    const result = await this.prisma.lead.upsert({
       where: { userId_listingId: { userId, listingId: dto.listingId } },
       create: { ...dto, userId },
       update: {
@@ -110,8 +114,15 @@ export class LeadsService {
         status: nextStatus,
         lastInteractionAt: new Date(),
       },
-      include: { appointments: true },
+      include: {
+        appointments: true,
+        user: { select: { id: true, fullName: true, phoneNumber: { select: { number: true } } } },
+        listing: { select: { id: true, title: true, rentalPrice: true, posterId: true, images: true } },
+      },
     });
+
+    this.realtimeGateway?.notifyLeadCreated(listing.posterId, result);
+    return result;
   }
   async update(id: string, userId: string, dto: UpdateLeadDto) {
     const lead = await this.prisma.lead.findUnique({
@@ -165,7 +176,7 @@ export class LeadsService {
       }
     }
 
-    return this.prisma.lead.update({
+    const updated = await this.prisma.lead.update({
       where: { id },
       data: dto,
       include: {
@@ -181,6 +192,9 @@ export class LeadsService {
         },
       },
     });
+
+    this.realtimeGateway?.notifyLeadUpdated(lead.listing.posterId, updated);
+    return updated;
   }
   async createAppointment(userId: string, dto: CreateAppointmentDto) {
     const lead = await this.prisma.lead.findUnique({
@@ -311,6 +325,26 @@ export class LeadsService {
             lastInteractionAt: new Date(),
           },
         });
+
+        this.prisma.lead
+          .findUnique({
+            where: { id: lead.id },
+            include: {
+              user: { select: { id: true, fullName: true, phoneNumber: { select: { number: true } } } },
+              listing: { select: { id: true, title: true, posterId: true } },
+            },
+          })
+          .then((leadDetail) => {
+            if (leadDetail) {
+              this.realtimeGateway?.notifyAppointmentUpdated(lead.listing.posterId, {
+                appointment: updated,
+                lead: leadDetail,
+                scheduledAt: updated.scheduledAt,
+                isUpdate: true,
+              });
+            }
+          })
+          .catch(() => {});
       }
 
       return updated;
@@ -353,6 +387,26 @@ export class LeadsService {
           lastInteractionAt: new Date(),
         },
       });
+
+      // Bắn WebSocket thông báo khách hàng hẹn lịch xem phòng thực sự
+      this.prisma.lead
+        .findUnique({
+          where: { id: lead.id },
+          include: {
+            user: { select: { id: true, fullName: true, phoneNumber: { select: { number: true } } } },
+            listing: { select: { id: true, title: true, posterId: true } },
+          },
+        })
+        .then((leadDetail) => {
+          if (leadDetail) {
+            this.realtimeGateway?.notifyAppointmentCreated(lead.listing.posterId, {
+              appointment: newAppointment,
+              lead: leadDetail,
+              scheduledAt: newAppointment.scheduledAt,
+            });
+          }
+        })
+        .catch(() => {});
     }
 
     return newAppointment;
@@ -426,7 +480,14 @@ export class LeadsService {
   ) {
     const item = await this.prisma.viewingAppointment.findUnique({
       where: { id },
-      include: { lead: { include: { listing: true } } },
+      include: {
+        lead: {
+          include: {
+            user: { select: { id: true, fullName: true, phoneNumber: { select: { number: true } } } },
+            listing: { select: { id: true, title: true, posterId: true } },
+          },
+        },
+      },
     });
     if (!item) throw new NotFoundException('Không tìm thấy lịch hẹn');
     const isRenter = item.lead.userId === userId;
@@ -466,6 +527,15 @@ export class LeadsService {
           data: { status: leadStatus },
         });
       }
+    }
+
+    if (isRenter && item.lead?.listing?.posterId) {
+      this.realtimeGateway?.notifyAppointmentUpdated(item.lead.listing.posterId, {
+        appointment: updated,
+        lead: item.lead,
+        scheduledAt: updated.scheduledAt,
+        isUpdate: true,
+      });
     }
 
     return updated;

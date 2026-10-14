@@ -10,9 +10,11 @@ import {
   Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { UserRole } from '@prisma/client';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Public } from '../auth/decorators/public.decorator';
 import { RequirePhoneVerification } from '../auth/decorators/require-phone-verification.decorator';
+import { Roles } from '../auth/decorators/roles.decorator';
 import { RequestUser } from '../auth/interfaces/jwt-payload.interface';
 import { IdParamDto } from '../common/dto/id-param.dto';
 import {
@@ -28,6 +30,14 @@ import { ListingsService } from './listings.service';
 @Controller('listings')
 export class ListingsController {
   constructor(private readonly service: ListingsService) {}
+
+  @Roles(UserRole.ADMIN)
+  @Get('admin/all')
+  @ApiOperation({ summary: 'List all listings across system for admin' })
+  findAdminAll(@Query() query: ListingQueryDto) {
+    return this.service.findAdminAll(query);
+  }
+
   @Public()
   @Get()
   @ApiOperation({ summary: 'Search published listings' })

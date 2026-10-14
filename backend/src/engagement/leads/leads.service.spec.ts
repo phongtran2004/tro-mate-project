@@ -400,7 +400,7 @@ describe('LeadsService - Viewing Appointments', () => {
         service.updateAppointment(
           appointmentId,
           landlordId,
-          UserRole.LANDLORD,
+          UserRole.USER,
           { status: ViewingAppointmentStatus.CONFIRMED },
         ),
       ).rejects.toThrow(NotFoundException);
@@ -410,7 +410,7 @@ describe('LeadsService - Viewing Appointments', () => {
       prisma.viewingAppointment.findUnique.mockResolvedValue(mockAppointment);
 
       await expect(
-        service.updateAppointment(appointmentId, strangerId, UserRole.RENTER, {
+        service.updateAppointment(appointmentId, strangerId, UserRole.USER, {
           status: ViewingAppointmentStatus.CANCELLED,
         }),
       ).rejects.toThrow(ForbiddenException);
@@ -420,7 +420,7 @@ describe('LeadsService - Viewing Appointments', () => {
       prisma.viewingAppointment.findUnique.mockResolvedValue(mockAppointment);
 
       await expect(
-        service.updateAppointment(appointmentId, renterId, UserRole.RENTER, {
+        service.updateAppointment(appointmentId, renterId, UserRole.USER, {
           status: ViewingAppointmentStatus.CONFIRMED,
         }),
       ).rejects.toThrow(ForbiddenException);
@@ -436,7 +436,7 @@ describe('LeadsService - Viewing Appointments', () => {
       const res = await service.updateAppointment(
         appointmentId,
         renterId,
-        UserRole.RENTER,
+        UserRole.USER,
         { status: ViewingAppointmentStatus.CANCELLED },
       );
 
@@ -453,7 +453,7 @@ describe('LeadsService - Viewing Appointments', () => {
       const res = await service.updateAppointment(
         appointmentId,
         landlordId,
-        UserRole.LANDLORD,
+        UserRole.USER,
         { status: ViewingAppointmentStatus.CONFIRMED },
       );
 

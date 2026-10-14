@@ -25,6 +25,40 @@ export interface TransactionStatusResponse {
   currentBalance: number;
 }
 
+export interface WithdrawalResponse {
+  success: boolean;
+  transactionId: string;
+  referenceCode: string;
+  amount: number;
+  status: 'PENDING' | 'COMPLETED' | 'FAILED' | 'REFUNDED';
+  bankCode: string;
+  bankName: string;
+  accountNumber: string;
+  accountHolderName: string;
+  newBalance: number;
+  completedAt: string;
+}
+
+export interface CreateWithdrawalRequest {
+  amount: number;
+  bankCode: string;
+  bankName: string;
+  accountNumber: string;
+  accountHolderName: string;
+}
+
+export interface LookupAccountRequest {
+  bankCode: string;
+  accountNumber: string;
+}
+
+export interface LookupAccountResponse {
+  accountName: string;
+  bankCode: string;
+  accountNumber: string;
+  isVerified: boolean;
+}
+
 export interface WalletResponse {
   id: string;
   balance: number;
@@ -103,6 +137,31 @@ export const billingApi = baseApi.injectEndpoints({
       }),
       transformResponse: (response: any) => response?.data || response,
       invalidatesTags: ['Wallet'],
+    }),
+
+    createWithdrawal: builder.mutation<
+      WithdrawalResponse,
+      CreateWithdrawalRequest
+    >({
+      query: (body) => ({
+        url: '/wallet/withdraw',
+        method: 'POST',
+        body,
+      }),
+      transformResponse: (response: any) => response?.data || response,
+      invalidatesTags: ['Wallet'],
+    }),
+
+    lookupBankAccount: builder.mutation<
+      LookupAccountResponse,
+      LookupAccountRequest
+    >({
+      query: (body) => ({
+        url: '/bank-account/lookup',
+        method: 'POST',
+        body,
+      }),
+      transformResponse: (response: any) => response?.data || response,
     }),
 
     getTransactionStatus: builder.query<TransactionStatusResponse, string>({
@@ -186,6 +245,8 @@ export const billingApi = baseApi.injectEndpoints({
 export const {
   useGetWalletMeQuery,
   useCreateDepositMutation,
+  useCreateWithdrawalMutation,
+  useLookupBankAccountMutation,
   useGetTransactionStatusQuery,
   useSimulatePaymentSuccessMutation,
   useGetMyTransactionsQuery,

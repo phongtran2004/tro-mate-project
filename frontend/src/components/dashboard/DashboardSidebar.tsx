@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -13,16 +13,20 @@ import {
   User,
   Home,
   Copy,
-  Gift
+  Gift,
+  ArrowUpRight,
+  ShieldCheck,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { formatCurrency } from "@/lib/utils";
 import { toast } from "sonner";
 import { Badge, VerifiedBadge } from "@/components/common/Badge";
 import { ZaloIcon } from "@/components/common/ZaloIcon";
+import { WithdrawModal } from "@/components/billing/WithdrawModal";
 
 export function DashboardSidebar() {
   const pathname = usePathname();
+  const [isWithdrawModalOpen, setIsWithdrawModalOpen] = useState(false);
   const { user, wallet } = useAuth();
 
   const handleCopyAccount = () => {
@@ -83,6 +87,20 @@ export function DashboardSidebar() {
           </div>
         </div>
 
+        {/* Admin Portal Banner (Only for ADMIN role) */}
+        {user?.role === "ADMIN" && (
+          <Link
+            href="/admin"
+            className="flex items-center justify-between p-2.5 bg-gradient-to-r from-rose-600 to-rose-700 text-white rounded-xl shadow-xs text-xs font-bold hover:brightness-105 transition-all"
+          >
+            <div className="flex items-center gap-2">
+              <ShieldCheck className="w-4 h-4 text-amber-300" />
+              <span>Cổng Quản trị Admin</span>
+            </div>
+            <ArrowUpRight className="w-3.5 h-3.5 opacity-80" />
+          </Link>
+        )}
+
         {/* Balance Card */}
         <div className="p-3.5 bg-slate-50/80 rounded-xl border border-slate-200 text-xs space-y-2">
           <div className="flex justify-between text-slate-600">
@@ -106,12 +124,21 @@ export function DashboardSidebar() {
               </button>
             </div>
 
-            <Link
-              href="/bang-gia"
-              className="w-full flex items-center justify-center gap-1.5 py-2 px-3 border border-[#e03c31] text-[#e03c31] hover:bg-red-50 rounded-lg font-bold text-xs transition-colors"
-            >
-              <CreditCard className="w-3.5 h-3.5" /> Nạp tiền
-            </Link>
+            <div className="grid grid-cols-2 gap-2">
+              <Link
+                href="/bang-gia"
+                className="flex items-center justify-center gap-1.5 py-2 px-2 border border-[#e03c31] text-[#e03c31] hover:bg-red-50 rounded-lg font-bold text-xs transition-colors"
+              >
+                <CreditCard className="w-3.5 h-3.5" /> Nạp tiền
+              </Link>
+              <button
+                type="button"
+                onClick={() => setIsWithdrawModalOpen(true)}
+                className="flex items-center justify-center gap-1.5 py-2 px-2 border border-slate-300 text-slate-700 hover:bg-slate-100 rounded-lg font-bold text-xs transition-colors cursor-pointer"
+              >
+                <ArrowUpRight className="w-3.5 h-3.5" /> Rút tiền
+              </button>
+            </div>
           </div>
         </div>
 
@@ -154,6 +181,11 @@ export function DashboardSidebar() {
           })}
         </div>
       </div>
+
+      <WithdrawModal
+        isOpen={isWithdrawModalOpen}
+        onClose={() => setIsWithdrawModalOpen(false)}
+      />
     </aside>
   );
 }

@@ -32,6 +32,7 @@ import {
   RELEVANCE_WEIGHTS,
 } from './search/search-constants';
 import { EntitlementService } from '../accounts/billing/entitlement.service';
+import { RealtimeGateway } from '../realtime/realtime.gateway';
 
 const listingInclude = {
   images: { orderBy: { sortOrder: 'asc' as const } },
@@ -61,6 +62,7 @@ export class ListingsService {
     private readonly prisma: PrismaService,
     private readonly queryParser: QueryParserService,
     private readonly entitlementService: EntitlementService,
+    private readonly realtimeGateway?: RealtimeGateway,
   ) { }
 
   async findAll(query: ListingQueryDto) {
@@ -568,11 +570,17 @@ export class ListingsService {
       throw new NotFoundException('Tin đăng hiện không khả dụng');
     }
 
-    // Tự động tăng lượt xem tin trong database
+    // Tự động tăng lượt xem tin trong database & phát WebSocket realtime
     this.prisma.listing
       .update({
         where: { id },
         data: { viewCount: { increment: 1 } },
+      })
+      .then((updated) => {
+        this.realtimeGateway?.notifyListingView(listing.posterId, {
+          listingId: id,
+          viewCount: updated.viewCount || (listing.viewCount || 0) + 1,
+        });
       })
       .catch((err) => this.logger.warn(`Failed to increment viewCount for listing ${id}: ${err.message}`));
 
@@ -612,6 +620,45 @@ export class ListingsService {
         take: query.limit,
         orderBy: { createdAt: 'desc' },
         include: listingInclude,
+      }),
+      this.prisma.listing.count({ where }),
+    ]);
+    return paginate(items, total, query.page, query.limit);
+  }
+
+  async findAdminAll(query: ListingQueryDto) {
+    const isVerifiedBool =
+      query.isVerified === undefined || query.isVerified === null || (query.isVerified as any) === ''
+        ? undefined
+        : query.isVerified === true || String(query.isVerified) === 'true';
+
+    const where: Prisma.ListingWhereInput = {
+      ...(query.status && { status: query.status }),
+      ...(isVerifiedBool !== undefined && { isVerified: isVerifiedBool }),
+      ...(query.vipTier && { vipTier: query.vipTier }),
+      ...(query.province && { room: { property: { province: query.province } } }),
+      ...(query.district && { room: { property: { district: query.district } } }),
+      ...(query.search && {
+        OR: [
+          { title: { contains: query.search, mode: 'insensitive' } },
+          { id: { contains: query.search, mode: 'insensitive' } },
+          { poster: { fullName: { contains: query.search, mode: 'insensitive' } } },
+          { poster: { phoneNumber: { number: { contains: query.search } } } },
+        ],
+      }),
+    };
+    const [items, total] = await this.prisma.$transaction([
+      this.prisma.listing.findMany({
+        where,
+        skip: query.skip,
+        take: query.limit,
+        orderBy: { createdAt: 'desc' },
+        include: {
+          ...listingInclude,
+          reports: {
+            select: { id: true, reason: true, status: true, description: true },
+          },
+        },
       }),
       this.prisma.listing.count({ where }),
     ]);
@@ -830,6 +877,17 @@ export class ListingsService {
         'Only administrators can reject or expire listings',
       );
     }
+
+    if (role === UserRole.ADMIN) {
+      if (dto.isVerified !== undefined) {
+        (data as any).isVerified = dto.isVerified;
+        (data as any).verifiedAt = dto.isVerified ? new Date() : null;
+      }
+      if (dto.rejectionReason !== undefined) {
+        (data as any).rejectionReason = dto.rejectionReason;
+      }
+    }
+
     this.validateCoverImages(images);
 
     // Khi đăng lại (HIDDEN/EXPIRED → PUBLISHED): reset thời hạn

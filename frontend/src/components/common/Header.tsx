@@ -17,11 +17,13 @@ import {
   Phone,
   Bookmark,
   Users,
-  Home
+  Home,
+  ShieldCheck,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { AuthModal } from "@/components/auth/AuthModal";
 import { DepositModal } from "@/components/billing/DepositModal";
+import { WithdrawModal } from "@/components/billing/WithdrawModal";
 import { PhoneVerifiedBanner } from "@/components/auth/PhoneVerifiedBanner";
 import { NotificationDropdown } from "./NotificationDropdown";
 import { SavedDropdown } from "./SavedDropdown";
@@ -42,6 +44,7 @@ export function Header() {
   } = useAuth();
   const [isMounted, setIsMounted] = useState(false);
   const [isDepositModalOpen, setIsDepositModalOpen] = useState(false);
+  const [isWithdrawModalOpen, setIsWithdrawModalOpen] = useState(false);
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
 
@@ -66,6 +69,11 @@ export function Header() {
     { label: "Trợ lý AI", href: "/tro-mate-ai" },
     { label: "Bảng giá", href: "/bang-gia" },
   ];
+
+  // Ẩn Header người dùng công cộng trên trang Admin để sử dụng AdminTopbar gọn gàng
+  if (pathname?.startsWith("/admin")) {
+    return null;
+  }
 
   return (
     <>
@@ -203,6 +211,16 @@ export function Header() {
                             >
                               + Nạp
                             </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setIsUserMenuOpen(false);
+                                setIsWithdrawModalOpen(true);
+                              }}
+                              className="px-2 py-0.5 border border-slate-300 text-slate-700 hover:bg-slate-100 rounded text-[11px] font-bold transition-colors cursor-pointer"
+                            >
+                              Rút
+                            </button>
                           </div>
                         </div>
                       </div>
@@ -210,6 +228,15 @@ export function Header() {
                       {/* Links */}
                       <div className="p-2 divide-y divide-slate-100 text-xs">
                         <div className="py-1 space-y-0.5">
+                          {user?.role === "ADMIN" && (
+                            <Link
+                              href="/admin"
+                              onClick={() => setIsUserMenuOpen(false)}
+                              className="flex items-center gap-2.5 px-3 py-2 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 font-bold mb-1"
+                            >
+                              <ShieldCheck className="w-4 h-4 text-rose-600" /> Cổng Quản trị Admin
+                            </Link>
+                          )}
                           <Link
                             href="/quan-ly"
                             onClick={() => setIsUserMenuOpen(false)}
@@ -336,6 +363,12 @@ export function Header() {
       <DepositModal
         isOpen={isDepositModalOpen}
         onClose={() => setIsDepositModalOpen(false)}
+      />
+
+      {/* Global Withdraw Wallet Modal */}
+      <WithdrawModal
+        isOpen={isWithdrawModalOpen}
+        onClose={() => setIsWithdrawModalOpen(false)}
       />
     </>
   );
