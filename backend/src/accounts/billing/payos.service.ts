@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PayOS } from '@payos/node';
 
@@ -23,10 +23,44 @@ export interface PaymentLinkResult {
   isMock: boolean;
 }
 
+export const BANK_BIN_MAP: Record<string, string> = {
+  MB: '970422',
+  VCB: '970436',
+  TCB: '970407',
+  VPB: '970432',
+  ACB: '970416',
+  BIDV: '970418',
+  CTG: '970415',
+  TPB: '970423',
+  STB: '970403',
+  AGR: '970405',
+  HDB: '970437',
+  OCB: '970448',
+  SHB: '970443',
+  VIB: '970441',
+};
+
+export interface CreatePayoutParams {
+  referenceId: string;
+  amount: number;
+  description: string;
+  bankCode: string;
+  toAccountNumber: string;
+  toAccountName?: string;
+}
+
+export interface PayoutResult {
+  payoutId: string;
+  referenceId: string;
+  amount: number;
+  status: string;
+}
+
 @Injectable()
 export class PayosService {
   private readonly logger = new Logger(PayosService.name);
   private payosInstance: PayOS | null = null;
+  private payosPayoutInstance: PayOS | null = null;
   private readonly isMock: boolean;
 
   constructor(private readonly configService: ConfigService) {
@@ -51,6 +85,30 @@ export class PayosService {
       });
       this.logger.log(
         '💳 PayOS Service initialized in [LIVE PRODUCTION MODE] with real payment gateway.',
+      );
+    }
+
+    const payoutClientId =
+      this.configService.get<string>('app.payos.payoutClientId') ||
+      process.env.PAYOS_PAYOUT_CLIENT_ID ||
+      '';
+    const payoutApiKey =
+      this.configService.get<string>('app.payos.payoutApiKey') ||
+      process.env.PAYOS_PAYOUT_API_KEY ||
+      '';
+    const payoutChecksumKey =
+      this.configService.get<string>('app.payos.payoutChecksumKey') ||
+      process.env.PAYOS_PAYOUT_CHECKSUM_KEY ||
+      '';
+
+    if (payoutClientId && payoutApiKey && payoutChecksumKey) {
+      this.payosPayoutInstance = new PayOS({
+        clientId: payoutClientId,
+        apiKey: payoutApiKey,
+        checksumKey: payoutChecksumKey,
+      });
+      this.logger.log(
+        '💸 PayOS Payout (Chi hộ Bảo Kim) initialized with dedicated credentials.',
       );
     }
   }
@@ -157,6 +215,46 @@ export class PayosService {
     } catch (error: any) {
       this.logger.warn(`Failed to get payment info for ${orderCode}: ${error.message}`);
       return null;
+    }
+  }
+
+  /**
+   * Tạo lệnh chi tiền tự động qua PayOS Payout API (Napas 24/7 tức thì)
+   */
+  async createPayout(params: CreatePayoutParams): Promise<PayoutResult> {
+    const toBin = BANK_BIN_MAP[params.bankCode] || '970422';
+
+    if (!this.payosPayoutInstance) {
+      this.logger.error('PayOS Payout (Chi hộ Bảo Kim) is not configured.');
+      throw new BadRequestException(
+        'Cổng chi tiền PayOS Payout chưa được cấu hình. Vui lòng kiểm tra API Key.',
+      );
+    }
+
+    try {
+      this.logger.log(
+        `🚀 Sending REAL Payout request via PayOS Payout API: ${params.referenceId}, ${params.amount} VND to BIN ${toBin} (${params.toAccountNumber})...`,
+      );
+      const response = await this.payosPayoutInstance.payouts.create({
+        referenceId: params.referenceId,
+        amount: params.amount,
+        description: params.description.slice(0, 25),
+        toBin,
+        toAccountNumber: params.toAccountNumber,
+      });
+
+      this.logger.log(
+        `✅ PayOS Real Payout Success: ID=${response.id}, State=${response.approvalState}`,
+      );
+      return {
+        payoutId: response.id,
+        referenceId: response.referenceId,
+        amount: params.amount,
+        status: response.approvalState || 'PROCESSING',
+      };
+    } catch (error: any) {
+      this.logger.error(`❌ PayOS Payout failed: ${error.message}`, error.stack);
+      throw error;
     }
   }
 }

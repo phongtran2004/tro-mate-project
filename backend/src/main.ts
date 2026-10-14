@@ -1,3 +1,4 @@
+import { setDefaultResultOrder } from 'node:dns';
 import { NestFactory } from '@nestjs/core';
 import { Logger, ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -6,6 +7,13 @@ import helmet from 'helmet';
 import { AppModule } from './app.module';
 import { AllExceptionsFilter } from './common/filters/http-exception.filter';
 import { TransformInterceptor } from './common/interceptors/transform.interceptor';
+
+// Ensure outbound API requests (PayOS Payout) use IPv4 matching whitelisted IP
+try {
+  setDefaultResultOrder('ipv4first');
+} catch {
+  // fallback for node versions without setDefaultResultOrder
+}
 
 async function bootstrap() {
   const logger = new Logger('Bootstrap');

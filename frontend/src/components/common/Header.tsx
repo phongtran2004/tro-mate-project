@@ -22,6 +22,7 @@ import {
 import { useAuth } from "@/context/AuthContext";
 import { AuthModal } from "@/components/auth/AuthModal";
 import { DepositModal } from "@/components/billing/DepositModal";
+import { WithdrawModal } from "@/components/billing/WithdrawModal";
 import { PhoneVerifiedBanner } from "@/components/auth/PhoneVerifiedBanner";
 import { NotificationDropdown } from "./NotificationDropdown";
 import { SavedDropdown } from "./SavedDropdown";
@@ -42,6 +43,7 @@ export function Header() {
   } = useAuth();
   const [isMounted, setIsMounted] = useState(false);
   const [isDepositModalOpen, setIsDepositModalOpen] = useState(false);
+  const [isWithdrawModalOpen, setIsWithdrawModalOpen] = useState(false);
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
 
@@ -203,6 +205,16 @@ export function Header() {
                             >
                               + Nạp
                             </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setIsUserMenuOpen(false);
+                                setIsWithdrawModalOpen(true);
+                              }}
+                              className="px-2 py-0.5 border border-slate-300 text-slate-700 hover:bg-slate-100 rounded text-[11px] font-bold transition-colors cursor-pointer"
+                            >
+                              Rút
+                            </button>
                           </div>
                         </div>
                       </div>
@@ -336,6 +348,12 @@ export function Header() {
       <DepositModal
         isOpen={isDepositModalOpen}
         onClose={() => setIsDepositModalOpen(false)}
+      />
+
+      {/* Global Withdraw Wallet Modal */}
+      <WithdrawModal
+        isOpen={isWithdrawModalOpen}
+        onClose={() => setIsWithdrawModalOpen(false)}
       />
     </>
   );

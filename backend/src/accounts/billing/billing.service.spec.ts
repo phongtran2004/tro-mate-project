@@ -1,4 +1,4 @@
-﻿import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { BillingService } from './billing.service';
 import { TransactionStatus, TransactionType, WalletStatus } from '@prisma/client';
 
@@ -47,6 +47,13 @@ describe('BillingService - Deposit & Payment Flow', () => {
         isMock: true,
       }),
       verifyWebhook: vi.fn((body) => body.data || body),
+      createPayout: vi.fn().mockResolvedValue({
+        payoutId: 'payout-123',
+        referenceId: 'WDR-123',
+        amount: 400000,
+        status: 'SUCCEEDED',
+        isMock: true,
+      }),
     };
 
     const mockEntitlement = {
@@ -311,6 +318,93 @@ describe('BillingService - Deposit & Payment Flow', () => {
       })).rejects.toThrow();
       expect(mockPrisma.wallet.updateMany).not.toHaveBeenCalled();
       expect(mockPrisma.subscription.update).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('createWithdrawal', () => {
+    const validDto = {
+      amount: 400000,
+      bankCode: 'MB',
+      bankName: 'MBBank',
+      accountNumber: '0987654321',
+      accountHolderName: 'NGUYEN VAN A',
+    };
+
+    it('should successfully withdraw funds and decrement wallet balance when balance is sufficient', async () => {
+      mockPrisma.wallet.findUnique.mockResolvedValue({
+        id: 'wallet-1',
+        userId: 'user-1',
+        balance: 500000,
+        status: WalletStatus.ACTIVE,
+      });
+
+      mockPrisma.wallet.update.mockResolvedValue({
+        id: 'wallet-1',
+        balance: 100000,
+      });
+
+      mockPrisma.transaction.create.mockResolvedValue({
+        id: 'tx-wdr-1',
+        referenceCode: 'WDR-12345678',
+        amount: 400000,
+        status: TransactionStatus.COMPLETED,
+        completedAt: new Date(),
+      });
+
+      const result = await billingService.createWithdrawal('user-1', validDto);
+
+      expect(result.success).toBe(true);
+      expect(result.amount).toBe(400000);
+      expect(result.newBalance).toBe(100000);
+      expect(result.accountHolderName).toBe('NGUYEN VAN A');
+      expect(mockPrisma.wallet.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'wallet-1' },
+          data: { balance: { decrement: 400000 } },
+        }),
+      );
+      expect(mockPrisma.transaction.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            walletId: 'wallet-1',
+            amount: 400000,
+            type: TransactionType.WITHDRAWAL,
+            status: TransactionStatus.COMPLETED,
+            paymentMethod: 'BANK_TRANSFER',
+          }),
+        }),
+      );
+    });
+
+    it('should reject withdrawal if amount is less than 10,000 VND', async () => {
+      await expect(
+        billingService.createWithdrawal('user-1', {
+          ...validDto,
+          amount: 5000,
+        }),
+      ).rejects.toThrow('Số tiền rút tối thiểu là 10.000 VNĐ');
+    });
+
+    it('should reject withdrawal if wallet balance is insufficient', async () => {
+      mockPrisma.wallet.findUnique.mockResolvedValue({
+        id: 'wallet-1',
+        userId: 'user-1',
+        balance: 200000,
+        status: WalletStatus.ACTIVE,
+      });
+
+      await expect(
+        billingService.createWithdrawal('user-1', validDto),
+      ).rejects.toThrow(/Số dư ví không đủ/);
+    });
+
+    it('should reject withdrawal if required bank info is missing', async () => {
+      await expect(
+        billingService.createWithdrawal('user-1', {
+          ...validDto,
+          accountNumber: '',
+        }),
+      ).rejects.toThrow('Vui lòng cung cấp đầy đủ thông tin tài khoản ngân hàng thụ hưởng');
     });
   });
 });

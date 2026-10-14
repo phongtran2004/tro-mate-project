@@ -40,8 +40,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="vi" className={plusJakartaSans.variable}>
-      <body className="min-h-screen flex flex-col bg-[#f8fafc] text-[#1e293b] font-sans antialiased">
+    <html lang="vi" className={plusJakartaSans.variable} suppressHydrationWarning>
+      <body className="min-h-screen flex flex-col bg-[#f8fafc] text-[#1e293b] font-sans antialiased" suppressHydrationWarning>
         <Providers>
           <AuthProvider>
             <SavedProvider>
