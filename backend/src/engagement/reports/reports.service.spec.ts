@@ -115,7 +115,7 @@ describe('ReportsService - Listing Violation Reports', () => {
     it('should filter by reporterId for normal users', async () => {
       prisma.$transaction.mockResolvedValue([[], 0]);
 
-      await service.findAll(userId, UserRole.RENTER, { page: 1, limit: 10 } as any);
+      await service.findAll(userId, UserRole.USER, { page: 1, limit: 10 } as any);
 
       expect(prisma.report.findMany).toHaveBeenCalledWith(
         expect.objectContaining({

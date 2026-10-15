@@ -25,8 +25,8 @@ export function AIChatPopup() {
     }
   }, [messages, isOpen]);
 
-  // Ẩn popup chatbot trôi nổi khi đang ở trang bản đồ (/ban-do) để bản đồ thoáng đãng, không bị che góc
-  if (pathname === "/ban-do") {
+  // Ẩn popup chatbot trôi nổi khi đang ở trang bản đồ (/ban-do) hoặc trang Admin (/admin)
+  if (pathname === "/ban-do" || pathname?.startsWith("/admin")) {
     return null;
   }
 

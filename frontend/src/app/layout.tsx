@@ -6,6 +6,7 @@ import { Header } from "@/components/common/Header";
 import { Footer } from "@/components/common/Footer";
 import { AIChatPopup } from "@/components/ai/AIChatPopup";
 import { AuthProvider } from "@/context/AuthContext";
+import { SocketProvider } from "@/context/SocketContext";
 import { SavedProvider } from "@/context/SavedContext";
 import { ListingProvider } from "@/context/ListingContext";
 import { PropertyProvider } from "@/context/PropertyContext";
@@ -40,25 +41,27 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="vi" className={plusJakartaSans.variable}>
-      <body className="min-h-screen flex flex-col bg-[#f8fafc] text-[#1e293b] font-sans antialiased">
+    <html lang="vi" className={plusJakartaSans.variable} suppressHydrationWarning>
+      <body className="min-h-screen flex flex-col bg-[#f8fafc] text-[#1e293b] font-sans antialiased" suppressHydrationWarning>
         <Providers>
           <AuthProvider>
-            <SavedProvider>
-              <ListingProvider>
-                <PropertyProvider>
-                  <LeadProvider>
-                    <InvoiceProvider>
-                      <Header />
-                      <main className="flex-1">{children}</main>
-                      <Footer />
-                      <AIChatPopup />
-                      <Toaster richColors position="top-right" />
-                    </InvoiceProvider>
-                  </LeadProvider>
-                </PropertyProvider>
-              </ListingProvider>
-            </SavedProvider>
+            <SocketProvider>
+              <SavedProvider>
+                <ListingProvider>
+                  <PropertyProvider>
+                    <LeadProvider>
+                      <InvoiceProvider>
+                        <Header />
+                        <main className="flex-1">{children}</main>
+                        <Footer />
+                        <AIChatPopup />
+                        <Toaster richColors position="top-right" />
+                      </InvoiceProvider>
+                    </LeadProvider>
+                  </PropertyProvider>
+                </ListingProvider>
+              </SavedProvider>
+            </SocketProvider>
           </AuthProvider>
         </Providers>
         <Script src="https://accounts.google.com/gsi/client" strategy="afterInteractive" />

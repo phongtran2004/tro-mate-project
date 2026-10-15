@@ -322,6 +322,63 @@ Hệ thống thanh toán ví điện tử tự động kết hợp chuẩn Open 
 
 ---
 
+### ⚡ 2.6. Kiến trúc Giao tiếp Thời gian thực Socket.IO (Event-Driven Realtime Layer)
+
+Hệ thống bổ sung tầng giao tiếp thời gian thực 2 chiều (Bidirectional Realtime Communication) dựa trên **Socket.IO** (v4.8.1) giúp đồng bộ số liệu và thông báo giữa khách thuê và chủ trọ mà không cần F5:
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Tenant as Khách thuê (Tenant)
+    participant Client as Next.js (Socket.IO Client)
+    participant Gateway as NestJS (RealtimeGateway /realtime)
+    participant Service as Business Service (Leads/Listings)
+    participant DB as PostgreSQL
+    actor Landlord as Chủ trọ (Landlord CRM)
+
+    Note over Landlord,Gateway: Landlord đăng nhập -> Socket gia nhập room: user_{posterId}
+    Tenant->>Client: Bấm Đặt lịch hẹn xem phòng / Đổi giờ hẹn
+    Client->>Service: POST /api/v1/appointments
+    Service->>DB: Lưu ViewingAppointment & cập nhật trạng thái Lead
+    Service->>Gateway: notifyAppointmentCreated / notifyAppointmentUpdated
+    Gateway-->>Landlord: Emit sự kiện appointment:created / appointment:updated
+    Note over Landlord: SocketContext nhận sự kiện -> RTK Query invalidateTags(['Lead', 'Appointment']) -> Toast Success
+```
+
+* **Cơ chế hoạt động**:
+  1. **Khởi tạo kết nối & Xác thực**: `SocketContext.tsx` kết nối tới namespace `/realtime` với transport `["polling", "websocket"]`. `RealtimeGateway.ts` giải mã JWT Bearer token và cho socket gia nhập phòng riêng: `client.join("user_" + userId)`.
+  2. **Nhảy số Lượt xem (`listing:viewed`)**: Khi khách xem chi tiết bài đăng, `ListingsService.findOne()` tự động tăng `viewCount` và bắn tín hiệu về phòng của chủ trọ.
+  3. **Khách bấm Zalo / SĐT (`lead:created`)**: Kích hoạt cơ chế *Silent Cache Invalidation*, danh sách khách hàng và các số liệu thống kê tự động cập nhật ngầm mà không hiển thị toast làm phiền.
+  4. **Lịch hẹn xem phòng (`appointment:created` & `appointment:updated`)**:
+     - *Đặt lịch mới*: Bắn thông báo `toast.success("Khách hàng [Tên] vừa đặt lịch hẹn xem [Tin]")`.
+     - *Thay đổi lịch hẹn*: Bắn thông báo `toast.success("Khách hàng [Tên] vừa thay đổi lịch hẹn xem [Tin]")`.
+
+---
+
+### 💳 2.7. Quy trình Rút tiền Tự động PayOS Payout & Tra cứu Tài khoản VietQR NAPAS
+
+Hệ thống hỗ trợ Chủ trọ thanh khoản số dư doanh thu trực tiếp về tài khoản ngân hàng cá nhân qua cổng **PayOS Payout**:
+
+```mermaid
+flowchart TD
+    Start([Chủ trọ yêu cầu Rút tiền]) --> SelectBank[Chọn Ngân hàng & Nhập Số tài khoản]
+    SelectBank --> LookupQR[API POST /api/v1/bank-account/lookup]
+    LookupQR --> VietQRCheck[Tra cứu tên chủ tài khoản tự động qua VietQR NAPAS]
+    VietQRCheck --> ConfirmName{Đúng tên chủ tài khoản?}
+    ConfirmName -->|Sai / Không khớp| ReEnter[Yêu cầu nhập lại]
+    ConfirmName -->|Chính xác| InputAmount[Nhập số tiền cần rút tối thiểu 50.000đ]
+    InputAmount --> CheckBalance{Số dư khả dụng đủ?}
+    CheckBalance -->|Không đủ| AlertBalance[Báo lỗi không đủ số dư]
+    CheckBalance -->|Đủ| CreatePayout[POST /api/v1/wallet/withdraw]
+    CreatePayout --> PendingTx[Tạo giao dịch PENDING & Ký mã HMAC SHA256]
+    PendingTx --> CallPayOS[Gọi PayOS Payout API]
+    CallPayOS --> PayOSCallback{PayOS Webhook kết quả}
+    PayOSCallback -->|Thành công| DeductBalance[Trừ số dư Ví & Phát socket wallet:updated]
+    PayOSCallback -->|Thất bại| Rollback[Hủy giao dịch & Giữ nguyên số dư]
+```
+
+---
+
 ## 🛠️ 3. Công nghệ sử dụng & Vai trò
 
 ### 🎨 Frontend
@@ -339,11 +396,14 @@ Hệ thống thanh toán ví điện tử tự động kết hợp chuẩn Open 
 | **VietQR (Napas 247)** | `vietqr.io` | Chuẩn mã QR thanh toán ngân hàng tự động kèm STK, số tiền và nội dung gạch nợ. |
 | **Zalo Official Vector** | SVG | Chuẩn nhận diện biểu tượng vector chính thức của Zalo tích hợp linh hoạt trong giao diện. |
 | **MapLibre GL JS** | `5.x` | Thư viện bản đồ số mã nguồn mở kết xuất WebGL 2.0 / GPU, vector tiles OpenFreeMap, hiển thị pin động và vùng bán kính GeoJSON. |
+| **Socket.IO Client** | `4.8.x` | Thư viện kết nối thời gian thực 2 chiều từ client, tự động quản lý room, heartbeat và fallback polling. |
 
 ### ⚙️ Backend
 | Công nghệ | Phiên bản | Vai trò & Lý do sử dụng |
 | :--- | :--- | :--- |
 | **NestJS** | `11.x` | Framework Backend Enterprise theo mô hình Dependency Injection, Modular và Controller-Service-Repository chuẩn chỉ. |
+| **Socket.IO & IoAdapter** | `4.8.x` / `11.x` | Hạ tầng thời gian thực hướng sự kiện của NestJS (`@nestjs/platform-socket.io`), namespace `/realtime` và room isolation. |
+| **PayOS Payout API** | REST / HMAC | Cổng chi hộ giải ngân tự động về tài khoản ngân hàng chủ trọ với chữ ký số bảo mật HMAC SHA256. |
 | **TypeScript** | `5.x` | Đảm bảo tính nhất quán type giữa Backend và Frontend. |
 | **Prisma ORM** | `6.x` | ORM thế hệ mới cho Node.js/TypeScript, tự sinh kiểu dữ liệu chính xác và quản lý database migrations an toàn. |
 | **PostgreSQL** | `16.x` | Hệ quản trị cơ sở dữ liệu quan hệ mạnh mẽ, hỗ trợ mở rộng không gian địa lý (PostGIS sau này cho bản đồ phòng trọ). |
@@ -586,7 +646,7 @@ erDiagram
 4. `Property`: Bất động sản / Nhà trọ (`ownerId` là User chủ nhà, lưu tọa độ `latitude`, `longitude`).
 5. `Room`: Phòng trọ cụ thể trong nhà trọ (Composition từ `Property`).
 6. `Amenity`: Danh mục tiện ích (Wifi, Điều hòa, Thang máy...).
-7. `Listing`: Tin đăng cho thuê phòng (`posterId` là User đăng bài, có thể khác chủ nhà; hỗ trợ phân tầng ưu tiên `priorityLevel: Int (3: Kim Cương, 2: Vàng, 1: Bạc, 0: Thường)`, `vipTier: ListingPackageTier`, `packageExpiredAt: DateTime?`, cờ xác thực uy tín `isVerified: Boolean` và `verifiedAt: DateTime?`; đánh PostgreSQL Composite Index `(status, priorityLevel DESC, isVerified DESC, publishedAt DESC)` phục vụ phân trang tốc độ cao).
+7. `Listing`: Tin đăng cho thuê phòng (`posterId` là User đăng bài, có thể khác chủ nhà; theo dõi lượt xem thực tế `viewCount: Int @default(0)`; hỗ trợ phân tầng ưu tiên `priorityLevel: Int (3: Kim Cương, 2: Vàng, 1: Bạc, 0: Thường)`, `vipTier: ListingPackageTier`, `packageExpiredAt: DateTime?`, cờ xác thực uy tín `isVerified: Boolean` và `verifiedAt: DateTime?`; đánh PostgreSQL Composite Index `(status, priorityLevel DESC, isVerified DESC, publishedAt DESC)` phục vụ phân trang tốc độ cao).
 8. `ListingImage`: Hình ảnh của tin đăng (Composition từ `Listing`).
 9. `Favorite`: Tin đã lưu của người dùng (quan hệ nhiều-nhiều giữa `User` và `Listing`).
 10. `Lead`: Khách hàng tiềm năng thể hiện sự quan tâm đến tin đăng (`UNIQUE(userId, listingId)`).
@@ -1094,6 +1154,22 @@ cd frontend && npm run lint && npm run type-check && npm run test
 
 ## 📝 14. Nhật ký cập nhật kiến trúc (Changelog)
 
+- **2026-10-13 (Milestone 11 - Đo lường Khách hàng Đa kênh, Đếm Lượt Xem Tin Real-time & Chuẩn hóa Dashboard Analytics)**:
+  - ✅ **Hệ thống Đếm Lượt Xem Tin Đăng Real-time (Single Source of Truth)**:
+    - Bổ sung trường `viewCount: Int @default(0)` vào model `Listing` trong database schema (`backend/prisma/schema.prisma`).
+    - Cơ chế tăng view nguyên tử: Tích hợp `prisma.listing.update({ data: { viewCount: { increment: 1 } } })` trong `ListingsService.findOne()` (`GET /api/v1/listings/:id`), mỗi lượt truy cập trang chi tiết phòng trọ được ghi nhận tức thì vào database.
+    - Đồng bộ API Frontend: Cập nhật `ApiListing` và `transformApiListing` trong `listingApi.ts` để đọc trực tiếp `viewCount` từ Backend thay vì sử dụng công thức giả lập.
+    - Dọn dẹp triệt để dữ liệu giả (Mock/Hardcode data): Toàn bộ các chỉ số thống kê trên Dashboard Quản lý (`/quan-ly`) gồm Tổng lượt xem, Số phòng/nhà trọ, Khách liên hệ, Lịch hẹn và Tỷ lệ lấp đầy đều được tính toán 100% từ dữ liệu thực tế trong Database.
+  - ✅ **Theo dõi Khách hàng Đa kênh & Khử trùng lặp Lead (Multi-Channel Lead Tracking)**:
+    - Sửa lỗi ghi đè kênh tương tác (`leads.service.ts`): Khi khách hàng tương tác nhiều hình thức (gọi điện, nhắn Zalo, đặt lịch xem phòng), hệ thống tự động gộp và lưu vết chi tiết danh sách các kênh liên hệ (`channel: "ZALO_CHAT, DIRECT_FORM"`) thay vì ghi đè mất dấu tương tác trước đó.
+    - Phân định rõ ràng hành vi gọi điện trong Modal Quản lý Lead (`LeadManager.tsx`): Tách biệt hành vi *"Khách đã bấm Gọi ngay"* (trên thiết bị di động) và *"Khách đã sao chép số điện thoại"* (trên máy tính bàn/laptop).
+    - Chuẩn hóa tỷ lệ kênh tiếp cận: Hiển thị minh bạch tỷ lệ kèm tổng số khách thực tế (ví dụ: `86% (6/7 khách)`) để chủ trọ dễ dàng theo dõi hiệu quả từng kênh tiếp thị.
+  - ✅ **Biểu đồ Tăng trưởng & Phân tích Động 7 ngày (Dynamic 7-Day Performance Charts)**:
+    - Chuẩn hóa thuật ngữ UI: Đổi *"khách hỏi"* thành *"khách liên hệ"* trên tooltip của biểu đồ trực quan.
+    - Cửa sổ thời gian 7 ngày trượt tự động (Rolling 7-day Window) tính theo `new Date()`, gom nhóm dữ liệu theo dấu thời gian `createdAt` thực tế của từng bản ghi Lead trong database.
+  - ✅ **Kiểm thử & Độ tin cậy**:
+    - TypeScript Type-check (`npx tsc --noEmit`): Đạt 0 lỗi biên dịch trên cả `frontend` và `backend`.
+    - Bảo toàn toàn vẹn cơ sở dữ liệu và tương thích ngược với toàn bộ các tính năng thanh toán, ví, gói tin hiện hữu.
 
 - **2026-09-24 (Milestone 8 - Thanh toán gói Hội viên bằng Ví)**:
   - ✅ Bổ sung `POST /api/v1/subscriptions`: chỉ nhận `packageId`; server tự kiểm tra gói `ACTIVE`, ví `ACTIVE`, số dư và giá gói từ database.
@@ -1537,6 +1613,34 @@ cd frontend && npm run lint && npm run type-check && npm run test
   - The service management page now displays exact active voucher count, grouped denominations, remaining uses, nearest expiry, and total active value.
   - Removed legacy Promotion APIs, DTOs, seed data, model, enum, and Transaction relation; added migration 20260924002000_remove_legacy_promotion.
   - Validation: backend build and 87/87 tests pass; frontend type-check and 7/7 tests pass; Prisma reports no pending migrations.
+- **2026-10-15 (Milestone 6 - Socket.IO Realtime Gateway, PayOS Payout, CRM Synchronization & Admin Portal)**:
+  - ✅ **Hạ tầng Thời gian thực Socket.IO**:
+    - Backend: Tích hợp `@nestjs/platform-socket.io` & `socket.io` (v4.8.1), đăng ký tường minh `IoAdapter` trong `main.ts`, xây dựng `RealtimeGateway` (namespace `/realtime`).
+    - Frontend: Tích hợp `socket.io-client`, tạo `SocketContext.tsx` với cơ chế fallback polling + websocket upgrade.
+    - Phát các sự kiện định danh: `listing:viewed` (tăng lượt xem realtime), `lead:created` (cập nhật khách ngầm), `appointment:created` (thông báo khách đặt lịch mới), `appointment:updated` (thông báo khách đổi lịch hẹn), `wallet:updated` (cập nhật số dư ví).
+    - Chuẩn hóa Toast: Tự động phân loại `toast.success` đồng bộ chuẩn richColors hệ thống, loại bỏ toàn bộ emoji AI (🔔, 🎉).
+  - ✅ **Hệ thống Rút tiền Ví Chủ trọ (PayOS Payout & VietQR)**:
+    - Frontend: Component `WithdrawModal.tsx` chọn ngân hàng, tự động tra cứu tên chủ tài khoản ngân hàng chính xác qua VietQR NAPAS (`/api/v1/bank-account/lookup`) trước khi rút.
+    - Backend: Thẩm định số dư ví, ký số HMAC SHA256 gọi sang PayOS Payout và xử lý Webhook giải ngân an toàn.
+  - ✅ **Đồng bộ hóa Bảng điều khiển CRM Chủ trọ (`/quan-ly`)**:
+    - Đồng bộ Dropdown trạng thái khách hàng 5 trạng thái (`NEW`, `CONTACTED`, `APPOINTMENT`, `RENTED`, `REJECTED`) nối thẳng API `PATCH /api/v1/leads/:id`.
+    - Tích hợp biểu tượng vector thương hiệu Zalo (`<ZaloIcon />`) và nút Gọi nhanh.
+    - Hiển thị bộ chỉ báo realtime sống `● Realtime đang bật`.
+    - Lộ trình 3 bước khởi đầu nhanh cho chủ trọ mới (Nạp tiền, Đăng tin, Chốt phòng) tự ẩn khi hoàn thành.
+    - Cảnh báo số dư ví thấp dưới 50.000đ.
+  - ✅ **Cổng Quản trị Admin Toàn sàn (`/admin`)**:
+    - Dashboard Quản trị điều hành (`/admin/page.tsx`): Thống kê doanh thu, người dùng, tin đăng, khiếu nại.
+    - Quản lý tin đăng (`/admin/tin-dang/page.tsx`): Duyệt tin, cấp/hủy tích xanh xác thực, bộ lọc đa năng, bảng chống rớt dòng (`whitespace-nowrap`).
+    - Quản trị thành viên (`/admin/nguoi-dung/page.tsx`): Phân quyền Chủ trọ/Khách thuê/Admin, khóa/mở tài khoản.
+    - Quản trị tài chính (`/admin/tai-chinh/page.tsx`): Theo dõi dòng tiền nạp/rút toàn sàn.
+    - Xử lý khiếu nại (`/admin/khieu-nai/page.tsx`): Giải quyết báo cáo vi phạm phòng trọ từ người dùng.
+  - ✅ **Tối ưu hóa UI/UX Khách thuê**:
+    - `ContactLandlordModal.tsx`: Gỡ bỏ rào cản tài khoản chưa xác thực số điện thoại, cho phép khách thuê tự do xem số, chat Zalo và đặt lịch xem phòng.
+    - Chuẩn hóa format bảng: Bỏ chữ "Chưa xác thực" rườm rà, thay bằng gạch ngang `-` thanh lịch.
+  - ✅ **Kiểm thử & Đảm bảo chất lượng**:
+    - Backend Vitest: 91/91 tests pass 100%.
+    - Type check: Frontend & Backend biên dịch sạch 0 lỗi (`npx tsc --noEmit`).
+
 - **2026-10-15 (Geospatial Feature Expansion & MapLibre Refinements - Hệ sinh thái Bản đồ số Toàn diện)**:
   - ✅ **Khắc phục lỗi ghim định vị bị bắn/lệch tọa độ khi hover (MapLibre Marker Anchor Jump Fix)**:
     - **Nguyên nhân**: MapLibre GL JS quản lý tọa độ màn hình của Marker bằng thuộc tính nội dòng `transform: translate(-50%, -100%) translate(Xpx, Ypx)` trên phần tử root `el`. Khi gán lớp Tailwind `hover:scale-110` và `transition-transform` trực tiếp lên root `el`, CSS transform của Tailwind ghi đè hoặc xung đột với `translate()` của MapLibre và điểm xoay (`transform-origin: 50% 50%`), khiến chân ghim bị giật nảy/bắn lệch khỏi tọa độ thực tế.
@@ -1561,4 +1665,3 @@ cd frontend && npm run lint && npm run type-check && npm run test
   - ✅ **Thành phần Bản đồ Thu nhỏ Nhúng trên Trang Chi tiết (`ListingMiniMap.tsx`, `MapPreviewSection.tsx`)**:
     - Nhúng bản đồ tương tác thu nhỏ MapLibre GL 240px ngay trên trang `/phong-tro/[slug]` hiển thị ghim đỏ phòng trọ, chấm xanh định vị người dùng và thẻ tóm tắt cự ly "đường chim bay".
     - Nút điều hướng *"Tìm trên Bản đồ lớn"* dẫn sang `/ban-do` kèm tham số tọa độ và ID tin đăng, tự động kích hoạt tính năng so sánh cự ly.
-

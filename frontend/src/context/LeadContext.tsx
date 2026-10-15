@@ -31,6 +31,8 @@ export function LeadProvider({ children }: { children: React.ReactNode }) {
     { scope: 'landlord' },
     {
       skip: !isAuthenticated,
+      refetchOnFocus: true,
+      refetchOnReconnect: true,
     }
   );
   const [createAppointmentApi] = useCreateAppointmentMutation();

@@ -42,10 +42,10 @@ const DASHBOARD_SERVICES: DashboardSlide[] = [
   },
   {
     id: 3,
-    badge: "QUẢN LÝ DÃY TRỌ & PHÒNG THỰC TẾ",
+    badge: "KẾT NỐI KHÁCH HÀNG TIỀM NĂNG",
     badgeColor: "bg-cyan-300 text-slate-950",
-    title: "Theo Dõi Khách Hẹn Xem Phòng & Tự Động Hóa Hóa Đơn",
-    subtitle: "Số hóa quy trình chốt số điện nước, quản lý trạng thái khách tiềm năng và xuất phiếu thanh toán minh bạch.",
+    title: "Theo Dõi Khách Hẹn Xem Phòng & Phản Hồi Nhanh Chóng",
+    subtitle: "Quản lý danh sách khách liên hệ, cập nhật trạng thái lịch hẹn xem phòng và chốt khách thuê hiệu quả.",
     ctaText: "Khám phá danh sách khách",
     link: "/quan-ly/khach-hang",
     image: "https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?auto=format&fit=crop&w=1200&q=80",
@@ -69,7 +69,7 @@ export default function DashboardPromoBanner() {
     if (isHovered) return;
     const timer = setInterval(() => {
       nextSlide();
-    }, 2000);
+    }, 4500);
 
     return () => clearInterval(timer);
   }, [isHovered, nextSlide]);

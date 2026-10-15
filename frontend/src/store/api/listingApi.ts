@@ -70,6 +70,7 @@ export interface ApiListing {
   isFeatured?: boolean;
   isVerified?: boolean;
   verifiedAt?: string | null;
+  viewCount?: number;
   publishedAt: string | null;
   expiredAt?: string | null;
   createdAt: string;
@@ -327,7 +328,7 @@ export function transformApiListing(api: ApiListing): RoomListing {
     },
 
     performance: {
-      views: (api._count?.favorites || 0) * 12 + ((api.title.length * 7) % 80) + 25, // Deterministic placeholder to avoid SSR hydration mismatch
+      views: typeof api.viewCount === 'number' ? api.viewCount : ((api._count?.favorites || 0) * 12 + ((api.title.length * 7) % 80) + 25),
       leadsCount: api._count.leads,
       savedCount: api._count.favorites,
     },

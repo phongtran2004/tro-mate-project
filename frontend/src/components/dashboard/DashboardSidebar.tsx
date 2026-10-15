@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -13,17 +13,20 @@ import {
   User,
   Home,
   Copy,
-  Sparkles,
-  Gift
+  Gift,
+  ArrowUpRight,
+  ShieldCheck,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { formatCurrency } from "@/lib/utils";
 import { toast } from "sonner";
 import { Badge, VerifiedBadge } from "@/components/common/Badge";
 import { ZaloIcon } from "@/components/common/ZaloIcon";
+import { WithdrawModal } from "@/components/billing/WithdrawModal";
 
 export function DashboardSidebar() {
   const pathname = usePathname();
+  const [isWithdrawModalOpen, setIsWithdrawModalOpen] = useState(false);
   const { user, wallet } = useAuth();
 
   const handleCopyAccount = () => {
@@ -65,7 +68,7 @@ export function DashboardSidebar() {
     ];
 
   return (
-    <aside className="w-full lg:w-64 bg-white border-r border-slate-200 p-4 shrink-0 flex flex-col justify-between">
+    <aside className="w-full lg:w-64 bg-white border-r border-slate-200 p-4 shrink-0 lg:sticky lg:top-16 lg:h-[calc(100vh-64px)] lg:overflow-y-auto z-20 flex flex-col justify-start">
       <div className="space-y-4">
         {/* User Card */}
         <div className="flex items-center gap-3 p-3 bg-slate-50 rounded-xl border border-slate-200">
@@ -83,6 +86,20 @@ export function DashboardSidebar() {
             </div>
           </div>
         </div>
+
+        {/* Admin Portal Banner (Only for ADMIN role) */}
+        {user?.role === "ADMIN" && (
+          <Link
+            href="/admin"
+            className="flex items-center justify-between p-2.5 bg-gradient-to-r from-rose-600 to-rose-700 text-white rounded-xl shadow-xs text-xs font-bold hover:brightness-105 transition-all"
+          >
+            <div className="flex items-center gap-2">
+              <ShieldCheck className="w-4 h-4 text-amber-300" />
+              <span>Cổng Quản trị Admin</span>
+            </div>
+            <ArrowUpRight className="w-3.5 h-3.5 opacity-80" />
+          </Link>
+        )}
 
         {/* Balance Card */}
         <div className="p-3.5 bg-slate-50/80 rounded-xl border border-slate-200 text-xs space-y-2">
@@ -107,12 +124,21 @@ export function DashboardSidebar() {
               </button>
             </div>
 
-            <Link
-              href="/bang-gia"
-              className="w-full flex items-center justify-center gap-1.5 py-2 px-3 border border-[#e03c31] text-[#e03c31] hover:bg-red-50 rounded-lg font-bold text-xs transition-colors"
-            >
-              <CreditCard className="w-3.5 h-3.5" /> Nạp tiền
-            </Link>
+            <div className="grid grid-cols-2 gap-2">
+              <Link
+                href="/bang-gia"
+                className="flex items-center justify-center gap-1.5 py-2 px-2 border border-[#e03c31] text-[#e03c31] hover:bg-red-50 rounded-lg font-bold text-xs transition-colors"
+              >
+                <CreditCard className="w-3.5 h-3.5" /> Nạp tiền
+              </Link>
+              <button
+                type="button"
+                onClick={() => setIsWithdrawModalOpen(true)}
+                className="flex items-center justify-center gap-1.5 py-2 px-2 border border-slate-300 text-slate-700 hover:bg-slate-100 rounded-lg font-bold text-xs transition-colors cursor-pointer"
+              >
+                <ArrowUpRight className="w-3.5 h-3.5" /> Rút tiền
+              </button>
+            </div>
           </div>
         </div>
 
@@ -156,16 +182,10 @@ export function DashboardSidebar() {
         </div>
       </div>
 
-      {/* AI Tips card at bottom */}
-      <div className="mt-6 p-3 bg-amber-50 rounded-xl border border-amber-200 text-xs">
-        <div className="flex items-center gap-1.5 font-bold text-amber-900 mb-1">
-          <Sparkles className="w-4 h-4 text-amber-600 fill-amber-500/30" />
-          <span>AI Trọ Mate Assistant</span>
-        </div>
-        <p className="text-[11px] text-amber-800 leading-relaxed">
-          Sử dụng tính năng <strong>Tạo với AI</strong> khi đăng tin để tăng 3.5x lượt liên hệ phòng trọ!
-        </p>
-      </div>
+      <WithdrawModal
+        isOpen={isWithdrawModalOpen}
+        onClose={() => setIsWithdrawModalOpen(false)}
+      />
     </aside>
   );
 }

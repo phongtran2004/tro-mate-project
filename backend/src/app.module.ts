@@ -18,6 +18,7 @@ import { EngagementModule } from './engagement/engagement.module';
 import { AccountsModule } from './accounts/accounts.module';
 import { DiscoveryModule } from './discovery/discovery.module';
 import { UploadModule } from './upload/upload.module';
+import { RealtimeModule } from './realtime/realtime.module';
 
 @Module({
   imports: [
@@ -36,6 +37,7 @@ import { UploadModule } from './upload/upload.module';
     PrismaModule,
     HealthModule,
     AuthModule,
+    RealtimeModule,
     UploadModule,
     PropertiesModule,
     ListingsModule,

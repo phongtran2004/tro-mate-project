@@ -10,12 +10,16 @@ import { HOTLINE, SUPPORT_EMAIL } from "@/lib/constants";
 export function Footer() {
   const pathname = usePathname();
 
-  // Không hiển thị Footer trên trang Bản đồ (/ban-do) hoặc trang Quản lý (/quan-ly)
-  // để các giao diện này đạt chuẩn ứng dụng full-screen (không bị cuộn trang xuống footer)
-  if (pathname === "/ban-do" || pathname.startsWith("/ban-do/") || pathname.startsWith("/quan-ly")) {
+  // Không hiển thị Footer trên trang Bản đồ (/ban-do), Quản lý (/quan-ly) hoặc Quản trị Admin (/admin)
+  // để các giao diện này đạt chuẩn ứng dụng full-screen / back-office chuyên nghiệp
+  if (
+    pathname === "/ban-do" ||
+    pathname?.startsWith("/ban-do/") ||
+    pathname?.startsWith("/quan-ly") ||
+    pathname?.startsWith("/admin")
+  ) {
     return null;
   }
-
   return (
     <footer className="bg-white border-t border-slate-200 mt-16 text-slate-600 text-xs">
       {/* Top Contact Bar */}

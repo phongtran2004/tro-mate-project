@@ -13,6 +13,7 @@ datasource db {
 
 enum TransactionType {
   DEPOSIT
+  WITHDRAWAL
   MEMBERSHIP_PAYMENT
   LISTING_PACKAGE_PAYMENT
   REFUND
@@ -319,6 +320,7 @@ model Listing {
   packageExpiredAt DateTime?
   isVerified      Boolean              @default(false)
   verifiedAt      DateTime?
+  viewCount       Int                  @default(0)
 
   // Auto-repost scheduling (ON/OFF toggle)
   autoRepostEnabled       Boolean   @default(false)

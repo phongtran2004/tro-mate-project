@@ -16,6 +16,19 @@ export class AdminUsersController {
   ) {
     return this.service.findAll(q);
   }
+
+  @Get('admin/stats')
+  @ApiOperation({ summary: 'Get overview dashboard metrics (admin)' })
+  getStats() {
+    return this.service.getStats();
+  }
+
+  @Get('admin/transactions')
+  @ApiOperation({ summary: 'List platform transactions (admin)' })
+  getTransactions(@Query() q: any) {
+    return this.service.getTransactions(q);
+  }
+
   @Get(':id') @ApiOperation({ summary: 'Get user details (admin)' }) findOne(
     @Param() p: IdParamDto,
   ) {

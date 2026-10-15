@@ -21,6 +21,9 @@ export interface AppConfig {
     apiKey: string;
     checksumKey: string;
     mockMode: boolean;
+    payoutClientId?: string;
+    payoutApiKey?: string;
+    payoutChecksumKey?: string;
   };
 }
 
@@ -48,6 +51,9 @@ export default registerAs('app', (): AppConfig => ({
     clientId: process.env.PAYOS_CLIENT_ID || '',
     apiKey: process.env.PAYOS_API_KEY || '',
     checksumKey: process.env.PAYOS_CHECKSUM_KEY || '',
+    payoutClientId: process.env.PAYOS_PAYOUT_CLIENT_ID || '',
+    payoutApiKey: process.env.PAYOS_PAYOUT_API_KEY || '',
+    payoutChecksumKey: process.env.PAYOS_PAYOUT_CHECKSUM_KEY || '',
     mockMode:
       process.env.PAYOS_MOCK_MODE === 'true' ||
       !process.env.PAYOS_CLIENT_ID ||

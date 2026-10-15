@@ -211,14 +211,6 @@ export function ContactLandlordModal({
       return;
     }
 
-    if (!isPhoneVerified) {
-      toast.error(
-        "Tài khoản chưa xác thực số điện thoại. Vui lòng xác thực SĐT để đặt lịch!",
-      );
-      setIsVerifyOpen(true);
-      return;
-    }
-
     if (isRentedRoom) {
       toast.info(
         "Bạn đã chốt thuê phòng này. Vui lòng liên hệ chủ nhà trực tiếp để được hỗ trợ.",
@@ -285,11 +277,11 @@ export function ContactLandlordModal({
 
       if (isPendingAppointment) {
         toast.success(
-          "🎉 Đã cập nhật ngày giờ hẹn xem phòng mới thành công! Chủ nhà sẽ nhận được thông báo.",
+          "Đã cập nhật ngày giờ hẹn xem phòng mới thành công! Chủ nhà sẽ nhận được thông báo.",
         );
       } else {
         toast.success(
-          "🎉 Đặt lịch hẹn xem phòng thành công! Chủ nhà sẽ sớm xác nhận qua điện thoại.",
+          "Đặt lịch hẹn xem phòng thành công! Chủ nhà sẽ sớm xác nhận qua điện thoại.",
         );
       }
       onClose();
@@ -430,23 +422,6 @@ export function ContactLandlordModal({
                   <LogIn className="w-3.5 h-3.5" /> Đăng nhập để xem số
                 </Button>
               </div>
-            ) : !isPhoneVerified ? (
-              <div className="space-y-3 py-1">
-                <div className="text-xl sm:text-2xl font-bold text-teal-700 tracking-wider">
-                  {landlord.phoneNumber.slice(0, 4)} {landlord.phoneNumber.slice(4, 7)} ***
-                </div>
-                <p className="text-xs text-slate-500">
-                  Tài khoản của bạn cần hoàn tất xác thực số điện thoại để liên hệ trực tiếp với chủ trọ.
-                </p>
-                <Button
-                  variant="primary"
-                  size="sm"
-                  onClick={() => setIsVerifyOpen(true)}
-                  className="bg-[#00897b] hover:bg-[#00796b] text-white text-xs font-bold px-4 py-2 inline-flex items-center gap-1.5"
-                >
-                  <ShieldCheck className="w-3.5 h-3.5" /> Xác thực số điện thoại ngay
-                </Button>
-              </div>
             ) : (
               <>
                 <div className="text-xl sm:text-2xl font-bold text-teal-700 tracking-wider">
@@ -498,20 +473,6 @@ export function ContactLandlordModal({
                   <LogIn className="w-4 h-4" /> Đăng nhập để chat Zalo
                 </Button>
               </div>
-            ) : !isPhoneVerified ? (
-              <div className="space-y-3 pt-1">
-                <p className="text-xs text-slate-500">
-                  Tài khoản của bạn cần xác thực số điện thoại để mở Zalo Chat và kết nối với chủ bài đăng.
-                </p>
-                <Button
-                  variant="primary"
-                  size="md"
-                  onClick={() => setIsVerifyOpen(true)}
-                  className="bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold inline-flex items-center gap-1.5"
-                >
-                  <ShieldCheck className="w-4 h-4" /> Xác thực số điện thoại ngay
-                </Button>
-              </div>
             ) : (
               <Button
                 variant="primary"
@@ -543,20 +504,6 @@ export function ContactLandlordModal({
                 >
                   Đăng nhập
                 </Button>
-              </div>
-            ) : !isPhoneVerified ? (
-              <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl flex items-center justify-between text-xs">
-                <div className="flex items-center gap-2 text-amber-900">
-                  <ShieldAlert className="w-4 h-4 shrink-0 text-amber-600" />
-                  <span>Cần xác thực SĐT tài khoản trước khi đặt lịch hẹn xem phòng</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setIsVerifyOpen(true)}
-                  className="bg-amber-600 hover:bg-amber-700 text-white font-bold text-[11px] px-2.5 py-1 rounded-lg transition-colors shrink-0 cursor-pointer"
-                >
-                  Xác thực ngay
-                </button>
               </div>
             ) : null}
 
