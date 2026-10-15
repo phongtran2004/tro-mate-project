@@ -28,6 +28,9 @@ export interface PostListingFormData {
   street: string;
   roomNumber: string;
   floor: number;
+  /** Tọa độ GPS chính xác — optional, bỏ trống nếu chưa gắn vị trí */
+  coordinateLat: number | null;
+  coordinateLng: number | null;
 
   // Step 2: Giá & Tiện ích
   monthlyPrice: number;

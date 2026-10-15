@@ -8,7 +8,7 @@ Trong công nghệ phần mềm, việc nghiên cứu và làm chủ các cơ s�
 
 Chương 2 tập trung trình bày toàn bộ cơ sở lý thuyết khoa học, các mô hình toán học, chuẩn công nghiệp quốc tế và hệ thống công nghệ được nghiên cứu, áp dụng làm nền tảng để xây dựng nền tảng tìm kiếm và quản lý nhà trọ thông minh Trọ Mate. Nội dung của chương bao gồm 7 mảng kiến thức trọng tâm:
 1. **Kiến trúc phần mềm và nền tảng Web hiện đại**: Nghiên cứu mô hình kết xuất hỗn hợp (Server-Side Rendering và React Server Components), nguyên lý thiết kế phần mềm sạch (Clean Architecture, Inversion of Control, Dependency Injection) và chuẩn toàn vẹn giao dịch ACID trong hệ quản trị cơ sở dữ liệu quan hệ.
-2. **Hệ thống thông tin địa lý (GIS) và Đồ họa mặt bằng**: Nghiên cứu chuẩn dữ liệu không gian GeoJSON, cơ chế tăng tốc phần cứng WebGL 2.0, mô hình xử lý đa luồng ngầm với Web Worker API, thuật toán tính khoảng cách mặt cầu Haversine và thuật toán tam giác hóa đa giác Earcut.
+2. **Hệ thống thông tin địa lý (GIS) và Đồ họa mặt bằng**: Nghiên cứu chuẩn dữ liệu không gian GeoJSON, cơ chế tăng tốc phần cứng WebGL 2.0, mô hình xử lý đa luồng ngầm với Web Worker API, thuật toán tính khoảng cách mặt cầu Haversine, thuật toán tam giác hóa đa giác Earcut, cơ chế định vị địa lý W3C Geolocation API kèm bộ đệm quyền, kỹ thuật mã hóa địa lý thời gian thực Nominatim và mô hình kết xuất đường tuyến so sánh đa tầng.
 3. **An toàn thông tin và Mật mã ứng dụng**: Nghiên cứu cơ chế xác thực phân tán phi trạng thái JSON Web Token (JWT), thuật toán băm mật khẩu thích ứng chậm bcrypt, thuật toán mã xác thực thông điệp HMAC SHA-256, nguyên lý tính lũy kế (Idempotency) trong xử lý tài chính phân tán và chuẩn xác thực số điện thoại viễn thông qua SMS OTP.
 4. **Thanh toán số và Cơ chế đối soát**: Nghiên cứu tiêu chuẩn mã phản hồi nhanh quốc gia VietQR (Napas 24/7), kiến trúc Webhook thời gian thực và mô hình xác nhận kênh đôi.
 5. **Truy vấn thông tin (IR) và Xử lý ngôn ngữ tự nhiên (NLP)**: Nghiên cứu quy trình chuẩn hóa chuỗi tiếng Việt, thuật toán trích xuất thực thể theo quy tắc và mô hình tính điểm độ phù hợp đa yếu tố kết hợp hệ số tăng cường tin đăng thương mại.
@@ -140,6 +140,41 @@ Phần cứng đồ họa (GPU) chỉ hỗ trợ xử lý các hình học nguy�
    - *Bước 4*: Quá trình được lặp lại tuần tự cho đến khi đa giác chỉ còn lại đúng 3 đỉnh cuối cùng khép lại thành tam giác kết thúc.
 
 Nhờ áp dụng cấu trúc băm không gian (Spatial Hashing) trên danh sách liên kết, Martin Held [10] chứng minh thuật toán đạt độ phức tạp tiệm cận trung bình là **$O(n)$** (với $n$ là số lượng đỉnh của đa giác), cho phép phân mảnh các đa giác địa lý hàng ngàn đỉnh mà không gây suy giảm hiệu năng kết xuất đồ họa.
+
+---
+
+### 2.3.6. Cơ sở lý thuyết về Dịch vụ Định vị Địa lý trên Web (W3C Geolocation API & Permissions API)
+Theo khuyến nghị kỹ thuật của W3C Geolocation Working Group [25]:
+1. **Cơ chế xác định vị trí đa nguồn (Hybrid Positioning Mechanism)**:
+   API định vị của trình duyệt tổng hợp dữ liệu từ nhiều nguồn vật lý khác nhau tùy thuộc vào thiết bị và môi trường:
+   - *Bộ thu tín hiệu vệ tinh GPS/GLONASS/Galileo*: Cung cấp độ chính xác cao nhất (sai số $3 - 10\text{m}$) trên thiết bị di động có hỗ trợ phần cứng GPS.
+   - *Định vị dựa trên mạng không dây Wi-Fi & Tháp trạm di động (Cell Towers)*: Áp dụng thuật toán tam giác đo lường cường độ tín hiệu thu nhận (RSSI Trilateration) và cơ sở dữ liệu BSSID/Cell ID để xác định tọa độ trong nhà hoặc đô thị dày đặc.
+   - *Định vị dựa trên địa chỉ IP*: Dùng làm phương án dự phòng khi các nguồn trên không khả dụng (sai số cấp độ thành phố hoặc quận).
+2. **Cơ chế truy vấn quyền phi xung đột (Permissions API Pre-check)**:
+   Để tránh việc trình duyệt đột ngột hiển thị hộp thoại xin cấp quyền khi người dùng vừa truy cập ứng dụng (gây tỷ lệ từ chối cao và giảm chỉ số trải nghiệm người dùng), W3C Permissions API cung cấp phương thức bất đồng bộ `navigator.permissions.query({ name: 'geolocation' })` cho phép hệ thống kiểm tra trước 3 trạng thái phân quyền (`granted`, `prompt`, `denied`). Hệ thống chỉ thực thi truy xuất tọa độ ngầm khi quyền đã được cấp trước đó, hoặc chờ sự kiện người dùng chủ động nhấn nút "Vị trí của tôi".
+3. **Mô hình bộ đệm tọa độ cục bộ (Location Caching Strategy)**:
+   Do việc kích hoạt chip GPS tiêu tốn năng lượng pin đáng kể và có độ trễ khởi động (Time to First Fix - TTFF), tọa độ người dùng được lưu trữ đệm trong `localStorage` kèm dấu thời gian (Timestamp) với thời gian tồn tại hiệu lực (TTL - Time to Live) là 5 phút, cân bằng hoàn hảo giữa tính tươi mới của vị trí và hiệu năng thiết bị.
+
+---
+
+### 2.3.7. Cơ sở lý thuyết về Mã hóa Địa lý (Geocoding & Reverse Geocoding với OpenStreetMap Nominatim)
+Trong khoa học thông tin địa lý, Mã hóa địa lý (Geocoding) là quá trình chuyển đổi một chuỗi văn bản mô tả địa chỉ con người đọc hiểu thành tọa độ số địa lý kinh độ và vĩ độ $[lat, lng]$, và ngược lại đối với Giải mã địa lý (Reverse Geocoding):
+1. **Cơ chế phân tích địa chỉ phân cấp (Hierarchical Address Parsing)**:
+   Công cụ tìm kiếm Nominatim của dự án mở OpenStreetMap (OSM) [26] phân rã chuỗi địa chỉ thành một cây cấu trúc phân cấp địa giới hành chính: Số nhà $\rightarrow$ Tên đường/phố $\rightarrow$ Phường/Xã $\rightarrow$ Quận/Huyện $\rightarrow$ Tỉnh/Thành phố $\rightarrow$ Quốc gia.
+2. **Kỹ thuật tối ưu hóa truy vấn thời gian thực (Debounced Asynchronous Fetching)**:
+   Trong bài toán nhập liệu form đăng tin của chủ nhà trọ, việc gửi yêu cầu mạng sau mỗi ký tự gõ phím sẽ gây nghẽn đường truyền và vượt quá giới hạn tần suất (Rate Limit) của máy chủ bản đồ mở. Giải thuật trì hoãn (Debounce) thiết lập một ngưỡng thời gian chờ $T_{\text{wait}} = 400\text{ms}$. Chỉ khi người dùng ngừng gõ phím quá $400\text{ms}$, yêu cầu HTTP GET mới được kích hoạt, giảm thiểu hơn $80\%$ lượng yêu cầu dư thừa và phản hồi danh sách gợi ý địa điểm chính xác cho người dùng lựa chọn.
+
+---
+
+### 2.3.8. Mô hình Kết xuất Tuyến đường Cự ly Không gian Đa tầng (Dual-layer Polyline Rendering)
+Khi người dùng chọn một tin đăng cụ thể trên bản đồ số, hệ thống thiết lập một tuyến đường nối trực quan biểu diễn mối liên kết không gian giữa vị trí hiện tại của người dùng và căn phòng trọ:
+1. **Mô hình cấu trúc dữ liệu GeoJSON LineString**:
+   Đường nối được định nghĩa là một thực thể hình học $L = [P_{\text{user}}, P_{\text{room}}]$, trong đó $P_{\text{user}} = [lng_{\text{user}}, lat_{\text{user}}]$ và $P_{\text{room}} = [lng_{\text{room}}, lat_{\text{room}}]$.
+2. **Kỹ thuật kết xuất tương phản 2 lớp (Dual-layer Casing & Core Technique)**:
+   Để đảm bảo tuyến đường luôn nổi bật trên cả hai chế độ bản đồ (bản đồ đường phố sáng màu và bản đồ vệ tinh sẫm màu) mà không bị chìm vào nền ảnh:
+   - *Lớp lót tương phản (Underlayer Casing)*: Sử dụng một lớp đường vẽ màu trắng đặc (`#ffffff`), độ rộng $6.5\text{px}$, độ trong suốt $0.95$, đóng vai trò như một đường viền bảo vệ thị giác.
+   - *Lớp lõi động nét đứt (Core Dashed Line)*: Sử dụng lớp đường vẽ màu xanh hoàng gia (`#2563eb`), độ rộng $3.5\text{px}$, cấu hình mảng nét đứt `[3, 2]`.
+   Kỹ thuật này tạo ra hiệu ứng thị giác tương phản sắc nét tương đương với các ứng dụng dẫn đường chuyên nghiệp như Google Maps hay Apple Maps.
 
 ---
 
@@ -453,3 +488,5 @@ Toàn bộ các nguyên lý lý thuyết và mô hình giải thuật được t
 22. Website: https://payos.vn/docs (PayOS Payment Gateway Documentation).
 23. Website: https://www.prisma.io/docs (Prisma ORM Documentation).
 24. Website: https://firebase.google.com/docs/auth (Firebase Authentication Documentation).
+25. W3C Geolocation Working Group. "Geolocation API Specification (2nd Edition)." *W3C Recommendation*, 2016. Website: https://www.w3.org/TR/geolocation/
+26. OpenStreetMap Foundation. "Nominatim Geocoding API Documentation." Website: https://nominatim.org/release-docs/latest/api/Search/

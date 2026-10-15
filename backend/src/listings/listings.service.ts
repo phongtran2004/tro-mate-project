@@ -615,7 +615,7 @@ export class ListingsService {
     if (!room) throw new NotFoundException('Không tìm thấy thông tin phòng');
     if (room.property.ownerId !== userId)
       throw new ForbiddenException('Bạn chỉ có thể đăng tin cho phòng trọ thuộc sở hữu của mình');
-    const { images, availableFrom, packageCode, durationDays, vipTier, voucherCode, ...data } = dto;
+    const { images, availableFrom, packageCode, durationDays, vipTier, voucherCode, coordinateLat, coordinateLng, ...data } = dto;
     this.validateCoverImages(images);
 
     const effectiveDuration = durationDays && durationDays > 0 ? durationDays : 30;
@@ -634,6 +634,19 @@ export class ListingsService {
     // ── NORMAL listing: always free, no wallet debit ───────────────────────
     if (!isVip) {
       return this.prisma.$transaction(async (tx) => {
+        // Nếu chủ nhà đã gán tọa độ GPS chính xác, cập nhật vào Property
+        if (coordinateLat != null && coordinateLng != null) {
+          const roomFull = await tx.room.findUnique({
+            where: { id: dto.roomId },
+            select: { propertyId: true },
+          });
+          if (roomFull?.propertyId) {
+            await tx.property.update({
+              where: { id: roomFull.propertyId },
+              data: { latitude: coordinateLat, longitude: coordinateLng },
+            });
+          }
+        }
         return tx.listing.create({
           data: {
             ...data,
@@ -719,6 +732,20 @@ export class ListingsService {
           throw new BadRequestException('So du vi khong du hoac vi bi khoa');
       }
 
+      // Cập nhật toa do GPS vào Property nếu được cung cấp
+      if (coordinateLat != null && coordinateLng != null) {
+        const roomFull = await (tx as any).room.findUnique({
+          where: { id: dto.roomId },
+          select: { propertyId: true },
+        });
+        if (roomFull?.propertyId) {
+          await (tx as any).property.update({
+            where: { id: roomFull.propertyId },
+            data: { latitude: coordinateLat, longitude: coordinateLng },
+          });
+        }
+      }
+
       // Create listing
       const listing = await (tx as any).listing.create({
         data: {
@@ -802,7 +829,7 @@ export class ListingsService {
     dto: UpdateListingDto,
   ) {
     await this.assertOwner(id, userId, role);
-    const { images, availableFrom, roomId, durationDays, packageCode, vipTier, ...data } = dto;
+    const { images, availableFrom, roomId, durationDays, packageCode, vipTier, coordinateLat, coordinateLng, ...data } = dto;
     if (roomId) throw new BadRequestException('roomId cannot be changed');
     const userStatuses: ListingStatus[] = [
       ListingStatus.DRAFT,
@@ -840,6 +867,19 @@ export class ListingsService {
 
     try {
       return await this.prisma.$transaction(async (tx) => {
+        // Cập nhật tọa độ GPS vào Property nếu user đã chỉnh sửa vị trí
+        if (coordinateLat != null && coordinateLng != null) {
+          const listing = await tx.listing.findUnique({
+            where: { id },
+            select: { room: { select: { propertyId: true } } },
+          });
+          if (listing?.room?.propertyId) {
+            await tx.property.update({
+              where: { id: listing.room.propertyId },
+              data: { latitude: coordinateLat, longitude: coordinateLng },
+            });
+          }
+        }
         if (images) {
           await tx.listingImage.deleteMany({ where: { listingId: id } });
           await tx.listingImage.createMany({

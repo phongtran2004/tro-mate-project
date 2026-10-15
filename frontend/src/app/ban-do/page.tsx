@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useMemo, useRef } from "react";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import {
@@ -26,6 +27,7 @@ import {
   formatDistance,
 } from "@/lib/geo";
 import { ZOOM_MARKER_THRESHOLD } from "@/components/map/MapView";
+import { useUserLocation } from "@/hooks/useUserLocation";
 
 // Dynamic import for MapLibre GL MapView with SSR disabled to guarantee zero SSR hydration crashes
 const MapView = dynamic(
@@ -61,7 +63,34 @@ export default function MapSearchPage() {
   const [isVerifiedOnly, setIsVerifiedOnly] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState("ALL");
   const [priceRange, setPriceRange] = useState("");
-  const [sortBy, setSortBy] = useState<"DEFAULT" | "DISTANCE_ASC" | "PRICE_ASC" | "PRICE_DESC">("DEFAULT");
+  const [sortBy, setSortBy] = useState<"DEFAULT" | "DISTANCE_ASC" | "NEAR_ME" | "PRICE_ASC" | "PRICE_DESC">("DEFAULT");
+
+  // Định vị người dùng — ShopeeFood-style geolocation
+  const { location: userLocation, status: geoStatus, hasLocation, requestLocation } = useUserLocation();
+  // Ref để track "đã auto-sort một lần rồi" — tránh ESLint exhaustive-deps bug và infinite loop
+  const autoSortedRef = useRef(false);
+
+  // URL params: ?lat=X&lng=Y&listingId=... — khi navigate từ trang chi tiết tin đến bản đồ
+  const searchParams = useSearchParams();
+  const urlLat = searchParams.get("lat");
+  const urlLng = searchParams.get("lng");
+  const urlListingId = searchParams.get("listingId");
+  const urlCompare = searchParams.get("compare");
+
+  // Tọa độ cần map tập trung ngay khi khởi tạo
+  const [focusedCoords, setFocusedCoords] = useState<{ lat: number; lng: number; zoom?: number; _ts?: number } | null>(() => {
+    if (urlLat && urlLng) {
+      const lat = parseFloat(urlLat);
+      const lng = parseFloat(urlLng);
+      if (!isNaN(lat) && !isNaN(lng)) return { lat, lng, zoom: 15 };
+    }
+    return null;
+  });
+
+  // Chế độ so sánh khoảng cách: tự động bật khi có tin đăng đang chọn VÀ có vị trí người dùng
+  const isComparing = Boolean(selectedListing && userLocation);
+  const [fitComparisonTrigger, setFitComparisonTrigger] = useState(0);
+
   const [resetKey, setResetKey] = useState(0);
 
   // Hiệu năng chuẩn Senior: Progressive Loading (Chống tràn DOM gây đơ trình duyệt khi có 800+ tin)
@@ -122,25 +151,118 @@ export default function MapSearchPage() {
     setViewportBounds(null);
     setVisibleCount(PAGE_SIZE);
     setResetKey((prev) => prev + 1);
+    // Reset auto-sort flag để cho phép tự động sort lại nếu user mở lại định vị sau khi đặt lại
+    autoSortedRef.current = false;
   };
 
-  // Tự động cuộn danh sách và đồng bộ khi một ghim trên bản đồ được bấm
-  // Nếu tin được click nằm ngoài vùng visibleCount hiện tại, tự động bung danh sách để hiển thị mượt mà
-  const handleSelectListing = (listing: RoomListing | null) => {
-    setSelectedListing(listing);
-    if (listing) {
-      const targetIdx = filteredAndSortedListings.findIndex((item) => item.id === listing.id);
-      if (targetIdx >= visibleCount) {
-        setVisibleCount(Math.min(filteredAndSortedListings.length, targetIdx + 12));
+  // Auto-request location khi vào trang bản đồ lần đầu
+  // Nếu đã có cache thì useUserLocation tự restore, nếu chưa thì hỏi quyền định vị
+  useEffect(() => {
+    window.scrollTo(0, 0);
+    requestLocation();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // flyToUserTrigger: tăng để ra lệnh MapView bay đến vị trí người dùng
+  const [flyToUserTrigger, setFlyToUserTrigger] = useState(0);
+
+  // Khi đã có vị trí người dùng: tự động sort NEAR_ME và bay camera đến người dùng (nếu không có URL listing params)
+  const hasAutoFlownRef = useRef(false);
+  useEffect(() => {
+    if (hasLocation && userLocation && !hasAutoFlownRef.current && !urlLat && !urlLng && !urlListingId) {
+      hasAutoFlownRef.current = true;
+      setSortBy("NEAR_ME");
+      setFlyToUserTrigger((v) => v + 1);
+    }
+  }, [hasLocation, userLocation, urlLat, urlLng, urlListingId]);
+
+  // URL params: ?lat=X&lng=Y&listingId=... — Khi user bấm "Xem vị trí trên bản đồ" từ trang chi tiết tin
+  // Tự động tìm listing tương ứng, highlight trên bản đồ, focus camera và mở so sánh cự ly
+  // CHỈ chạy 1 lần duy nhất khi mount để tránh ghi đè tin đăng người dùng chọn sau đó
+  const hasHandledUrlRef = useRef(false);
+  useEffect(() => {
+    if (hasHandledUrlRef.current) return;
+    if ((!urlLat || !urlLng) && !urlListingId) return;
+    if (listings.length === 0) return;
+
+    let matched: RoomListing | null = null;
+    if (urlListingId) {
+      matched = listings.find((item) => item.id === urlListingId) || null;
+    }
+
+    if (!matched && urlLat && urlLng) {
+      const lat = parseFloat(urlLat);
+      const lng = parseFloat(urlLng);
+      if (!isNaN(lat) && !isNaN(lng)) {
+        // Chỉ match nếu khoảng cách thực sự gần (< 0.005 độ ~ 500m), không match bừa bãi toàn quốc
+        let minDist = 0.005 * 0.005;
+        for (const item of listings) {
+          const coords = item.location?.coordinates;
+          if (!coords) continue;
+          const d = Math.pow(coords.lat - lat, 2) + Math.pow(coords.lng - lng, 2);
+          if (d < minDist) { minDist = d; matched = item; }
+        }
+      }
+    }
+
+    if (matched) {
+      hasHandledUrlRef.current = true;
+      setSelectedListing(matched);
+      const coords = matched.location?.coordinates;
+      if (coords?.lat && coords?.lng) {
+        setFocusedCoords({ lat: coords.lat, lng: coords.lng, zoom: 15, _ts: Date.now() });
+      }
+      const idx = listings.indexOf(matched);
+      if (idx !== -1 && idx >= visibleCount) {
+        setVisibleCount(idx + 12);
       }
 
-      setTimeout(() => {
-        const cardEl = document.getElementById(`map-card-${listing.id}`);
-        if (cardEl && listContainerRef.current) {
-          cardEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
-        }
-      }, 50);
+      // XÓA sạch URL params khỏi thanh địa chỉ trình duyệt để:
+      // 1. Khi user F5, không bị load lại tin cũ!
+      // 2. Khi user bấm sang tin khác, không bao giờ bị nhảy ngược về tin cũ!
+      if (typeof window !== "undefined") {
+        window.history.replaceState({}, "", "/ban-do");
+      }
     }
+  }, [urlLat, urlLng, urlListingId, listings, visibleCount, userLocation]);
+
+  // Tự động cuộn danh sách và đồng bộ khi một ghim trên bản đồ được bấm
+  // Khi nhấp vào một tin đăng: luôn focus zoom vào phòng đó, tuyệt đối không zoom out ra xa
+  const handleSelectListing = (listing: RoomListing | null, isFromMarker = false) => {
+    // Đảm bảo URL trình duyệt luôn sạch để không bị lưu trạng thái cũ khi F5
+    if (typeof window !== "undefined" && window.location.search) {
+      window.history.replaceState({}, "", "/ban-do");
+    }
+
+    setSelectedListing(listing);
+    if (!listing) return;
+
+    // Khi người dùng bấm từ thẻ danh sách bên trái (isFromMarker = false)
+    // HOẶC khi bản đồ đang ở mức zoom xa (< 8.5): bay camera đến vị trí phòng trọ (zoom: 15)
+    if (!isFromMarker || viewportZoom < ZOOM_MARKER_THRESHOLD) {
+      const coords = listing.location?.coordinates;
+      if (coords?.lat && coords?.lng) {
+        setFocusedCoords({ lat: coords.lat, lng: coords.lng, zoom: 15, _ts: Date.now() });
+      }
+    }
+
+    const targetIdx = filteredAndSortedListings.findIndex((item) => item.id === listing.id);
+    if (targetIdx >= visibleCount) {
+      setVisibleCount(Math.min(filteredAndSortedListings.length, targetIdx + 12));
+    }
+
+    setTimeout(() => {
+      const cardEl = document.getElementById(`map-card-${listing.id}`);
+      const container = listContainerRef.current;
+      if (cardEl && container) {
+        const containerRect = container.getBoundingClientRect();
+        const cardRect = cardEl.getBoundingClientRect();
+        if (cardRect.top < containerRect.top || cardRect.bottom > containerRect.bottom) {
+          const offset = cardRect.top - containerRect.top + container.scrollTop;
+          container.scrollTo({ top: Math.max(0, offset - 12), behavior: "smooth" });
+        }
+      }
+    }, 50);
   };
 
   // Compute distances and filter listings
@@ -210,49 +332,52 @@ export default function MapSearchPage() {
       return true;
     });
 
-    // 2. Sort
+    // 2. Sort — Pre-compute distances O(n) rồi lookup O(1) trong comparator
+    // Tránh gọi Haversine (có trig) O(n^2) lần trong sort comparator
+    if (sortBy === "NEAR_ME" && userLocation) {
+      const distMap = new Map<string, number>();
+      for (const item of filtered) {
+        const coords = item.location.coordinates;
+        distMap.set(
+          item.id,
+          coords
+            ? calculateHaversineDistanceKm(userLocation.lat, userLocation.lng, coords.lat, coords.lng)
+            : 9999
+        );
+      }
+      return filtered.sort((a, b) => (distMap.get(a.id) ?? 9999) - (distMap.get(b.id) ?? 9999));
+    }
+
+    if (sortBy === "DISTANCE_ASC" && currentLandmark) {
+      const distMap = new Map<string, number>();
+      for (const item of filtered) {
+        const coords = item.location.coordinates;
+        distMap.set(
+          item.id,
+          coords
+            ? calculateHaversineDistanceKm(
+                currentLandmark.coordinates.lat,
+                currentLandmark.coordinates.lng,
+                coords.lat,
+                coords.lng
+              )
+            : 9999
+        );
+      }
+      return filtered.sort((a, b) => (distMap.get(a.id) ?? 9999) - (distMap.get(b.id) ?? 9999));
+    }
+
     return filtered.sort((a, b) => {
-      if (sortBy === "DISTANCE_ASC" && currentLandmark) {
-        const coordsA = a.location.coordinates;
-        const coordsB = b.location.coordinates;
-        const distA = coordsA
-          ? calculateHaversineDistanceKm(
-              currentLandmark.coordinates.lat,
-              currentLandmark.coordinates.lng,
-              coordsA.lat,
-              coordsA.lng
-            )
-          : 9999;
-        const distB = coordsB
-          ? calculateHaversineDistanceKm(
-              currentLandmark.coordinates.lat,
-              currentLandmark.coordinates.lng,
-              coordsB.lat,
-              coordsB.lng
-            )
-          : 9999;
-        return distA - distB;
-      }
-
-      if (sortBy === "PRICE_ASC") {
-        return a.price.monthly - b.price.monthly;
-      }
-
-      if (sortBy === "PRICE_DESC") {
-        return b.price.monthly - a.price.monthly;
-      }
+      if (sortBy === "PRICE_ASC") return a.price.monthly - b.price.monthly;
+      if (sortBy === "PRICE_DESC") return b.price.monthly - a.price.monthly;
 
       // Default: VIP tiers first, then newest
       const tierRank: Record<string, number> = {
-        VIP_DIAMOND: 4,
-        VIP_GOLD: 3,
-        VIP_SILVER: 2,
-        NORMAL: 1,
+        VIP_DIAMOND: 4, VIP_GOLD: 3, VIP_SILVER: 2, NORMAL: 1,
       };
       const rankA = tierRank[a.vipTier || "NORMAL"] || 1;
       const rankB = tierRank[b.vipTier || "NORMAL"] || 1;
       if (rankB !== rankA) return rankB - rankA;
-
       return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
     });
   }, [
@@ -267,6 +392,7 @@ export default function MapSearchPage() {
     viewportBounds,
     viewportZoom,
     sortBy,
+    userLocation,
   ]);
 
   // Reset số lượng hiển thị về 24 mỗi khi người dùng thay đổi bộ lọc tìm kiếm
@@ -311,6 +437,7 @@ export default function MapSearchPage() {
   }, [selectedProvince]);
 
   // Kiểm tra có bất kỳ bộ lọc nào đang được kích hoạt hay không
+  // BAO GỔM sortBy !== "DEFAULT" để nút "Đặt lại" có thể clear cả "Gần tôi nhất"
   const hasActiveFilters = Boolean(
     keyword ||
     selectedProvince ||
@@ -318,7 +445,8 @@ export default function MapSearchPage() {
     priceRange ||
     selectedLandmarkId ||
     selectedRadiusKm ||
-    isVerifiedOnly
+    isVerifiedOnly ||
+    sortBy !== "DEFAULT"
   );
 
   return (
@@ -429,7 +557,7 @@ export default function MapSearchPage() {
             />
           </div>
 
-          {/* 8. Nút Đặt lại toàn bộ bộ lọc và bản đồ (Luôn cố định vị trí, disabled khi chưa có lọc) */}
+          {/* 9. Nút Đặt lại toàn bộ bộ lọc và bản đồ (Luôn cố định vị trí, disabled khi chưa có lọc) */}
           <button
             type="button"
             disabled={!hasActiveFilters}
@@ -495,6 +623,9 @@ export default function MapSearchPage() {
                   value={sortBy}
                   options={[
                     { label: "Mặc định (Ưu tiên VIP)", value: "DEFAULT" },
+                    ...(hasLocation
+                      ? [{ label: "📍 Gần tôi nhất", value: "NEAR_ME" }]
+                      : []),
                     ...(currentLandmark
                       ? [{ label: "Gần trường nhất", value: "DISTANCE_ASC" }]
                       : []),
@@ -503,7 +634,7 @@ export default function MapSearchPage() {
                   ]}
                   onChange={(val) => setSortBy(val as any)}
                   variant="filter-white"
-                  className="w-36"
+                  className="w-40"
                 />
               </div>
             </div>
@@ -548,9 +679,17 @@ export default function MapSearchPage() {
                 {displayedListings.map((item) => {
                   const isSelected = selectedListing?.id === item.id;
 
-                  // Tính khoảng cách cự ly nếu đang chọn trường
+                  // Tính khoảng cách cự ly — ưu tiên: vị trí user > trường học
                   let distanceText: string | undefined = undefined;
-                  if (currentLandmark && item.location.coordinates) {
+                  if (userLocation && item.location.coordinates && (sortBy === "NEAR_ME" || !currentLandmark)) {
+                    const dist = calculateHaversineDistanceKm(
+                      userLocation.lat,
+                      userLocation.lng,
+                      item.location.coordinates.lat,
+                      item.location.coordinates.lng
+                    );
+                    distanceText = `Cách bạn: ${formatDistance(dist)}`;
+                  } else if (currentLandmark && item.location.coordinates) {
                     const dist = calculateHaversineDistanceKm(
                       currentLandmark.coordinates.lat,
                       currentLandmark.coordinates.lng,
@@ -565,7 +704,7 @@ export default function MapSearchPage() {
                       id={`map-card-${item.id}`}
                       key={item.id}
                       onClick={() => handleSelectListing(item)}
-                      className={`cursor-pointer transition-all duration-200 rounded-xl ${
+                      className={`cursor-pointer transition-all duration-200 rounded-xl overflow-hidden ${
                         isSelected
                           ? "ring-2 ring-[#e03c31] shadow-md transform scale-[1.01]"
                           : "hover:border-slate-300"
@@ -607,14 +746,82 @@ export default function MapSearchPage() {
 
         {/* CỘT PHẢI: BẢN ĐỒ MAPLIBRE GL JS TƯƠNG TÁC CAO CẤP */}
         <div className="flex-1 h-1/2 md:h-full relative p-2 md:p-3">
+          {/* Nút tắt so sánh nhanh khi zoom ra xa không còn lộ bảng chi tiết tin đăng — Đồng bộ thiết kế với toolbar bản đồ */}
+          {selectedListing && viewportZoom < ZOOM_MARKER_THRESHOLD && (
+            <div className="absolute top-3 left-1/2 -translate-x-1/2 z-30 animate-in fade-in slide-in-from-top-2 duration-200 pointer-events-auto max-w-[90%] sm:max-w-md">
+              <div className="flex items-center gap-2 bg-white/95 backdrop-blur-md px-3 py-1.5 rounded-lg border border-slate-200/90 shadow-sm text-xs text-slate-700">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const coords = selectedListing.location?.coordinates;
+                    if (coords?.lat && coords?.lng) {
+                      setFocusedCoords({ lat: coords.lat, lng: coords.lng, zoom: 15, _ts: Date.now() });
+                    }
+                  }}
+                  className="flex items-center gap-1.5 min-w-0 hover:text-[#e03c31] transition-colors cursor-pointer group text-left"
+                  title="Bấm để phóng to đến vị trí phòng trọ này"
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="15"
+                    height="15"
+                    fill="none"
+                    xmlns="http://www.w3.org/2000/svg"
+                    className="shrink-0 transition-transform group-hover:scale-115"
+                  >
+                    <path
+                      d="M12 2C8.134 2 5 5.134 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.866-3.134-7-7-7z"
+                      fill="#e03c31"
+                    />
+                    <circle cx="12" cy="9" r="2.8" fill="white" />
+                  </svg>
+                  <span className="text-slate-800 group-hover:text-[#e03c31] font-bold truncate max-w-[150px] sm:max-w-[220px] transition-colors" title={selectedListing.title}>
+                    {selectedListing.title}
+                  </span>
+                </button>
+                <div className="w-[1px] h-3.5 bg-slate-200 shrink-0" />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedListing(null);
+                    if (typeof window !== "undefined" && window.location.search) {
+                      window.history.replaceState({}, "", "/ban-do");
+                    }
+                  }}
+                  className="inline-flex items-center gap-1 font-bold text-slate-600 hover:text-[#e03c31] hover:bg-rose-50 px-2 py-0.5 rounded transition-all cursor-pointer select-none shrink-0"
+                  title="Bỏ chọn phòng này và hiển thị lại tất cả tin đăng"
+                >
+                  <X className="w-3.5 h-3.5 text-slate-500 hover:text-[#e03c31]" />
+                  <span>Tắt so sánh</span>
+                </button>
+              </div>
+            </div>
+          )}
+
           <MapView
             listings={filteredAndSortedListings}
             selectedListing={selectedListing}
-            onSelectListing={handleSelectListing}
+            onSelectListing={(listing) => handleSelectListing(listing, true)}
             centerLandmark={currentLandmark}
             radiusKm={selectedRadiusKm}
             selectedProvince={selectedProvince}
             resetTrigger={resetKey}
+            userLocation={userLocation}
+            flyToUserTrigger={flyToUserTrigger}
+            focusedCoords={focusedCoords}
+            fitComparisonTrigger={fitComparisonTrigger}
+            isComparing={isComparing}
+            onStartCompare={() => {
+              if (selectedListing && userLocation) {
+                setFitComparisonTrigger((v) => v + 1);
+              }
+            }}
+            onLocateMe={() => {
+              window.scrollTo(0, 0);
+              requestLocation();
+              setSortBy("NEAR_ME");
+              setFlyToUserTrigger((v) => v + 1);
+            }}
             onViewportChange={(bounds, zoom) => {
               setViewportBounds(bounds);
               setViewportZoom(zoom);
@@ -622,6 +829,7 @@ export default function MapSearchPage() {
             onResetCenter={() => {
               setSelectedLandmarkId("");
               setSelectedRadiusKm(null);
+              setFocusedCoords(null);
             }}
           />
         </div>

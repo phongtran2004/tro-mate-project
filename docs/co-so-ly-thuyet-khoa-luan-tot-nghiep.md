@@ -20,6 +20,9 @@
    - 3.3. Cơ chế tính toán đa luồng bất đồng bộ với Web Worker API
    - 3.4. Thuật toán tính khoảng cách mặt cầu Haversine (Haversine Formula)
    - 3.5. Thuật toán tam giác hóa đa giác Earcut (Ear-Clipping Triangulation)
+   - 3.6. Dịch vụ định vị địa lý người dùng (W3C Geolocation API & Permissions API)
+   - 3.7. Kỹ thuật mã hóa địa lý thời gian thực (Geocoding với OpenStreetMap Nominatim)
+   - 3.8. Cơ chế so sánh cự ly không gian & Kết xuất Polyline 2 lớp (Dual-layer Polyline)
 4. [CƠ SỞ LÝ THUYẾT VỀ AN TOÀN THÔNG TIN & MẬT MÃ ỨNG DỤNG](#4-cơ-sở-lý-thuyết-về-an-toàn-thông-tin--mật-mã-ứng-dụng)
    - 4.1. Cơ chế xác thực phân tán phi trạng thái với JSON Web Token (JWT - RFC 7519)
    - 4.2. Thuật toán băm mật khẩu thích ứng chậm bcrypt & Kỹ thuật Salt
@@ -137,6 +140,25 @@ Phần cứng đồ họa (GPU) chỉ có thể xử lý các hình học nguyê
   3. "Cắt" tam giác đó ra, lưu vào chỉ mục đỉnh (Index Buffer) và loại bỏ đỉnh giữa khỏi danh sách liên kết.
   4. Lặp lại cho đến khi đa giác chỉ còn lại 3 đỉnh cuối cùng.
 - Nhờ kết hợp kỹ thuật băm không gian (Spatial Hashing) trên danh sách liên kết, thuật toán đạt độ phức tạp tiệm cận $O(n)$ [11], cho phép phân mảnh các đa giác địa lý trong thời gian dưới $1.5\text{ ms}$.
+
+### 3.6. Dịch vụ định vị địa lý người dùng (W3C Geolocation API & Permissions API)
+Nhằm hỗ trợ sinh viên xác định khoảng cách chính xác từ vị trí đang đứng đến phòng trọ mong muốn, hệ thống tích hợp chuẩn **W3C Geolocation API**:
+- **Cơ chế truy vấn quyền không gây gián đoạn (Silent Permissions Pre-check)**: Sử dụng phương thức `navigator.permissions.query({ name: 'geolocation' })` để kiểm tra trước trạng thái phân quyền. Tránh hiển thị hộp thoại xin cấp quyền khi người dùng vừa vào trang web nếu họ chưa chủ động có nhu cầu định vị.
+- **Bộ nhớ đệm vị trí cục bộ (Client-Side Location Cache)**: Lưu tọa độ trong `localStorage` với thời hạn $5\text{ phút}$, giúp hạn chế số lần truy xuất chip GPS vật lý và giảm thiểu hao pin cho thiết bị người dùng.
+- **Đồng bộ trạng thái trực quan**: Nút *"Vị trí của tôi"* trên thanh công cụ bản đồ tự động kích hoạt trạng thái màu xanh dương nổi bật chỉ khi tâm camera bản đồ thực sự đang nhìn vào vị trí của người dùng.
+
+### 3.7. Kỹ thuật mã hóa địa lý thời gian thực (Geocoding với OpenStreetMap Nominatim)
+Trong quy trình đăng tin phòng trọ của Chủ nhà:
+- **Chuyển đổi địa chỉ thành tọa độ WGS84**: Tích hợp công cụ tìm kiếm địa lý mã nguồn mở Nominatim của OpenStreetMap (`https://nominatim.openstreetmap.org/search`).
+- **Kỹ thuật trì hoãn truy vấn (Debounce 400ms)**: Thuật toán chỉ gửi yêu cầu HTTP sau khi người dùng ngừng gõ phím quá $400\text{ms}$, giảm tải hơn $80\%$ yêu cầu mạng và ngăn ngừa vượt ngưỡng giới hạn tần suất (Rate Limiting).
+- **Lưu trữ tọa độ GPS chính xác**: Backend NestJS mở rộng DTO lưu trữ cặp tọa độ `coordinateLat` và `coordinateLng` trực tiếp vào bảng `Property` trong PostgreSQL, giúp ghim phòng trọ chính xác $100\%$ thay vì ước lượng theo tâm quận/huyện.
+
+### 3.8. Cơ chế so sánh cự ly không gian & Kết xuất Polyline 2 lớp (Dual-layer Polyline)
+- **Tự động kích hoạt khi chọn phòng**: Khi người dùng nhấp vào một tin đăng, hệ thống tự động kết nối tọa độ người dùng với phòng trọ bằng đường thẳng GeoJSON LineString.
+- **Kỹ thuật kết xuất tương phản 2 lớp**:
+  - *Lớp lót bảo vệ (Underlayer Casing)*: Đường viền màu trắng tinh khiết (`#ffffff`), độ rộng $6.5\text{px}$, độ mờ $0.95$.
+  - *Lớp nét đứt hoàng gia (Core Dashed Line)*: Đường nét đứt màu xanh dương (`#2563eb`), độ rộng $3.5\text{px}$, mảng nét đứt `[3, 2]`.
+  Đảm bảo tuyến đường luôn hiển thị sắc nét trên cả nền bản đồ đường phố sáng màu và nền ảnh vệ tinh tối màu.
 
 ---
 

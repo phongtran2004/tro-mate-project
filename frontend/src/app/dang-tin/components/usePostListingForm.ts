@@ -36,6 +36,8 @@ const INITIAL_FORM_DATA: PostListingFormData = {
   street: "",
   roomNumber: "101",
   floor: 1,
+  coordinateLat: null,
+  coordinateLng: null,
 
   monthlyPrice: 3500000,
   deposit: 3500000,
@@ -131,6 +133,9 @@ export function usePostListingForm(options?: UsePostListingFormOptions) {
         })),
         // Step 4
         selectedTier: existingListing.vipTier || "NORMAL",
+        // GPS coordinates — dùng rawCoordinates (GPS thực từ DB), KHÔNG dùng coordinates (có thể là jittered fallback)
+        coordinateLat: existingListing.location?.rawCoordinates?.lat ?? null,
+        coordinateLng: existingListing.location?.rawCoordinates?.lng ?? null,
       }));
       setHasPopulated(true);
     }
@@ -359,6 +364,9 @@ export function usePostListingForm(options?: UsePostListingFormOptions) {
             contactName: formData.contactName || undefined,
             contactPhone: formData.contactPhone || undefined,
             contactEmail: formData.contactEmail || undefined,
+            // Cập nhật toa độ GPS nếu user đã thay đổi
+            coordinateLat: formData.coordinateLat ?? undefined,
+            coordinateLng: formData.coordinateLng ?? undefined,
             images: listingImages,
           },
         }).unwrap();
@@ -427,8 +435,8 @@ export function usePostListingForm(options?: UsePostListingFormOptions) {
             ward: formData.ward || "Phường 1",
             district: formData.district || "Quận Tân Phú",
             province: formData.province || "TP. Hồ Chí Minh",
-            latitude: 10.7769,
-            longitude: 106.7009,
+            latitude: formData.coordinateLat ?? 10.7769,
+            longitude: formData.coordinateLng ?? 106.7009,
           }).unwrap();
           targetPropertyId = newProp.id;
         } catch (propErr: any) {
@@ -551,6 +559,9 @@ export function usePostListingForm(options?: UsePostListingFormOptions) {
           contactName: formData.contactName || undefined,
           contactPhone: formData.contactPhone || undefined,
           contactEmail: formData.contactEmail || undefined,
+          // Toa do GPS chinh xac — neu co se hien thi chinh xac tren ban do
+          coordinateLat: formData.coordinateLat ?? undefined,
+          coordinateLng: formData.coordinateLng ?? undefined,
           images: listingImages,
         }).unwrap();
       } catch (listingErr: any) {

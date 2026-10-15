@@ -285,6 +285,11 @@ export function transformApiListing(api: ApiListing): RoomListing {
         property.province,
         api.id
       ),
+      // GPS thực tế từ DB — null nếu property chưa được gán tọa độ
+      rawCoordinates:
+        property.latitude != null && property.longitude != null
+          ? { lat: property.latitude, lng: property.longitude }
+          : null,
     },
 
     amenities: api.room.amenities.map((a) => a.name),
