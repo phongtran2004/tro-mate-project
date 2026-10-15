@@ -300,6 +300,63 @@ flowchart TD
 
 ---
 
+### ⚡ 2.6. Kiến trúc Giao tiếp Thời gian thực Socket.IO (Event-Driven Realtime Layer)
+
+Hệ thống bổ sung tầng giao tiếp thời gian thực 2 chiều (Bidirectional Realtime Communication) dựa trên **Socket.IO** (v4.8.1) giúp đồng bộ số liệu và thông báo giữa khách thuê và chủ trọ mà không cần F5:
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Tenant as Khách thuê (Tenant)
+    participant Client as Next.js (Socket.IO Client)
+    participant Gateway as NestJS (RealtimeGateway /realtime)
+    participant Service as Business Service (Leads/Listings)
+    participant DB as PostgreSQL
+    actor Landlord as Chủ trọ (Landlord CRM)
+
+    Note over Landlord,Gateway: Landlord đăng nhập -> Socket gia nhập room: user_{posterId}
+    Tenant->>Client: Bấm Đặt lịch hẹn xem phòng / Đổi giờ hẹn
+    Client->>Service: POST /api/v1/appointments
+    Service->>DB: Lưu ViewingAppointment & cập nhật trạng thái Lead
+    Service->>Gateway: notifyAppointmentCreated / notifyAppointmentUpdated
+    Gateway-->>Landlord: Emit sự kiện appointment:created / appointment:updated
+    Note over Landlord: SocketContext nhận sự kiện -> RTK Query invalidateTags(['Lead', 'Appointment']) -> Toast Success
+```
+
+* **Cơ chế hoạt động**:
+  1. **Khởi tạo kết nối & Xác thực**: `SocketContext.tsx` kết nối tới namespace `/realtime` với transport `["polling", "websocket"]`. `RealtimeGateway.ts` giải mã JWT Bearer token và cho socket gia nhập phòng riêng: `client.join("user_" + userId)`.
+  2. **Nhảy số Lượt xem (`listing:viewed`)**: Khi khách xem chi tiết bài đăng, `ListingsService.findOne()` tự động tăng `viewCount` và bắn tín hiệu về phòng của chủ trọ.
+  3. **Khách bấm Zalo / SĐT (`lead:created`)**: Kích hoạt cơ chế *Silent Cache Invalidation*, danh sách khách hàng và các số liệu thống kê tự động cập nhật ngầm mà không hiển thị toast làm phiền.
+  4. **Lịch hẹn xem phòng (`appointment:created` & `appointment:updated`)**:
+     - *Đặt lịch mới*: Bắn thông báo `toast.success("Khách hàng [Tên] vừa đặt lịch hẹn xem [Tin]")`.
+     - *Thay đổi lịch hẹn*: Bắn thông báo `toast.success("Khách hàng [Tên] vừa thay đổi lịch hẹn xem [Tin]")`.
+
+---
+
+### 💳 2.7. Quy trình Rút tiền Tự động PayOS Payout & Tra cứu Tài khoản VietQR NAPAS
+
+Hệ thống hỗ trợ Chủ trọ thanh khoản số dư doanh thu trực tiếp về tài khoản ngân hàng cá nhân qua cổng **PayOS Payout**:
+
+```mermaid
+flowchart TD
+    Start([Chủ trọ yêu cầu Rút tiền]) --> SelectBank[Chọn Ngân hàng & Nhập Số tài khoản]
+    SelectBank --> LookupQR[API POST /api/v1/bank-account/lookup]
+    LookupQR --> VietQRCheck[Tra cứu tên chủ tài khoản tự động qua VietQR NAPAS]
+    VietQRCheck --> ConfirmName{Đúng tên chủ tài khoản?}
+    ConfirmName -->|Sai / Không khớp| ReEnter[Yêu cầu nhập lại]
+    ConfirmName -->|Chính xác| InputAmount[Nhập số tiền cần rút tối thiểu 50.000đ]
+    InputAmount --> CheckBalance{Số dư khả dụng đủ?}
+    CheckBalance -->|Không đủ| AlertBalance[Báo lỗi không đủ số dư]
+    CheckBalance -->|Đủ| CreatePayout[POST /api/v1/wallet/withdraw]
+    CreatePayout --> PendingTx[Tạo giao dịch PENDING & Ký mã HMAC SHA256]
+    PendingTx --> CallPayOS[Gọi PayOS Payout API]
+    CallPayOS --> PayOSCallback{PayOS Webhook kết quả}
+    PayOSCallback -->|Thành công| DeductBalance[Trừ số dư Ví & Phát socket wallet:updated]
+    PayOSCallback -->|Thất bại| Rollback[Hủy giao dịch & Giữ nguyên số dư]
+```
+
+---
+
 ## 🛠️ 3. Công nghệ sử dụng & Vai trò
 
 ### 🎨 Frontend
@@ -317,11 +374,14 @@ flowchart TD
 | **VietQR (Napas 247)** | `vietqr.io` | Chuẩn mã QR thanh toán ngân hàng tự động kèm STK, số tiền và nội dung gạch nợ. |
 | **Zalo Official Vector** | SVG | Chuẩn nhận diện biểu tượng vector chính thức của Zalo tích hợp linh hoạt trong giao diện. |
 | **MapLibre GL JS** | `5.x` | Thư viện bản đồ số mã nguồn mở kết xuất WebGL 2.0 / GPU, vector tiles OpenFreeMap, hiển thị pin động và vùng bán kính GeoJSON. |
+| **Socket.IO Client** | `4.8.x` | Thư viện kết nối thời gian thực 2 chiều từ client, tự động quản lý room, heartbeat và fallback polling. |
 
 ### ⚙️ Backend
 | Công nghệ | Phiên bản | Vai trò & Lý do sử dụng |
 | :--- | :--- | :--- |
 | **NestJS** | `11.x` | Framework Backend Enterprise theo mô hình Dependency Injection, Modular và Controller-Service-Repository chuẩn chỉ. |
+| **Socket.IO & IoAdapter** | `4.8.x` / `11.x` | Hạ tầng thời gian thực hướng sự kiện của NestJS (`@nestjs/platform-socket.io`), namespace `/realtime` và room isolation. |
+| **PayOS Payout API** | REST / HMAC | Cổng chi hộ giải ngân tự động về tài khoản ngân hàng chủ trọ với chữ ký số bảo mật HMAC SHA256. |
 | **TypeScript** | `5.x` | Đảm bảo tính nhất quán type giữa Backend và Frontend. |
 | **Prisma ORM** | `6.x` | ORM thế hệ mới cho Node.js/TypeScript, tự sinh kiểu dữ liệu chính xác và quản lý database migrations an toàn. |
 | **PostgreSQL** | `16.x` | Hệ quản trị cơ sở dữ liệu quan hệ mạnh mẽ, hỗ trợ mở rộng không gian địa lý (PostGIS sau này cho bản đồ phòng trọ). |
@@ -1492,3 +1552,31 @@ cd frontend && npm run lint && npm run type-check && npm run test
   - The service management page now displays exact active voucher count, grouped denominations, remaining uses, nearest expiry, and total active value.
   - Removed legacy Promotion APIs, DTOs, seed data, model, enum, and Transaction relation; added migration 20260924002000_remove_legacy_promotion.
   - Validation: backend build and 87/87 tests pass; frontend type-check and 7/7 tests pass; Prisma reports no pending migrations.
+
+- **2026-10-15 (Milestone 6 - Socket.IO Realtime Gateway, PayOS Payout, CRM Synchronization & Admin Portal)**:
+  - ✅ **Hạ tầng Thời gian thực Socket.IO**:
+    - Backend: Tích hợp `@nestjs/platform-socket.io` & `socket.io` (v4.8.1), đăng ký tường minh `IoAdapter` trong `main.ts`, xây dựng `RealtimeGateway` (namespace `/realtime`).
+    - Frontend: Tích hợp `socket.io-client`, tạo `SocketContext.tsx` với cơ chế fallback polling + websocket upgrade.
+    - Phát các sự kiện định danh: `listing:viewed` (tăng lượt xem realtime), `lead:created` (cập nhật khách ngầm), `appointment:created` (thông báo khách đặt lịch mới), `appointment:updated` (thông báo khách đổi lịch hẹn), `wallet:updated` (cập nhật số dư ví).
+    - Chuẩn hóa Toast: Tự động phân loại `toast.success` đồng bộ chuẩn richColors hệ thống, loại bỏ toàn bộ emoji AI (🔔, 🎉).
+  - ✅ **Hệ thống Rút tiền Ví Chủ trọ (PayOS Payout & VietQR)**:
+    - Frontend: Component `WithdrawModal.tsx` chọn ngân hàng, tự động tra cứu tên chủ tài khoản ngân hàng chính xác qua VietQR NAPAS (`/api/v1/bank-account/lookup`) trước khi rút.
+    - Backend: Thẩm định số dư ví, ký số HMAC SHA256 gọi sang PayOS Payout và xử lý Webhook giải ngân an toàn.
+  - ✅ **Đồng bộ hóa Bảng điều khiển CRM Chủ trọ (`/quan-ly`)**:
+    - Đồng bộ Dropdown trạng thái khách hàng 5 trạng thái (`NEW`, `CONTACTED`, `APPOINTMENT`, `RENTED`, `REJECTED`) nối thẳng API `PATCH /api/v1/leads/:id`.
+    - Tích hợp biểu tượng vector thương hiệu Zalo (`<ZaloIcon />`) và nút Gọi nhanh.
+    - Hiển thị bộ chỉ báo realtime sống `● Realtime đang bật`.
+    - Lộ trình 3 bước khởi đầu nhanh cho chủ trọ mới (Nạp tiền, Đăng tin, Chốt phòng) tự ẩn khi hoàn thành.
+    - Cảnh báo số dư ví thấp dưới 50.000đ.
+  - ✅ **Cổng Quản trị Admin Toàn sàn (`/admin`)**:
+    - Dashboard Quản trị điều hành (`/admin/page.tsx`): Thống kê doanh thu, người dùng, tin đăng, khiếu nại.
+    - Quản lý tin đăng (`/admin/tin-dang/page.tsx`): Duyệt tin, cấp/hủy tích xanh xác thực, bộ lọc đa năng, bảng chống rớt dòng (`whitespace-nowrap`).
+    - Quản trị thành viên (`/admin/nguoi-dung/page.tsx`): Phân quyền Chủ trọ/Khách thuê/Admin, khóa/mở tài khoản.
+    - Quản trị tài chính (`/admin/tai-chinh/page.tsx`): Theo dõi dòng tiền nạp/rút toàn sàn.
+    - Xử lý khiếu nại (`/admin/khieu-nai/page.tsx`): Giải quyết báo cáo vi phạm phòng trọ từ người dùng.
+  - ✅ **Tối ưu hóa UI/UX Khách thuê**:
+    - `ContactLandlordModal.tsx`: Gỡ bỏ rào cản tài khoản chưa xác thực số điện thoại, cho phép khách thuê tự do xem số, chat Zalo và đặt lịch xem phòng.
+    - Chuẩn hóa format bảng: Bỏ chữ "Chưa xác thực" rườm rà, thay bằng gạch ngang `-` thanh lịch.
+  - ✅ **Kiểm thử & Đảm bảo chất lượng**:
+    - Backend Vitest: 91/91 tests pass 100%.
+    - Type check: Frontend & Backend biên dịch sạch 0 lỗi (`npx tsc --noEmit`).
