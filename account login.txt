@@ -15,28 +15,71 @@
 - Mục đích:      Quản trị hệ thống, duyệt bài, quản lý báo cáo vi phạm, cấu hình gói VIP.
 
 --------------------------------------------------------------------------------
-2. CHỦ TRỌ TEST CHÍNH (LANDLORD - ĐANG QUẢN LÝ TIN ĐĂNG & CRM KHÁCH HÀNG)
+2. CHỦ TRỌ TEST CHÍNH (LANDLORD - ĐANG QUẢN LÝ DÃY TRÒ, TIN ĐĂNG & CRM KHÁCH HÀNG)
 --------------------------------------------------------------------------------
 - Số điện thoại: 0912345678
 - Mật khẩu:      User@123456
 - Họ tên:        Nguyễn Văn Chủ Trọ
 - Email:         chutro.nguyen@tromate.vn
-- Mục đích:      Quản lý tin đăng, đổi lịch hẹn xem phòng, bàn giao phòng & chốt hợp đồng thuê, quản lý CRM khách hàng.
+- Đặc điểm:      Sở hữu 8 dãy trọ, nhiều phòng, nhiều tin đăng VIP, ví có sẵn số dư lớn.
+- Hành vi test:  
+  + Khi đăng nhập từ Trang chủ '/': Hệ thống tự động chuyển vào '/quan-ly' (Dashboard làm việc).
+  + Menu Avatar: Hiển thị Card đỏ "Khu vực Quản lý Chủ trọ [CHỦ TRỌ] ->".
+  + Test mua gói đẩy tin VIP (Kim Cương / Vàng), quản lý khách hẹn CRM, lập hóa đơn điện nước.
 
 --------------------------------------------------------------------------------
-3. KHÁCH THUÊ TEST CHÍNH (RENTER / TENANT)
+3. KHÁCH THUÊ TEST CHÍNH (RENTER / TENANT THUẦN TÚY - 0 BÀI ĐĂNG)
 --------------------------------------------------------------------------------
 - Số điện thoại: 0923456789
 - Mật khẩu:      User@123456
 - Họ tên:        Trần Thị Thuê Trọ
 - Email:         nguoithue.tran@tromate.vn
-- Mục đích:      Tìm kiếm phòng trọ, xem số điện thoại, đặt lịch hẹn xem phòng mới.
+- Đặc điểm:      0 bài đăng, có nhiều tin đã lưu (Favorites), lịch sử tìm kiếm.
+- Hành vi test:  
+  + Khi đăng nhập từ Trang chủ '/': Luôn VẪN Ở LẠI Trang chủ '/'.
+  + Menu Avatar: Giao diện thuần người thuê (Tin đã lưu, Cài đặt tài khoản, Đăng tin nhượng phòng), không bị rối mắt bởi menu dãy trọ.
 
 --------------------------------------------------------------------------------
-4. CÁC KHÁCH THUÊ ĐÃ CÓ LỊCH HẸN TRONG CRM CỦA CHỦ TRỌ (DÙNG ĐỂ TEST CHÉO LUỒNG)
+4. TÀI KHOẢN NGƯỜI NHƯỢNG PHÒNG / TÌM Ở GHÉP (HYBRID PERSONA - CÓ ĐÚNG 1 TIN ĐĂNG)
 --------------------------------------------------------------------------------
-* Đăng nhập các tài khoản này để test góc nhìn của Người thuê khi đã đặt lịch:
+- Số điện thoại: 0383456789
+- Mật khẩu:      User@123456
+- Họ tên:        Lê Hoàng Long
+- Email:         long.le@student.vn
+- Đặc điểm:      Sinh viên, chỉ có ĐÚNG 1 BÀI ĐĂNG: "[Ở ghép] Tìm 1 bạn nam ở ghép căn hộ mini gác lửng Quận 1".
+- Hành vi test (Tính năng mới):
+  + Khi đăng nhập từ Trang chủ '/': VẪN Ở LẠI Trang chủ '/' (Không bị cướp màn hình đưa vào dashboard chủ trọ).
+  + Menu Avatar: Hiển thị Card vàng nổi bật:
+    "📋 Bài đăng của bạn (1 tin) -> Xem tin nhắn & quản lý bài"
+    Bấm vào sẽ dẫn thẳng tới '/quan-ly/tin-dang', cực kỳ tiện lợi và không bị ép làm chủ trọ!
 
+--------------------------------------------------------------------------------
+5. TÀI KHOẢN CÓ TIN ĐÃ HẾT HẠN / ĐÃ NHƯỢNG XONG (EXPIRED LISTING)
+--------------------------------------------------------------------------------
+- Số điện thoại: 0372345678
+- Mật khẩu:      User@123456
+- Họ tên:        Trần Thị Hương
+- Email:         huong.tran@student.vn
+- Đặc điểm:      Từng đăng 1 bài pass cọc phòng, nhưng bài đăng ĐÃ HẾT HẠN (EXPIRED).
+- Hành vi test:  
+  + Hệ thống nhận diện chuẩn xác: listingCount = 0 (do tin đã hết hạn), isLandlord = false.
+  + Đăng nhập ở lại Trang chủ '/', được phục vụ như người tìm phòng bình thường 100%.
+
+--------------------------------------------------------------------------------
+6. TÀI KHOẢN TEST VÍ & THANH TOÁN (BILLING / NẠP TIỀN PAYOS / VIETQR)
+--------------------------------------------------------------------------------
+- Tài khoản Ví có sẵn tiền (Thử mua gói VIP ngay):
+  + SĐT: 0912345678 (Nguyễn Văn Chủ Trọ) -> Số dư khả dụng sẵn sàng thanh toán.
+
+- Tài khoản Ví 0đ (Thử luồng thiếu tiền -> Hiện modal Nạp tiền VietQR Napas 247):
+  + SĐT: 0934567891 (Lê Minh Tuấn)
+  + Mật khẩu: User@123456
+  + Email:    le.tuan@tromate.vn
+  + Thử vào mua gói VIP -> Hệ thống báo số dư không đủ và mở popup nạp tiền tự động.
+
+--------------------------------------------------------------------------------
+7. CÁC KHÁCH THUÊ ĐÃ CÓ LỊCH HẸN TRONG CRM (DÙNG ĐỂ TEST ĐA DẠNG TRẠNG THÁI)
+--------------------------------------------------------------------------------
 - Khách 1: Phạm Thùy Dung (Lịch hẹn 15:00 18/09/2026 - Đã xác nhận)
   + SĐT:      0394567890
   + Mật khẩu: User@123456
@@ -47,43 +90,20 @@
   + Mật khẩu: User@123456
   + Email:    hai.dang@student.vn
 
-- Khách 3: Lê Hoàng Long (Lịch hẹn 16:00 19/09/2026 - Chờ xác nhận)
-  + SĐT:      0383456789
-  + Mật khẩu: User@123456
-  + Email:    long.le@student.vn
-
-- Khách 4: Trần Thị Hương (Đã xem phòng xong)
-  + SĐT:      0372345678
-  + Mật khẩu: User@123456
-  + Email:    huong.tran@student.vn
-
-- Khách 5: Nguyễn Minh Phúc (Khách mới liên hệ)
+- Khách 3: Nguyễn Minh Phúc (Khách mới liên hệ)
   + SĐT:      0361234567
   + Mật khẩu: User@123456
   + Email:    phuc.nguyen@student.vn
 
 --------------------------------------------------------------------------------
-5. CÁC CHỦ NHÀ KHÁC TRÊN HỆ THỐNG (ADDITIONAL OWNERS)
+8. CÁC CHỦ NHÀ KHÁC TRÊN HỆ THỐNG (TEST TƯƠNG TÁC ĐỘC LẬP GIỮA CÁC CHỦ NHÀ)
 --------------------------------------------------------------------------------
-* Dùng để test việc Chủ nhà này đi xem bài đăng của Chủ nhà khác:
-
-- Lê Minh Tuấn:
-  + SĐT:      0934567891
-  + Mật khẩu: User@123456
-  + Email:    le.tuan@tromate.vn
-
 - Phạm Thị Hồng:
-  + SĐT:      0945678902
-  + Mật khẩu: User@123456
-  + Email:    pham.hong@tromate.vn
+  + SĐT:      0945678902 | Mật khẩu: User@123456 | Email: pham.hong@tromate.vn
 
 - Trần Đức Anh:
-  + SĐT:      0956789013
-  + Mật khẩu: User@123456
-  + Email:    tran.anh@tromate.vn
+  + SĐT:      0956789013 | Mật khẩu: User@123456 | Email: tran.anh@tromate.vn
 
 - Nguyễn Hải Yến:
-  + SĐT:      0967890124
-  + Mật khẩu: User@123456
-  + Email:    nguyen.yen@tromate.vn
+  + SĐT:      0967890124 | Mật khẩu: User@123456 | Email: nguyen.yen@tromate.vn
 ================================================================================

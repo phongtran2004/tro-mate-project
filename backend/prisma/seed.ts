@@ -1443,6 +1443,170 @@ async function main() {
   });
 
   // ==========================================
+  // 6.6 SEED SPECIAL TEST PERSONAS: HYBRID (1 LISTING) & EXPIRED LISTING
+  // ==========================================
+  // 1. Lê Hoàng Long: Sinh viên cần tìm 1 bạn nam ở ghép (Có đúng 1 tin đang PUBLISHED)
+  const longLe = await prisma.user.findUnique({ where: { email: 'long.le@student.vn' } });
+  if (longLe) {
+    let propLong = await prisma.property.findFirst({
+      where: { name: 'Căn hộ mini ở ghép - Lê Hoàng Long' },
+    });
+    if (!propLong) {
+      propLong = await prisma.property.create({
+        data: {
+          name: 'Căn hộ mini ở ghép - Lê Hoàng Long',
+          description: 'Căn hộ mini tầng 3, giờ giấc tự do, cần tìm bạn nam ở ghép chia tiền phòng.',
+          address: '45/12 Đường Nguyễn Thị Minh Khai',
+          ward: 'Phường Bến Nghé',
+          district: 'Quận 1',
+          province: 'TP. Hồ Chí Minh',
+          latitude: 10.7836,
+          longitude: 106.7001,
+          status: PropertyStatus.ACTIVE,
+          ownerId: longLe.id,
+        },
+      });
+    }
+
+    let roomLong = await prisma.room.findFirst({
+      where: { propertyId: propLong.id },
+    });
+    if (!roomLong) {
+      roomLong = await prisma.room.create({
+        data: {
+          propertyId: propLong.id,
+          roomNumber: 'P.302',
+          floor: 3,
+          area: 25.0,
+          maxOccupants: 2,
+          roomType: RoomType.STUDIO,
+          rentalType: RentalType.SHARED,
+          amenities: {
+            connect: getAmenityConnect([wifiId, acId, wcId, mezzanineId]),
+          },
+        },
+      });
+    }
+
+    let listingLong = await prisma.listing.findFirst({
+      where: { roomId: roomLong.id },
+    });
+    if (!listingLong) {
+      listingLong = await prisma.listing.create({
+        data: {
+          roomId: roomLong.id,
+          posterId: longLe.id,
+          title: '[Ở ghép] Tìm 1 bạn nam ở ghép căn hộ mini gác lửng Quận 1 - chỉ 1.6tr',
+          description:
+            'Mình là sinh viên năm 3 cần tìm 1 bạn nam ở ghép đàng hoàng, sạch sẽ, không hút thuốc. Phòng có sẵn máy lạnh, gác lửng, tủ lạnh, wifi. Tiền phòng 3.2tr chia đôi mỗi người 1.6tr/tháng. Điện nước tính theo giá nhà nước.',
+          rentalPrice: 1600000,
+          deposit: 1600000,
+          electricityPrice: 3500,
+          waterPrice: 20000,
+          internetPrice: 50000,
+          availableFrom: new Date('2026-10-01T00:00:00.000Z'),
+          status: ListingStatus.PUBLISHED,
+          publishedAt: new Date(),
+          priorityLevel: 0,
+          vipTier: ListingPackageTier.NORMAL,
+          isVerified: true,
+          verifiedAt: new Date(),
+          images: {
+            create: [
+              { imageUrl: IMG.studio_q5, isCover: true, sortOrder: 0 },
+              { imageUrl: IMG.bathroom, isCover: false, sortOrder: 1 },
+            ],
+          },
+        },
+      });
+      allListingIds.push(listingLong.id);
+    }
+    console.log(`✅ Seeded 1 active shared room listing for hybrid renter: Lê Hoàng Long (${longLe.email})`);
+  }
+
+  // 2. Trần Thị Hương: Sinh viên đã nhượng phòng xong (Tin đã EXPIRED)
+  const huongTran = await prisma.user.findUnique({ where: { email: 'huong.tran@student.vn' } });
+  if (huongTran) {
+    let propHuong = await prisma.property.findFirst({
+      where: { name: 'Phòng trọ cũ - Trần Thị Hương' },
+    });
+    if (!propHuong) {
+      propHuong = await prisma.property.create({
+        data: {
+          name: 'Phòng trọ cũ - Trần Thị Hương',
+          description: 'Phòng trọ sinh viên đã nhượng lại cọc thành công.',
+          address: '88 Đường Sư Vạn Hạnh',
+          ward: 'Phường 12',
+          district: 'Quận 10',
+          province: 'TP. Hồ Chí Minh',
+          latitude: 10.7725,
+          longitude: 106.6698,
+          status: PropertyStatus.ACTIVE,
+          ownerId: huongTran.id,
+        },
+      });
+    }
+
+    let roomHuong = await prisma.room.findFirst({
+      where: { propertyId: propHuong.id },
+    });
+    if (!roomHuong) {
+      roomHuong = await prisma.room.create({
+        data: {
+          propertyId: propHuong.id,
+          roomNumber: 'P.201',
+          floor: 2,
+          area: 20.0,
+          maxOccupants: 1,
+          roomType: RoomType.HOUSE,
+          rentalType: RentalType.PRIVATE,
+          amenities: {
+            connect: getAmenityConnect([wifiId, wcId, parkingId]),
+          },
+        },
+      });
+    }
+
+    let listingHuong = await prisma.listing.findFirst({
+      where: { roomId: roomHuong.id },
+    });
+    if (!listingHuong) {
+      listingHuong = await prisma.listing.create({
+        data: {
+          roomId: roomHuong.id,
+          posterId: huongTran.id,
+          title: '[Đã nhượng] Pass lại cọc phòng trọ 20m² gần ĐH Bách Khoa Q10',
+          description: 'Phòng đã có bạn nhận cọc và chuyển vào ở. Cảm ơn Trọ Mate!',
+          rentalPrice: 2400000,
+          deposit: 2400000,
+          availableFrom: new Date('2026-08-01T00:00:00.000Z'),
+          status: ListingStatus.EXPIRED,
+          publishedAt: new Date(Date.now() - 60 * 86400000),
+          expiredAt: new Date(Date.now() - 5 * 86400000),
+          priorityLevel: 0,
+          vipTier: ListingPackageTier.NORMAL,
+          isVerified: false,
+          images: {
+            create: [
+              { imageUrl: IMG.room_tanbinh, isCover: true, sortOrder: 0 },
+            ],
+          },
+        },
+      });
+    }
+    console.log(`✅ Seeded 1 expired sublease listing for tenant: Trần Thị Hương (${huongTran.email})`);
+  }
+
+  // 3. Lê Minh Tuấn: Chủ trọ có số dư ví 0đ (để test nạp tiền khi mua gói VIP)
+  const tuanLe = await prisma.user.findUnique({ where: { email: 'le.tuan@tromate.vn' } });
+  if (tuanLe) {
+    await prisma.wallet.update({
+      where: { userId: tuanLe.id },
+      data: { balance: 0 },
+    });
+  }
+
+  // ==========================================
   // 7. SEED INTERACTION & VIEWING APPOINTMENT (Lịch hẹn mẫu)
   // ==========================================
   // 7.0 Defensive Cleanup: Remove invalid self-leads and test residue

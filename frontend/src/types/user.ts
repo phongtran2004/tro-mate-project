@@ -16,12 +16,15 @@ export interface UserProfile {
   hasVerifiedPhone?: boolean;
   isAccountActive?: boolean;
   status?: string;
-  createdAt: string;
   wallet?: {
     id: string;
     balance: number;
     status: string;
   } | null;
+  createdAt?: string;
+  isLandlord?: boolean;
+  hasActiveListing?: boolean;
+  listingCount?: number;
 }
 
 export interface NotificationItem {

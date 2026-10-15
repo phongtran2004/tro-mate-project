@@ -10,8 +10,14 @@ import { HOTLINE, SUPPORT_EMAIL } from "@/lib/constants";
 export function Footer() {
   const pathname = usePathname();
 
-  // Ẩn Footer công cộng trên trang Quản trị Admin để tạo không gian Back-Office chuyên nghiệp
-  if (pathname?.startsWith("/admin")) {
+  // Không hiển thị Footer trên trang Bản đồ (/ban-do), Quản lý (/quan-ly) hoặc Quản trị Admin (/admin)
+  // để các giao diện này đạt chuẩn ứng dụng full-screen / back-office chuyên nghiệp
+  if (
+    pathname === "/ban-do" ||
+    pathname?.startsWith("/ban-do/") ||
+    pathname?.startsWith("/quan-ly") ||
+    pathname?.startsWith("/admin")
+  ) {
     return null;
   }
   return (

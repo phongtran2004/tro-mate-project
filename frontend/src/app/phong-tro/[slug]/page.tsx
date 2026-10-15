@@ -43,6 +43,7 @@ import { VerifiedBadge, VipBadge } from "@/components/common/Badge";
 import { ZaloIcon } from "@/components/common/ZaloIcon";
 import { VerifyPhoneModal } from "@/components/auth/VerifyPhoneModal";
 import { Button } from "@/components/ui/Button";
+import { MapPreviewSection } from "@/components/listing/MapPreviewSection";
 import { toast } from "sonner";
 
 export default function ListingDetailPage() {
@@ -506,30 +507,8 @@ export default function ListingDetailPage() {
             </div>
           </div>
 
-          {/* Map Preview on Detail Page */}
-          <div className="bg-white rounded-xl p-5 sm:p-6 border border-slate-200 shadow-xs space-y-3">
-            <div className="flex items-center justify-between">
-              <h2 className="text-base sm:text-lg font-bold text-slate-900">Vị trí phòng trọ trên bản đồ</h2>
-              <Link href="/ban-do" className="text-xs text-blue-600 font-semibold hover:underline">
-                Mở bản đồ lớn →
-              </Link>
-            </div>
-            <p className="text-xs text-slate-500">{listing.location.fullAddress}</p>
-            <div className="w-full h-56 rounded-lg overflow-hidden relative bg-slate-200 border border-slate-200">
-              <Image
-                src="https://images.unsplash.com/photo-1524661135-423995f22d0b?auto=format&fit=crop&w=1000&q=80"
-                alt="Map View"
-                fill
-                className="object-cover"
-              />
-              <div className="absolute inset-0 bg-black/10 flex items-center justify-center">
-                <div className="bg-[#e03c31] text-white p-2.5 px-3.5 rounded-full shadow-md flex items-center gap-1.5 font-bold text-xs">
-                  <MapPin className="w-4 h-4" />
-                  <span>{listing.title.slice(0, 30)}...</span>
-                </div>
-              </div>
-            </div>
-          </div>
+          {/* Map Preview on Detail Page — Góp ý cô giáo: So sánh vị trí user vs phòng trọ */}
+          <MapPreviewSection listing={listing} />
         </div>
 
         {/* Sidebar Landlord Info */}

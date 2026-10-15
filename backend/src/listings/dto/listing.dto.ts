@@ -112,6 +112,20 @@ export class CreateListingDto {
   @IsString()
   @MaxLength(100)
   contactEmail?: string;
+
+  // Toa do GPS chinh xac cua phong tro — neu co se ghi de len Property.latitude/longitude
+  // Giup hien thi chinh xac tren ban do thay vi uoc tinh theo quan/huyen
+  @ApiPropertyOptional({ description: 'GPS latitude of the room (overrides property default)' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 7 })
+  coordinateLat?: number;
+
+  @ApiPropertyOptional({ description: 'GPS longitude of the room (overrides property default)' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 7 })
+  coordinateLng?: number;
 }
 
 export class UpdateListingDto extends PartialType(CreateListingDto) {

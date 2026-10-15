@@ -195,7 +195,7 @@ function SearchContent() {
             href="/ban-do"
             className="inline-flex items-center gap-1.5 px-3 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold transition-colors shadow-xs"
           >
-            <MapPin className="w-3.5 h-3.5" /> Xem trên Bản đồ
+            <MapPin className="w-3.5 h-3.5" /> Tìm trên Bản đồ
           </Link>
 
           <div className="flex items-center gap-1 bg-white border border-slate-200 p-1 rounded-lg">

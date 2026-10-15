@@ -3,7 +3,7 @@
 import React from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Heart, MapPin, Camera, GraduationCap } from "lucide-react";
+import { Heart, MapPin, Camera, GraduationCap, Route } from "lucide-react";
 import { RoomListing } from "@/types/listing";
 import { formatArea, formatPrice, timeAgo } from "@/lib/utils";
 import { useSaved } from "@/context/SavedContext";
@@ -130,13 +130,26 @@ export function ListingCard({
               </span>
             </div>
 
-            {/* Landmark Distance Badge (Nếu có truyền) */}
-            {distanceText && (
-              <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 font-semibold text-[11px] mb-2 border border-amber-200/70 w-fit">
-                <GraduationCap className="w-3 h-3 text-amber-600 shrink-0" />
-                <span className="truncate">{distanceText}</span>
-              </div>
-            )}
+            {/* Distance Badge */}
+            {distanceText && (() => {
+              const isUserDistance = distanceText.toLowerCase().includes("bạn");
+              return (
+                <div
+                  className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md font-semibold text-[11px] mb-2 border w-fit ${
+                    isUserDistance
+                      ? "bg-emerald-50 text-emerald-800 border-emerald-200/70"
+                      : "bg-amber-50 text-amber-800 border-amber-200/70"
+                  }`}
+                >
+                  {isUserDistance ? (
+                    <Route className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                  ) : (
+                    <GraduationCap className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                  )}
+                  <span className="truncate">{distanceText}</span>
+                </div>
+              );
+            })()}
           </div>
 
           {/* Card Footer: Thời gian đăng & Nút Lưu tin tối giản (bỏ icon cảnh báo) */}
