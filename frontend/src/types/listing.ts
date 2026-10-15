@@ -53,6 +53,8 @@ export interface ListingLocation {
     lat: number;
     lng: number;
   };
+  /** Tọa độ GPS thực tế từ database (null nếu chỉ là fallback từ district centroid) */
+  rawCoordinates?: { lat: number; lng: number } | null;
   nearbyLandmarks?: string[]; // Gần ĐH Bách Khoa, Bến xe Miền Đông,...
 }
 

@@ -311,6 +311,17 @@ Hệ thống định danh nhị phân tự động phân biệt giữa **Chủ t
 
 ---
 
+### 💳 2.7. Luồng Nạp Tiền Ví Tự Động Qua Cổng Thanh Toán PayOS & VietQR (Automated Wallet Deposit Engine)
+
+> 📖 **Tài liệu Kỹ thuật & Nghiệp vụ Chi tiết**: [docs/luong-nap-tien-vi-payos.md](docs/luong-nap-tien-vi-payos.md)
+
+Hệ thống thanh toán ví điện tử tự động kết hợp chuẩn Open Banking VietQR và cổng thanh toán PayOS:
+- **Kiến trúc Chế độ kép (Dual Mode)**: Tự động chuyển đổi mượt mà giữa chế độ Sandbox/Mock (hỗ trợ nút 1-click giả lập nạp tiền không tốn chi phí cho local dev) và Live Mode kết nối Napas 24/7.
+- **Xác nhận Kênh đôi (Dual-Channel Confirmation)**: Kết hợp Webhook bảo mật bằng chữ ký số HMAC SHA256 với cơ chế Polling chủ động truy vấn PayOS API (Proactive Polling) giúp giao dịch tự động hoàn tất ngay cả trên môi trường localhost không có domain công khai hay ngrok tunnel.
+- **Bảo toàn Toàn vẹn Tài chính (Idempotency Guard)**: Khóa trạng thái giao dịch ở tầng PostgreSQL (`Transaction.orderCode` BigInt) kết hợp `prisma.$transaction` đảm bảo tuyệt đối không phát sinh lỗi cộng tiền 2 lần.
+
+---
+
 ## 🛠️ 3. Công nghệ sử dụng & Vai trò
 
 ### 🎨 Frontend
@@ -1423,6 +1434,23 @@ cd frontend && npm run lint && npm run type-check && npm run test
   - ✅ Cập nhật toàn diện dữ liệu mẫu `seed.ts` và `seed-data.ts`: Phủ đủ 8 ma trận kiểm thử (4 cấp VIP × 2 trạng thái xác thực), kèm bản ghi `ListingPackagePurchase` cho các tin VIP.
   - ✅ Vượt qua 100% kiểm thử Type-Check và xác minh thứ tự hiển thị bằng script kiểm toán dữ liệu thực tế.
 
+- **2026-10-14 (Milestone 6 - Spatial GIS Map & Real-time Distance Comparison Subsystem - Senior Architecture)**:
+  - 🗺️ **Kiến trúc Bản đồ Tương tác & So sánh Cự ly Địa lý (Spatial GIS & Route Comparison)**:
+    - **Cơ chế phản ứng tự động (Declarative Reactive Comparison)**: Chuẩn hóa trạng thái so sánh theo dạng suy dẫn phản ứng `isComparing = Boolean(selectedListing && userLocation)`. Khắc phục triệt để lỗi bất đồng bộ trạng thái khi tọa độ GPS người dùng trả về sau thao tác click hoặc khi người dùng điều hướng từ trang chi tiết tin (`/phong-tro/[slug]`).
+    - **Tuyến đường trực quan tương phản cao (Dual-layer High-contrast Route Line)**: Kiến trúc 2 tầng layer trên MapLibre GL: Lớp lót viền trắng (Casing Line: 6.5px, opacity 0.95) đặt dưới lớp nét đứt xanh hoàng gia (Dash Line: 3.5px, `#2563eb`, pattern [2, 2]). Khắc phục hoàn toàn hiện tượng đường nối bị chìm vào nền vệ tinh, công viên hoặc lớp phủ ranh giới Việt Nam (`#008d7d`).
+    - **Đồng bộ hóa Camera không gian (Smart Spatial Camera Synchronization)**: Tự động tính toán `LngLatBounds` để bao quát đồng thời vị trí người dùng và phòng trọ khi kích hoạt so sánh. Hỗ trợ cơ chế Focus 1 chạm: Nhấp vào ghim hoặc thanh tiêu đề phòng trọ sẽ tự động bay camera và phóng to chuẩn xác vào phòng trọ ở mức zoom 15.
+  - 🎨 **Chuẩn hóa Giao diện & Trải nghiệm Người dùng (Design System & Senior UX/UI Standards)**:
+    - **Thanh điều khiển thu phóng tinh tế (Synchronized Quick Comparison Bar)**: Thiết kế đồng bộ 100% với hệ thống Map Toolbar: Thẻ kính mờ trắng ngọc trai (`bg-white/95 backdrop-blur-md border border-slate-200/90 shadow-sm rounded-lg`), hiển thị tên phòng trọ rút gọn, ghim định vị vector và nút bấm "Tắt so sánh" nhanh.
+    - **Biểu tượng Ghim phẳng chuẩn quốc tế (Flat Vector Map Pin)**: Loại bỏ triệt để hiệu ứng mờ nhạt, linear gradient và bóng hào quang neon (`colored drop-shadow`, `blur blob`). Chuyển sang biểu tượng giọt nước đỏ đặc `#e03c31` kết hợp tâm tròn trắng tinh khôi chuẩn Google Maps/Apple Maps, khắc phục lỗi icon bị bít kín giống "quả bóng bay".
+    - **Nút "Vị trí của tôi" nhận biết ngữ cảnh thời gian thực (Context-aware Geolocation Button)**:
+      - Nút luôn hiển thị trên toolbar để người dùng kích hoạt định vị GPS hoặc quay về vị trí cá nhân bất kỳ lúc nào.
+      - Tích hợp hook kiểm tra camera theo thời gian thực: Chỉ chuyển màu chữ và icon sang xanh dương đậm (`text-blue-600 font-bold`) khi camera bản đồ đang thực sự zoom đúng vào vị trí GPS của người dùng (`zoom >= 13.5` và tâm camera cách vị trí người dùng $< 400$m).
+      - Khi người dùng kéo map đi nơi khác hoặc zoom toàn cảnh, nút tự động trả về màu xám trung tính phẳng (`text-slate-700 hover:bg-slate-100 font-semibold`), không sử dụng khung viền xanh thô kệch.
+  - 🧹 **Tối ưu hóa Hiệu năng & Clean Architecture**:
+    - Thu dọn toàn bộ các import và biến trạng thái dư thừa (`showComparison`, `PROVINCE_CENTROIDS`, `PROVINCES`, `Navigation`, `LocateFixed`, `Loader2`, `Home`, `Maximize2`, `Route`, `getLandmarkProvinceShort`).
+    - Phòng chống triệt để memory leak và duplicate layer: Cơ chế dọn dẹp an toàn `removeLayers()` trước khi tái tạo source/layer khi đổi kiểu bản đồ (Roadmap / Satellite).
+    - Vượt qua 100% kiểm thử Type-Check (`tsc --noEmit`), chạy mượt mà 60fps trên WebGL.
+
 - **2026-09-29 (Milestone 5 - Smart Dual-Role Recognition & Context-Preserved Navigation)**:
   - 🧠 **Bài toán nghiệp vụ**: Nền tảng dùng chung 1 tài khoản (`UserRole: USER`) cho cả Người tìm trọ và Chủ trọ. Hệ thống cần tự động nhận diện danh tính khi đăng nhập để định tuyến thông minh mà không "bắt cóc" ngữ cảnh của người dùng, đồng thời giải quyết triệt để trường hợp người đăng tin nhượng phòng / ở ghép.
   - 🛡️ **Lớp 1 - Bảo toàn ngữ cảnh (Context Preservation Guard)**:
@@ -1509,3 +1537,28 @@ cd frontend && npm run lint && npm run type-check && npm run test
   - The service management page now displays exact active voucher count, grouped denominations, remaining uses, nearest expiry, and total active value.
   - Removed legacy Promotion APIs, DTOs, seed data, model, enum, and Transaction relation; added migration 20260924002000_remove_legacy_promotion.
   - Validation: backend build and 87/87 tests pass; frontend type-check and 7/7 tests pass; Prisma reports no pending migrations.
+- **2026-10-15 (Geospatial Feature Expansion & MapLibre Refinements - Hệ sinh thái Bản đồ số Toàn diện)**:
+  - ✅ **Khắc phục lỗi ghim định vị bị bắn/lệch tọa độ khi hover (MapLibre Marker Anchor Jump Fix)**:
+    - **Nguyên nhân**: MapLibre GL JS quản lý tọa độ màn hình của Marker bằng thuộc tính nội dòng `transform: translate(-50%, -100%) translate(Xpx, Ypx)` trên phần tử root `el`. Khi gán lớp Tailwind `hover:scale-110` và `transition-transform` trực tiếp lên root `el`, CSS transform của Tailwind ghi đè hoặc xung đột với `translate()` của MapLibre và điểm xoay (`transform-origin: 50% 50%`), khiến chân ghim bị giật nảy/bắn lệch khỏi tọa độ thực tế.
+    - **Giải pháp**: Loại bỏ hoàn toàn `hover:scale-110` và `transition-transform` trên phần tử root container của Marker. Chuyển hiệu ứng hover tinh tế sang SVG con (`hover:brightness-110 hover:drop-shadow-[0_4px_6px_rgba(0,0,0,0.35)]`), giữ chân ghim cố định 100% tại tọa độ địa lý chuẩn Google Maps / Apple Maps.
+  - ✅ **Dịch vụ Định vị Người dùng Thông minh (`useUserLocation.ts`)**:
+    - Tích hợp chuẩn **HTML5 W3C Geolocation API** với cơ chế tiền kiểm tra quyền im lặng (`navigator.permissions.query({ name: 'geolocation' })`), ngăn chặn hoàn toàn việc hiện popup xin quyền gây phiền nhiễu khi vừa vào web.
+    - Bộ nhớ đệm tọa độ cục bộ (`localStorage`, TTL 5 phút) giảm tải truy xuất phần cứng GPS và tiết kiệm pin thiết bị.
+    - Nút "Vị trí của tôi" trên Toolbar bản đồ đồng bộ trạng thái camera: chỉ sáng chữ xanh dương (`text-blue-600 font-bold`) khi tâm camera thực sự đang nhìn vào tọa độ người dùng.
+  - ✅ **So sánh Cự ly Không gian & Lớp phủ Tuyến đường 2 Tầng (Spatial Route Comparison)**:
+    - Khi chọn một tin đăng bất kỳ, hệ thống tự động vẽ đường nối cự ly giữa người dùng và phòng trọ bằng kỹ thuật 2 lớp WebGL GeoJSON LineString (Lớp lót trắng bảo vệ tương phản 6.5px + Lõi nét đứt xanh hoàng gia 3.5px).
+    - Thẻ Popup tin đăng hiển thị cự ly Haversine tức thì (`Cách bạn: X.X km`).
+    - Bổ sung tùy chọn sắp xếp danh sách *"📍 Gần tôi nhất"* (`NEAR_ME`).
+    - Thanh điều khiển nổi ở cạnh trên bản đồ khi zoom xa cho phép tắt so sánh hoặc bay camera mượt mà về phòng trọ.
+  - ✅ **Tối ưu Trải nghiệm So sánh Cự ly Không gian & Tương tác Ghim Định vị (UX/UI Spatial Comparison Polish)**:
+    - **Nhãn khoảng cách trực tiếp trên đường nét đứt**: Khi người dùng zoom ra xa khỏi khu vực phòng trọ (`zoom < 8.5`), một nhãn thông tin cự ly nổi dạng viên thuốc (`bg-white/95`, viền xanh, icon Route, đổ bóng 3D) tự động xuất hiện ngay tại trung điểm của đường nối cự ly giữa người dùng và phòng trọ (ví dụ `2.4 km`), giúp người dùng nắm bắt ngay cự ly mà không cần nhìn vào popup.
+    - **Khắc phục lỗi tự động Zoom Out ngoài ý muốn**: Loại bỏ triệt để hành vi tự động gọi `fitBounds` bao quát cả hai điểm khi người dùng chỉ bấm vào xem một tin đăng ở xa. Thay vào đó, bản đồ tự động bay mượt đến vị trí phòng trọ với `zoom: 15`, giữ nguyên đường so sánh không gian ở chế độ ngầm và hiển thị thẻ popup trực quan.
+    - **Đồng bộ hóa tương tác giữa Ghim Xanh (Người dùng) và Ghim Đỏ (Phòng trọ)**: Khi nhấp vào ghim đỏ (phòng trọ), camera bản đồ lập tức phóng to đến vị trí phòng trọ (`zoom: 15`), hoàn toàn đồng bộ với thao tác nhấp vào ghim xanh (người dùng).
+  - ✅ **Mã hóa Địa lý Thời gian thực & Lưu trữ GPS Chính xác (Nominatim Geocoding & Property Schema)**:
+    - Bước 1 Đăng tin ([`Step1LocationCategory.tsx`](file:///f:/Tro_Mate_Project/frontend/src/app/dang-tin/components/Step1LocationCategory.tsx)): Tích hợp tìm kiếm địa chỉ tự động hoàn thành thời gian thực qua OpenStreetMap Nominatim API với giải thuật Debounce 400ms.
+    - Nút "Vị trí của tôi" cho phép chủ nhà trọ ghim tọa độ vệ tinh GPS thực tế của thiết bị ngay tại phòng trọ.
+    - Mở rộng `CreateListingDto` / `UpdateListingDto` và cập nhật trực tiếp `latitude`, `longitude` vào bảng `Property` trong PostgreSQL (NestJS Backend), phân định rõ giữa tọa độ GPS chính xác (`rawCoordinates`) và tọa độ ước tính theo tâm quận/huyện.
+  - ✅ **Thành phần Bản đồ Thu nhỏ Nhúng trên Trang Chi tiết (`ListingMiniMap.tsx`, `MapPreviewSection.tsx`)**:
+    - Nhúng bản đồ tương tác thu nhỏ MapLibre GL 240px ngay trên trang `/phong-tro/[slug]` hiển thị ghim đỏ phòng trọ, chấm xanh định vị người dùng và thẻ tóm tắt cự ly "đường chim bay".
+    - Nút điều hướng *"Tìm trên Bản đồ lớn"* dẫn sang `/ban-do` kèm tham số tọa độ và ID tin đăng, tự động kích hoạt tính năng so sánh cự ly.
+

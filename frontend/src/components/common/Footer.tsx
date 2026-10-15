@@ -1,10 +1,21 @@
+"use client";
+
 import React from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { Phone, Mail, MapPin, Headphones, QrCode } from "lucide-react";
 import { HOTLINE, SUPPORT_EMAIL } from "@/lib/constants";
 
 export function Footer() {
+  const pathname = usePathname();
+
+  // Không hiển thị Footer trên trang Bản đồ (/ban-do) hoặc trang Quản lý (/quan-ly)
+  // để các giao diện này đạt chuẩn ứng dụng full-screen (không bị cuộn trang xuống footer)
+  if (pathname === "/ban-do" || pathname.startsWith("/ban-do/") || pathname.startsWith("/quan-ly")) {
+    return null;
+  }
+
   return (
     <footer className="bg-white border-t border-slate-200 mt-16 text-slate-600 text-xs">
       {/* Top Contact Bar */}

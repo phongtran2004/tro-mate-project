@@ -18,8 +18,15 @@
    - [5.2. Thuật toán Sinh Vùng Bán kính GeoJSON Circle](#52-thuật-toán-sinh-vùng-bán-kính-geojson-circle)
    - [5.3. Thuật toán Phân giải Tọa độ & Centroid Jitter Fallback](#53-thuật-toán-phân-giải-tọa-độ--centroid-jitter-fallback)
    - [5.4. Thuật toán Khử Đè Ghim & Phân tách Cánh hoa (Screen-Space Collision & Flower Petal Dispersal)](#54-thuật-toán-khử-đè-ghim--phân-tách-cánh-hoa)
+   - [5.5. Cơ chế Định vị Người dùng & Quản lý Quyền (W3C Geolocation & Permissions Cache)](#55-cơ-chế-định-vị-người-dùng--quản-lý-quyền-w3c-geolocation--permissions-cache)
+   - [5.6. Thuật toán So sánh Cự ly Không gian & Lớp phủ Tuyến đường 2 Tầng (Dual-Layer Polyline)](#56-thuật-toán-so-sánh-cự-ly-không-gian--lớp-phủ-tuyến-đường-2-tầng-dual-layer-polyline)
+   - [5.7. Tích hợp Geocoding Thời gian thực & Lưu trữ GPS Chính xác (Nominatim & Property Schema)](#57-tích-hợp-geocoding-thời-gian-thực--lưu-trữ-gps-chính-xác-nominatim--property-schema)
+   - [5.8. Quy tắc Kỹ thuật Neo Tọa độ Marker trong MapLibre GL JS (Marker Anchor Stability Rule)](#58-quy-tắc-kỹ-thuật-neo-tọa-độ-marker-trong-maplibre-gl-js-marker-anchor-stability-rule)
 6. [🔄 Cơ chế Đồng bộ 2 Chiều & Progressive Windowing](#6-cơ-chế-đồng-bộ-2-chiều--progressive-windowing)
 7. [💻 Chi tiết Triển khai Mã nguồn & Cấu trúc Thư mục](#7-chi-tiết-triển-khai-mã-nguồn--cấu-trúc-thư-mục)
+   - [7.1. Cấu trúc Cây Thư mục Dự án](#71-cấu-trúc-cây-thư-mục-dự-án)
+   - [7.2. Các Đoạn mã Cốt lõi Đã Triển khai](#72-các-đoạn-mã-cốt-lõi-đã-triển-khai)
+   - [7.3. Thành phần Bản đồ Thu nhỏ Nhúng (ListingMiniMap & MapPreviewSection)](#73-thành-phần-bản-đồ-thu-nhỏ-nhúng-listingminimap--mappreviewsection)
 8. [⚡ Phân tích Hiệu năng, Vòng đời & Tối ưu Bộ nhớ](#8-phân-tích-hiệu-năng-vòng-đời--tối-ưu-bộ-nhớ)
 9. [🏫 Danh bạ Master Data Điểm nút Trọng điểm](#9-danh-bạ-master-data-điểm-nút-trọng-điểm)
 10. [🧪 Ma trận Kiểm thử & Khuyến nghị Phát triển](#10-ma-trận-kiểm-thử--khuyến-nghị-phát-triển)
@@ -244,6 +251,81 @@ flowchart TD
 
 ---
 
+### 5.5. Cơ chế Định vị Người dùng & Quản lý Quyền (W3C Geolocation & Permissions Cache)
+Triển khai thông qua hook chuyên dụng [`frontend/src/hooks/useUserLocation.ts`](file:///f:/Tro_Mate_Project/frontend/src/hooks/useUserLocation.ts):
+- **Phát hiện Vị trí Không gây Phiền nhiễu (Silent Permission Pre-check)**:
+  - Khi người dùng vừa mở trang bản đồ, hệ thống thăm dò trạng thái quyền trước thông qua `navigator.permissions.query({ name: "geolocation" })`.
+  - Nếu trạng thái là `denied`, hệ thống giữ im lặng tuyệt đối, không kích hoạt popup hỏi quyền làm gián đoạn trải nghiệm người dùng.
+  - Nếu trạng thái là `prompt`, hệ thống chờ người dùng chủ động nhấn nút *"Vị trí của tôi"*.
+  - Nếu trạng thái là `granted`, hệ thống tự động lấy tọa độ hiện thời mà không gây chớp giật giao diện.
+- **Bộ nhớ đệm Tọa độ Cục bộ (Client-Side Location Cache)**:
+  - Tọa độ GPS của người dùng được lưu tạm vào `localStorage` (`tro_mate_user_location`) với thời hạn sống (TTL) là **5 phút** (`300,000ms`).
+  - Khi người dùng F5 hoặc điều hướng giữa các trang trong website, hệ thống khôi phục tức thì vị trí đã biết mà không cần gọi lại API của trình duyệt.
+- **Biểu tượng Vị trí Người dùng Chuẩn Google Maps (Blue Location Pin & Pulse)**:
+  - Trên bản đồ `/ban-do`: Sử dụng icon định vị màu xanh dương hiện đại (`#2563eb`), có tâm tròn trắng tương phản cao, kèm đổ bóng `drop-shadow(0 2px 4px rgba(0,0,0,0.28))`.
+  - Trên Mini-Map trang chi tiết: Chấm tròn xanh kết hợp hiệu ứng sóng âm lan tỏa liên tục (`@keyframes tromate-pulse`).
+- **Nút "Vị trí của tôi" Đồng bộ Trạng thái Thông minh (Camera Focus State Sync)**:
+  - Nút trên Toolbar bản đồ liên tục tính toán khoảng cách giữa tâm camera hiện tại (`map.getCenter()`) và tọa độ thực của người dùng.
+  - Chỉ khi người dùng thực sự đang nhìn vào vị trí của mình (sai số $\le 0.005^\circ \approx 500\text{m}$ và $\text{zoom} \ge 13.5$), nút mới chuyển sang màu xanh dương nổi bật (`text-blue-600 font-bold`). Khi người dùng kéo bản đồ đi nơi khác, nút tự động trở về màu đen xám tinh tế, không viền hộp thừa thãi.
+
+---
+
+### 5.6. Thuật toán So sánh Cự ly Không gian & Lớp phủ Tuyến đường 2 Tầng (Dual-Layer Polyline)
+Khi người dùng chọn bất kỳ tin đăng nào trên bản đồ:
+- **Tự động So sánh Cự ly Không gian (Zero-Click Spatial Comparison)**:
+  - Người dùng không cần phải bấm thêm nút "So sánh" rườm rà. Ngay khi nhấp vào tin đăng (trên thẻ danh sách bên trái hoặc trên ghim bản đồ), hệ thống lập tức kích hoạt chế độ so sánh tuyến đường giữa người dùng và phòng trọ.
+  - Tính toán khoảng cách cự ly theo công thức Haversine và hiển thị trực tiếp bên trong thẻ Popup: `Cách bạn: X.X km`.
+  - Tích hợp tùy chọn sắp xếp danh sách *"📍 Gần tôi nhất"* (`NEAR_ME`) sắp xếp danh sách phòng trọ theo thứ tự khoảng cách tăng dần từ vị trí GPS của người dùng.
+- **Kỹ thuật Kết xuất Đường nối Trực quan 2 Lớp (Dual-Layer Polyline Rendering)**:
+  Để đường nối cự ly luôn hiển thị sắc nét trên cả hai nền bản đồ (nền gạch trắng Google Roadmap lẫn nền ảnh vệ tinh Google Satellite tối màu), hệ thống sử dụng kỹ thuật 2 lớp WebGL GeoJSON LineString:
+  1. **Lớp Lót Tương phản (Casing Underlayer - `route-comparison-line-casing`)**:
+     - `line-color: "#ffffff"` (Trắng tinh khiết).
+     - `line-width: 6.5px`.
+     - `line-opacity: 0.95`.
+  2. **Lớp Lõi Tuyến đường Nét đứt (Core Dashed Line - `route-comparison-line-core`)**:
+     - `line-color: "#2563eb"` (Xanh hoàng gia Royal Blue).
+     - `line-width: 3.5px`.
+     - `line-dasharray: [3, 2]`.
+- **Thanh Điều khiển Nổi So sánh Nhanh (Floating Quick Compare Bar)**:
+  - Khi người dùng zoom ra xa khỏi vùng chi tiết ($\text{zoom} < 8.5$), thẻ popup phòng trọ tự động ẩn đi để nhường chỗ cho tầm nhìn vĩ mô.
+  - Một thanh công cụ nổi tinh gọn xuất hiện ở giữa mép trên bản đồ (`top-3 left-1/2`), hiển thị tiêu đề phòng trọ đang so sánh kèm nút ghim đỏ (nhấp vào sẽ bay mượt camera tới phòng trọ) và nút *"Tắt so sánh"* giúp người dùng dễ dàng khôi phục trạng thái xem toàn bộ tin đăng.
+
+---
+
+### 5.7. Tích hợp Geocoding Thời gian thực & Lưu trữ GPS Chính xác (Nominatim & Property Schema)
+Trong quy trình đăng tin phòng trọ của Chủ nhà ([`Step1LocationCategory.tsx`](file:///f:/Tro_Mate_Project/frontend/src/app/dang-tin/components/Step1LocationCategory.tsx)):
+- **Mã hóa Địa lý Thời gian thực (Real-time Address Autocomplete with Nominatim)**:
+  - Khi chủ nhà nhập địa chỉ (ví dụ: *"23 Lê Lợi, Quận 1, TP. Hồ Chí Minh"*), hệ thống gửi yêu cầu bất đồng bộ đến OpenStreetMap Nominatim API (`https://nominatim.openstreetmap.org/search`) với cơ chế trì hoãn (Debounce **400ms**).
+  - Trả về danh sách gợi ý địa điểm chính xác có kinh độ và vĩ độ chuẩn WGS84.
+- **Nút Ghim GPS Tức thì ("Vị trí của tôi")**:
+  - Chủ nhà đứng trực tiếp tại phòng trọ có thể bấm nút *"Vị trí của tôi"* để lấy tọa độ vệ tinh GPS chính xác của thiết bị trong vòng $1$ giây.
+- **Lưu trữ Tọa độ GPS Chính xác vào Cơ sở Dữ liệu**:
+  - Dữ liệu tọa độ được gửi lên máy chủ thông qua `coordinateLat` và `coordinateLng` trong `CreateListingDto` / `UpdateListingDto`.
+  - Backend NestJS lưu trữ trực tiếp vào bảng `Property` (`latitude`, `longitude`).
+  - Khi hiển thị lại trên bản đồ, hệ thống phân biệt rõ ràng:
+    + `rawCoordinates`: Tọa độ GPS thực tế do chủ nhà cung cấp $\rightarrow$ Ghim chính xác tuyệt đối $100\%$.
+    + `fallback centroid`: Tọa độ tâm quận/huyện phân tán $\rightarrow$ Hiển thị thông báo hỗ trợ người dùng.
+
+---
+
+### 5.8. Quy tắc Kỹ thuật Neo Tọa độ Marker trong MapLibre GL JS (Marker Anchor Stability Rule)
+Một bài học kiến trúc quan trọng khi làm việc với MapLibre GL JS:
+- **Cơ chế neo tọa độ nội dòng của MapLibre**:
+  Khi khởi tạo `new maplibregl.Marker({ element: el, anchor: 'bottom' })`, MapLibre tính toán tọa độ màn hình và gán trực tiếp thuộc tính CSS nội dòng vào chính phần tử root `el`:
+  ```css
+  transform: translate(-50%, -100%) translate(824px, 450px);
+  ```
+- **Nguyên nhân lỗi Ghim bị "Bắn ra / Lệch tọa độ" khi Hover**:
+  Nếu gán các lớp tiện ích CSS như `hover:scale-110` hay `transition-transform duration-200` trực tiếp lên phần tử root `el`:
+  - Thuộc tính `transform: scale(1.1)` của CSS sẽ xung đột hoặc ghi đè lên chuỗi tọa độ `translate(Xpx, Ypx)` của MapLibre.
+  - Điểm neo mặc định `transform-origin: 50% 50%` sẽ nhấc chân ghim nhọn dưới đáy lên trên, khiến ghim bị giật nảy hoặc dịch chuyển sai lệch hàng chục pixel khỏi tọa độ thực tế.
+- **Quy tắc Chuẩn mực Senior**:
+  1. **Tuyệt đối không áp dụng `transform`, `scale` hay `transition-transform` lên phần tử root `el` của Marker**.
+  2. Toàn bộ hiệu ứng thị giác tương tác (hover) phải được ủy nhiệm xuống phần tử con bên trong (`<svg>` hoặc `<div>` con), và ưu tiên sử dụng các bộ lọc ánh sáng (`hover:brightness-110`) kết hợp đổ bóng (`hover:drop-shadow-[0_4px_6px_rgba(0,0,0,0.35)]`).
+  3. Đảm bảo chân ghim định vị luôn bám dính $100\%$ vững chãi vào tọa độ địa lý chuẩn xác trên mặt đất, mang lại trải nghiệm chuyên nghiệp tương đương Google Maps và Apple Maps.
+
+---
+
 ## 6. Cơ chế Đồng bộ 2 Chiều & Progressive Windowing
 
 Giao diện `/ban-do` là sự kết hợp giữa **Cột trái (Danh sách tin thẻ)** và **Cột phải (Bản đồ tương tác WebGL)**:
@@ -321,23 +403,39 @@ frontend/
 │       └── maplibre-gl-shared.mjs     # Module dùng chung cho Web Worker
 ├── src/
 │   ├── app/
-│   │   └── ban-do/
-│   │       └── page.tsx               # Orchestrator: Quản lý Filter state, Viewport sync, Progressive slice
+│   │   ├── ban-do/
+│   │   │   └── page.tsx               # Orchestrator: Quản lý Filter state, Viewport sync, Progressive slice, Quick compare bar
+│   │   ├── dang-tin/
+│   │   │   └── components/
+│   │   │       └── Step1LocationCategory.tsx # Tích hợp Geocoding Nominatim thời gian thực & Ghim GPS
+│   │   └── phong-tro/[slug]/
+│   │       └── page.tsx               # Nhúng MapPreviewSection & Mini-map trong trang chi tiết
 │   ├── components/
-│   │   └── map/
-│   │       └── MapView.tsx            # WebGL Renderer: MapLibre GL, Layers, Markers, Popups, 3D, Fullscreen
+│   │   ├── map/
+│   │   │   ├── MapView.tsx            # WebGL Renderer: MapLibre GL, Layers, Markers, Dual Polyline, 3D, Fullscreen
+│   │   │   └── ListingMiniMap.tsx     # Bản đồ thu nhỏ nhúng (Embedded Mini-Map) độ cao 240px
+│   │   └── listing/
+│   │       ├── ListingCard.tsx        # Thẻ danh sách có Badge cự ly "Cách bạn: X.X km"
+│   │       └── MapPreviewSection.tsx  # Khối xem trước vị trí & cự ly đường chim bay trên trang chi tiết
+│   ├── hooks/
+│   │   └── useUserLocation.ts         # Hook định vị GPS người dùng, silent permissions query & local cache
 │   └── lib/
 │       ├── geo.ts                     # Utilities: Haversine, GeoJSON circle, resolveCoordinates, Bounds
 │       ├── vietnam-boundary.json      # GADM 4.1 GeoJSON ranh giới quốc gia (45 polygons)
 │       └── geo/
 │           ├── landmarks.ts           # Master Data danh bạ các trường ĐH & khu công nghệ
 │           └── provinces.ts           # Master Data tọa độ các Tỉnh / Thành phố
+backend/
+└── src/
+    └── listings/
+        ├── dto/listing.dto.ts         # Bổ sung coordinateLat, coordinateLng vào CreateListingDto / UpdateListingDto
+        └── listings.service.ts        # Lưu tọa độ GPS chính xác vào bảng Property trong PostgreSQL
 ```
 
-### Các đoạn mã cốt lõi đã triển khai:
+### 7.2. Các Đoạn mã Cốt lõi Đã Triển khai:
 
 #### 1. Khởi tạo MapLibre GL và khóa khung nhìn Đông Nam Á:
-*(Trích từ [`frontend/src/components/map/MapView.tsx`](file:///f:/Tro_Mate_Project/frontend/src/components/map/MapView.tsx#L255-L267))*
+*(Trích từ [`frontend/src/components/map/MapView.tsx`](file:///f:/Tro_Mate_Project/frontend/src/components/map/MapView.tsx))*
 ```typescript
 const map = new maplibregl.Map({
   container: mapContainerRef.current,
@@ -355,10 +453,11 @@ const map = new maplibregl.Map({
 ```
 
 #### 2. Cấu hình ghim giá nền tối viền trắng chuẩn Batdongsan:
-*(Trích từ [`frontend/src/components/map/MapView.tsx`](file:///f:/Tro_Mate_Project/frontend/src/components/map/MapView.tsx#L628-L677))*
+*(Trích từ [`frontend/src/components/map/MapView.tsx`](file:///f:/Tro_Mate_Project/frontend/src/components/map/MapView.tsx))*
 ```typescript
 const el = document.createElement("div");
-el.className = "group cursor-pointer select-none flex flex-col items-center transition-transform duration-200";
+// Loại bỏ transition-transform để tránh giật lag tọa độ khi pan/zoom
+el.className = "group cursor-pointer select-none flex flex-col items-center";
 
 let pillStyle = "bg-slate-900 text-white shadow-md border-[1.5px] border-white";
 let beakColor = "border-t-slate-900";
@@ -378,6 +477,21 @@ if (isSelected) {
   el.style.zIndex = "25";
 }
 ```
+
+---
+
+### 7.3. Thành phần Bản đồ Thu nhỏ Nhúng (ListingMiniMap & MapPreviewSection)
+Nhằm hiện thực hóa giải pháp so sánh vị trí phòng trọ trực quan ngay tại trang chi tiết mà không buộc người dùng phải chuyển hướng:
+- **`ListingMiniMap.tsx`**:
+  - Khởi tạo instance MapLibre GL nhẹ, kích thước cố định $240\text{px}$ với `renderWorldCopies: false` và `attributionControl: false`.
+  - Hiển thị ghim đỏ phòng trọ (`pinEl`) tại tọa độ chính xác kèm chấm xanh vị trí người dùng (`tromate-user-marker`).
+  - Hỗ trợ đầy đủ bộ điều khiển thu phóng `NavigationControl` ở góc dưới bên phải.
+  - Sử dụng kỹ thuật `next/dynamic` với cờ `ssr: false` để tránh lỗi Hydration trên Next.js Server Components.
+- **`MapPreviewSection.tsx`**:
+  - Gọi hook `useUserLocation({ silent: true })` để tự động kiểm tra xem người dùng đã bật định vị trước đó hay chưa.
+  - Nếu đã có tọa độ của cả hai bên: Tính toán cự ly đường chim bay bằng hàm `calculateHaversineDistanceKm()` và định dạng qua `formatDistance()`.
+  - Hiển thị thẻ tóm tắt nổi bật: **"Khoảng cách từ vị trí của bạn: X.X km - đường chim bay (Haversine)"** với tông màu xanh ngọc dịu mắt (`bg-emerald-50`, `text-emerald-800`).
+  - Nút chuyển hướng *"Tìm trên Bản đồ lớn"* dẫn về `/ban-do?lat=X&lng=Y&listingId=Z`, tự động focus camera và kích hoạt so sánh cự ly trên trang bản đồ chính.
 
 ---
 
