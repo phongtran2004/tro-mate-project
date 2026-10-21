@@ -350,25 +350,25 @@ function AdminListingsContent() {
                     {/* Cột 4: Hạng VIP */}
                     <td className="py-4 px-3 whitespace-nowrap">
                       {item.vipTier === "VIP_DIAMOND" && (
-                        <span className="inline-flex items-center justify-center w-[115px] gap-1 whitespace-nowrap rounded-full border border-rose-200 bg-rose-50 py-0.5 text-[11px] font-semibold text-rose-700 text-center shadow-2xs">
-                          <Gem className="size-3 shrink-0" />
+                        <span className="inline-flex items-center justify-center w-[115px] gap-1 whitespace-nowrap rounded-md border border-rose-200/70 bg-rose-50/60 py-0.5 text-[11px] font-medium text-rose-800 text-center shadow-2xs">
+                          <Gem className="size-3 shrink-0 text-rose-600" />
                           <span>VIP Kim Cương</span>
                         </span>
                       )}
                       {item.vipTier === "VIP_GOLD" && (
-                        <span className="inline-flex items-center justify-center w-[115px] gap-1 whitespace-nowrap rounded-full border border-amber-200 bg-amber-50 py-0.5 text-[11px] font-semibold text-amber-700 text-center shadow-2xs">
-                          <Crown className="size-3 shrink-0" />
+                        <span className="inline-flex items-center justify-center w-[115px] gap-1 whitespace-nowrap rounded-md border border-amber-200/70 bg-amber-50/60 py-0.5 text-[11px] font-medium text-amber-800 text-center shadow-2xs">
+                          <Crown className="size-3 shrink-0 text-amber-600" />
                           <span>VIP Vàng</span>
                         </span>
                       )}
                       {item.vipTier === "VIP_SILVER" && (
-                        <span className="inline-flex items-center justify-center w-[115px] gap-1 whitespace-nowrap rounded-full border border-slate-200 bg-slate-100 py-0.5 text-[11px] font-semibold text-slate-700 text-center shadow-2xs">
-                          <ShieldCheck className="size-3 shrink-0 text-slate-600" />
+                        <span className="inline-flex items-center justify-center w-[115px] gap-1 whitespace-nowrap rounded-md border border-slate-200 bg-slate-100 py-0.5 text-[11px] font-medium text-slate-700 text-center shadow-2xs">
+                          <ShieldCheck className="size-3 shrink-0 text-slate-500" />
                           <span>VIP Bạc</span>
                         </span>
                       )}
                       {(!item.vipTier || item.vipTier === "NORMAL") && (
-                        <span className="inline-flex items-center justify-center w-[115px] whitespace-nowrap rounded-full border border-slate-200/70 bg-slate-50 py-0.5 text-[11px] font-normal text-slate-500 text-center shadow-2xs">
+                        <span className="inline-flex items-center justify-center w-[115px] whitespace-nowrap rounded-md border border-slate-200/70 bg-slate-50 py-0.5 text-[11px] font-normal text-slate-500 text-center shadow-2xs">
                           Tin Thường
                         </span>
                       )}
@@ -377,7 +377,7 @@ function AdminListingsContent() {
                     {/* Cột 5: Xác thực */}
                     <td className="py-4 px-3 whitespace-nowrap">
                       {item.isVerified ? (
-                        <span className="inline-flex items-center justify-center w-[105px] gap-1 whitespace-nowrap rounded-full border border-emerald-200 bg-emerald-50 py-0.5 text-[11px] font-semibold text-emerald-700 text-center shadow-2xs">
+                        <span className="inline-flex items-center justify-center w-[100px] gap-1 whitespace-nowrap rounded-md border border-slate-200/90 bg-slate-50 py-0.5 text-[11px] font-medium text-slate-700 text-center shadow-2xs">
                           <CheckCircle2 className="size-3 text-emerald-600 shrink-0" />
                           <span>Xác thực</span>
                         </span>
@@ -389,32 +389,34 @@ function AdminListingsContent() {
                     {/* Cột 6: Trạng thái */}
                     <td className="py-4 px-3 whitespace-nowrap">
                       {item.status === "PUBLISHED" && (
-                        <span className="inline-flex items-center justify-center w-[95px] whitespace-nowrap rounded-full border border-sky-200 bg-sky-50 py-0.5 text-[11px] font-semibold text-sky-700 text-center shadow-2xs">
-                          Đang hiển thị
+                        <span className="inline-flex items-center justify-center w-[95px] gap-1.5 whitespace-nowrap rounded-md border border-slate-200/90 bg-slate-50 py-0.5 text-[11px] font-medium text-slate-700 text-center shadow-2xs">
+                          <span className="size-1.5 rounded-full bg-emerald-500 shrink-0"></span>
+                          <span>Đang hiển thị</span>
                         </span>
                       )}
                       {item.status === "PENDING" && (
-                        <span className="inline-flex items-center justify-center w-[95px] whitespace-nowrap rounded-full border border-amber-200 bg-amber-50 py-0.5 text-[11px] font-semibold text-amber-700 text-center shadow-2xs">
-                          Chờ duyệt
+                        <span className="inline-flex items-center justify-center w-[95px] gap-1.5 whitespace-nowrap rounded-md border border-amber-200/80 bg-amber-50/70 py-0.5 text-[11px] font-medium text-amber-700 text-center shadow-2xs">
+                          <span className="size-1.5 rounded-full bg-amber-500 shrink-0"></span>
+                          <span>Chờ duyệt</span>
                         </span>
                       )}
                       {item.status === "REJECTED" && (
-                        <span className="inline-flex items-center justify-center w-[95px] whitespace-nowrap rounded-full border border-rose-200 bg-rose-50 py-0.5 text-[11px] font-semibold text-rose-700 text-center shadow-2xs">
+                        <span className="inline-flex items-center justify-center w-[95px] whitespace-nowrap rounded-md border border-rose-200/80 bg-rose-50/70 py-0.5 text-[11px] font-medium text-rose-700 text-center shadow-2xs">
                           Bị từ chối
                         </span>
                       )}
                       {item.status === "HIDDEN" && (
-                        <span className="inline-flex items-center justify-center w-[95px] whitespace-nowrap rounded-full border border-slate-200 bg-slate-100 py-0.5 text-[11px] font-medium text-slate-600 text-center shadow-2xs">
+                        <span className="inline-flex items-center justify-center w-[95px] whitespace-nowrap rounded-md border border-slate-200 bg-slate-100 py-0.5 text-[11px] font-medium text-slate-600 text-center shadow-2xs">
                           Đã tạm ẩn
                         </span>
                       )}
                       {item.status === "EXPIRED" && (
-                        <span className="inline-flex items-center justify-center w-[95px] whitespace-nowrap rounded-full border border-slate-200 bg-slate-100 py-0.5 text-[11px] font-medium text-slate-500 text-center shadow-2xs">
+                        <span className="inline-flex items-center justify-center w-[95px] whitespace-nowrap rounded-md border border-slate-200 bg-slate-100 py-0.5 text-[11px] font-medium text-slate-500 text-center shadow-2xs">
                           Đã hết hạn
                         </span>
                       )}
                       {item.status === "DRAFT" && (
-                        <span className="inline-flex items-center justify-center w-[95px] whitespace-nowrap rounded-full border border-slate-200 bg-slate-100 py-0.5 text-[11px] font-medium text-slate-600 text-center shadow-2xs">
+                        <span className="inline-flex items-center justify-center w-[95px] whitespace-nowrap rounded-md border border-slate-200 bg-slate-100 py-0.5 text-[11px] font-medium text-slate-600 text-center shadow-2xs">
                           Bản nháp
                         </span>
                       )}

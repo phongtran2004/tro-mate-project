@@ -225,15 +225,15 @@ export default function AdminUsersPage() {
                       {/* Vai trò */}
                       <td className="py-4 px-3 whitespace-nowrap">
                         {isAdmin ? (
-                          <span className="inline-flex items-center justify-center w-[100px] rounded-md border border-purple-200 bg-purple-50 py-0.5 text-[11px] font-semibold text-purple-700 text-center whitespace-nowrap shadow-2xs">
+                          <span className="inline-flex items-center justify-center w-[100px] rounded-md border border-slate-300 bg-slate-800 py-0.5 text-[11px] font-medium text-white text-center whitespace-nowrap shadow-2xs">
                             Quản trị viên
                           </span>
                         ) : isLandlord ? (
-                          <span className="inline-flex items-center justify-center w-[100px] rounded-md border border-blue-200 bg-blue-50 py-0.5 text-[11px] font-semibold text-blue-700 text-center whitespace-nowrap shadow-2xs">
+                          <span className="inline-flex items-center justify-center w-[100px] rounded-md border border-slate-200 bg-slate-100 py-0.5 text-[11px] font-medium text-slate-800 text-center whitespace-nowrap shadow-2xs">
                             Chủ trọ
                           </span>
                         ) : (
-                          <span className="inline-flex items-center justify-center w-[100px] rounded-md border border-slate-200 bg-slate-100 py-0.5 text-[11px] font-semibold text-slate-700 text-center whitespace-nowrap shadow-2xs">
+                          <span className="inline-flex items-center justify-center w-[100px] rounded-md border border-slate-200/70 bg-slate-50 py-0.5 text-[11px] font-normal text-slate-600 text-center whitespace-nowrap shadow-2xs">
                             Khách thuê
                           </span>
                         )}
@@ -262,12 +262,12 @@ export default function AdminUsersPage() {
                       {/* Trạng thái */}
                       <td className="py-4 px-3 text-center whitespace-nowrap">
                         {user.status === "ACTIVE" ? (
-                          <span className="inline-flex items-center justify-center w-[95px] gap-1 rounded-md border border-emerald-200 bg-emerald-50 py-0.5 text-[11px] font-semibold text-emerald-700 text-center whitespace-nowrap shadow-2xs">
+                          <span className="inline-flex items-center justify-center w-[95px] gap-1.5 rounded-md border border-slate-200/80 bg-slate-50 py-0.5 text-[11px] font-medium text-slate-700 text-center whitespace-nowrap shadow-2xs">
                             <span className="size-1.5 rounded-full bg-emerald-500" />
                             Hoạt động
                           </span>
                         ) : (
-                          <span className="inline-flex items-center justify-center w-[95px] gap-1 rounded-md border border-rose-200 bg-rose-50 py-0.5 text-[11px] font-semibold text-rose-700 text-center whitespace-nowrap shadow-2xs">
+                          <span className="inline-flex items-center justify-center w-[95px] gap-1.5 rounded-md border border-rose-200/80 bg-rose-50/80 py-0.5 text-[11px] font-medium text-rose-700 text-center whitespace-nowrap shadow-2xs">
                             <span className="size-1.5 rounded-full bg-rose-500" />
                             Đã khóa
                           </span>

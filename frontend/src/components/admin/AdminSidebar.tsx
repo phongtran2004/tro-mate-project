@@ -57,7 +57,7 @@ export function AdminSidebar() {
     {
       label: "Tài chính & Dòng tiền",
       href: "/admin/tai-chinh",
-      icon: <CreditCard className="w-4 h-4 text-emerald-600" />,
+      icon: <CreditCard className="w-4 h-4" />,
     },
     {
       label: "Cấu hình giá & Tiện ích",

@@ -28,15 +28,15 @@ import { Modal } from "@/components/ui/Modal";
 import { cn } from "@/lib/utils";
 
 const REASON_LABELS: Record<string, { label: string; color: string }> = {
-  WRONG_ADDRESS: { label: "Sai địa chỉ / Bản đồ", color: "bg-amber-50 text-amber-700 border-amber-200" },
-  WRONG_INFO: { label: "Sai thông tin phòng", color: "bg-amber-50 text-amber-700 border-amber-200" },
-  FAKE_PHOTOS: { label: "Hình ảnh giả mạo", color: "bg-purple-50 text-purple-700 border-purple-200" },
-  DUPLICATED: { label: "Tin đăng trùng lặp", color: "bg-blue-50 text-blue-700 border-blue-200" },
-  UNREACHABLE: { label: "Không liên lạc được", color: "bg-orange-50 text-orange-700 border-orange-200" },
-  FAKE_LISTING: { label: "Lừa đảo / Phòng ảo", color: "bg-rose-50 text-rose-700 border-rose-200 font-bold" },
-  ALREADY_RENTED: { label: "Phòng đã cho thuê", color: "bg-slate-100 text-slate-700 border-slate-200" },
-  MAP_ERROR: { label: "Lỗi định vị bản đồ", color: "bg-sky-50 text-sky-700 border-sky-200" },
-  OTHER: { label: "Lý do khác", color: "bg-slate-100 text-slate-700 border-slate-200" },
+  WRONG_ADDRESS: { label: "Sai địa chỉ / Bản đồ", color: "bg-slate-100 text-slate-700 border-slate-200/80" },
+  WRONG_INFO: { label: "Sai thông tin phòng", color: "bg-slate-100 text-slate-700 border-slate-200/80" },
+  FAKE_PHOTOS: { label: "Hình ảnh giả mạo", color: "bg-slate-100 text-slate-700 border-slate-200/80" },
+  DUPLICATED: { label: "Tin đăng trùng lặp", color: "bg-slate-100 text-slate-700 border-slate-200/80" },
+  UNREACHABLE: { label: "Không liên lạc được", color: "bg-slate-100 text-slate-700 border-slate-200/80" },
+  FAKE_LISTING: { label: "Lừa đảo / Phòng ảo", color: "bg-slate-100 text-slate-700 border-slate-200/80" },
+  ALREADY_RENTED: { label: "Phòng đã cho thuê", color: "bg-slate-100 text-slate-700 border-slate-200/80" },
+  MAP_ERROR: { label: "Lỗi định vị bản đồ", color: "bg-slate-100 text-slate-700 border-slate-200/80" },
+  OTHER: { label: "Lý do khác", color: "bg-slate-100 text-slate-700 border-slate-200/80" },
 };
 
 function formatPhone(phone?: string | null): string {

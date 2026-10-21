@@ -64,7 +64,7 @@ export default function AdminFinancePage() {
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         {/* Card 1: Tổng tiền nạp */}
         <div className="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-xs flex items-center gap-3.5">
-          <div className="w-10 h-10 rounded-lg bg-emerald-50 text-emerald-600 border border-emerald-100 flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-lg bg-slate-100 text-slate-700 border border-slate-200/80 flex items-center justify-center shrink-0">
             <ArrowDownLeft className="w-5 h-5" />
           </div>
           <div>
@@ -76,25 +76,25 @@ export default function AdminFinancePage() {
 
         {/* Card 2: Doanh thu VIP */}
         <div className="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-xs flex items-center gap-3.5">
-          <div className="w-10 h-10 rounded-lg bg-amber-50 text-amber-600 border border-amber-100 flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-lg bg-slate-100 text-slate-700 border border-slate-200/80 flex items-center justify-center shrink-0">
             <TrendingUp className="w-5 h-5" />
           </div>
           <div>
             <p className="text-xs text-slate-500 font-medium">Doanh thu Gói VIP</p>
-            <p className="text-xl sm:text-2xl font-bold text-amber-600">{formatCurrency(stats?.totalRevenue || 0)}</p>
+            <p className="text-xl sm:text-2xl font-bold text-slate-900">{formatCurrency(stats?.totalRevenue || 0)}</p>
             <span className="text-[10px] font-medium text-slate-400">Doanh thu tiêu thụ ví nội bộ</span>
           </div>
         </div>
 
         {/* Card 3: Tổng giao dịch */}
         <div className="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-xs flex items-center gap-3.5">
-          <div className="w-10 h-10 rounded-lg bg-blue-50 text-blue-600 border border-blue-100 flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-lg bg-slate-100 text-slate-700 border border-slate-200/80 flex items-center justify-center shrink-0">
             <CreditCard className="w-5 h-5" />
           </div>
           <div>
             <p className="text-xs text-slate-500 font-medium">Tổng giao dịch ghi nhận</p>
             <p className="text-xl sm:text-2xl font-bold text-slate-900">{data?.total || 0}</p>
-            <span className="text-[10px] font-medium text-blue-600 font-semibold">Trên toàn bộ hệ thống</span>
+            <span className="text-[10px] font-medium text-slate-400">Trên toàn bộ hệ thống</span>
           </div>
         </div>
       </div>
@@ -183,13 +183,11 @@ export default function AdminFinancePage() {
               ) : (
                 data?.items?.map((tx) => {
                   let typeLabel = "Nạp tiền ví";
-                  let typeBadge = "bg-emerald-50 text-emerald-700 border-emerald-200";
                   let methodLabel = "PayOS VietQR";
                   let MethodIcon = QrCode;
 
                   if (tx.type === "WITHDRAWAL") {
                     typeLabel = "Rút tiền ví";
-                    typeBadge = "bg-rose-50 text-rose-700 border-rose-200";
                     methodLabel = "Chuyển khoản NH";
                     MethodIcon = Building2;
                   } else if (
@@ -198,15 +196,15 @@ export default function AdminFinancePage() {
                     tx.referenceCode?.startsWith("MEM-")
                   ) {
                     typeLabel = "Thanh toán Gói VIP";
-                    typeBadge = "bg-amber-50 text-amber-700 border-amber-200";
                     methodLabel = "Ví nội bộ";
                     MethodIcon = Wallet;
                   } else if (tx.type === "REFUND") {
                     typeLabel = "Hoàn tiền";
-                    typeBadge = "bg-blue-50 text-blue-700 border-blue-200";
                     methodLabel = "Ví nội bộ";
                     MethodIcon = Wallet;
                   }
+
+                  const typeBadge = "bg-slate-100 text-slate-700 border-slate-200/80";
 
                   return (
                     <tr key={tx.id} className="hover:bg-slate-50/80 transition-colors">

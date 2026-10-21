@@ -32,62 +32,62 @@ const REPORT_BADGE_MAP: Record<
 > = {
   SCAM: {
     label: "Nghi vấn lừa đảo",
-    className: "bg-rose-50 text-rose-700 border-rose-200",
-    isSevere: true,
+    className: "bg-slate-100 text-slate-700 border-slate-200/80",
+    isSevere: false,
   },
   FAKE_LISTING: {
     label: "Phòng ảo / Lừa đảo",
-    className: "bg-rose-50 text-rose-700 border-rose-200",
-    isSevere: true,
+    className: "bg-slate-100 text-slate-700 border-slate-200/80",
+    isSevere: false,
   },
   FAKE_PHOTOS: {
     label: "Hình ảnh giả mạo",
-    className: "bg-purple-50 text-purple-700 border-purple-200",
-    isSevere: true,
+    className: "bg-slate-100 text-slate-700 border-slate-200/80",
+    isSevere: false,
   },
   WRONG_INFO: {
     label: "Sai thông tin phòng",
-    className: "bg-amber-50 text-amber-700 border-amber-200",
+    className: "bg-slate-100 text-slate-700 border-slate-200/80",
     isSevere: false,
   },
   WRONG_ADDRESS: {
     label: "Sai địa chỉ",
-    className: "bg-amber-50 text-amber-700 border-amber-200",
+    className: "bg-slate-100 text-slate-700 border-slate-200/80",
     isSevere: false,
   },
   DUPLICATED: {
     label: "Tin trùng lặp",
-    className: "bg-blue-50 text-blue-700 border-blue-200",
+    className: "bg-slate-100 text-slate-700 border-slate-200/80",
     isSevere: false,
   },
   DUPLICATE: {
     label: "Tin trùng lặp",
-    className: "bg-blue-50 text-blue-700 border-blue-200",
+    className: "bg-slate-100 text-slate-700 border-slate-200/80",
     isSevere: false,
   },
   UNREACHABLE: {
     label: "Không liên lạc được",
-    className: "bg-orange-50 text-orange-700 border-orange-200",
+    className: "bg-slate-100 text-slate-700 border-slate-200/80",
     isSevere: false,
   },
   ALREADY_RENTED: {
     label: "Đã cho thuê",
-    className: "bg-slate-100 text-slate-700 border-slate-200",
+    className: "bg-slate-100 text-slate-700 border-slate-200/80",
     isSevere: false,
   },
   EXPIRED: {
     label: "Đã hết phòng",
-    className: "bg-slate-100 text-slate-700 border-slate-200",
+    className: "bg-slate-100 text-slate-700 border-slate-200/80",
     isSevere: false,
   },
   MAP_ERROR: {
     label: "Lỗi vị trí bản đồ",
-    className: "bg-sky-50 text-sky-700 border-sky-200",
+    className: "bg-slate-100 text-slate-700 border-slate-200/80",
     isSevere: false,
   },
   OTHER: {
     label: "Lý do khác",
-    className: "bg-slate-100 text-slate-700 border-slate-200",
+    className: "bg-slate-100 text-slate-700 border-slate-200/80",
     isSevere: false,
   },
 };
@@ -184,7 +184,7 @@ export default function AdminDashboardPage() {
           href="/admin/tai-chinh"
           className="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-xs flex items-center gap-3.5 hover:border-slate-300 transition-all block group"
         >
-          <div className="w-10 h-10 rounded-lg bg-emerald-50 text-emerald-600 border border-emerald-100 flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-lg bg-slate-100 text-slate-700 border border-slate-200/80 flex items-center justify-center shrink-0 group-hover:bg-slate-200/60 transition-colors">
             <TrendingUp className="w-5 h-5" />
           </div>
           <div className="flex-1 min-w-0">
@@ -201,7 +201,7 @@ export default function AdminDashboardPage() {
           href="/admin/tin-dang"
           className="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-xs flex items-center gap-3.5 hover:border-slate-300 transition-all block group"
         >
-          <div className="w-10 h-10 rounded-lg bg-blue-50 text-blue-600 border border-blue-100 flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-lg bg-slate-100 text-slate-700 border border-slate-200/80 flex items-center justify-center shrink-0 group-hover:bg-slate-200/60 transition-colors">
             <Layers className="w-5 h-5" />
           </div>
           <div className="flex-1 min-w-0">
@@ -218,7 +218,7 @@ export default function AdminDashboardPage() {
           href="/admin/khieu-nai"
           className="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-xs flex items-center gap-3.5 hover:border-slate-300 transition-all block group"
         >
-          <div className="w-10 h-10 rounded-lg bg-rose-50 text-[#e03c31] border border-rose-100 flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-lg bg-slate-100 text-slate-700 border border-slate-200/80 flex items-center justify-center shrink-0 group-hover:bg-slate-200/60 transition-colors">
             <ShieldAlert className="w-5 h-5" />
           </div>
           <div className="flex-1 min-w-0">
@@ -235,7 +235,7 @@ export default function AdminDashboardPage() {
           href="/admin/nguoi-dung"
           className="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-xs flex items-center gap-3.5 hover:border-slate-300 transition-all block group"
         >
-          <div className="w-10 h-10 rounded-lg bg-purple-50 text-purple-600 border border-purple-100 flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-lg bg-slate-100 text-slate-700 border border-slate-200/80 flex items-center justify-center shrink-0 group-hover:bg-slate-200/60 transition-colors">
             <Users className="w-5 h-5" />
           </div>
           <div className="flex-1 min-w-0">
@@ -302,7 +302,7 @@ export default function AdminDashboardPage() {
                           <div className="flex items-center gap-2.5 min-w-0 flex-1">
                             <span
                               className={cn(
-                                "inline-flex items-center justify-center w-[132px] shrink-0 rounded-md border py-0.5 text-[10.5px] font-semibold text-center whitespace-nowrap shadow-2xs",
+                                "inline-flex items-center justify-center w-[136px] shrink-0 rounded-md border py-0.5 text-[10.5px] font-semibold text-center whitespace-nowrap shadow-2xs",
                                 badge.className
                               )}
                               title={badge.label}
@@ -320,11 +320,11 @@ export default function AdminDashboardPage() {
 
                           <Link
                             href={`/admin/khieu-nai?reportId=${report.id}`}
-                            className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-white bg-gradient-to-r from-[#e03c31] to-[#ea4b3d] hover:from-[#c93228] hover:to-[#d83c2e] shadow-sm hover:shadow-md hover:shadow-red-500/25 active:scale-95 hover:-translate-y-0.5 transition-all duration-150 cursor-pointer"
+                            className="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 hover:text-[#e03c31] bg-white hover:bg-slate-50 border border-slate-200 hover:border-red-200 shadow-2xs transition-all cursor-pointer"
                             title="Chuyển đến xử lý khiếu nại này"
                           >
                             <span>Xử lý</span>
-                            <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
+                            <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5 text-slate-400 group-hover:text-[#e03c31]" />
                           </Link>
                         </div>
 
@@ -464,7 +464,7 @@ export default function AdminDashboardPage() {
         <div className="p-3.5 sm:px-5 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between">
           <div>
             <h2 className="font-bold text-xs sm:text-sm text-slate-900 flex items-center gap-2">
-              <CreditCard className="w-4 h-4 text-emerald-600" />
+              <CreditCard className="w-4 h-4 text-slate-500" />
               Biến động giao dịch gần đây
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
@@ -511,13 +511,11 @@ export default function AdminDashboardPage() {
                       tx.type === "LISTING_PACKAGE_PAYMENT";
 
                     let typeLabel = "Nạp tiền ví";
-                    let typeBadge = "bg-emerald-50 text-emerald-700 border-emerald-200";
                     let methodLabel = "PayOS VietQR";
                     let MethodIcon = QrCode;
 
                     if (tx.type === "WITHDRAWAL") {
                       typeLabel = "Rút tiền ví";
-                      typeBadge = "bg-rose-50 text-rose-700 border-rose-200";
                       methodLabel = "Chuyển khoản NH";
                       MethodIcon = Building2;
                     } else if (
@@ -526,15 +524,15 @@ export default function AdminDashboardPage() {
                       tx.referenceCode?.startsWith("MEM-")
                     ) {
                       typeLabel = "Thanh toán Gói VIP";
-                      typeBadge = "bg-amber-50 text-amber-700 border-amber-200";
                       methodLabel = "Ví nội bộ";
                       MethodIcon = Wallet;
                     } else if (tx.type === "REFUND") {
                       typeLabel = "Hoàn tiền";
-                      typeBadge = "bg-blue-50 text-blue-700 border-blue-200";
                       methodLabel = "Ví nội bộ";
                       MethodIcon = Wallet;
                     }
+
+                    const typeBadge = "bg-slate-100 text-slate-700 border-slate-200/80";
 
                     return (
                       <tr
