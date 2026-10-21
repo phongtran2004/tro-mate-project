@@ -15,6 +15,7 @@ const TIER_PRIORITY: Record<ListingPackageTier, number> = {
 
 export interface ActiveEntitlement {
   subscriptionId: string;
+  packageName?: string;
   freeActivationsUsed: number;
   freeQuotaLimit: number;
   allowedTier: ListingPackageTier | null;
@@ -54,6 +55,7 @@ export class EntitlementService {
 
     return {
       subscriptionId: sub.id,
+      packageName: sub.membershipPackage?.name,
       freeActivationsUsed: sub.freeActivationsUsed,
       freeQuotaLimit: freeListing ? Number(freeListing.value) : 0,
       allowedTier: freeListing?.allowedTier ?? null,

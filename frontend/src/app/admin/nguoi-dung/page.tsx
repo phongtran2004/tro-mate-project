@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect, Suspense } from "react";
 import Image from "next/image";
+import { useSearchParams } from "next/navigation";
 import {
   Users,
   Search,
@@ -34,11 +35,28 @@ function formatPhoneNumber(phone?: string | null): string {
   return cleaned;
 }
 
-export default function AdminUsersPage() {
-  const [activeTab, setActiveTab] = useState<string>("ALL");
-  const [searchTerm, setSearchTerm] = useState<string>("");
+function AdminUsersContent() {
+  const searchParams = useSearchParams();
+  const initialSearch = searchParams.get("search") || "";
+  const initialTab = searchParams.get("tab") || "ALL";
+
+  const [activeTab, setActiveTab] = useState<string>(initialTab);
+  const [searchTerm, setSearchTerm] = useState<string>(initialSearch);
   const [page, setPage] = useState<number>(1);
   const pageSize = 15;
+
+  useEffect(() => {
+    const s = searchParams.get("search");
+    if (s !== null) {
+      setSearchTerm(s);
+      setPage(1);
+    }
+    const t = searchParams.get("tab");
+    if (t) {
+      setActiveTab(t);
+      setPage(1);
+    }
+  }, [searchParams]);
 
   const { data: stats, refetch: refetchStats } = useGetAdminStatsQuery();
 
@@ -349,5 +367,13 @@ export default function AdminUsersPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function AdminUsersPage() {
+  return (
+    <Suspense fallback={<div className="py-12 text-center text-xs text-slate-400">Đang tải danh sách người dùng...</div>}>
+      <AdminUsersContent />
+    </Suspense>
   );
 }

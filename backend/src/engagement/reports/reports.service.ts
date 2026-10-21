@@ -13,9 +13,14 @@ import {
   ResolveReportDto,
 } from '../dto/engagement.dto';
 
+import { RealtimeGateway } from '../../realtime/realtime.gateway';
+
 @Injectable()
 export class ReportsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly realtimeGateway?: RealtimeGateway,
+  ) {}
 
   async create(userId: string, dto: CreateReportDto) {
     const listing = await this.prisma.listing.findUnique({
@@ -45,15 +50,48 @@ export class ReportsService {
       );
     }
 
-    return this.prisma.report
+    const report = await this.prisma.report
       .create({
         data: {
           ...dto,
           description: dto.description?.trim() || '',
           reporterId: userId,
         },
+        include: {
+          listing: {
+            select: {
+              id: true,
+              title: true,
+            },
+          },
+          reporter: {
+            select: {
+              id: true,
+              fullName: true,
+              phoneNumber: { select: { number: true } },
+            },
+          },
+        },
       })
       .catch((e) => rethrowPrismaError(e, 'Report'));
+
+    // Phát sự kiện realtime thông báo khiếu nại mới tới Ban Quản Trị (Admin)
+    try {
+      this.realtimeGateway?.notifyNewReport({
+        id: report.id,
+        reason: report.reason,
+        description: report.description,
+        listingId: report.listingId,
+        listingTitle: report.listing?.title || 'Phòng trọ',
+        reporterName: report.reporter?.fullName || 'Khách thuê',
+        reporterPhone: report.reporter?.phoneNumber?.number || '',
+        createdAt: report.createdAt,
+      });
+    } catch {
+      // ignore
+    }
+
+    return report;
   }
   async findAll(userId: string, role: UserRole, query: ReportQueryDto) {
     const where: Prisma.ReportWhereInput =

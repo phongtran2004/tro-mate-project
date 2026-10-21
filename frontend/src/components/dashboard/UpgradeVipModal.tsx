@@ -8,7 +8,7 @@ import { formatCurrency } from "@/lib/utils";
 import { VIPTier } from "@/types/listing";
 import { useGetListingPackagesQuery } from "@/store/api/catalogApi";
 import { useUpgradeListingVipMutation } from "@/store/api/listingApi";
-import { useGetWalletMeQuery } from "@/store/api/billingApi";
+import { useGetWalletMeQuery, useGetMyEntitlementQuery } from "@/store/api/billingApi";
 import { DEFAULT_TIER_CONFIG, DURATION_DAY_PRESETS } from "@/constants/package.constants";
 import { Crown, Gem, ShieldCheck, Check, Loader2, AlertCircle, Wallet } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
@@ -40,8 +40,15 @@ export const UpgradeVipModal: React.FC<UpgradeVipModalProps> = ({
   currentTier,
   onUpgradeSuccess,
 }) => {
-  const { data: dbPackages } = useGetListingPackagesQuery();
+  const { data: dbPackages, refetch: refetchPackages } = useGetListingPackagesQuery(undefined, {
+    skip: !isOpen,
+    refetchOnMountOrArgChange: true,
+  });
   const { data: walletData, refetch: refetchWallet } = useGetWalletMeQuery(undefined, {
+    skip: !isOpen,
+    refetchOnMountOrArgChange: true,
+  });
+  const { data: entitlement, refetch: refetchEntitlement } = useGetMyEntitlementQuery(undefined, {
     skip: !isOpen,
     refetchOnMountOrArgChange: true,
   });
@@ -71,12 +78,14 @@ export const UpgradeVipModal: React.FC<UpgradeVipModalProps> = ({
     }
   }, [availableTiers, selectedTier]);
 
-  // Refetch wallet balance every time modal opens
+  // Refetch wallet balance, packages and entitlement every time modal opens
   React.useEffect(() => {
     if (isOpen) {
       refetchWallet();
+      refetchPackages();
+      refetchEntitlement();
     }
-  }, [isOpen, refetchWallet]);
+  }, [isOpen, refetchWallet, refetchPackages, refetchEntitlement]);
 
   // Derive daily price dynamically from DB catalog API with fallback to config constants
   const tierPricing = useMemo(() => {
@@ -89,8 +98,9 @@ export const UpgradeVipModal: React.FC<UpgradeVipModalProps> = ({
 
     if (dbPackages && Array.isArray(dbPackages)) {
       dbPackages.forEach((pkg) => {
-        if (pkg.tier && typeof pkg.dailyPrice === "number") {
-          priceMap[pkg.tier] = pkg.dailyPrice;
+        const p = Number(pkg.dailyPrice);
+        if (pkg.tier && !isNaN(p)) {
+          priceMap[pkg.tier] = p;
         }
       });
     }
@@ -100,14 +110,20 @@ export const UpgradeVipModal: React.FC<UpgradeVipModalProps> = ({
 
   const unitPrice = tierPricing[selectedTier] ?? DEFAULT_TIER_CONFIG[selectedTier].defaultDailyPrice;
   const rawSubtotal = unitPrice * selectedDays;
-  // Hỗ trợ cả giảm theo số tiền cố định (discountAmount) và phần trăm (discountPercent)
-  const discountAmount = appliedVoucher
-    ? (appliedVoucher.discountAmount || 0) + Math.round(rawSubtotal * ((appliedVoucher.discountPercent || 0) / 100))
+
+  // Chiết khấu đặc quyền Hội viên VIP
+  const membershipDiscountPercent = entitlement?.discountPercent || 0;
+  const membershipDiscountAmount = Math.round((rawSubtotal * membershipDiscountPercent) / 100);
+  const afterMembershipDiscount = Math.max(0, rawSubtotal - membershipDiscountAmount);
+
+  // Hỗ trợ giảm theo voucher sau khi đã trừ chiết khấu hội viên
+  const voucherDiscountAmount = appliedVoucher
+    ? (appliedVoucher.discountAmount || 0) + Math.round(afterMembershipDiscount * ((appliedVoucher.discountPercent || 0) / 100))
     : 0;
-  const finalTotal = Math.max(0, rawSubtotal - discountAmount);
+
+  const finalTotal = Math.max(0, afterMembershipDiscount - voucherDiscountAmount);
   const walletBalance = walletData?.balance ?? 0;
-  // Backend chưa xử lý voucher — kiểm tra số dư dựa trên giá thực tế (rawSubtotal)
-  const isInsufficientBalance = walletBalance < rawSubtotal;
+  const isInsufficientBalance = walletBalance < finalTotal;
 
   const handleConfirm = async () => {
     if (isUpgrading) return;
@@ -298,10 +314,19 @@ export const UpgradeVipModal: React.FC<UpgradeVipModalProps> = ({
               <span>Tạm tính ({selectedDays} × {formatCurrency(unitPrice)}):</span>
               <span className="font-bold text-slate-900">{formatCurrency(rawSubtotal)}</span>
             </div>
+            {membershipDiscountAmount > 0 && (
+              <div className="flex justify-between items-center text-amber-800 font-bold bg-amber-50/90 px-2.5 py-1.5 rounded-lg border border-amber-200 text-xs">
+                <span className="flex items-center gap-1.5">
+                  <Crown className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                  Ưu đãi Hội viên {entitlement?.packageName ? `(${entitlement.packageName})` : ""} (-{membershipDiscountPercent}%):
+                </span>
+                <span className="text-amber-700 shrink-0">- {formatCurrency(membershipDiscountAmount)}</span>
+              </div>
+            )}
             {appliedVoucher && (
               <div className="flex justify-between text-emerald-600 font-bold">
                 <span>Voucher áp dụng ({appliedVoucher.code}):</span>
-                <span>- {formatCurrency(discountAmount)}</span>
+                <span>- {formatCurrency(voucherDiscountAmount)}</span>
               </div>
             )}
             <div className="pt-2 border-t border-slate-200 flex justify-between items-baseline">

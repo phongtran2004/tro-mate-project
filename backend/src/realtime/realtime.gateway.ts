@@ -37,13 +37,18 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
 
       if (token) {
         const secret =
+          this.configService.get<string>('JWT_ACCESS_SECRET') ||
           this.configService.get<string>('app.jwt.accessSecret') ||
-          'default_jwt_access_secret_tro_mate_2026';
+          'tro_mate_access_jwt_secret_dev_2026_super_secure_key';
         const payload = this.jwtService.verify(token as string, { secret });
         const userId = payload.sub || payload.id;
         if (userId) {
           client.data.userId = userId;
           await client.join(`user_${userId}`);
+          if (payload.role === 'ADMIN') {
+            await client.join('admin_room');
+            this.logger.log(`⚡ Realtime Admin ${userId} (${client.id}) joined admin_room`);
+          }
           this.logger.log(`⚡ Realtime Client connected & joined user_${userId}: ${client.id}`);
           return;
         }
@@ -64,6 +69,21 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
       await client.join(`user_${userId}`);
       this.logger.log(`⚡ Realtime Client ${client.id} joined user_${userId}`);
     }
+  }
+
+  @SubscribeMessage('join_admin')
+  async handleJoinAdmin(client: Socket) {
+    await client.join('admin_room');
+    this.logger.log(`⚡ Realtime Client ${client.id} manually joined admin_room`);
+  }
+
+  /**
+   * Thông báo khi có khiếu nại / tố cáo mới tới Ban Quản Trị
+   */
+  notifyNewReport(report: any) {
+    if (!this.server) return;
+    this.logger.log(`📢 [REALTIME] Emitting new report event for report #${report.id}`);
+    this.server.to('admin_room').emit('admin:report_created', report);
   }
 
   /**
@@ -121,4 +141,14 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
     if (!this.server) return;
     this.server.to(`user_${userId}`).emit(event, payload);
   }
+
+  /**
+   * Phát sự kiện bảng giá gói VIP được Admin cập nhật cho toàn bộ hệ thống
+   */
+  notifyListingPackagesUpdated(packages: any) {
+    if (!this.server) return;
+    this.logger.log('📢 [REALTIME] Emitting listing packages price update to all clients');
+    this.server.emit('catalog:listing_packages_updated', packages);
+  }
 }
+

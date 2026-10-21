@@ -239,6 +239,21 @@ export const billingApi = baseApi.injectEndpoints({
       transformResponse: (response: any) => response?.data || response || [],
       providesTags: ['Voucher'],
     }),
+
+    getMyEntitlement: builder.query<{
+      subscriptionId: string;
+      packageName?: string;
+      freeActivationsUsed: number;
+      freeQuotaLimit: number;
+      allowedTier: 'NORMAL' | 'VIP_SILVER' | 'VIP_GOLD' | 'VIP_DIAMOND' | null;
+      discountPercent: number;
+      voucherBenefitAmount: number;
+      subscriptionEndAt: string;
+    } | null, void>({
+      query: () => '/entitlements/me',
+      transformResponse: (response: any) => response?.data || response || null,
+      providesTags: ['Subscription'],
+    }),
   }),
 });
 
@@ -254,4 +269,5 @@ export const {
   useUpgradeMembershipMutation,
   useGetMySubscriptionsQuery,
   useGetMyVouchersQuery,
+  useGetMyEntitlementQuery,
 } = billingApi;

@@ -46,11 +46,12 @@ function AdminListingsContent() {
   const initialVerified = searchParams.get("verified") || "ALL";
   const initialStatus = searchParams.get("status") || "ALL";
   const initialVip = searchParams.get("vip") || "ALL";
+  const initialSearch = searchParams.get("search") || "";
 
   const [activeTab, setActiveTab] = useState<string>(initialStatus);
   const [vipFilter, setVipFilter] = useState<string>(initialVip);
   const [verifiedFilter, setVerifiedFilter] = useState<string>(initialVerified);
-  const [searchTerm, setSearchTerm] = useState<string>("");
+  const [searchTerm, setSearchTerm] = useState<string>(initialSearch);
   const [page, setPage] = useState<number>(1);
 
   // Sync state if URL search parameters change dynamically
@@ -66,6 +67,11 @@ function AdminListingsContent() {
     const vipParam = searchParams.get("vip");
     if (vipParam) {
       setVipFilter(vipParam);
+    }
+    const searchParam = searchParams.get("search");
+    if (searchParam !== null) {
+      setSearchTerm(searchParam);
+      setPage(1);
     }
   }, [searchParams]);
 

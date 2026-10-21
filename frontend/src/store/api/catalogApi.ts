@@ -37,7 +37,15 @@ export const catalogApi = baseApi.injectEndpoints({
     }),
     getListingPackages: builder.query<ApiListingPackage[], void>({
       query: () => '/catalog/listing-packages',
-      transformResponse: (response: any) => response?.data || response,
+      transformResponse: (response: any) => {
+        const raw = response?.data || response;
+        const list = Array.isArray(raw) ? raw : raw?.items || [];
+        return list.map((item: any) => ({
+          ...item,
+          dailyPrice: Number(item.dailyPrice),
+        }));
+      },
+      providesTags: ['Package'],
     }),
   }),
 });

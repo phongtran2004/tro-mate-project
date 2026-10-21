@@ -110,4 +110,10 @@ export class BillingController {
   myVouchers(@CurrentUser('id') id: string) {
     return this.entitlementService.getActiveVouchers(id);
   }
+
+  @Get('entitlements/me')
+  @ApiOperation({ summary: 'Get my current active entitlement and membership discount' })
+  myEntitlement(@CurrentUser('id') id: string) {
+    return this.entitlementService.getActiveEntitlement(id);
+  }
 }

@@ -17,7 +17,7 @@ import {
 } from "@/constants/package.constants";
 import { VIPTier } from "@/types/listing";
 import { useGetListingPackagesQuery } from "@/store/api/catalogApi";
-import { useGetWalletMeQuery } from "@/store/api/billingApi";
+import { useGetWalletMeQuery, useGetMyEntitlementQuery } from "@/store/api/billingApi";
 import { VoucherModal, VoucherItem } from "@/components/common/VoucherModal";
 import { formatCurrency, cn } from "@/lib/utils";
 import Link from "next/link";
@@ -48,8 +48,15 @@ export const Step4PackagePayment: React.FC<Step4Props> = ({
 }) => {
   const [isVoucherModalOpen, setIsVoucherModalOpen] = useState(false);
 
-  const { data: apiPackages } = useGetListingPackagesQuery();
-  const { data: walletData } = useGetWalletMeQuery();
+  const { data: apiPackages } = useGetListingPackagesQuery(undefined, {
+    refetchOnMountOrArgChange: true,
+  });
+  const { data: walletData } = useGetWalletMeQuery(undefined, {
+    refetchOnMountOrArgChange: true,
+  });
+  const { data: entitlement } = useGetMyEntitlementQuery(undefined, {
+    refetchOnMountOrArgChange: true,
+  });
   const currentWalletBalance = walletData?.balance || 0;
 
   const tierConfigs = useMemo(() => {
@@ -82,24 +89,30 @@ export const Step4PackagePayment: React.FC<Step4Props> = ({
     const days = formData.durationDays || 1;
     const baseTotal = dailyPrice * days;
 
+    const membershipDiscountPercent = entitlement?.discountPercent || 0;
+    const membershipDiscountAmount = formData.selectedTier !== "NORMAL"
+      ? Math.round((baseTotal * membershipDiscountPercent) / 100)
+      : 0;
+    const afterMembershipDiscount = Math.max(0, baseTotal - membershipDiscountAmount);
+
     let durationDiscountPercent = 0;
     if (days >= 30) durationDiscountPercent = 10;
     else if (days >= 15) durationDiscountPercent = 5;
 
-    const durationDiscountAmount = (baseTotal * durationDiscountPercent) / 100;
+    const durationDiscountAmount = (afterMembershipDiscount * durationDiscountPercent) / 100;
 
     let voucherDiscountAmount = 0;
     if (formData.voucher) {
       if (formData.voucher.discountAmount) {
         voucherDiscountAmount = formData.voucher.discountAmount;
       } else if (formData.voucher.discountPercent) {
-        voucherDiscountAmount = (baseTotal * formData.voucher.discountPercent) / 100;
+        voucherDiscountAmount = (afterMembershipDiscount * formData.voucher.discountPercent) / 100;
       }
     }
 
     const finalTotal = Math.max(
       0,
-      baseTotal - durationDiscountAmount - voucherDiscountAmount
+      afterMembershipDiscount - durationDiscountAmount - voucherDiscountAmount
     );
 
     const isWalletSufficient = currentWalletBalance >= finalTotal;
@@ -109,6 +122,8 @@ export const Step4PackagePayment: React.FC<Step4Props> = ({
       dailyPrice,
       days,
       baseTotal,
+      membershipDiscountPercent,
+      membershipDiscountAmount,
       durationDiscountPercent,
       durationDiscountAmount,
       voucherDiscountAmount,
@@ -116,7 +131,7 @@ export const Step4PackagePayment: React.FC<Step4Props> = ({
       isWalletSufficient,
       balanceShortage,
     };
-  }, [selectedTierMeta, formData.durationDays, formData.voucher, currentWalletBalance]);
+  }, [selectedTierMeta, formData.durationDays, formData.voucher, currentWalletBalance, formData.selectedTier, entitlement]);
 
   return (
     <div className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6 shadow-xs space-y-6">
@@ -280,6 +295,23 @@ export const Step4PackagePayment: React.FC<Step4Props> = ({
                 <span>{selectedTierMeta.name} ({formatCurrency(calculation.dailyPrice)} × {calculation.days} ngày):</span>
                 <span className="font-semibold text-slate-900">{formatCurrency(calculation.baseTotal)}</span>
               </div>
+
+              {calculation.membershipDiscountAmount > 0 && (
+                <div className="flex justify-between items-center text-amber-800 font-bold bg-amber-50/90 px-2.5 py-1.5 rounded-lg border border-amber-200">
+                  <span className="flex items-center gap-1.5">
+                    <Crown className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                    Ưu đãi Hội viên {entitlement?.packageName ? `(${entitlement.packageName})` : ""} (-{calculation.membershipDiscountPercent}%):
+                  </span>
+                  <span className="text-amber-700">- {formatCurrency(calculation.membershipDiscountAmount)}</span>
+                </div>
+              )}
+
+              {calculation.durationDiscountAmount > 0 && (
+                <div className="flex justify-between text-blue-600 font-medium">
+                  <span>Chiết khấu thời lượng (-{calculation.durationDiscountPercent}%):</span>
+                  <span>-{formatCurrency(calculation.durationDiscountAmount)}</span>
+                </div>
+              )}
 
               {calculation.voucherDiscountAmount > 0 && (
                 <div className="flex justify-between text-emerald-600 font-medium">
