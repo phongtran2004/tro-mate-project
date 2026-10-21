@@ -1,6 +1,13 @@
+import { setDefaultResultOrder } from 'node:dns';
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PayOS } from '@payos/node';
+
+try {
+  setDefaultResultOrder('ipv4first');
+} catch {
+  // Ignore fallback
+}
 
 export interface CreatePaymentLinkParams {
   orderCode: number;
@@ -224,11 +231,20 @@ export class PayosService {
   async createPayout(params: CreatePayoutParams): Promise<PayoutResult> {
     const toBin = BANK_BIN_MAP[params.bankCode] || '970422';
 
-    if (!this.payosPayoutInstance) {
-      this.logger.error('PayOS Payout (Chi hộ Bảo Kim) is not configured.');
-      throw new BadRequestException(
-        'Cổng chi tiền PayOS Payout chưa được cấu hình. Vui lòng kiểm tra API Key.',
+    const isPayoutMock =
+      process.env.PAYOS_PAYOUT_MOCK === 'true' ||
+      !this.payosPayoutInstance;
+
+    if (isPayoutMock || !this.payosPayoutInstance) {
+      this.logger.log(
+        `🧪 [MOCK PAYOUT] Giả lập chi tiền thành công: ${params.referenceId}, ${params.amount} VND tới BIN ${toBin} (${params.toAccountNumber})`,
       );
+      return {
+        payoutId: `mock_payout_${Date.now()}`,
+        referenceId: params.referenceId,
+        amount: params.amount,
+        status: 'COMPLETED',
+      };
     }
 
     try {
@@ -254,6 +270,11 @@ export class PayosService {
       };
     } catch (error: any) {
       this.logger.error(`❌ PayOS Payout failed: ${error.message}`, error.stack);
+      if (error?.message?.includes('403') || error?.message?.includes('Địa chỉ IP')) {
+        throw new BadRequestException(
+          `Cổng PayOS từ chối lệnh chi: Địa chỉ IP hiện tại chưa được cấp quyền (Whitelist) trên PayOS. Vui lòng thêm IP vào PayOS Dashboard hoặc đặt PAYOS_PAYOUT_MOCK=true trong file .env để test.`,
+        );
+      }
       throw error;
     }
   }

@@ -25,6 +25,36 @@ import {
   getFriendlyAuthErrorMessage,
 } from "@/lib/firebase";
 
+/**
+ * THUẬT TOÁN ĐIỀU HƯỚNG PHÂN QUYỀN THÔNG MINH (ROLE-BASED ROUTING ALGORITHM)
+ * ─────────────────────────────────────────────────────────────────────────────
+ * 1. Nếu là Quản trị viên (user.role === "ADMIN"):
+ *    -> Tự động nhận diện và nhảy ngay sang Cổng Quản trị (/admin)
+ * 2. Nếu là Người dùng thông thường (Chủ trọ, Khách thuê - user.role !== "ADMIN"):
+ *    -> Luôn ở lại / vào Trang chủ ('/') để tìm kiếm phòng, xem tin tức
+ *    -> Nếu người dùng thường đang đứng ở URL /admin (không có quyền) -> Đá ngay về Trang chủ ('/')
+ */
+export function handleRoleBasedNavigation(
+  user: { role?: string; isLandlord?: boolean; fullName?: string },
+  router: { push: (url: string) => void },
+  currentPath: string = "/"
+) {
+  // THUẬT TOÁN BƯỚC 1: Nếu là Quản trị viên (ADMIN) -> Tự động nhảy sang trang Quản trị
+  if (user?.role === "ADMIN") {
+    toast.success("Xác thực quyền Quản trị viên thành công! Đang chuyển đến Cổng Quản trị...");
+    router.push("/admin");
+    return;
+  }
+
+  // THUẬT TOÁN BƯỚC 2: Người dùng thông thường (Chủ trọ / Khách thuê) -> Giữ nguyên Trang chủ
+  toast.success(`Chào mừng ${user?.fullName || "bạn"} quay trở lại Trọ Mate!`);
+
+  // Nếu đang ở URL /admin mà không phải ADMIN -> Đá ngay về Trang chủ
+  if (currentPath.startsWith("/admin")) {
+    router.push("/");
+  }
+}
+
 interface AuthModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -129,14 +159,7 @@ export function AuthModal({
         );
 
         const currentPath = typeof window !== "undefined" ? window.location.pathname : "/";
-        const isFromHomepage = currentPath === "/";
-
-        if (isFromHomepage && res.data.user.isLandlord) {
-          toast.success("Chào mừng bạn quay lại! Đang chuyển đến trang Quản lý cho chủ trọ...");
-          router.push("/quan-ly");
-        } else {
-          toast.success(`Chào mừng ${res.data.user.fullName} quay trở lại Trọ Mate!`);
-        }
+        handleRoleBasedNavigation(res.data.user, router, currentPath);
         onClose();
       }
     } catch (err: any) {
@@ -268,16 +291,7 @@ export function AuthModal({
                 setAuthSession(res.data.user, res.data.accessToken, res.data.refreshToken);
 
                 const currentPath = typeof window !== "undefined" ? window.location.pathname : "/";
-                const isFromHomepage = currentPath === "/";
-
-                if (isFromHomepage && res.data.user.isLandlord) {
-                  toast.success("Chào mừng bạn quay lại! Đang chuyển đến trang Quản lý cho chủ trọ...");
-                  router.push("/quan-ly");
-                } else {
-                  toast.success(
-                    `Đăng nhập thành công bằng tài khoản Google (${res.data.user.fullName})!`
-                  );
-                }
+                handleRoleBasedNavigation(res.data.user, router, currentPath);
                 onClose();
               }
             }
@@ -314,9 +328,8 @@ export function AuthModal({
             const res = await googleLoginMutation({ idToken: response.credential }).unwrap();
             if (res?.data) {
               setAuthSession(res.data.user, res.data.accessToken, res.data.refreshToken);
-              toast.success(
-                `Đăng nhập thành công bằng tài khoản Google (${res.data.user.fullName})!`
-              );
+              const currentPath = typeof window !== "undefined" ? window.location.pathname : "/";
+              handleRoleBasedNavigation(res.data.user, router, currentPath);
               onClose();
             }
           } catch (err: any) {

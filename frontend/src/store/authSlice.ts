@@ -45,6 +45,9 @@ export const authSlice = createSlice({
           !!user?.isPhoneVerified ||
           !!user?.hasVerifiedPhone ||
           !!user?.phoneNumber;
+        if (user?.role) {
+          document.cookie = `tromate_role=${user.role}; path=/; max-age=604800; SameSite=Lax`;
+        }
       } catch {
         // localStorage read failed, keep defaults
       }
@@ -75,6 +78,7 @@ export const authSlice = createSlice({
           localStorage.setItem('tromate_refresh_token', refreshToken);
         }
         localStorage.setItem('tromate_user', JSON.stringify(user));
+        document.cookie = `tromate_role=${user.role}; path=/; max-age=604800; SameSite=Lax`;
       }
     },
     updateUser: (state, action: PayloadAction<Partial<UserProfile>>) => {
@@ -87,6 +91,9 @@ export const authSlice = createSlice({
           !!state.user.phoneNumber;
         if (typeof window !== 'undefined') {
           localStorage.setItem('tromate_user', JSON.stringify(state.user));
+          if (state.user.role) {
+            document.cookie = `tromate_role=${state.user.role}; path=/; max-age=604800; SameSite=Lax`;
+          }
         }
       }
     },
@@ -101,6 +108,7 @@ export const authSlice = createSlice({
         localStorage.removeItem('tromate_access_token');
         localStorage.removeItem('tromate_refresh_token');
         localStorage.removeItem('tromate_user');
+        document.cookie = 'tromate_role=; path=/; max-age=0; SameSite=Lax';
       }
     },
   },

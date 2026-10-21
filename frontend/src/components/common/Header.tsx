@@ -18,7 +18,6 @@ import {
   Bookmark,
   Users,
   Home,
-  ShieldCheck,
   Compass,
   ArrowRight,
   FileText,
@@ -35,6 +34,7 @@ import { NotificationDropdown } from "./NotificationDropdown";
 import { SavedDropdown } from "./SavedDropdown";
 import { AppointmentsDropdown } from "./AppointmentsDropdown";
 import { formatCurrency } from "@/lib/utils";
+import { toast } from "sonner";
 
 export function Header() {
   const pathname = usePathname();
@@ -57,6 +57,14 @@ export function Header() {
 
   React.useEffect(() => {
     setIsMounted(true);
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("unauthorized") === "1") {
+        toast.error("Tài khoản không có quyền!", { id: "admin-access-denied" });
+        const cleanUrl = window.location.pathname;
+        window.history.replaceState({}, "", cleanUrl);
+      }
+    }
   }, []);
 
   const openLogin = () => {
@@ -230,19 +238,6 @@ export function Header() {
                           </div>
                         </div>
                       </div>
-
-                      {/* Cổng Quản trị Admin (Chỉ hiển thị cho ADMIN) */}
-                      {user?.role === "ADMIN" && (
-                        <div className="p-2 border-b border-slate-100">
-                          <Link
-                            href="/admin"
-                            onClick={() => setIsUserMenuOpen(false)}
-                            className="flex items-center gap-2.5 px-3 py-2 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 font-bold text-xs"
-                          >
-                            <ShieldCheck className="w-4 h-4 text-rose-600" /> Cổng Quản trị Admin
-                          </Link>
-                        </div>
-                      )}
 
                       {/* 1. Switcher Row (Chuẩn Batdongsan: "Chuyển sang đăng tin" / "Chuyển sang trang quản lý") */}
                       <div className="py-1 border-b border-slate-100">

@@ -15,7 +15,6 @@ import {
   Copy,
   Gift,
   ArrowUpRight,
-  ShieldCheck,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { formatCurrency } from "@/lib/utils";
@@ -86,20 +85,6 @@ export function DashboardSidebar() {
             </div>
           </div>
         </div>
-
-        {/* Admin Portal Banner (Only for ADMIN role) */}
-        {user?.role === "ADMIN" && (
-          <Link
-            href="/admin"
-            className="flex items-center justify-between p-2.5 bg-gradient-to-r from-rose-600 to-rose-700 text-white rounded-xl shadow-xs text-xs font-bold hover:brightness-105 transition-all"
-          >
-            <div className="flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-amber-300" />
-              <span>Cổng Quản trị Admin</span>
-            </div>
-            <ArrowUpRight className="w-3.5 h-3.5 opacity-80" />
-          </Link>
-        )}
 
         {/* Balance Card */}
         <div className="p-3.5 bg-slate-50/80 rounded-xl border border-slate-200 text-xs space-y-2">
