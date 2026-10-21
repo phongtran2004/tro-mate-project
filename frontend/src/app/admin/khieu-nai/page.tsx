@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect, Suspense } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -50,10 +51,23 @@ function formatPhone(phone?: string | null): string {
   return phone;
 }
 
-export default function AdminReportsPage() {
-  const [activeTab, setActiveTab] = useState<string>("PENDING");
+function AdminReportsContent() {
+  const searchParams = useSearchParams();
+  const reportIdParam = searchParams.get("reportId") || searchParams.get("id");
+  const tabParam = searchParams.get("tab");
+
+  const [activeTab, setActiveTab] = useState<string>(tabParam || "PENDING");
   const [reasonFilter, setReasonFilter] = useState<string>("ALL");
   const [page, setPage] = useState<number>(1);
+  const [highlightedId, setHighlightedId] = useState<string | null>(reportIdParam);
+
+  // Sync if URL query param changes
+  useEffect(() => {
+    const id = searchParams.get("reportId") || searchParams.get("id");
+    if (id) {
+      setHighlightedId(id);
+    }
+  }, [searchParams]);
 
   // Resolution modal state
   const [resolvingTarget, setResolvingTarget] = useState<{
@@ -64,14 +78,27 @@ export default function AdminReportsPage() {
   } | null>(null);
   const [resolutionNote, setResolutionNote] = useState<string>("");
 
-  const { data: stats } = useGetAdminStatsQuery();
+  const { data: stats, refetch: refetchStats } = useGetAdminStatsQuery();
 
-  const { data, isLoading } = useGetAdminReportsQuery({
+  const { data, isLoading, refetch: refetchReports } = useGetAdminReportsQuery({
     page,
     limit: 10,
     status: activeTab === "ALL" ? undefined : activeTab,
     reason: reasonFilter === "ALL" ? undefined : reasonFilter,
   });
+
+  // Auto scroll to target report and pulse highlight
+  useEffect(() => {
+    if (highlightedId) {
+      const timer = setTimeout(() => {
+        const el = document.getElementById(`report-${highlightedId}`);
+        if (el) {
+          el.scrollIntoView({ behavior: "smooth", block: "center" });
+        }
+      }, 250);
+      return () => clearTimeout(timer);
+    }
+  }, [highlightedId, data]);
 
   const [resolveReport, { isLoading: isResolving }] = useResolveAdminReportMutation();
   const [updateListing] = useUpdateListingModerationMutation();
@@ -88,12 +115,17 @@ export default function AdminReportsPage() {
   const handleConfirmAction = async () => {
     if (!resolvingTarget) return;
 
+    if (!resolutionNote.trim()) {
+      toast.error("Vui lòng nhập lý do / ghi chú xử lý của Quản trị viên trước khi hoàn tất");
+      return;
+    }
+
     try {
-      // 1. Resolve or reject report
+      // 1. Resolve or reject report with mandatory resolutionNote
       await resolveReport({
         id: resolvingTarget.id,
         status: resolvingTarget.actionType === "RESOLVE" ? "RESOLVED" : "REJECTED",
-        resolutionNote,
+        resolutionNote: resolutionNote.trim(),
       }).unwrap();
 
       // 2. If RESOLVED, auto-hide the accused listing
@@ -102,12 +134,14 @@ export default function AdminReportsPage() {
           await updateListing({
             id: resolvingTarget.listingId,
             status: "HIDDEN",
-            rejectionReason: `Bị ẩn do khiếu nại vi phạm: ${resolutionNote}`,
+            rejectionReason: `Bị ẩn do khiếu nại vi phạm: ${resolutionNote.trim()}`,
           }).unwrap();
         } catch {
           // listing might already be hidden or deleted
         }
       }
+
+      await Promise.all([refetchStats(), refetchReports()]);
 
       toast.success(
         resolvingTarget.actionType === "RESOLVE"
@@ -122,10 +156,10 @@ export default function AdminReportsPage() {
   };
 
   const reportTabs = [
-    { id: "PENDING", label: "Chờ xử lý", count: stats?.pendingReports ?? 40, alert: true },
-    { id: "RESOLVED", label: "Đã chấp thuận", count: 0 },
-    { id: "REJECTED", label: "Đã bác bỏ", count: 2 },
-    { id: "ALL", label: "Tất cả khiếu nại", count: stats?.totalReports ?? 42 },
+    { id: "PENDING", label: "Chờ xử lý", count: stats?.pendingReports ?? 0, alert: true },
+    { id: "RESOLVED", label: "Đã chấp thuận", count: stats?.resolvedReports ?? 0 },
+    { id: "REJECTED", label: "Đã bác bỏ", count: stats?.rejectedReports ?? 0 },
+    { id: "ALL", label: "Tất cả khiếu nại", count: stats?.totalReports ?? 0 },
   ];
 
   return (
@@ -139,10 +173,6 @@ export default function AdminReportsPage() {
           <p className="text-xs text-slate-500 mt-1">
             Tiếp nhận và phán quyết các báo cáo phòng ảo, lừa tiền cọc và sai thông tin từ khách thuê.
           </p>
-        </div>
-
-        <div className="text-xs text-slate-500 font-medium">
-          Tổng số: <strong className="text-slate-900 font-bold text-sm">{data?.total || 0}</strong> vụ việc
         </div>
       </div>
 
@@ -205,194 +235,227 @@ export default function AdminReportsPage() {
         </div>
       </div>
 
-      {/* Reports List */}
-      <div className="space-y-3">
-        {isLoading ? (
-          <div className="p-12 text-center text-xs text-slate-400 bg-white rounded-xl border border-slate-200">
-            Đang tải dữ liệu khiếu nại...
-          </div>
-        ) : data?.items?.length === 0 ? (
-          <div className="p-12 text-center bg-white rounded-xl border border-slate-200 shadow-xs">
-            <CheckCircle2 className="w-10 h-10 text-emerald-500 mx-auto mb-2 opacity-80" />
-            <h4 className="text-sm font-bold text-slate-800">Không có khiếu nại nào</h4>
-            <p className="text-xs text-slate-400 mt-1">
-              {activeTab === "PENDING"
-                ? "Tất cả các tố cáo đã được xem xét và giải quyết xong."
-                : "Không có dữ liệu khiếu nại trong danh mục này."}
-            </p>
-          </div>
-        ) : (
-          data?.items?.map((item) => {
-            const reasonInfo = REASON_LABELS[item.reason] || {
-              label: item.reason,
-              color: "bg-slate-100 text-slate-700 border-slate-200",
-            };
+      {/* Reports Table - Thiết kế phẳng, tối giản, không lồng hộp */}
+      <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs border-collapse">
+            <thead className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-semibold text-[11px] uppercase tracking-wider">
+              <tr>
+                <th className="py-3.5 pl-4 pr-3 whitespace-nowrap">Mã vụ / Thời gian</th>
+                <th className="py-3.5 px-3 whitespace-nowrap">Lý do vi phạm</th>
+                <th className="py-3.5 px-3 max-w-[280px]">Bài đăng bị phản ánh</th>
+                <th className="py-3.5 px-3 max-w-[280px]">Nội dung phản ánh</th>
+                <th className="py-3.5 px-3 text-center whitespace-nowrap">Trạng thái</th>
+                <th className="py-3.5 pl-3 pr-4 text-right whitespace-nowrap">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {isLoading ? (
+                <tr>
+                  <td colSpan={6} className="py-12 text-center text-slate-400">
+                    Đang tải dữ liệu khiếu nại...
+                  </td>
+                </tr>
+              ) : data?.items?.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="py-12 text-center text-slate-400">
+                    <CheckCircle2 className="w-8 h-8 text-emerald-500 mx-auto mb-2 opacity-80" />
+                    <p className="font-semibold text-slate-700">Không có khiếu nại nào trong danh mục này</p>
+                  </td>
+                </tr>
+              ) : (
+                data?.items?.map((item) => {
+                  const reasonInfo = REASON_LABELS[item.reason] || {
+                    label: item.reason,
+                    color: "bg-slate-100 text-slate-700 border-slate-200",
+                  };
 
-            const landlordName =
-              item.listing?.poster?.fullName && item.listing.poster.fullName !== "Chủ trọ"
-                ? item.listing.poster.fullName
-                : item.listing?.contactName || "Nguyễn Văn Chủ Trọ";
-            const landlordPhone =
-              item.listing?.poster?.phoneNumber?.number ||
-              item.listing?.contactPhone ||
-              "0912345678";
-            const reporterName =
-              item.reporter?.fullName && item.reporter.fullName !== "Khách thuê"
-                ? item.reporter.fullName
-                : "Mạc Thị Kim";
-            const reporterPhone =
-              item.reporter?.phoneNumber?.number || "0988123456";
+                  const landlordName =
+                    item.listing?.poster?.fullName && item.listing.poster.fullName !== "Chủ trọ"
+                      ? item.listing.poster.fullName
+                      : item.listing?.contactName || "Chủ trọ";
+                  const landlordPhone =
+                    item.listing?.poster?.phoneNumber?.number ||
+                    item.listing?.contactPhone ||
+                    "";
+                  const reporterName =
+                    item.reporter?.fullName && item.reporter.fullName !== "Khách thuê"
+                      ? item.reporter.fullName
+                      : "Khách thuê";
+                  const reporterPhone = item.reporter?.phoneNumber?.number || "";
 
-            return (
-              <div
-                key={item.id}
-                className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs hover:border-slate-300 transition-all text-xs"
-              >
-                {/* Header của vụ việc: Loại vi phạm + Mã + Thời gian + Thông tin người báo cáo */}
-                <div className="flex flex-wrap items-center justify-between gap-2 pb-3.5 border-b border-slate-100">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className={cn("inline-flex items-center gap-1 rounded-md border px-2.5 py-0.5 text-[11px] font-semibold", reasonInfo.color)}>
-                      <AlertTriangle className="size-3" />
-                      {reasonInfo.label}
-                    </span>
-                    <span className="font-mono text-xs text-slate-400">
-                      #{item.id.slice(-8)}
-                    </span>
-                    <span className="text-slate-300">•</span>
-                    <span className="text-xs text-slate-400">
-                      {new Date(item.createdAt).toLocaleString("vi-VN")}
-                    </span>
-
-                    {item.status === "RESOLVED" && (
-                      <span className="inline-flex items-center rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
-                        Đã chấp thuận
-                      </span>
-                    )}
-                    {item.status === "REJECTED" && (
-                      <span className="inline-flex items-center rounded-md border border-slate-200 bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
-                        Đã bác bỏ
-                      </span>
-                    )}
-                  </div>
-
-                  {/* Bổ sung Người báo cáo để đối chứng */}
-                  <div className="flex items-center gap-1.5 text-xs text-slate-500">
-                    <User className="size-3.5 text-slate-400" />
-                    <span>Người báo cáo:</span>
-                    <strong className="font-semibold text-slate-900">{reporterName}</strong>
-                    <span className="font-mono text-[11px] text-slate-500">({formatPhone(reporterPhone)})</span>
-                  </div>
-                </div>
-
-                {/* Body: Grid 12 cột (Trái: Bài đăng 5 cột - Giữa: Nội dung tố cáo 5 cột - Phải: Hành động 2 cột) */}
-                <div className="mt-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
-                  {/* Cột 1 (5/12): Bài đăng bị tố cáo & Thông tin Chủ trọ */}
-                  <div className="lg:col-span-5 rounded-lg border border-slate-200 bg-[#f8fafc] p-3.5 h-full flex flex-col justify-between">
-                    <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                      <span>Bài đăng bị tố cáo (#{item.listingId.slice(-8)})</span>
-                      <span className="text-slate-600 font-semibold normal-case">
-                        Chủ trọ: {landlordName} ({formatPhone(landlordPhone)})
-                      </span>
-                    </div>
-                    <Link
-                      href={`/phong-tro/${item.listingId}`}
-                      target="_blank"
-                      className="mt-1.5 inline-flex items-start justify-between gap-2 text-xs font-bold text-slate-900 hover:text-[#e03c31] transition-colors"
+                  return (
+                    <tr
+                      key={item.id}
+                      id={`report-${item.id}`}
+                      className={cn(
+                        "group transition-all duration-300",
+                        item.id === highlightedId
+                          ? "bg-amber-50/80 ring-2 ring-amber-400 shadow-xs"
+                          : "hover:bg-[#f8fafc]"
+                      )}
                     >
-                      <span className="line-clamp-2">
-                        {item.listing?.title || `Tin đăng #${item.listingId.slice(-8)}`}
-                      </span>
-                      <ExternalLink className="size-3.5 shrink-0 text-slate-400 mt-0.5" />
-                    </Link>
-                  </div>
+                      {/* Mã vụ / Thời gian */}
+                      <td className="py-4 pl-4 pr-3 whitespace-nowrap">
+                        <div className="flex items-center gap-1.5 font-mono font-bold text-slate-900">
+                          <span>#{item.id.slice(-8)}</span>
+                          {item.id === highlightedId && (
+                            <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[9.5px] font-bold bg-amber-200 text-amber-900 animate-pulse">
+                              Đang xử lý
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[11px] text-slate-400 mt-0.5">
+                          {new Date(item.createdAt).toLocaleDateString("vi-VN")}
+                        </div>
+                      </td>
 
-                  {/* Cột 2 (5/12): Nội dung phản ánh từ khách */}
-                  <div className="lg:col-span-5 rounded-lg border border-rose-200 bg-rose-50/50 p-3.5 h-full flex flex-col justify-between">
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-rose-700">
-                      Nội dung phản ánh từ khách:
-                    </div>
-                    <p className="mt-1.5 text-xs italic text-rose-950 line-clamp-2">
-                      &ldquo;{item.description || "Không có mô tả chi tiết."}&rdquo;
-                    </p>
-                  </div>
+                      {/* Lý do vi phạm */}
+                      <td className="py-4 px-3 whitespace-nowrap">
+                        <span className={cn("inline-flex items-center justify-center w-[155px] gap-1 rounded-md border py-0.5 text-[11px] font-semibold text-center whitespace-nowrap shadow-2xs", reasonInfo.color)}>
+                          <AlertTriangle className="size-3 shrink-0" />
+                          <span>{reasonInfo.label}</span>
+                        </span>
+                      </td>
 
-                  {/* Cột 3 (2/12): Nút Phán quyết */}
-                  <div className="lg:col-span-2 flex flex-row lg:flex-col justify-end gap-2">
-                    {item.status === "PENDING" ? (
-                      <>
-                        <button
-                          onClick={() =>
-                            handleOpenAction(
-                              item.id,
-                              item.listingId,
-                              item.listing?.title || "bài đăng",
-                              "RESOLVE"
-                            )
-                          }
-                          className="flex-1 lg:w-full inline-flex h-8 items-center justify-center gap-1.5 rounded-md bg-[#e03c31] hover:bg-[#c82b21] px-3 text-xs font-semibold text-white shadow-xs transition-colors cursor-pointer whitespace-nowrap"
+                      {/* Bài đăng bị phản ánh */}
+                      <td className="py-4 px-3 max-w-[280px]">
+                        <Link
+                          href={`/phong-tro/${item.listingId}`}
+                          target="_blank"
+                          className="font-semibold text-slate-900 hover:text-[#e03c31] truncate block transition-colors text-xs"
+                          title={item.listing?.title || item.listingId}
                         >
-                          <EyeOff className="size-3.5 shrink-0" />
-                          <span>Hạ tin vi phạm</span>
-                        </button>
-                        <button
-                          onClick={() =>
-                            handleOpenAction(
-                              item.id,
-                              item.listingId,
-                              item.listing?.title || "bài đăng",
-                              "REJECT"
-                            )
-                          }
-                          className="flex-1 lg:w-full inline-flex h-8 items-center justify-center gap-1.5 rounded-md border border-slate-200 bg-white hover:bg-slate-50 px-3 text-xs font-semibold text-slate-700 transition-colors cursor-pointer whitespace-nowrap"
-                        >
-                          <CheckCircle2 className="size-3.5 shrink-0 text-slate-400" />
-                          <span>Bác bỏ khiếu nại</span>
-                        </button>
-                      </>
-                    ) : (
-                      <div className="text-center p-2 rounded bg-slate-50 border border-slate-200/60 text-slate-500 text-[11px]">
-                        Đã xử lý phán quyết
-                      </div>
-                    )}
-                  </div>
-                </div>
+                          {item.listing?.title || `Tin #${item.listingId.slice(-8)}`}
+                        </Link>
+                        <div className="text-[11px] text-slate-400 truncate mt-0.5">
+                          Chủ trọ: {landlordName} {landlordPhone && `· ${formatPhone(landlordPhone)}`}
+                        </div>
+                      </td>
 
-                {/* Resolution note if processed */}
-                {item.resolutionNote && (
-                  <div className="mt-3 text-xs text-slate-600 bg-slate-100/80 p-2.5 rounded-lg border border-slate-200/60">
-                    <strong className="text-slate-800 font-semibold">Ghi chú giải quyết của Admin:</strong> {item.resolutionNote}
-                  </div>
-                )}
-              </div>
-            );
-          })
-        )}
+                      {/* Nội dung phản ánh từ khách */}
+                      <td className="py-4 px-3 max-w-md whitespace-normal">
+                        <p className="text-slate-700 text-xs leading-relaxed break-words">
+                          {item.description || "Không có mô tả chi tiết."}
+                        </p>
+                        <div className="text-[11px] text-slate-400 mt-1">
+                          Bởi: {reporterName} {reporterPhone && `· ${formatPhone(reporterPhone)}`}
+                        </div>
+                        {item.resolutionNote && (
+                          <p className="text-[11px] text-emerald-700 mt-1 font-medium break-words">
+                            Admin: {item.resolutionNote}
+                          </p>
+                        )}
+                      </td>
 
-        {/* Pagination Bar */}
-        {data && data.totalPages > 1 && (
-          <div className="p-3.5 bg-white rounded-xl border border-slate-200 flex items-center justify-between text-xs text-slate-600 shadow-xs">
+                      {/* Trạng thái */}
+                      <td className="py-4 px-3 text-center whitespace-nowrap">
+                        {item.status === "PENDING" && (
+                          <span className="inline-flex items-center justify-center w-[105px] rounded-md border border-amber-200 bg-amber-50 py-0.5 text-[11px] font-semibold text-amber-700 text-center whitespace-nowrap shadow-2xs">
+                            Chờ xử lý
+                          </span>
+                        )}
+                        {item.status === "RESOLVED" && (
+                          <span className="inline-flex items-center justify-center w-[105px] rounded-md border border-emerald-200 bg-emerald-50 py-0.5 text-[11px] font-semibold text-emerald-700 text-center whitespace-nowrap shadow-2xs">
+                            Đã chấp thuận
+                          </span>
+                        )}
+                        {item.status === "REJECTED" && (
+                          <span className="inline-flex items-center justify-center w-[105px] rounded-md border border-slate-200 bg-slate-100 py-0.5 text-[11px] font-medium text-slate-600 text-center whitespace-nowrap shadow-2xs">
+                            Đã bác bỏ
+                          </span>
+                        )}
+                      </td>
+
+                      {/* Thao tác */}
+                      <td className="py-4 pl-3 pr-4 text-right whitespace-nowrap">
+                        {item.status === "PENDING" ? (
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              onClick={() =>
+                                handleOpenAction(
+                                  item.id,
+                                  item.listingId,
+                                  item.listing?.title || "bài đăng",
+                                  "RESOLVE"
+                                )
+                              }
+                              className="inline-flex items-center gap-1 rounded-md border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer"
+                              title="Hạ tin vi phạm này khỏi sàn"
+                            >
+                              <EyeOff className="size-3 text-rose-600" />
+                              <span>Hạ tin</span>
+                            </button>
+                            <button
+                              onClick={() =>
+                                handleOpenAction(
+                                  item.id,
+                                  item.listingId,
+                                  item.listing?.title || "bài đăng",
+                                  "REJECT"
+                                )
+                              }
+                              className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer"
+                              title="Bác bỏ khiếu nại (thông tin không đúng)"
+                            >
+                              <CheckCircle2 className="size-3 text-slate-400" />
+                              <span>Bác bỏ</span>
+                            </button>
+                          </div>
+                        ) : (
+                          <span className="text-slate-400 text-xs font-medium">Đã xử lý</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+        {/* Professional Pagination Bar */}
+        {data && (
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border border-slate-200 bg-white rounded-xl px-4 py-3 text-xs text-slate-500 shadow-xs">
             <div>
-              Trang <strong>{data.page}</strong> / <strong>{data.totalPages}</strong> (Tổng {data.total} vụ)
+              Hiển thị{" "}
+              <span className="font-semibold text-slate-700">
+                {data.total > 0 ? (data.page - 1) * data.limit + 1 : 0}
+              </span>{" "}
+              -{" "}
+              <span className="font-semibold text-slate-700">
+                {Math.min(data.page * data.limit, data.total)}
+              </span>{" "}
+              trên tổng số{" "}
+              <span className="font-semibold text-slate-700">{data.total}</span> vụ việc
             </div>
-            <div className="flex items-center gap-1.5">
-              <button
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                disabled={!data.hasPrev}
-                className="p-1.5 rounded-lg border border-slate-200 disabled:opacity-40 hover:bg-slate-50 cursor-pointer"
-              >
-                <ChevronLeft className="w-4 h-4" />
-              </button>
-              <button
-                onClick={() => setPage((p) => p + 1)}
-                disabled={!data.hasNext}
-                className="p-1.5 rounded-lg border border-slate-200 disabled:opacity-40 hover:bg-slate-50 cursor-pointer"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            </div>
+
+            {data.totalPages > 1 && (
+              <div className="inline-flex items-center gap-1">
+                <button
+                  disabled={!data.hasPrev}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  className="inline-flex size-7 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                  title="Trang trước"
+                >
+                  <ChevronLeft className="size-3.5" />
+                </button>
+                <span className="px-2 font-medium text-slate-700">
+                  {data.page} / {data.totalPages}
+                </span>
+                <button
+                  disabled={!data.hasNext}
+                  onClick={() => setPage((p) => p + 1)}
+                  className="inline-flex size-7 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                  title="Trang kế tiếp"
+                >
+                  <ChevronRight className="size-3.5" />
+                </button>
+              </div>
+            )}
           </div>
         )}
-      </div>
 
       {/* Resolution Confirmation Modal */}
       {resolvingTarget && (
@@ -422,31 +485,35 @@ export default function AdminReportsPage() {
 
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Ghi chú giải quyết của Admin:
+                Lý do / Ghi chú xử lý của Quản trị viên <span className="text-rose-500">*</span>:
               </label>
               <textarea
                 rows={3}
+                required
                 value={resolutionNote}
                 onChange={(e) => setResolutionNote(e.target.value)}
                 className="w-full p-2.5 border border-slate-300 rounded-lg text-xs outline-none focus:border-[#e03c31] focus:ring-1 focus:ring-red-200"
-                placeholder="Nhập căn cứ xử lý vi phạm..."
+                placeholder="Nhập căn cứ, lý do xử lý lưu vết hệ thống..."
               />
+              <p className="mt-1 text-[11px] text-slate-400">
+                Bắt buộc nhập lý do xử lý để lưu vết kiểm duyệt minh bạch vào hệ thống.
+              </p>
             </div>
 
             <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
               <button
                 type="button"
                 onClick={() => setResolvingTarget(null)}
-                className="px-3 py-1.5 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs transition-colors"
+                className="px-3 py-1.5 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs transition-colors cursor-pointer"
               >
                 Hủy bỏ
               </button>
               <button
                 type="button"
                 onClick={handleConfirmAction}
-                disabled={isResolving}
+                disabled={isResolving || !resolutionNote.trim()}
                 className={cn(
-                  "px-3.5 py-1.5 rounded-md font-semibold text-xs text-white transition-colors shadow-xs",
+                  "px-3.5 py-1.5 rounded-md font-semibold text-xs text-white transition-colors shadow-xs cursor-pointer disabled:opacity-50",
                   resolvingTarget.actionType === "RESOLVE"
                     ? "bg-[#e03c31] hover:bg-[#c82b21]"
                     : "bg-slate-900 hover:bg-slate-800"
@@ -459,5 +526,13 @@ export default function AdminReportsPage() {
         </Modal>
       )}
     </div>
+  );
+}
+
+export default function AdminReportsPage() {
+  return (
+    <Suspense fallback={<div className="py-12 text-center text-xs text-slate-400">Đang tải dữ liệu khiếu nại...</div>}>
+      <AdminReportsContent />
+    </Suspense>
   );
 }

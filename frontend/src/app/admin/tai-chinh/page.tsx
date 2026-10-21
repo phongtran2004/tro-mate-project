@@ -13,8 +13,11 @@ import {
   ChevronLeft,
   ChevronRight,
   Filter,
+  Wallet,
+  Building2,
+  QrCode,
 } from "lucide-react";
-import { formatCurrency } from "@/lib/utils";
+import { formatCurrency, cn } from "@/lib/utils";
 import {
   useGetAdminTransactionsQuery,
   useGetAdminStatsQuery,
@@ -45,7 +48,7 @@ export default function AdminFinancePage() {
 
   return (
     <div className="space-y-4 max-w-7xl mx-auto">
-      {/* Header đồng bộ /quan-ly */}
+      {/* Header đồng bộ */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
@@ -54,10 +57,6 @@ export default function AdminFinancePage() {
           <p className="text-xs text-slate-500 mt-1">
             Giám sát dòng tiền nạp cổng PayOS, doanh thu mua gói VIP và lịch sử giao dịch toàn sàn.
           </p>
-        </div>
-
-        <div className="text-xs text-slate-500 font-medium">
-          Doanh thu VIP: <strong className="text-emerald-600 font-bold text-sm">{formatCurrency(stats?.totalRevenue || 0)}</strong>
         </div>
       </div>
 
@@ -83,7 +82,7 @@ export default function AdminFinancePage() {
           <div>
             <p className="text-xs text-slate-500 font-medium">Doanh thu Gói VIP</p>
             <p className="text-xl sm:text-2xl font-bold text-amber-600">{formatCurrency(stats?.totalRevenue || 0)}</p>
-            <span className="text-[10px] font-medium text-slate-400">Lợi nhuận ròng của sàn</span>
+            <span className="text-[10px] font-medium text-slate-400">Doanh thu tiêu thụ ví nội bộ</span>
           </div>
         </div>
 
@@ -182,98 +181,117 @@ export default function AdminFinancePage() {
                   </td>
                 </tr>
               ) : (
-                data?.items?.map((tx) => (
-                  <tr key={tx.id} className="hover:bg-slate-50/70 transition-colors">
-                    {/* Reference & Time */}
-                    <td className="py-3.5 px-4">
-                      <div className="font-mono font-bold text-slate-900 text-xs sm:text-sm">
-                        {tx.referenceCode}
-                      </div>
-                      <div className="text-[11px] text-slate-400">
-                        {new Date(tx.createdAt).toLocaleString("vi-VN")}
-                      </div>
-                    </td>
+                data?.items?.map((tx) => {
+                  let typeLabel = "Nạp tiền ví";
+                  let typeBadge = "bg-emerald-50 text-emerald-700 border-emerald-200";
+                  let methodLabel = "PayOS VietQR";
+                  let MethodIcon = QrCode;
 
-                    {/* User */}
-                    <td className="py-3.5 px-4">
-                      <div className="font-semibold text-slate-800 text-xs sm:text-sm">{tx.userName}</div>
-                      <div className="text-[11px] text-slate-500 font-mono">
-                        {tx.userPhone || tx.userEmail}
-                      </div>
-                    </td>
+                  if (tx.type === "WITHDRAWAL") {
+                    typeLabel = "Rút tiền ví";
+                    typeBadge = "bg-rose-50 text-rose-700 border-rose-200";
+                    methodLabel = "Chuyển khoản NH";
+                    MethodIcon = Building2;
+                  } else if (
+                    tx.type === "MEMBERSHIP_PAYMENT" ||
+                    tx.type === "LISTING_PACKAGE_PAYMENT" ||
+                    tx.referenceCode?.startsWith("MEM-")
+                  ) {
+                    typeLabel = "Thanh toán Gói VIP";
+                    typeBadge = "bg-amber-50 text-amber-700 border-amber-200";
+                    methodLabel = "Ví nội bộ";
+                    MethodIcon = Wallet;
+                  } else if (tx.type === "REFUND") {
+                    typeLabel = "Hoàn tiền";
+                    typeBadge = "bg-blue-50 text-blue-700 border-blue-200";
+                    methodLabel = "Ví nội bộ";
+                    MethodIcon = Wallet;
+                  }
 
-                    {/* Type */}
-                    <td className="py-3.5 px-4">
-                      {tx.type === "DEPOSIT" && (
-                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                          Nạp tiền ví
-                        </span>
-                      )}
-                      {tx.type === "WITHDRAWAL" && (
-                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-blue-50 text-blue-700 border border-blue-200">
-                          Rút tiền
-                        </span>
-                      )}
-                      {tx.type === "LISTING_PACKAGE_PAYMENT" && (
-                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
-                          Gói tin VIP
-                        </span>
-                      )}
-                      {tx.type === "MEMBERSHIP_PAYMENT" && (
-                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-purple-50 text-purple-700 border border-purple-200">
-                          Gói Hội viên
-                        </span>
-                      )}
-                    </td>
+                  return (
+                    <tr key={tx.id} className="hover:bg-slate-50/80 transition-colors">
+                        {/* Reference Code & Date */}
+                        <td className="py-4 px-4 whitespace-nowrap">
+                          <div className="font-mono font-bold text-slate-900 text-xs">
+                            {tx.referenceCode}
+                          </div>
+                          <div className="text-[11px] text-slate-400 mt-0.5">
+                            {new Date(tx.createdAt).toLocaleString("vi-VN", {
+                              hour: "2-digit",
+                              minute: "2-digit",
+                              day: "2-digit",
+                              month: "2-digit",
+                              year: "numeric",
+                            })}
+                          </div>
+                        </td>
 
-                    {/* Method */}
-                    <td className="py-3.5 px-4">
-                      <span className="font-medium text-slate-600">
-                        {tx.paymentMethod === "QR_PAYMENT" ? "Quét mã VietQR" : "Chuyển khoản"}
-                      </span>
-                    </td>
+                        {/* User */}
+                        <td className="py-4 px-4 whitespace-nowrap">
+                          <div className="font-semibold text-slate-800 text-xs sm:text-sm">{tx.userName || "Người dùng"}</div>
+                          <div className="text-[11px] text-slate-500 font-mono">
+                            {tx.userPhone || tx.userEmail || "—"}
+                          </div>
+                        </td>
 
-                    {/* Amount */}
-                    <td className="py-3.5 px-4 font-mono">
-                      <span
-                        className={`font-bold text-xs sm:text-sm ${
-                          tx.type === "DEPOSIT"
-                            ? "text-emerald-600"
-                            : tx.type === "WITHDRAWAL"
-                            ? "text-slate-900"
-                            : "text-amber-700"
-                        }`}
-                      >
-                        {tx.type === "DEPOSIT" ? "+" : "-"}
-                        {formatCurrency(tx.amount)}
-                      </span>
-                    </td>
+                        {/* Type */}
+                        <td className="py-4 px-4 whitespace-nowrap">
+                          <span
+                            className={cn(
+                              "inline-flex items-center justify-center w-[130px] rounded-md border py-0.5 text-[11px] font-semibold text-center whitespace-nowrap shadow-2xs",
+                              typeBadge
+                            )}
+                          >
+                            {typeLabel}
+                          </span>
+                        </td>
 
-                    {/* Status */}
-                    <td className="py-3.5 px-4 text-right">
-                      {tx.status === "COMPLETED" && (
-                        <span className="inline-flex items-center gap-1 text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full text-[10px] font-semibold">
-                          <CheckCircle2 className="w-3 h-3" />
-                          <span>Thành công</span>
-                        </span>
-                      )}
-                      {tx.status === "PENDING" && (
-                        <span className="inline-flex items-center gap-1 text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-0.5 rounded-full text-[10px] font-semibold">
-                          <Clock className="w-3 h-3" />
-                          <span>Chờ xử lý</span>
-                        </span>
-                      )}
-                      {tx.status === "FAILED" && (
-                        <span className="inline-flex items-center gap-1 text-rose-700 bg-red-50 border border-red-200 px-2.5 py-0.5 rounded-full text-[10px] font-semibold">
-                          <XCircle className="w-3 h-3" />
-                          <span>Thất bại</span>
-                        </span>
-                      )}
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
+                        {/* Method */}
+                        <td className="py-4 px-4 whitespace-nowrap">
+                          <div className="inline-flex items-center gap-1.5 text-slate-600 font-medium text-xs">
+                            <MethodIcon className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                            <span>{methodLabel}</span>
+                          </div>
+                        </td>
+
+                        {/* Amount */}
+                        <td className="py-4 px-4 font-mono whitespace-nowrap">
+                          <span
+                            className={`font-bold text-xs sm:text-sm ${
+                              tx.type === "DEPOSIT"
+                                ? "text-emerald-600"
+                                : "text-rose-600"
+                            }`}
+                          >
+                            {tx.type === "DEPOSIT" ? "+" : "-"}
+                            {formatCurrency(tx.amount)}
+                          </span>
+                        </td>
+
+                        {/* Status */}
+                        <td className="py-4 px-4 text-right whitespace-nowrap">
+                          <span
+                            className={cn(
+                              "inline-flex items-center justify-center w-[90px] rounded-md border py-0.5 text-[11px] font-semibold text-center whitespace-nowrap shadow-2xs",
+                              tx.status === "COMPLETED"
+                                ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                : tx.status === "PENDING"
+                                ? "bg-amber-50 text-amber-700 border-amber-200"
+                                : "bg-rose-50 text-rose-700 border-rose-200"
+                            )}
+                          >
+                            {tx.status === "COMPLETED"
+                              ? "Thành công"
+                              : tx.status === "PENDING"
+                              ? "Chờ xử lý"
+                              : "Thất bại"}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
           </table>
         </div>
 

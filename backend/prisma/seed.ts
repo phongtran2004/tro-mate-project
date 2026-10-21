@@ -157,6 +157,30 @@ async function main() {
     `✅ Landlord seeded: ${testOwner.email} (0912345678 / User@123456)`,
   );
 
+  // 1.2b Tuyệt đối tách bạch Admin vs Chủ trọ: chuyển giao mọi BĐS/tin/giao dịch của Admin (nếu có) sang testOwner
+  await prisma.property.updateMany({
+    where: { ownerId: admin.id },
+    data: { ownerId: testOwner.id },
+  });
+  await prisma.listing.updateMany({
+    where: { posterId: admin.id },
+    data: { posterId: testOwner.id },
+  });
+  const adminWallet = await prisma.wallet.findUnique({ where: { userId: admin.id } });
+  if (adminWallet) {
+    const ownerWallet = await prisma.wallet.findUnique({ where: { userId: testOwner.id } });
+    if (ownerWallet) {
+      await prisma.transaction.updateMany({
+        where: { walletId: adminWallet.id },
+        data: { walletId: ownerWallet.id },
+      });
+    }
+    await prisma.wallet.update({
+      where: { id: adminWallet.id },
+      data: { balance: 0 },
+    });
+  }
+
   // 1.3 Renter / Tenant (nguoithue.tran@tromate.vn / 0923456789 / User@123456)
   const testRenter = await prisma.user.upsert({
     where: { email: 'nguoithue.tran@tromate.vn' },
@@ -181,10 +205,10 @@ async function main() {
 
   await prisma.wallet.upsert({
     where: { userId: testRenter.id },
-    update: { status: WalletStatus.ACTIVE },
+    update: { status: WalletStatus.ACTIVE, balance: 500000 },
     create: {
       userId: testRenter.id,
-      balance: 100000,
+      balance: 500000,
       status: WalletStatus.ACTIVE,
     },
   });
@@ -502,6 +526,19 @@ async function main() {
     },
   ];
 
+  // 4.0 Dọn dẹp triệt để các gói dịch vụ legacy không còn sử dụng
+  const legacyPackageCodes = ['BOOST_24H', 'STICKY_7D', 'VIP_BANNER_30D'];
+  const existingVipGold = await prisma.listingPackage.findFirst({ where: { code: 'VIP_GOLD' } });
+  if (existingVipGold) {
+    await prisma.listingPackagePurchase.updateMany({
+      where: { listingPackage: { code: { in: legacyPackageCodes } } },
+      data: { listingPackageId: existingVipGold.id },
+    });
+  }
+  await prisma.listingPackage.deleteMany({
+    where: { code: { in: legacyPackageCodes } },
+  });
+
   for (const lPkg of listingPackages) {
     await prisma.listingPackage.upsert({
       where: { code: lPkg.code },
@@ -509,7 +546,7 @@ async function main() {
       create: lPkg,
     });
   }
-  console.log(`✅ Seeded ${listingPackages.length} listing packages.`);
+  console.log(`✅ Seeded ${listingPackages.length} listing packages (Đã loại bỏ legacy packages).`);
 
   // ==========================================
   // 5. SEED TEST OWNER SUBSCRIPTION & MEMBERSHIP VOUCHERS
@@ -2187,7 +2224,18 @@ async function main() {
         reportCount++;
       }
     }
-    console.log(`✅ Seeded ${reportCount} reports.`);
+    // 8.6 Đảm bảo toàn bộ tài khoản Khách thuê (0 BĐS, 0 tin đăng) có số dư ví = 0 (loại trừ số dư ảo)
+    await prisma.wallet.updateMany({
+      where: {
+        user: {
+          role: UserRole.USER,
+          properties: { none: {} },
+          listings: { none: {} },
+        },
+      },
+      data: { balance: 0 },
+    });
+    console.log('✅ Verified & reset tenant wallet balances to 0.');
   }
 
   console.log('🎉 Database seeding completed successfully and stably!');

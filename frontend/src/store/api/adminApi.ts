@@ -7,11 +7,19 @@ export interface AdminStats {
   totalUsers: number;
   landlordsCount: number;
   tenantsCount: number;
+  adminsCount: number;
+  lockedUsersCount: number;
   totalListings: number;
   pendingListings: number;
   publishedListings: number;
+  hiddenListings: number;
+  rejectedListings: number;
+  expiredListings: number;
+  draftListings?: number;
   totalReports: number;
   pendingReports: number;
+  resolvedReports: number;
+  rejectedReports: number;
   totalRevenue: number;
   totalDeposited: number;
   vipDiamondCount: number;
@@ -72,8 +80,21 @@ export interface AdminUser {
   phoneVerified: boolean;
   walletBalance: number;
   listingsCount: number;
+  propertiesCount?: number;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface AdminAmenity {
+  id: string;
+  name: string;
+  iconUrl?: string | null;
+  status: 'ACTIVE' | 'INACTIVE';
+  createdAt?: string;
+  updatedAt?: string;
+  _count?: {
+    rooms: number;
+  };
 }
 
 export interface AdminReport {
@@ -168,7 +189,17 @@ export const adminApi = baseApi.injectEndpoints({
     getAdminStats: builder.query<AdminStats, void>({
       query: () => '/users/admin/stats',
       transformResponse: (res: BackendResponse<AdminStats>) => res.data,
-      providesTags: ['Listing', 'Report', 'User', 'Wallet'],
+      providesTags: [
+        'Listing',
+        'Report',
+        'User',
+        'Wallet',
+        'Package',
+        'Amenity',
+        { type: 'Listing', id: 'STATS' },
+        { type: 'Report', id: 'STATS' },
+        { type: 'User', id: 'STATS' },
+      ],
     }),
 
     getAdminListings: builder.query<
@@ -188,8 +219,12 @@ export const adminApi = baseApi.injectEndpoints({
       transformResponse: (res: BackendResponse<any>) => normalizePaginated<AdminListing>(res.data),
       providesTags: (result) =>
         result
-          ? [...result.items.map((i) => ({ type: 'Listing' as const, id: i.id })), { type: 'Listing', id: 'ADMIN_LIST' }]
-          : [{ type: 'Listing', id: 'ADMIN_LIST' }],
+          ? [
+              ...result.items.map((i) => ({ type: 'Listing' as const, id: i.id })),
+              { type: 'Listing', id: 'ADMIN_LIST' },
+              'Listing',
+            ]
+          : [{ type: 'Listing', id: 'ADMIN_LIST' }, 'Listing'],
     }),
 
     updateListingModeration: builder.mutation<
@@ -202,10 +237,13 @@ export const adminApi = baseApi.injectEndpoints({
         body,
       }),
       transformResponse: (res: BackendResponse<AdminListing>) => res.data,
-      invalidatesTags: (result, error, { id }) => [
+      invalidatesTags: (_result, _error, { id }) => [
         { type: 'Listing', id },
         { type: 'Listing', id: 'ADMIN_LIST' },
         { type: 'Listing', id: 'LIST' },
+        { type: 'Listing', id: 'STATS' },
+        'Listing',
+        'Report',
       ],
     }),
 
@@ -222,7 +260,14 @@ export const adminApi = baseApi.injectEndpoints({
         return `/reports?${q.toString()}`;
       },
       transformResponse: (res: BackendResponse<any>) => normalizePaginated<AdminReport>(res.data),
-      providesTags: [{ type: 'Report', id: 'ADMIN_LIST' }],
+      providesTags: (result) =>
+        result
+          ? [
+              ...result.items.map((i) => ({ type: 'Report' as const, id: i.id })),
+              { type: 'Report', id: 'ADMIN_LIST' },
+              'Report',
+            ]
+          : [{ type: 'Report', id: 'ADMIN_LIST' }, 'Report'],
     }),
 
     resolveAdminReport: builder.mutation<
@@ -235,24 +280,40 @@ export const adminApi = baseApi.injectEndpoints({
         body,
       }),
       transformResponse: (res: BackendResponse<AdminReport>) => res.data,
-      invalidatesTags: [{ type: 'Report', id: 'ADMIN_LIST' }, { type: 'Listing', id: 'ADMIN_LIST' }],
+      invalidatesTags: (_result, _error, { id }) => [
+        { type: 'Report', id },
+        { type: 'Report', id: 'ADMIN_LIST' },
+        { type: 'Report', id: 'STATS' },
+        { type: 'Listing', id: 'ADMIN_LIST' },
+        { type: 'Listing', id: 'STATS' },
+        'Report',
+        'Listing',
+      ],
     }),
 
     getAdminUsers: builder.query<
       PaginatedResult<AdminUser>,
-      { page?: number; limit?: number; role?: string; status?: string; search?: string }
+      { page?: number; limit?: number; role?: string; userType?: string; status?: string; search?: string }
     >({
       query: (params) => {
         const q = new URLSearchParams();
         if (params.page) q.set('page', String(params.page));
         if (params.limit) q.set('limit', String(params.limit));
         if (params.role && params.role !== 'ALL') q.set('role', params.role);
+        if (params.userType && params.userType !== 'ALL') q.set('userType', params.userType);
         if (params.status && params.status !== 'ALL') q.set('status', params.status);
         if (params.search) q.set('search', params.search);
         return `/users?${q.toString()}`;
       },
       transformResponse: (res: BackendResponse<any>) => normalizePaginated<AdminUser>(res.data),
-      providesTags: [{ type: 'User', id: 'ADMIN_LIST' }],
+      providesTags: (result) =>
+        result
+          ? [
+              ...result.items.map((i) => ({ type: 'User' as const, id: i.id })),
+              { type: 'User', id: 'ADMIN_LIST' },
+              'User',
+            ]
+          : [{ type: 'User', id: 'ADMIN_LIST' }, 'User'],
     }),
 
     updateAdminUserStatus: builder.mutation<
@@ -265,7 +326,12 @@ export const adminApi = baseApi.injectEndpoints({
         body: { status },
       }),
       transformResponse: (res: BackendResponse<AdminUser>) => res.data,
-      invalidatesTags: [{ type: 'User', id: 'ADMIN_LIST' }],
+      invalidatesTags: (_result, _error, { id }) => [
+        { type: 'User', id },
+        { type: 'User', id: 'ADMIN_LIST' },
+        { type: 'User', id: 'STATS' },
+        'User',
+      ],
     }),
 
     getAdminTransactions: builder.query<
@@ -303,6 +369,42 @@ export const adminApi = baseApi.injectEndpoints({
       transformResponse: (res: BackendResponse<any>) => res.data,
       invalidatesTags: ['Package'],
     }),
+
+    getAdminAmenities: builder.query<AdminAmenity[], { all?: boolean } | void>({
+      query: (params) => {
+        const q = new URLSearchParams();
+        q.set('all', 'true');
+        return `/catalog/amenities?${q.toString()}`;
+      },
+      transformResponse: (res: BackendResponse<any>) => Array.isArray(res.data) ? res.data : (res.data?.items || []),
+      providesTags: ['Amenity'],
+    }),
+
+    createAdminAmenity: builder.mutation<
+      AdminAmenity,
+      { name: string; iconUrl?: string }
+    >({
+      query: (body) => ({
+        url: '/catalog/amenities',
+        method: 'POST',
+        body,
+      }),
+      transformResponse: (res: BackendResponse<AdminAmenity>) => res.data,
+      invalidatesTags: ['Amenity'],
+    }),
+
+    updateAdminAmenity: builder.mutation<
+      AdminAmenity,
+      { id: string; name?: string; iconUrl?: string; status?: 'ACTIVE' | 'INACTIVE' }
+    >({
+      query: ({ id, ...body }) => ({
+        url: `/catalog/amenities/${id}`,
+        method: 'PATCH',
+        body,
+      }),
+      transformResponse: (res: BackendResponse<AdminAmenity>) => res.data,
+      invalidatesTags: ['Amenity'],
+    }),
   }),
 });
 
@@ -317,4 +419,7 @@ export const {
   useGetAdminTransactionsQuery,
   useGetAdminListingPackagesQuery,
   useUpdateAdminListingPackageMutation,
+  useGetAdminAmenitiesQuery,
+  useCreateAdminAmenityMutation,
+  useUpdateAdminAmenityMutation,
 } = adminApi;

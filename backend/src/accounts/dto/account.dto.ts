@@ -9,6 +9,10 @@ export class UserQueryDto extends PaginationQueryDto {
   @IsOptional()
   @IsEnum(UserRole)
   role?: UserRole;
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  userType?: string;
   @ApiPropertyOptional({ enum: UserStatus })
   @IsOptional()
   @IsEnum(UserStatus)

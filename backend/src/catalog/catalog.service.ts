@@ -13,9 +13,14 @@ import {
 @Injectable()
 export class CatalogService {
   constructor(private readonly prisma: PrismaService) {}
-  amenities() {
+  amenities(includeAll = false) {
     return this.prisma.amenity.findMany({
-      where: { status: 'ACTIVE' },
+      where: includeAll ? {} : { status: 'ACTIVE' },
+      include: {
+        _count: {
+          select: { rooms: true },
+        },
+      },
       orderBy: { name: 'asc' },
     });
   }

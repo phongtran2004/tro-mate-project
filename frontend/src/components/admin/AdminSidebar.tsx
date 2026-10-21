@@ -12,8 +12,6 @@ import {
   CreditCard,
   Sliders,
   ShieldCheck,
-  ArrowRight,
-  ExternalLink,
   LogOut,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
@@ -62,27 +60,33 @@ export function AdminSidebar() {
       icon: <CreditCard className="w-4 h-4 text-emerald-600" />,
     },
     {
-      label: "Cấu hình bảng giá",
+      label: "Cấu hình giá & Tiện ích",
       href: "/admin/cau-hinh",
       icon: <Sliders className="w-4 h-4" />,
     },
   ];
 
+  const rawName = user?.fullName || "Admin Trọ Mate";
+  const displayName =
+    rawName.toLowerCase().includes("administrator") || rawName.length > 20
+      ? "Admin Trọ Mate"
+      : rawName;
+
   return (
-    <aside className="w-full lg:w-64 bg-white border-r border-slate-200 p-4 shrink-0 lg:sticky lg:top-14 lg:h-[calc(100vh-56px)] lg:overflow-y-auto z-20 flex flex-col justify-between">
+    <aside className="w-full lg:w-64 bg-white/90 backdrop-blur-md border-r border-slate-200/80 p-4 shrink-0 lg:sticky lg:top-16 lg:h-[calc(100vh-64px)] lg:overflow-y-auto z-20 flex flex-col justify-between">
       <div className="space-y-4">
-        {/* User Card - Đồng bộ phong cách DashboardSidebar */}
+        {/* User Card - Chuẩn Template Trọ Mate */}
         <div className="flex items-center gap-3 p-3 bg-slate-50 rounded-xl border border-slate-200">
           <div className="w-10 h-10 rounded-full bg-[#fde8e8] text-[#e03c31] font-semibold text-sm flex items-center justify-center overflow-hidden shrink-0 shadow-none border-0">
             {user?.avatarUrl ? (
-              <Image src={user.avatarUrl} alt={user.fullName} width={40} height={40} className="object-cover" />
+              <Image src={user.avatarUrl} alt={displayName} width={40} height={40} className="object-cover" />
             ) : (
-              user?.fullName.charAt(0) || "A"
+              displayName.charAt(0) || "A"
             )}
           </div>
           <div className="flex-1 min-w-0">
-            <h4 className="font-bold text-xs sm:text-sm text-slate-900 truncate">
-              {user?.fullName || "Trọ Mate Admin"}
+            <h4 className="font-bold text-xs sm:text-sm text-slate-900 truncate" title={user?.fullName || displayName}>
+              {displayName}
             </h4>
             <div className="mt-0.5 inline-flex items-center gap-1 bg-rose-50 text-rose-700 border border-rose-200/80 px-2 py-0.5 rounded-full text-[10px] font-semibold">
               <ShieldCheck className="w-3 h-3 text-[#e03c31]" />
@@ -129,19 +133,8 @@ export function AdminSidebar() {
         </div>
       </div>
 
-      {/* Switcher & Logout Footer */}
+      {/* Logout Footer */}
       <div className="pt-3 mt-4 border-t border-slate-200 pb-12 space-y-1">
-        <Link
-          href="/"
-          target="_blank"
-          className="flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition-colors"
-        >
-          <div className="flex items-center gap-2">
-            <ExternalLink className="w-3.5 h-3.5 text-slate-400" />
-            <span>Xem sàn tìm phòng</span>
-          </div>
-          <ArrowRight className="w-3 h-3 text-slate-400" />
-        </Link>
         <button
           onClick={handleLogout}
           className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer text-left"

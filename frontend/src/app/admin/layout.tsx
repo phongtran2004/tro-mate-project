@@ -51,13 +51,29 @@ export default function AdminLayout({
 
   // Đã xác thực đúng quyền ADMIN: Cho phép vào Bảng điều hành Quản trị
   return (
-    <div className="min-h-screen bg-[#f8fafc] flex flex-col">
-      <AdminTopbar />
-      <div className="flex-1 flex flex-col lg:flex-row min-w-0">
-        <AdminSidebar />
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto w-full min-w-0">
-          {children}
-        </main>
+    <div className="min-h-screen relative flex flex-col">
+      {/* Background nền mờ bất động sản cao cấp */}
+      <div
+        className="fixed inset-0 pointer-events-none z-0 overflow-hidden"
+        aria-hidden="true"
+      >
+        <div
+          className="absolute inset-0 bg-cover bg-center bg-no-repeat scale-105 filter blur-[6px] brightness-[1.02]"
+          style={{ backgroundImage: `url('/images/admin-bg.jpg')` }}
+        />
+        {/* Lớp phủ sáng sang trọng: loại bỏ sương tối, giữ cho không gian kiến trúc trong trẻo và tôn bật tuyệt đối độ tương phản của chữ và thẻ */}
+        <div className="absolute inset-0 bg-white/40" />
+        <div className="absolute inset-0 bg-gradient-to-b from-white/50 via-slate-50/20 to-slate-100/40" />
+      </div>
+
+      <div className="relative z-10 flex flex-col min-h-screen">
+        <AdminTopbar />
+        <div className="flex-1 flex flex-col lg:flex-row min-w-0">
+          <AdminSidebar />
+          <main className="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto w-full min-w-0">
+            {children}
+          </main>
+        </div>
       </div>
     </div>
   );

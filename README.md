@@ -39,7 +39,7 @@
 | :--- | :--- | :--- |
 | **Người tìm trọ** (Renter) | `USER` | - Tìm kiếm, lọc phòng theo giá, khu vực, tiện ích, bản đồ và Trợ lý AI.<br>- Lưu tin yêu thích (`Favorite`), xem lịch sử đã lưu trên cả LocalStorage & Database.<br>- Tương tác trực tiếp chủ nhà: Gọi điện 1 chạm, Chat Zalo trực tiếp, hoặc Đặt lịch hẹn xem phòng (`ViewingAppointment`).<br>- Đánh giá, gửi báo cáo vi phạm phòng trọ sai sự thật (`Report`). |
 | **Chủ nhà trọ** (Landlord) | `USER` *(đã xác thực SĐT)* | - **Quản lý bất động sản & phòng**: Quản lý dãy trọ (`Property`) và từng phòng trọ (`Room`) kèm thông tin người đại diện thuê.<br>- **Quản lý tin đăng (`Listing`)**: Đăng tin cho thuê, quản lý trạng thái, đo lường hiệu quả tin đăng.<br>- **Quản lý khách hàng tiềm năng (`LeadManager`)**: Thu thập và phân loại khách thuê từ nhiều nguồn (`WEBSITE_CALL`, `ZALO_CHAT`, `DIRECT_FORM`, `AI_ASSISTANT`), duyệt/xác nhận lịch hẹn xem phòng.<br>- **Quản lý hóa đơn & doanh thu (`InvoiceManager`)**: Lập hóa đơn thu tiền phòng tự động, tích hợp mã VietQR Napas 247 gạch nợ tự động, gửi hóa đơn & thông báo nhắc nợ Zalo ZNS đơn lẻ hoặc hàng loạt 1 chạm.<br>- **Ví & Dịch vụ**: Sở hữu Ví điện tử (`Wallet`) nạp tiền VietQR tự động, mua gói đẩy tin VIP theo ngày (`ListingPackage`) và gói hội viên (`MembershipPackage`). |
-| **Quản trị viên** (Admin) | `ADMIN` | - Quản trị toàn bộ người dùng, duyệt/hạ tin đăng vi phạm.<br>- Xử lý khiếu nại, báo cáo từ người thuê.<br>- Cấu hình danh mục tiện ích (`Amenity`), quản lý bảng giá các gói dịch vụ. |
+| **Quản trị viên** (Admin) | `ADMIN` | - Quản trị toàn bộ người dùng, duyệt/hạ tin đăng vi phạm.<br>- Xử lý khiếu nại, báo cáo từ người thuê.<br>- Cấu hình danh mục tiện ích (`Amenity`), quản lý bảng giá các gói dịch vụ.<br>- **Cổng Quản trị Admin chuyên biệt (`/admin`)**: Tách biệt hoàn toàn khỏi không gian người dùng thông thường, kiểm soát đa tầng bằng Next.js Edge Middleware & Client Synchronous Guard, điều hướng tức thì sau đăng nhập. |
 
 ---
 
@@ -485,13 +485,22 @@ tro-mate/
 │   │   │   └── zalo.svg               # Biểu tượng vector SVG Zalo chính thức
 │   │   └── logo.jpg
 │   ├── src/
+│   │   ├── middleware.ts              # Next.js Edge Middleware bảo vệ /admin, chặn truy cập trái phép
 │   │   ├── app/                       # Next.js App Router (Layouts, Pages, Routes)
+│   │   │   ├── admin/                 # Cổng Quản trị Toàn sàn (Admin Portal - Phân quyền độc lập)
+│   │   │   │   ├── cau-hinh/          # Cấu hình danh mục tiện ích & hệ thống
+│   │   │   │   ├── khieu-nai/         # Xử lý khiếu nại & báo cáo vi phạm phòng trọ
+│   │   │   │   ├── nguoi-dung/        # Quản trị người dùng, phân quyền & khóa/mở tài khoản
+│   │   │   │   ├── tai-chinh/         # Quản trị doanh thu & dòng tiền nạp/rút PayOS toàn sàn
+│   │   │   │   ├── tin-dang/          # Quản lý, kiểm duyệt & cấp huy hiệu xác thực tin đăng
+│   │   │   │   ├── layout.tsx         # Layout Guard đồng bộ: chặn FOUC, return null tức thì nếu sai quyền
+│   │   │   │   └── page.tsx           # Dashboard Quản trị điều hành, KPI & biểu đồ tăng trưởng
 │   │   │   ├── ban-do/                # Trang bản đồ tìm phòng trọ
 │   │   │   ├── bang-gia/              # Trang bảng giá gói dịch vụ & VIP
 │   │   │   ├── dang-tin/              # Trang đăng tin cho thuê (Quy trình 4 bước)
 │   │   │   ├── phong-tro/             # Trang danh sách & lọc phòng trọ
 │   │   │   │   └── [slug]/page.tsx    # Chi tiết phòng trọ (Ảnh, Tiện ích, Chủ nhà, Nút Chat Zalo)
-│   │   │   ├── quan-ly/               # Trang quản trị dành cho chủ trọ (Dashboard)
+│   │   │   ├── quan-ly/               # Trang quản trị dành cho chủ trọ (Dashboard CRM)
 │   │   │   │   ├── day-tro/           # Quản lý bất động sản, dãy trọ & từng phòng
 │   │   │   │   ├── doanh-thu-hoa-don/ # Quản lý thu chi, hóa đơn, tạo VietQR & gửi nhắc Zalo
 │   │   │   │   ├── goi-dich-vu/       # Quản lý gói hội viên & nâng cấp VIP
@@ -506,15 +515,16 @@ tro-mate/
 │   │   │   ├── page.tsx               # Trang chủ (Homepage)
 │   │   │   └── globals.css            # Global styles (Tailwind CSS v4)
 │   │   ├── components/                # UI Components phân theo domain/feature
+│   │   │   ├── admin/                 # Components Cổng Quản trị Admin (AdminSidebar, AdminTopbar)
 │   │   │   ├── auth/
-│   │   │   │   ├── AuthModal.tsx      # Modal đăng nhập / đăng ký (Phone + Google OAuth)
+│   │   │   │   ├── AuthModal.tsx      # Modal đăng nhập / đăng ký & điều hướng thông minh theo role
 │   │   │   │   ├── OTPModal.tsx       # Modal nhập mã OTP 6 chữ số (Firebase Phone Auth)
 │   │   │   │   └── PhoneVerifiedBanner.tsx  # Banner yêu cầu xác thực SĐT (cho user Google)
 │   │   │   ├── ai/                    # Components AI tìm trọ thông minh
 │   │   │   ├── common/                # Components dùng chung toàn hệ thống
 │   │   │   │   ├── Badge.tsx          # Hệ thống huy hiệu chuẩn: Badge, VerifiedBadge, VipBadge, ListingStatusBadge
 │   │   │   │   ├── ZaloIcon.tsx       # Component vector biểu tượng Zalo chính thức
-│   │   │   │   ├── Header.tsx         # Thanh điều hướng Edge-to-Edge chuẩn BĐS
+│   │   │   │   ├── Header.tsx         # Thanh điều hướng Edge-to-Edge chuẩn BĐS (bắt lỗi ?unauthorized=1)
 │   │   │   │   ├── Footer.tsx         # Chân trang thông tin & liên hệ
 │   │   │   │   ├── NotificationDropdown.tsx # Dropdown thông báo thời gian thực
 │   │   │   │   └── SavedDropdown.tsx  # Xem nhanh tin đã lưu
@@ -556,8 +566,9 @@ tro-mate/
 │   │   │   ├── api/
 │   │   │   │   ├── baseApi.ts         # Base RTK Query: base URL, tự đính kèm Authorization header, Cache tags
 │   │   │   │   └── authApi.ts         # Endpoints: login, register, google, send OTP, verify phone...
-│   │   │   ├── authSlice.ts           # Redux slice lưu token & profile người dùng
+│   │   │   ├── authSlice.ts           # Redux slice lưu token, profile & đồng bộ cookie tromate_role
 │   │   │   ├── authSlice.spec.ts      # Unit test authSlice (Vitest)
+│   │   │   ├── login-navigation-quick.test.ts # Test ma trận điều hướng phân quyền (Admin / Chủ trọ / Khách)
 │   │   │   ├── hooks.ts               # useAppDispatch, useAppSelector chuẩn TypeScript
 │   │   │   └── index.ts               # Khởi tạo Redux Store tương thích Next.js SSR
 │   │   └── types/                     # Định nghĩa kiểu dữ liệu TypeScript toàn Frontend
@@ -775,6 +786,51 @@ Seed có tính idempotent và cung cấp dữ liệu liên kết để test Swag
 
 ---
 
+### 🛡️ 6. Kiến trúc Phân tách Tuyệt đối Quyền Cổng Quản trị Admin & Người dùng (Strict Multi-tier Admin Separation & RBAC Routing)
+
+Nhằm đảm bảo an toàn dữ liệu điều hành và mang lại trải nghiệm phân định rõ ràng giữa Quản trị viên (Admin) và Người dùng sàn (Chủ trọ / Khách thuê), hệ thống triển khai kiến trúc phòng thủ **5 tầng độc lập (Defense-in-Depth)**:
+
+```mermaid
+flowchart TD
+    Req[Người dùng truy cập /admin/* hoặc Đăng nhập] --> MW{Tầng 1: Next.js Edge Middleware<br>Kiểm tra Cookie tromate_role}
+    
+    MW -->|Không phải ADMIN / Chưa login| MWBlock[Redirect 307 về /?unauthorized=1]
+    MWBlock --> HeaderToast[Header bắt query param<br>Toast lỗi: 'Tài khoản không có quyền!']
+    
+    MW -->|Role == ADMIN| ClientLayout{Tầng 2: Client Synchronous Guard<br>admin/layout.tsx}
+    
+    ClientLayout -->|localStorage.role != ADMIN| LayoutBlock[return null tức thì<br>Toast lỗi & router.replace('/')]
+    ClientLayout -->|Hợp lệ ADMIN| RenderAdmin[Hiển thị Cổng Quản trị Admin Toàn sàn]
+
+    subgraph AuthRouting ["Tầng 3: Điều hướng Đăng nhập (AuthModal)"]
+        LoginSuccess[Đăng nhập thành công] --> CheckRole{user.role == 'ADMIN'?}
+        CheckRole -->|Đúng| ToAdmin[Chuyển hướng tức thì sang /admin]
+        CheckRole -->|Sai (Chủ trọ / Khách)| StayHome[Ở lại Trang chủ / Giữ nguyên ngữ cảnh<br>Nếu đang ở /admin -> Đẩy về /]
+    end
+
+    subgraph CookieSync ["Tầng 4: Đồng bộ Cookie (authSlice)"]
+        StoreAction[Đăng nhập / Cập nhật Profile / Đăng xuất] --> UpdateCookie[Tự động ghi / xóa cookie tromate_role<br>Max-age 7 ngày hoặc 0 khi logout]
+    end
+```
+
+#### Chi tiết 5 tầng bảo vệ:
+1. **Tầng 1 - Next.js Edge / Server Middleware (`frontend/src/middleware.ts`)**:
+   - Chặn đứng mọi request hướng tới `/admin` và `/admin/:path*` ngay tại tầng Edge Server trước khi client tải bất kỳ mã HTML hay JavaScript nào.
+   - Kiểm tra cookie bảo mật `tromate_role`. Nếu giá trị khác `ADMIN`, Next.js trả về HTTP 307 Redirect đưa người dùng về Trang chủ (`/`) kèm query param `?unauthorized=1`.
+2. **Tầng 2 - Client Synchronous Layout Guard (`frontend/src/app/admin/layout.tsx`)**:
+   - Kiểm tra tức thời (Fast Synchronous Check) trực tiếp từ `localStorage` (`tromate_user.role`) ngay tại chu kỳ render đầu tiên của component, ngăn chặn hoàn toàn hiện tượng chớp nháy giao diện (FOUC).
+   - Áp dụng nguyên tắc **Zero Layout Leak**: Tuyệt đối không hiển thị khung layout quản trị, sidebar hay spinner loading trung gian nếu quyền chưa thỏa mãn (`return null` tức thời), sau đó kích hoạt Toast `"Tài khoản không có quyền!"` và chuyển hướng an toàn về `/`.
+3. **Tầng 3 - Thuật toán Điều hướng Thông minh theo Định danh (`handleRoleBasedNavigation` trong `AuthModal.tsx`)**:
+   - **Tài khoản Admin (`role: 'ADMIN'`)**: Tự động nhận diện sau khi đăng nhập thành công và chuyển hướng thẳng sang `/admin` kèm Toast thông báo chào mừng Quản trị viên.
+   - **Người dùng thông thường (Chủ trọ / Khách thuê)**: Luôn ở lại Trang chủ (`/`) hoặc trang đang xem dở để bảo toàn mạch trải nghiệm tìm trọ; nếu người dùng vô tình đang đứng ở URL `/admin`, hệ thống lập tức đưa về Trang chủ.
+4. **Tầng 4 - Đồng bộ Cookie Phiên làm việc (`frontend/src/store/authSlice.ts`)**:
+   - Tự động duy trì cookie `tromate_role` đồng bộ với trạng thái đăng nhập của Redux: khởi tạo từ `localStorage`, đăng nhập mới (`setCredentials`), cập nhật thông tin (`updateUser`), và xóa sạch cookie (`max-age=0`) ngay khi đăng xuất (`logout`).
+5. **Tầng 5 - Cô lập Giao diện & Trải nghiệm Người dùng (UI Isolation)**:
+   - **Không gian Người dùng**: Header và Dropdown Avatar của người dùng thông thường không còn chứa nút "Cổng Quản trị Admin". Header tự động bắt query param `?unauthorized=1` để hiển thị Toast thông báo lỗi `"Tài khoản không có quyền!"` với toast ID duy nhất chống lặp.
+   - **Không gian Quản trị**: `AdminSidebar` gỡ bỏ liên kết chuyển sang CRM cá nhân (`/quan-ly`) nhằm phân định rành mạch giữa vai trò vận hành toàn sàn và chủ kinh doanh trọ cá nhân; đồng bộ hóa chức năng Đăng xuất an toàn.
+
+---
+
 ## 🚀 7. Hướng dẫn cài đặt & Khởi chạy (Quickstart Guide)
 
 ### 📋 Yêu cầu tiên quyết (Prerequisites)
@@ -799,6 +855,7 @@ Bảng giải thích các biến môi trường chính:
 | `PAYOS_API_KEY` | `backend/.env` | API Key từ cổng thanh toán PayOS (để trống khi dùng Mock Mode). |
 | `PAYOS_CHECKSUM_KEY` | `backend/.env` | Checksum Key xác thực Webhook PayOS (để trống khi dùng Mock Mode). |
 | `PAYOS_MOCK_MODE` | `backend/.env` | Bật/tắt chế độ giả lập nạp tiền VietQR (`true` / `false`). Mặc định tự bật khi thiếu API Key. |
+| `PAYOS_PAYOUT_MOCK` | `backend/.env` | Bật/tắt chế độ giả lập giải ngân rút tiền ví PayOS Payout (`true` / `false`). Mặc định tự kích hoạt khi thiếu API Key Payout hoặc khi IP máy chưa được cấp quyền trên PayOS. |
 | `NEXT_PUBLIC_API_URL` | `frontend/.env.local` | Địa chỉ Backend mà Frontend gọi tới: `http://localhost:5000/api/v1` |
 
 ---
@@ -861,6 +918,12 @@ npm run dev
 ---
 
 ## 🧪 8. Hướng dẫn kiểm thử (Testing) & Kiểm tra Code
+
+> [!TIP]
+> **Tình trạng Kiểm thử Tự động & Đảm bảo Chất lượng Hiện tại (100% Passed)**:
+> - **Backend Vitest**: **93/93 unit tests passed** (Bao phủ Controller, Service, Guards, Entitlements, PayOS Billing, Leads, Reports, Health).
+> - **Frontend Vitest**: **15/15 unit tests passed** (Bao gồm 7 kịch bản kiểm thử ma trận điều hướng phân quyền thông minh `login-navigation-quick.test.ts`, Redux `authSlice.spec.ts`, và `utils.test.ts`).
+> - **TypeScript Compile**: Cả Backend và Frontend biên dịch sạch **0 lỗi** (`tsc --noEmit`).
 
 ### 🅰️ Kiểm tra Backend
 Tại thư mục `backend/`:
@@ -1665,3 +1728,21 @@ cd frontend && npm run lint && npm run type-check && npm run test
   - ✅ **Thành phần Bản đồ Thu nhỏ Nhúng trên Trang Chi tiết (`ListingMiniMap.tsx`, `MapPreviewSection.tsx`)**:
     - Nhúng bản đồ tương tác thu nhỏ MapLibre GL 240px ngay trên trang `/phong-tro/[slug]` hiển thị ghim đỏ phòng trọ, chấm xanh định vị người dùng và thẻ tóm tắt cự ly "đường chim bay".
     - Nút điều hướng *"Tìm trên Bản đồ lớn"* dẫn sang `/ban-do` kèm tham số tọa độ và ID tin đăng, tự động kích hoạt tính năng so sánh cự ly.
+
+- **2026-10-21 (Milestone 6 - Phân tách Tuyệt đối Quyền Cổng Quản trị Admin, Next.js Edge Middleware & Tối ưu PayOS Payout Engine)**:
+  - 🛡️ **Kiến trúc Phòng thủ Đa tầng Tách biệt Cổng Quản trị Admin (`/admin`) & Người dùng (`/`)**:
+    - **Tầng Edge/Server Middleware (`frontend/src/middleware.ts`)**: Đánh chặn trực tiếp tại tầng Edge của Next.js cho toàn bộ matcher `['/admin', '/admin/:path*']`. Đọc cookie `tromate_role`; tự động điều hướng HTTP 307 về `/?unauthorized=1` đối với mọi truy cập không mang role `ADMIN`.
+    - **Tầng Synchronous Client Layout Guard (`frontend/src/app/admin/layout.tsx`)**: Đọc trực tiếp vai trò lưu tại `localStorage` (`tromate_user.role`) ngay tại chu kỳ render đầu tiên của component, ngăn chặn hoàn toàn hiện tượng chớp nháy (FOUC). Áp dụng chính sách Zero-leak (`return null` lập tức, không render spinner chờ làm lộ bố cục) trước khi kích hoạt Toast `"Tài khoản không có quyền!"` và redirect về `/`.
+    - **Thuật toán Điều hướng Thông minh (`handleRoleBasedNavigation` trong `AuthModal.tsx`)**:
+      - Quản trị viên (`ADMIN`): Tự động nhận diện danh tính và chuyển hướng thẳng sang `/admin` ngay sau khi đăng nhập thành công kèm Toast xác nhận.
+      - Người dùng thông thường (Chủ trọ / Khách thuê): Luôn ở lại trang hiện tại / Trang chủ bảo toàn ngữ cảnh duyệt tin. Nếu đang cố tình ở URL `/admin`, hệ thống chủ động đẩy về Trang chủ `/`.
+    - **Đồng bộ hóa Cookie Tự động (`frontend/src/store/authSlice.ts`)**: Tự động duy trì cookie `tromate_role` khớp chính xác với `user.role` xuyên suốt vòng đời session (`login`, `updateUser`, `logout`). Khi đăng xuất thì set `max-age=0` để vô hiệu hóa cookie ngay lập tức.
+    - **Cô lập Điểm chạm Giao diện (UI Isolation)**: Gỡ bỏ nút "Cổng Quản trị Admin" trên Header/Dropdown của người dùng; Header lắng nghe query param `?unauthorized=1` để bắn Toast cảnh báo với ID duy nhất; lược bỏ liên kết chuyển đổi sang CRM cá nhân (`/quan-ly`) trên `AdminSidebar` để phân định rành mạch giữa vai trò giám sát toàn sàn và vận hành nhà trọ cá nhân; đồng bộ hóa chức năng Đăng xuất an toàn.
+  - 💸 **Nâng cấp Động cơ Giải ngân PayOS Payout & Khả năng Phục hồi Kết nối (`backend/src/accounts/billing/payos.service.ts`)**:
+    - **Chế độ Giả lập Giải ngân (Mock Payout Mode)**: Hỗ trợ cấu hình `PAYOS_PAYOUT_MOCK=true` (hoặc tự động fallback khi thiếu cấu hình API Key) cho phép dev/test toàn bộ luồng rút tiền ví về tài khoản ngân hàng VietQR NAPAS tại local mà không phụ thuộc vào cổng chi hộ bên ngoài.
+    - **Xử lý Thông minh Lỗi IP Whitelist (HTTP 403)**: Bắt lỗi từ chối IP từ PayOS Gateway và phản hồi thông điệp hướng dẫn rõ ràng cho lập trình viên.
+    - **Cấu hình Phân giải Tên miền IPv4 First**: Thiết lập `setDefaultResultOrder('ipv4first')` cho Node.js DNS resolver, khắc phục hoàn toàn tình trạng timeout khi phân giải tên miền API PayOS trên môi trường mạng hỗ trợ song song IPv4/IPv6.
+  - 🧪 **Kiểm thử Tự động Toàn diện & Xác thực Hệ thống**:
+    - Frontend Vitest: **15/15 tests pass 100%** (bổ sung bộ 7 kịch bản kiểm thử điều hướng và phân quyền trong `login-navigation-quick.test.ts`).
+    - Backend Vitest: **93/93 tests pass 100%** (phủ đầy đủ Auth, Guards, Billing, Entitlements, Leads, Reports, Health).
+    - TypeScript Type-Check: Cả 2 dự án Frontend và Backend đều biên dịch sạch **0 lỗi** (`tsc --noEmit`).

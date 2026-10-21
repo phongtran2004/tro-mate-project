@@ -100,8 +100,43 @@ export class ReportsService {
   resolve(id: string, dto: ResolveReportDto) {
     if (dto.status === ReportStatus.PENDING)
       throw new BadRequestException('Trạng thái xử lý không thể là Đang chờ');
-    return this.prisma.report
-      .update({ where: { id }, data: { ...dto, resolvedAt: new Date() } })
-      .catch((e) => rethrowPrismaError(e, 'Report'));
+
+    return (async () => {
+      let listingId: string | undefined;
+      if (this.prisma.report.findUnique) {
+        const existing = await this.prisma.report.findUnique({
+          where: { id },
+          select: { id: true, listingId: true },
+        });
+        listingId = existing?.listingId;
+      }
+
+      const updated = await this.prisma.report
+        .update({
+          where: { id },
+          data: {
+            status: dto.status,
+            resolutionNote: dto.resolutionNote?.trim() || null,
+            resolvedAt: new Date(),
+          },
+        })
+        .catch((e) => rethrowPrismaError(e, 'Report'));
+
+      // Nếu chấp thuận khiếu nại (RESOLVED), tự động tạm ẩn bài đăng bị tố cáo
+      if (dto.status === ReportStatus.RESOLVED && listingId && this.prisma.listing?.update) {
+        await this.prisma.listing
+          .update({
+            where: { id: listingId },
+            data: {
+              status: 'HIDDEN',
+              rejectionReason:
+                dto.resolutionNote?.trim() || 'Bị tạm ẩn do khiếu nại vi phạm',
+            },
+          })
+          .catch(() => {});
+      }
+
+      return updated;
+    })();
   }
 }
