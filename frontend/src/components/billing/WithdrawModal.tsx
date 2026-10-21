@@ -9,13 +9,16 @@ import {
   AlertCircle,
   CheckCircle2,
   Loader2,
+  ExternalLink,
 } from "lucide-react";
+import Link from "next/link";
 import { toast } from "sonner";
 import confetti from "canvas-confetti";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { formatCurrency } from "@/lib/utils";
 import { useAuth } from "@/context/AuthContext";
+import { useInvoice } from "@/context/InvoiceContext";
 import {
   useCreateWithdrawalMutation,
   useLookupBankAccountMutation,
@@ -48,6 +51,7 @@ const PRESET_AMOUNTS = [50000, 100000, 200000, 500000, 1000000];
 
 export function WithdrawModal({ isOpen, onClose }: WithdrawModalProps) {
   const { user, refreshWallet } = useAuth();
+  const { bankConfig } = useInvoice();
   const { data: walletData, refetch: refetchWallet } = useGetWalletMeQuery(undefined, {
     skip: !isOpen,
   });
@@ -57,11 +61,23 @@ export function WithdrawModal({ isOpen, onClose }: WithdrawModalProps) {
 
   const walletBalance = walletData?.balance ?? 0;
 
+  // Registered bank account info (from user in DB or bankConfig fallback)
+  const registeredBankCode = user?.bankCode || bankConfig.bankId || "MB";
+  const registeredBankName =
+    user?.bankName ||
+    bankConfig.bankName ||
+    POPULAR_BANKS.find((b) => b.code === registeredBankCode)?.name ||
+    registeredBankCode;
+  const registeredAccountNumber = (user?.bankAccountNumber || bankConfig.accountNumber || "").trim();
+  const registeredAccountHolder = (user?.bankAccountHolder || bankConfig.accountHolderName || user?.fullName?.toUpperCase() || "").trim();
+
+  const hasRegisteredBank = Boolean(registeredAccountNumber.length >= 6 && registeredAccountHolder.length >= 2);
+
   // Form states
-  const [bankCode, setBankCode] = useState("MB");
-  const [accountNumber, setAccountNumber] = useState("");
-  const [accountHolderName, setAccountHolderName] = useState("");
-  const [isAccountVerified, setIsAccountVerified] = useState(false);
+  const [bankCode, setBankCode] = useState(registeredBankCode);
+  const [accountNumber, setAccountNumber] = useState(registeredAccountNumber);
+  const [accountHolderName, setAccountHolderName] = useState(registeredAccountHolder);
+  const [isAccountVerified, setIsAccountVerified] = useState(hasRegisteredBank);
   const [amount, setAmount] = useState<number>(0);
   const [customAmountStr, setCustomAmountStr] = useState<string>("");
 
@@ -69,36 +85,22 @@ export function WithdrawModal({ isOpen, onClose }: WithdrawModalProps) {
   const [step, setStep] = useState<"FORM" | "SUCCESS">("FORM");
   const [receiptData, setReceiptData] = useState<WithdrawalResponse | null>(null);
 
-  // Initialize and load remembered bank account from localStorage on open
+  // Sync registered bank account from user/context on open
   useEffect(() => {
     if (isOpen) {
       refetchWallet();
       setStep("FORM");
       setReceiptData(null);
 
-      try {
-        const savedRaw = localStorage.getItem("tromate_saved_bank_account");
-        if (savedRaw) {
-          const saved = JSON.parse(savedRaw);
-          if (saved?.accountNumber) {
-            setBankCode(saved.bankCode || "MB");
-            setAccountNumber(saved.accountNumber);
-            setAccountHolderName(saved.accountHolderName || "");
-            setIsAccountVerified(true);
-          }
-        } else if (user?.fullName) {
-          // Normalize Vietnamese full name without accents: "Nguyễn Đức Anh" -> "NGUYEN DUC ANH"
-          const normalized = user.fullName
-            .normalize("NFD")
-            .replace(/[\u0300-\u036f]/g, "")
-            .replace(/đ/g, "d")
-            .replace(/Đ/g, "D")
-            .toUpperCase()
-            .trim();
-          setAccountHolderName(normalized);
-        }
-      } catch {
-        // ignore
+      if (hasRegisteredBank) {
+        setBankCode(registeredBankCode);
+        setAccountNumber(registeredAccountNumber);
+        setAccountHolderName(registeredAccountHolder);
+        setIsAccountVerified(true);
+      } else {
+        setAccountNumber("");
+        setAccountHolderName("");
+        setIsAccountVerified(false);
       }
 
       // Auto suggest 50k or available balance
@@ -113,35 +115,17 @@ export function WithdrawModal({ isOpen, onClose }: WithdrawModalProps) {
         setCustomAmountStr("");
       }
     }
-  }, [isOpen, refetchWallet, walletBalance, user?.fullName]);
+  }, [
+    isOpen,
+    refetchWallet,
+    walletBalance,
+    hasRegisteredBank,
+    registeredBankCode,
+    registeredAccountNumber,
+    registeredAccountHolder,
+  ]);
 
   const selectedBank = POPULAR_BANKS.find((b) => b.code === bankCode) || POPULAR_BANKS[0];
-
-  // Auto lookup account holder name when account number is entered
-  useEffect(() => {
-    const cleanAcc = accountNumber.trim();
-    if (cleanAcc.length >= 6) {
-      const timer = setTimeout(async () => {
-        try {
-          const res = await lookupBankAccount({
-            bankCode: selectedBank.code,
-            accountNumber: cleanAcc,
-          }).unwrap();
-
-          if (res?.accountName) {
-            setAccountHolderName(res.accountName);
-            setIsAccountVerified(res.isVerified || false);
-          }
-        } catch {
-          // Keep existing name if lookup fails
-        }
-      }, 500);
-
-      return () => clearTimeout(timer);
-    } else {
-      setIsAccountVerified(false);
-    }
-  }, [accountNumber, selectedBank.code, lookupBankAccount]);
 
   const handleSelectPreset = (val: number) => {
     const clamped = Math.min(val, walletBalance);
@@ -169,27 +153,28 @@ export function WithdrawModal({ isOpen, onClose }: WithdrawModalProps) {
 
   const isInsufficient = amount > walletBalance;
   const isBelowMin = amount < 10000;
-  const isInvalidAccount = !accountNumber.trim() || accountNumber.trim().length < 6;
-  const isInvalidName = !accountHolderName.trim();
 
   const isFormValid =
+    hasRegisteredBank &&
     !isInsufficient &&
     !isBelowMin &&
-    !isInvalidAccount &&
-    !isInvalidName &&
     amount > 0;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!hasRegisteredBank) {
+      toast.error("Vui lòng đăng ký tài khoản ngân hàng trong Cài đặt trước khi thực hiện rút tiền!");
+      return;
+    }
     if (!isFormValid || isSubmitting) return;
 
     try {
       const res = await createWithdrawal({
         amount,
-        bankCode: selectedBank.code,
-        bankName: selectedBank.name,
-        accountNumber: accountNumber.trim(),
-        accountHolderName: accountHolderName.trim().toUpperCase(),
+        bankCode: registeredBankCode,
+        bankName: registeredBankName,
+        accountNumber: registeredAccountNumber,
+        accountHolderName: registeredAccountHolder,
       }).unwrap();
 
       // Remember successful bank account for next withdrawals (like real banking apps)
@@ -341,88 +326,66 @@ export function WithdrawModal({ isOpen, onClose }: WithdrawModalProps) {
           </div>
 
           {/* 3. Tài khoản ngân hàng nhận tiền */}
-          <div className="p-3 bg-slate-50/90 rounded-xl border border-slate-200/90 space-y-2.5">
-            <div className="flex items-center justify-between text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-              <div className="flex items-center gap-1.5">
-                <Building2 className="w-3.5 h-3.5 text-[#e03c31]" />
-                <span>Tài khoản ngân hàng nhận tiền</span>
-              </div>
-              {isAccountVerified && (
-                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                  <CheckCircle2 className="w-3 h-3" /> Đã xác thực
-                </span>
-              )}
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Ngân hàng thụ hưởng:
-                </label>
-                <select
-                  value={bankCode}
-                  onChange={(e) => {
-                    setBankCode(e.target.value);
-                    setIsAccountVerified(false);
-                  }}
-                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs sm:text-sm font-semibold text-slate-800 focus:border-[#e03c31] focus:outline-none focus:ring-1 focus:ring-red-200 transition-colors cursor-pointer"
-                >
-                  {POPULAR_BANKS.map((b) => (
-                    <option key={b.code} value={b.code}>
-                      {b.name} - {b.fullName}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Số tài khoản:
-                </label>
-                <div className="relative">
-                  <input
-                    type="text"
-                    value={accountNumber}
-                    onChange={(e) => setAccountNumber(e.target.value.replace(/\D/g, ""))}
-                    placeholder="Nhập số tài khoản"
-                    className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs sm:text-sm font-mono font-bold text-slate-900 placeholder:text-slate-400 placeholder:font-normal focus:border-[#e03c31] focus:outline-none focus:ring-1 focus:ring-red-200 transition-colors"
-                    maxLength={20}
-                    required
-                  />
-                  <div className="absolute right-2.5 top-2 pointer-events-none">
-                    {isLookingUp ? (
-                      <Loader2 className="w-4 h-4 text-blue-500 animate-spin" />
-                    ) : (
-                      <CreditCard className="w-4 h-4 text-slate-400" />
-                    )}
-                  </div>
+          {!hasRegisteredBank ? (
+            <div className="p-4 bg-amber-50/90 rounded-xl border border-amber-200/90 space-y-3">
+              <div className="flex items-start gap-3">
+                <div className="w-8 h-8 rounded-lg bg-amber-100 text-amber-800 flex items-center justify-center shrink-0 mt-0.5">
+                  <AlertCircle className="w-4 h-4 text-amber-700" />
+                </div>
+                <div className="space-y-1">
+                  <h4 className="font-bold text-xs sm:text-sm text-amber-950">
+                    Chưa đăng ký tài khoản ngân hàng nhận tiền
+                  </h4>
+                  <p className="text-xs text-amber-800 leading-relaxed">
+                    Theo quy định bảo mật hệ thống, <strong>chỉ tài khoản ngân hàng đã đăng ký</strong> mới có thể rút tiền. Vui lòng thiết lập thông tin ngân hàng thụ hưởng trước khi thực hiện giao dịch.
+                  </p>
                 </div>
               </div>
-            </div>
 
-            <div>
-              <div className="flex items-center justify-between mb-1">
-                <label className="block text-xs font-bold text-slate-700">
-                  Tên chủ tài khoản:
-                </label>
-                {isLookingUp && (
-                  <span className="text-[11px] text-blue-600 flex items-center gap-1 font-medium">
-                    <Loader2 className="w-3 h-3 animate-spin" /> Đang tra cứu tên chủ thẻ...
-                  </span>
-                )}
-              </div>
-              <div className="relative">
-                <input
-                  type="text"
-                  value={accountHolderName}
-                  onChange={(e) => setAccountHolderName(e.target.value.toUpperCase())}
-                  placeholder="Hệ thống tự động tra cứu tên hoặc nhập in hoa"
-                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs sm:text-sm uppercase font-bold text-slate-900 placeholder:text-slate-400 placeholder:font-normal focus:border-[#e03c31] focus:outline-none focus:ring-1 focus:ring-red-200 transition-colors"
-                  required
-                />
+              <div className="pt-1">
+                <Link
+                  href="/quan-ly/tai-khoan"
+                  onClick={onClose}
+                  className="flex items-center justify-center gap-1.5 w-full py-2.5 px-3 rounded-lg bg-[#e03c31] hover:bg-[#c93228] text-white font-bold text-xs shadow-2xs transition-colors cursor-pointer"
+                >
+                  <span>Đi đến Cài đặt để đăng ký tài khoản ngân hàng</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </Link>
               </div>
             </div>
-          </div>
+          ) : (
+            <div className="p-3.5 bg-slate-50/90 rounded-xl border border-slate-200/90 space-y-2.5">
+              <div className="flex items-center justify-between text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                <div className="flex items-center gap-1.5">
+                  <Building2 className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>Tài khoản ngân hàng nhận tiền (Đã đăng ký)</span>
+                </div>
+                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200/80">
+                  <CheckCircle2 className="w-3 h-3 text-emerald-600" /> Đã xác thực
+                </span>
+              </div>
+
+              <div className="bg-white p-3 rounded-lg border border-slate-200 flex items-center justify-between gap-3 shadow-2xs">
+                <div className="space-y-0.5 min-w-0 flex-1">
+                  <p className="text-xs font-bold text-slate-900 truncate">{registeredBankName}</p>
+                  <p className="text-sm font-mono font-bold text-slate-900 tracking-wider">
+                    {registeredAccountNumber}
+                  </p>
+                  <p className="text-[11px] font-semibold text-slate-600 uppercase">
+                    {registeredAccountHolder}
+                  </p>
+                </div>
+                <Link
+                  href="/quan-ly/tai-khoan"
+                  onClick={onClose}
+                  className="text-xs text-[#e03c31] font-semibold hover:underline shrink-0"
+                  title="Thay đổi số tài khoản trong Cài đặt"
+                >
+                  Thay đổi
+                </Link>
+              </div>
+            </div>
+          )}
 
           {/* 4. Nút hành động chính */}
           <div className="pt-1">
@@ -434,7 +397,13 @@ export function WithdrawModal({ isOpen, onClose }: WithdrawModalProps) {
               isLoading={isSubmitting}
               disabled={!isFormValid}
             >
-              Xác nhận rút {formatCurrency(amount)}
+              {!hasRegisteredBank
+                ? "Vui lòng đăng ký tài khoản ngân hàng trước"
+                : isInsufficient
+                ? "Số dư ví không đủ"
+                : isBelowMin && amount > 0
+                ? "Số tiền rút tối thiểu 10.000 đ"
+                : `Xác nhận rút ${formatCurrency(amount)}`}
             </Button>
           </div>
         </form>

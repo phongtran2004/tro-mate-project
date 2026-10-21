@@ -146,8 +146,35 @@ export class BillingService {
       throw new BadRequestException('Số tiền rút tối đa mỗi lần là 50.000.000 VNĐ');
     }
 
-    if (!dto.accountNumber?.trim() || !dto.accountHolderName?.trim() || !dto.bankName?.trim()) {
-      throw new BadRequestException('Vui lòng cung cấp đầy đủ thông tin tài khoản ngân hàng thụ hưởng');
+    // 1. Kiểm tra điều kiện tài khoản ngân hàng thụ hưởng đã đăng ký trong Database
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        bankCode: true,
+        bankName: true,
+        bankAccountNumber: true,
+        bankAccountHolder: true,
+      },
+    });
+
+    if (!user || !user.bankAccountNumber?.trim()) {
+      throw new BadRequestException(
+        'Bạn chưa đăng ký tài khoản ngân hàng thụ hưởng. Vui lòng thiết lập thông tin tài khoản ngân hàng trong Cài đặt tài khoản trước khi thực hiện rút tiền.',
+      );
+    }
+
+    // Luôn ưu tiên rút về tài khoản ngân hàng chính chủ đã đăng ký trong Database
+    const targetBankCode = user.bankCode || dto.bankCode || 'MB';
+    const targetAccountNumber = user.bankAccountNumber.trim();
+    const targetAccountHolder = user.bankAccountHolder?.trim() || dto.accountHolderName.trim().toUpperCase();
+    const targetBankName = user.bankName || dto.bankName || targetBankCode;
+
+    // Nếu người dùng gửi số tài khoản khác với tài khoản đã đăng ký, từ chối để chống gian lận
+    if (dto.accountNumber?.trim() && dto.accountNumber.trim() !== targetAccountNumber) {
+      throw new BadRequestException(
+        'Hệ thống chỉ cho phép rút tiền về đúng số tài khoản ngân hàng bạn đã đăng ký trong hệ thống.',
+      );
     }
 
     const wallet = await this.prisma.wallet.findUnique({ where: { userId } });
@@ -167,16 +194,16 @@ export class BillingService {
     const randomSuffix = Math.floor(1000 + Math.random() * 9000).toString();
     const referenceCode = `WDR-${timestampSuffix}${randomSuffix}`;
 
-    // 1. Thực hiện lệnh chi qua PayOS Payout (Kênh Bảo Kim)
+    // 2. Thực hiện lệnh chi qua PayOS Payout (Kênh Bảo Kim)
     let payoutResult;
     try {
       payoutResult = await this.payosService.createPayout({
         referenceId: referenceCode,
         amount,
         description: `TroMate rut tien`,
-        bankCode: dto.bankCode,
-        toAccountNumber: dto.accountNumber,
-        toAccountName: dto.accountHolderName,
+        bankCode: targetBankCode,
+        toAccountNumber: targetAccountNumber,
+        toAccountName: targetAccountHolder,
       });
     } catch (error: any) {
       this.logger.error(`Failed to process payout via PayOS: ${error.message}`);
@@ -217,10 +244,10 @@ export class BillingService {
       referenceCode: transaction.referenceCode,
       amount,
       status: transaction.status,
-      bankCode: dto.bankCode,
-      bankName: dto.bankName,
-      accountNumber: dto.accountNumber,
-      accountHolderName: dto.accountHolderName.toUpperCase().trim(),
+      bankCode: targetBankCode,
+      bankName: targetBankName,
+      accountNumber: targetAccountNumber,
+      accountHolderName: targetAccountHolder,
       newBalance: Number(updatedWallet.balance),
       completedAt: transaction.completedAt,
     };

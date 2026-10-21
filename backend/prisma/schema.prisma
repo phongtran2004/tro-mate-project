@@ -196,6 +196,13 @@ model User {
   createdAt        DateTime             @default(now())
   updatedAt        DateTime             @updatedAt
 
+  // Bank Account Information (Registered account for withdrawals & VietQR)
+  bankCode          String?
+  bankName          String?
+  bankAccountNumber String?
+  bankAccountHolder String?
+  bankAutoQr        Boolean?             @default(true)
+
   // Compositions & Direct Associations
   authIdentities   AuthIdentity[]
   phoneNumber      PhoneNumber?

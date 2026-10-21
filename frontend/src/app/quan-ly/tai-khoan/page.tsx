@@ -18,6 +18,7 @@ import {
   Save,
   KeyRound,
   CreditCard,
+  Loader2,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useInvoice } from "@/context/InvoiceContext";
@@ -69,6 +70,20 @@ export default function AccountSettingsPage() {
       setInvoiceEmail(user.invoiceEmail || user.email || "");
       setCompanyName(user.companyName || "");
       setAvatar(user.avatarUrl || "");
+
+      // Đồng bộ thông tin ngân hàng đã lưu trong database
+      if (user.bankCode) setBankId(user.bankCode);
+      else if (bankConfig.bankId) setBankId(bankConfig.bankId);
+
+      if (user.bankAccountNumber) setAccountNumber(user.bankAccountNumber);
+      else if (bankConfig.accountNumber) setAccountNumber(bankConfig.accountNumber);
+
+      if (user.bankAccountHolder) setAccountHolderName(user.bankAccountHolder);
+      else if (bankConfig.accountHolderName) setAccountHolderName(bankConfig.accountHolderName);
+      else if (user.fullName) setAccountHolderName(user.fullName.toUpperCase());
+
+      if (user.bankAutoQr !== undefined && user.bankAutoQr !== null) setAutoQrEnabled(user.bankAutoQr);
+      else if (bankConfig.autoQrEnabled !== undefined) setAutoQrEnabled(bankConfig.autoQrEnabled);
     }
   }, [user]);
 
@@ -161,16 +176,65 @@ export default function AccountSettingsPage() {
     }
   };
 
-  const handleSaveBankConfig = (e: React.FormEvent) => {
+  const [isSavingBank, setIsSavingBank] = useState(false);
+
+  const handleSaveBankConfig = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!accountNumber.trim()) {
+      toast.error("Vui lòng nhập số tài khoản ngân hàng!");
+      return;
+    }
+    if (!accountHolderName.trim()) {
+      toast.error("Vui lòng nhập tên chủ tài khoản ngân hàng!");
+      return;
+    }
+
     const bankObj = POPULAR_BANKS.find((b) => b.value === bankId);
-    updateBankConfig({
-      bankId,
-      bankName: bankObj?.label || bankId,
-      accountNumber,
-      accountHolderName: accountHolderName.toUpperCase(),
-      autoQrEnabled,
-    });
+    const bankName = bankObj?.label || bankId;
+    const cleanHolder = accountHolderName.trim().toUpperCase();
+    const cleanAccNo = accountNumber.trim();
+
+    setIsSavingBank(true);
+    try {
+      // 1. Lưu thông tin tài khoản ngân hàng vào Database qua API
+      const res = await saveProfile({
+        bankCode: bankId,
+        bankName,
+        bankAccountNumber: cleanAccNo,
+        bankAccountHolder: cleanHolder,
+        bankAutoQr: autoQrEnabled,
+      }).unwrap();
+
+      if (res?.data) {
+        updateProfile(res.data);
+      }
+
+      // 2. Đồng bộ sang InvoiceContext
+      updateBankConfig({
+        bankId,
+        bankName,
+        accountNumber: cleanAccNo,
+        accountHolderName: cleanHolder,
+        autoQrEnabled,
+      });
+
+      // 3. Đồng bộ vào localStorage để modal rút tiền nhận diện ngay
+      localStorage.setItem(
+        "tromate_saved_bank_account",
+        JSON.stringify({
+          bankCode: bankId,
+          bankName,
+          accountNumber: cleanAccNo,
+          accountHolderName: cleanHolder,
+        })
+      );
+
+      toast.success("Đã lưu tài khoản ngân hàng vào hệ thống! Bạn có thể sử dụng tài khoản này để rút tiền.");
+    } catch (err: any) {
+      toast.error(err?.data?.message || "Không thể lưu thông tin ngân hàng vào hệ thống. Vui lòng thử lại!");
+    } finally {
+      setIsSavingBank(false);
+    }
   };
 
   return (
@@ -573,8 +637,22 @@ export default function AccountSettingsPage() {
                   />
                 </div>
 
-                <Button type="submit" variant="outline" size="sm" className="w-full font-bold text-xs mt-2 border-emerald-300 text-emerald-800 hover:bg-emerald-50">
-                  <CreditCard className="w-3.5 h-3.5 mr-1.5" /> Lưu thông tin tài khoản VietQR
+                <Button
+                  type="submit"
+                  disabled={isSavingBank}
+                  variant="outline"
+                  size="sm"
+                  className="w-full font-bold text-xs mt-2 border-emerald-300 text-emerald-800 hover:bg-emerald-50 cursor-pointer"
+                >
+                  {isSavingBank ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" /> Đang lưu vào hệ thống...
+                    </>
+                  ) : (
+                    <>
+                      <CreditCard className="w-3.5 h-3.5 mr-1.5" /> Lưu thông tin tài khoản VietQR & Rút tiền
+                    </>
+                  )}
                 </Button>
               </form>
             </div>

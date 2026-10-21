@@ -78,7 +78,15 @@ export const authApi = baseApi.injectEndpoints({
 
     updateProfile: builder.mutation<
       ApiResponse<UserProfile>,
-      { fullName?: string; avatarUrl?: string }
+      {
+        fullName?: string;
+        avatarUrl?: string;
+        bankCode?: string;
+        bankName?: string;
+        bankAccountNumber?: string;
+        bankAccountHolder?: string;
+        bankAutoQr?: boolean;
+      }
     >({
       query: (body) => ({
         url: '/auth/profile',

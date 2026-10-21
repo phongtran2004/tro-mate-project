@@ -22,6 +22,11 @@ export interface UserProfile {
     status: string;
   } | null;
   createdAt?: string;
+  bankCode?: string | null;
+  bankName?: string | null;
+  bankAccountNumber?: string | null;
+  bankAccountHolder?: string | null;
+  bankAutoQr?: boolean | null;
   isLandlord?: boolean;
   hasActiveListing?: boolean;
   listingCount?: number;

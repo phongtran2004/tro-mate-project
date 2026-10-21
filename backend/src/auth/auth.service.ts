@@ -730,6 +730,11 @@ export class AuthService {
       isLandlord: roleMeta.isLandlord,
       hasActiveListing: roleMeta.hasActiveListing,
       listingCount: roleMeta.listingCount,
+      bankCode: user.bankCode || null,
+      bankName: user.bankName || null,
+      bankAccountNumber: user.bankAccountNumber || null,
+      bankAccountHolder: user.bankAccountHolder || null,
+      bankAutoQr: user.bankAutoQr ?? true,
       wallet: user.wallet
         ? {
             id: user.wallet.id,
@@ -741,7 +746,7 @@ export class AuthService {
   }
 
   /**
-   * 11. Update Profile (Full Name, Avatar)
+   * 11. Update Profile (Full Name, Avatar, Bank Account)
    */
   async updateProfile(
     userId: string,
@@ -752,6 +757,11 @@ export class AuthService {
       data: {
         ...(dto.fullName !== undefined && { fullName: dto.fullName.trim() }),
         ...(dto.avatarUrl !== undefined && { avatarUrl: dto.avatarUrl.trim() }),
+        ...(dto.bankCode !== undefined && { bankCode: dto.bankCode.trim() }),
+        ...(dto.bankName !== undefined && { bankName: dto.bankName.trim() }),
+        ...(dto.bankAccountNumber !== undefined && { bankAccountNumber: dto.bankAccountNumber.trim() }),
+        ...(dto.bankAccountHolder !== undefined && { bankAccountHolder: dto.bankAccountHolder.trim().toUpperCase() }),
+        ...(dto.bankAutoQr !== undefined && { bankAutoQr: dto.bankAutoQr }),
       },
       include: {
         phoneNumber: true,
@@ -775,6 +785,11 @@ export class AuthService {
       isLandlord: roleMeta.isLandlord,
       hasActiveListing: roleMeta.hasActiveListing,
       listingCount: roleMeta.listingCount,
+      bankCode: user.bankCode || null,
+      bankName: user.bankName || null,
+      bankAccountNumber: user.bankAccountNumber || null,
+      bankAccountHolder: user.bankAccountHolder || null,
+      bankAutoQr: user.bankAutoQr ?? true,
       wallet: user.wallet
         ? {
             id: user.wallet.id,
@@ -890,6 +905,11 @@ export class AuthService {
         isLandlord: roleMeta.isLandlord,
         hasActiveListing: roleMeta.hasActiveListing,
         listingCount: roleMeta.listingCount,
+        bankCode: user.bankCode || null,
+        bankName: user.bankName || null,
+        bankAccountNumber: user.bankAccountNumber || null,
+        bankAccountHolder: user.bankAccountHolder || null,
+        bankAutoQr: user.bankAutoQr ?? true,
         createdAt: user.createdAt,
       },
     };
