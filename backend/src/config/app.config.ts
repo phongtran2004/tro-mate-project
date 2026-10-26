@@ -25,6 +25,11 @@ export interface AppConfig {
     payoutApiKey?: string;
     payoutChecksumKey?: string;
   };
+  ai: {
+    geminiApiKey: string;
+    provider: string;
+    model: string;
+  };
 }
 
 export default registerAs('app', (): AppConfig => ({
@@ -58,6 +63,11 @@ export default registerAs('app', (): AppConfig => ({
       process.env.PAYOS_MOCK_MODE === 'true' ||
       !process.env.PAYOS_CLIENT_ID ||
       !process.env.PAYOS_API_KEY,
+  },
+  ai: {
+    geminiApiKey: process.env.GEMINI_API_KEY || '',
+    provider: process.env.AI_PROVIDER || (process.env.GEMINI_API_KEY ? 'gemini' : 'mock'),
+    model: process.env.GEMINI_MODEL || 'gemini-flash-lite-latest',
   },
 }));
 

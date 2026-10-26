@@ -6,6 +6,15 @@ export interface AIChatMessage {
   text: string;
   timestamp: string;
   suggestedListings?: string[]; // IDs of room listings
+  suggestedListingItems?: Array<{
+    id: string;
+    title: string;
+    rentalPrice: number;
+    area?: number;
+    address: string;
+    imageUrl?: string | null;
+    vipTier: string;
+  }>;
   quickReplies?: string[];
 }
 
@@ -16,10 +25,10 @@ export const AI_INITIAL_MESSAGES: AIChatMessage[] = [
     text: "Xin chào bạn! Mình là Trợ lý AI Trọ Mate 🤖. Bạn đang cần tìm phòng trọ tại khu vực nào, tầm giá bao nhiêu hoặc cần hỏi kinh nghiệm thuê trọ, mình sẵn sàng hỗ trợ ngay!",
     timestamp: new Date().toISOString(),
     quickReplies: [
-      "Tìm phòng gần ĐH Công Nghiệp TP.HCM dưới 2 triệu",
-      "Tìm Studio Quận 1 có ban công full nội thất",
-      "Kinh nghiệm thuê trọ an toàn tránh bị mất cọc",
-      "Chi phí tiền điện nước tính như thế nào là hợp lý?"
+      "Mở Bản đồ số tìm phòng quanh tôi",
+      "Tìm phòng trọ sinh viên giá rẻ có gác lửng",
+      "Kinh nghiệm thuê trọ an toàn tránh mất cọc",
+      "Hướng dẫn sử dụng các tính năng Trọ Mate"
     ]
   }
 ];
@@ -82,16 +91,10 @@ export function matchRealListings(query: string, listings: RoomListing[], limit 
     if ((q.includes("ktx") || q.includes("sleepbox")) && l.category === "KTX_SLEEPBOX") return true;
     if (q.includes("ở ghép") && l.category === "O_GHEP") return true;
 
-    // Khớp từ khóa chung trong văn bản
-    return q.split(/\s+/).some((word) => word.length > 2 && fullText.includes(word));
+    return false;
   });
 
-  if (matched.length > 0) {
-    return matched.slice(0, limit);
-  }
-
-  // Nếu không khớp từ khóa cụ thể, lấy top phòng thực tế từ hệ thống
-  return listings.slice(0, limit);
+  return matched.slice(0, limit);
 }
 
 export const AI_SAMPLE_TEMPLATES = {
@@ -114,6 +117,10 @@ Liên hệ ngay để xem phòng trực tiếp và nhận ưu đãi tốt nhất
 🌿 Không chung chủ, giờ giấc tự do 24/7, bạn bè đến chơi thoải mái.
 🌿 Gần nhiều trường ĐH và siêu thị, di chuyển 5 phút là tới.
 💰 Giá cực yêu: ${roomData.price}. Inbox hoặc alo mình để chốt phòng ngay nha!`
+  }),
+  concise: (roomData: { address: string; area: number; bedrooms: number; bathrooms: number; price: string }) => ({
+    title: `Cho thuê phòng trọ ${roomData.area}m2 tại ${roomData.address.split(',')[0]} - Giá: ${roomData.price}`,
+    description: `THÔNG TIN PHÒNG TRỌ:\n• Địa chỉ: ${roomData.address}\n• Diện tích: ${roomData.area}m2\n• Giá thuê: ${roomData.price}\n\nTIỆN NGHI BAO GỒM:\n- Đầy đủ tiện nghi cơ bản, điều hòa, phòng khép kín\n- An ninh đảm bảo, camera 24/7, giờ giấc tự do\n• Liên hệ trực tiếp chính chủ để xem phòng.`
   }),
   short: (roomData: { address: string; area: number; bedrooms: number; bathrooms: number; price: string }) => ({
     title: `Cho thuê phòng ${roomData.area}m2 giá ${roomData.price} tại ${roomData.address}`,
