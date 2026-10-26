@@ -3,7 +3,7 @@
 import React from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Heart, MapPin, Camera, GraduationCap, Route } from "lucide-react";
+import { Heart, MapPin, Camera, GraduationCap, Route, Video } from "lucide-react";
 import { RoomListing } from "@/types/listing";
 import { formatArea, formatPrice, timeAgo } from "@/lib/utils";
 import { useSaved } from "@/context/SavedContext";
@@ -60,10 +60,18 @@ export function ListingCard({
         )}
       </div>
 
-      {/* Photo Count badge */}
-      <div className="absolute bottom-2.5 right-2.5 bg-black/60 backdrop-blur-xs text-white text-[10px] px-2 py-0.5 rounded-full flex items-center gap-1">
-        <Camera className="w-3 h-3 text-slate-300" />
-        <span>{listing.images.length}</span>
+      {/* Media Count badges (Video & Photos) */}
+      <div className="absolute bottom-2.5 right-2.5 flex items-center gap-1.5 z-10">
+        {listing.videoUrl && (
+          <div className="bg-rose-600/90 backdrop-blur-xs text-white text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1 shadow-xs animate-pulse">
+            <Video className="w-3 h-3 text-white fill-white" />
+            <span>Video</span>
+          </div>
+        )}
+        <div className="bg-black/60 backdrop-blur-xs text-white text-[10px] px-2 py-0.5 rounded-full flex items-center gap-1">
+          <Camera className="w-3 h-3 text-slate-300" />
+          <span>{listing.images.length}</span>
+        </div>
       </div>
     </>
   );

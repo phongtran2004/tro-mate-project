@@ -103,6 +103,8 @@ export interface ApiListing {
   contactName?: string | null;
   contactPhone?: string | null;
   contactEmail?: string | null;
+  videoUrl?: string | null;
+  videoThumbnail?: string | null;
   _count: {
     favorites: number;
     leads: number;
@@ -335,6 +337,8 @@ export function transformApiListing(api: ApiListing): RoomListing {
 
     // Auto-repost settings
     autoRepostEnabled: Boolean(api.autoRepostEnabled),
+    videoUrl: api.videoUrl || undefined,
+    videoThumbnail: api.videoThumbnail || undefined,
   };
 }
 

@@ -15,7 +15,7 @@ import {
   useUpdateRoomMutation,
 } from "@/store/api/propertyApi";
 import { useCreateListingMutation, useUpdateListingMutation, useUpgradeListingVipMutation, useGetAmenitiesQuery } from "@/store/api/listingApi";
-import { uploadImages } from "@/lib/cloudinary";
+import { uploadImages, uploadVideo } from "@/lib/cloudinary";
 import { VIPTier, RoomListing } from "@/types/listing";
 import { toast } from "sonner";
 
@@ -54,6 +54,13 @@ const INITIAL_FORM_DATA: PostListingFormData = {
   title: "",
   description: "",
   images: [],
+  videoFile: null,
+  videoPreviewUrl: null,
+  videoUrl: null,
+  videoThumbnail: null,
+  videoPublicId: null,
+  isVideoUploading: false,
+  videoUploadProgress: 0,
   contactName: "",
   contactPhone: "",
   contactEmail: "",
@@ -131,6 +138,9 @@ export function usePostListingForm(options?: UsePostListingFormOptions) {
           isUploaded: true,
           cloudinaryUrl: url,
         })),
+        videoUrl: existingListing.videoUrl || null,
+        videoThumbnail: existingListing.videoThumbnail || null,
+        videoPreviewUrl: existingListing.videoUrl || null,
         // Step 4
         selectedTier: existingListing.vipTier || "NORMAL",
         // GPS coordinates — dùng rawCoordinates (GPS thực từ DB), KHÔNG dùng coordinates (có thể là jittered fallback)
@@ -326,15 +336,34 @@ export function usePostListingForm(options?: UsePostListingFormOptions) {
         const imagesToUpload = formData.images.filter((img) => img.file && !img.cloudinaryUrl);
         const uploadedMap = new Map<string, string>();
 
-        if (imagesToUpload.length > 0) {
-          toast.loading(`Đang tải ${imagesToUpload.length} ảnh mới...`, { id: "edit-upload" });
+        // Upload ảnh và video SONG SONG (Parallel Execution) để tiết kiệm 50% thời gian
+        let finalVideoUrl = formData.videoUrl;
+        let finalVideoThumbnail = formData.videoThumbnail;
+
+        const uploadImagesTask = async () => {
+          if (imagesToUpload.length === 0) return;
           const files = imagesToUpload.map((img) => img.file as File);
           const uploadResults = await uploadImages(files, "tro-mate/listings");
           imagesToUpload.forEach((img, idx) => {
             if (uploadResults[idx]?.url) uploadedMap.set(img.id, uploadResults[idx].url);
           });
-          toast.success("Tải ảnh thành công!", { id: "edit-upload" });
-        }
+        };
+
+        const uploadVideoTask = async () => {
+          if (!formData.videoFile || finalVideoUrl) return;
+          try {
+            const videoRes = await uploadVideo(formData.videoFile, "tro-mate/videos");
+            if (videoRes?.url) {
+              finalVideoUrl = videoRes.url;
+              finalVideoThumbnail = videoRes.thumbnailUrl;
+            }
+          } catch (videoErr: any) {
+            const errMsg = videoErr?.message || "Tải video lên Cloudinary thất bại.";
+            throw new Error(errMsg);
+          }
+        };
+
+        await Promise.all([uploadImagesTask(), uploadVideoTask()]);
 
         const listingImages = formData.images
           .map((img, index) => {
@@ -344,7 +373,7 @@ export function usePostListingForm(options?: UsePostListingFormOptions) {
             }
             return null;
           })
-          .filter(Boolean);
+          .filter(Boolean) as { imageUrl: string; isCover: boolean; sortOrder: number }[];
 
         if (!listingImages.some((img: any) => img?.isCover) && listingImages.length > 0) {
           (listingImages[0] as any).isCover = true;
@@ -367,6 +396,8 @@ export function usePostListingForm(options?: UsePostListingFormOptions) {
             // Cập nhật toa độ GPS nếu user đã thay đổi
             coordinateLat: formData.coordinateLat ?? undefined,
             coordinateLng: formData.coordinateLng ?? undefined,
+            videoUrl: finalVideoUrl || (existingListing?.videoUrl && !formData.videoPreviewUrl ? "" : undefined),
+            videoThumbnail: finalVideoThumbnail || (existingListing?.videoThumbnail && !formData.videoPreviewUrl ? "" : undefined),
             images: listingImages,
           },
         }).unwrap();
@@ -488,12 +519,12 @@ export function usePostListingForm(options?: UsePostListingFormOptions) {
         throw new Error("Không thể liên kết phòng trọ. Vui lòng kiểm tra lại thông tin phòng.");
       }
 
-      // 3. Chuẩn bị danh sách ảnh và Upload lên Cloudinary (Deferred Upload)
+      // 3. Chuẩn bị upload ảnh và video SONG SONG (Parallel Execution) để tối đa hoá tốc độ
       const imagesToUpload = formData.images.filter((img) => img.file && !img.cloudinaryUrl);
       const uploadedMap = new Map<string, string>();
 
-      if (imagesToUpload.length > 0) {
-        toast.loading(`Đang tối ưu & tải ${imagesToUpload.length} ảnh lên máy chủ...`, { id: "post-upload" });
+      const uploadImagesTask = async () => {
+        if (imagesToUpload.length === 0) return;
         try {
           const files = imagesToUpload.map((img) => img.file as File);
           const uploadResults = await uploadImages(files, "tro-mate/listings");
@@ -507,13 +538,31 @@ export function usePostListingForm(options?: UsePostListingFormOptions) {
               uploadedMap.set(img.id, uploadResults[idx].url);
             }
           });
-          toast.success("Tải ảnh thực tế thành công!", { id: "post-upload" });
         } catch (uploadErr: any) {
-          toast.dismiss("post-upload");
           const errMsg = uploadErr?.message || "Tải ảnh lên Cloudinary thất bại. Vui lòng kiểm tra lại kết nối mạng.";
           throw new Error(errMsg);
         }
-      }
+      };
+
+      let finalVideoUrl = formData.videoUrl;
+      let finalVideoThumbnail = formData.videoThumbnail;
+
+      const uploadVideoTask = async () => {
+        if (!formData.videoFile || finalVideoUrl) return;
+        try {
+          const videoRes = await uploadVideo(formData.videoFile, "tro-mate/videos");
+          if (videoRes?.url) {
+            finalVideoUrl = videoRes.url;
+            finalVideoThumbnail = videoRes.thumbnailUrl;
+          }
+        } catch (videoErr: any) {
+          const errMsg = videoErr?.message || "Tải video lên Cloudinary thất bại.";
+          throw new Error(errMsg);
+        }
+      };
+
+      // Tải lên đồng thời cả ảnh và video
+      await Promise.all([uploadImagesTask(), uploadVideoTask()]);
 
       // Đảm bảo URL gửi lên Backend là Cloudinary URL thực tế, tuyệt đối không dùng blob URL
       const listingImages: { imageUrl: string; isCover: boolean; sortOrder: number }[] = [];
@@ -562,6 +611,8 @@ export function usePostListingForm(options?: UsePostListingFormOptions) {
           // Toa do GPS chinh xac — neu co se hien thi chinh xac tren ban do
           coordinateLat: formData.coordinateLat ?? undefined,
           coordinateLng: formData.coordinateLng ?? undefined,
+          videoUrl: finalVideoUrl || undefined,
+          videoThumbnail: finalVideoThumbnail || undefined,
           images: listingImages,
         }).unwrap();
       } catch (listingErr: any) {
@@ -601,7 +652,11 @@ export function usePostListingForm(options?: UsePostListingFormOptions) {
     } catch (err: any) {
       console.error("Submit listing error:", err);
       const message =
+        (Array.isArray(err?.data?.message) && err.data.message.join(", ")) ||
         (typeof err?.data?.message === "string" && err.data.message) ||
+        (typeof err?.data?.error === "string" && err.data.error) ||
+        (typeof err?.error === "string" && err.error) ||
+        err?.message ||
         "Có lỗi xảy ra trong quá trình đăng tin. Vui lòng thử lại sau ít phút.";
       toast.error(message);
     } finally {

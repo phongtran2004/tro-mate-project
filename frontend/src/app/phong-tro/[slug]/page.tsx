@@ -28,6 +28,8 @@ import {
   Search,
   Home,
   Settings,
+  Video,
+  Play,
 } from "lucide-react";
 import { useGetListingByIdQuery } from "@/store/api/listingApi";
 import { useGetMyLeadsQuery, useCreateLeadMutation } from "@/store/api/leadApi";
@@ -74,6 +76,7 @@ export default function ListingDetailPage() {
   );
 
   const [activePhotoIdx, setActivePhotoIdx] = useState(0);
+  const [mediaMode, setMediaMode] = useState<"PHOTO" | "VIDEO">("PHOTO");
   const [isContactModalOpen, setIsContactModalOpen] = useState(false);
   const [contactModalTab, setContactModalTab] = useState<"PHONE" | "APPOINTMENT" | "ZALO">("PHONE");
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
@@ -298,55 +301,139 @@ export default function ListingDetailPage() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 sm:gap-8">
         {/* Main Content (2 Cols) */}
         <div className="lg:col-span-2 space-y-5 sm:space-y-6">
-          {/* Photo Gallery */}
+          {/* Photo & Video Gallery */}
           <div className="bg-slate-950 rounded-xl overflow-hidden shadow-xs border border-slate-200">
-            {/* Main Stage Image */}
-            {/* Main Stage Image */}
-            <div className="relative aspect-[16/10] sm:aspect-[16/9] w-full bg-slate-900 flex items-center justify-center">
-              <Image
-                src={listing.images[activePhotoIdx] || "/images/room-fallback.svg"}
-                alt={listing.title}
-                fill
-                priority
-                className="object-contain"
-                onError={(e) => {
-                  (e.target as HTMLImageElement).src = "/images/room-fallback.svg";
-                }}
-              />
-
-              {/* Navigation arrows */}
-              {listing.images.length > 1 && (
-                <>
+            {/* Top Switcher Bar (Only if video exists) */}
+            {listing.videoUrl && (
+              <div className="bg-slate-900 border-b border-slate-800 px-3.5 py-2 flex items-center justify-between">
+                <div className="flex items-center gap-2">
                   <button
-                    onClick={() => setActivePhotoIdx((prev) => (prev > 0 ? prev - 1 : listing.images.length - 1))}
-                    className="absolute left-3 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/60 hover:bg-black/80 text-white flex items-center justify-center transition-colors cursor-pointer z-10"
+                    type="button"
+                    onClick={() => setMediaMode("PHOTO")}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-bold transition-all cursor-pointer ${
+                      mediaMode === "PHOTO"
+                        ? "bg-white text-slate-900 shadow-sm"
+                        : "text-slate-300 hover:text-white hover:bg-slate-800"
+                    }`}
                   >
-                    <ChevronLeft className="w-5 h-5" />
+                    <span>📷 Hình ảnh ({listing.images.length})</span>
                   </button>
                   <button
-                    onClick={() => setActivePhotoIdx((prev) => (prev < listing.images.length - 1 ? prev + 1 : 0))}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/60 hover:bg-black/80 text-white flex items-center justify-center transition-colors cursor-pointer z-10"
+                    type="button"
+                    onClick={() => setMediaMode("VIDEO")}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-bold transition-all cursor-pointer ${
+                      mediaMode === "VIDEO"
+                        ? "bg-rose-600 text-white shadow-sm"
+                        : "text-rose-400 hover:text-rose-300 hover:bg-rose-950/40"
+                    }`}
                   >
-                    <ChevronRight className="w-5 h-5" />
+                    <Video className="w-3.5 h-3.5 fill-current" />
+                    <span>Video thực tế</span>
+                    <span className="w-2 h-2 rounded-full bg-rose-400 animate-ping inline-block" />
                   </button>
-                </>
-              )}
-
-              {/* Photo Index Counter */}
-              <div className="absolute bottom-3 right-3 bg-black/70 text-white text-xs font-semibold px-2.5 py-0.5 rounded-md z-10">
-                {activePhotoIdx + 1} / {listing.images.length}
+                </div>
+                <span className="text-[11px] text-slate-400 hidden sm:inline">
+                  Quay trực tiếp phòng trọ
+                </span>
               </div>
-            </div>
+            )}
+
+            {/* Main Stage Media (Video Player or Photo) */}
+            {mediaMode === "VIDEO" && listing.videoUrl ? (
+              <div className="relative aspect-[16/10] sm:aspect-[16/9] w-full bg-black flex items-center justify-center">
+                <video
+                  src={listing.videoUrl}
+                  poster={listing.videoThumbnail || undefined}
+                  controls
+                  autoPlay
+                  playsInline
+                  className="w-full h-full object-contain"
+                />
+              </div>
+            ) : (
+              <div className="relative aspect-[16/10] sm:aspect-[16/9] w-full bg-slate-900 flex items-center justify-center">
+                <Image
+                  src={listing.images[activePhotoIdx] || "/images/room-fallback.svg"}
+                  alt={listing.title}
+                  fill
+                  priority
+                  className="object-contain"
+                  onError={(e) => {
+                    (e.target as HTMLImageElement).src = "/images/room-fallback.svg";
+                  }}
+                />
+
+                {/* Navigation arrows */}
+                {listing.images.length > 1 && (
+                  <>
+                    <button
+                      onClick={() => setActivePhotoIdx((prev) => (prev > 0 ? prev - 1 : listing.images.length - 1))}
+                      className="absolute left-3 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/60 hover:bg-black/80 text-white flex items-center justify-center transition-colors cursor-pointer z-10"
+                    >
+                      <ChevronLeft className="w-5 h-5" />
+                    </button>
+                    <button
+                      onClick={() => setActivePhotoIdx((prev) => (prev < listing.images.length - 1 ? prev + 1 : 0))}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/60 hover:bg-black/80 text-white flex items-center justify-center transition-colors cursor-pointer z-10"
+                    >
+                      <ChevronRight className="w-5 h-5" />
+                    </button>
+                  </>
+                )}
+
+                {/* Photo Index Counter */}
+                <div className="absolute bottom-3 right-3 bg-black/70 text-white text-xs font-semibold px-2.5 py-0.5 rounded-md z-10">
+                  {activePhotoIdx + 1} / {listing.images.length}
+                </div>
+              </div>
+            )}
 
             {/* Thumbnail Strip */}
-            {listing.images.length > 1 && (
+            {(listing.images.length > 1 || listing.videoUrl) && (
               <div className="p-2.5 bg-slate-900 flex items-center gap-2 overflow-x-auto">
+                {/* Video Thumbnail Button */}
+                {listing.videoUrl && (
+                  <button
+                    type="button"
+                    onClick={() => setMediaMode("VIDEO")}
+                    className={`relative w-16 h-12 rounded-lg overflow-hidden shrink-0 border-2 transition-all cursor-pointer group ${
+                      mediaMode === "VIDEO"
+                        ? "border-rose-500 ring-2 ring-rose-400/50"
+                        : "border-transparent opacity-80 hover:opacity-100"
+                    }`}
+                  >
+                    <Image
+                      src={listing.videoThumbnail || listing.images[0] || "/images/room-fallback.svg"}
+                      alt="Thumbnail Video"
+                      fill
+                      className="object-cover"
+                      onError={(e) => {
+                        (e.target as HTMLImageElement).src = "/images/room-fallback.svg";
+                      }}
+                    />
+                    <div className="absolute inset-0 bg-black/45 flex flex-col items-center justify-center">
+                      <div className="w-5 h-5 rounded-full bg-rose-600 flex items-center justify-center text-white shadow-xs">
+                        <Play className="w-2.5 h-2.5 fill-white ml-0.5" />
+                      </div>
+                      <span className="text-[9px] font-bold text-white mt-0.5">Video</span>
+                    </div>
+                  </button>
+                )}
+
+                {/* Photo Thumbnails */}
                 {listing.images.map((img, idx) => (
                   <button
                     key={idx}
-                    onClick={() => setActivePhotoIdx(idx)}
-                    className={`relative w-16 h-12 rounded-lg overflow-hidden shrink-0 border-2 transition-all cursor-pointer ${activePhotoIdx === idx ? "border-[#e03c31]" : "border-transparent opacity-60 hover:opacity-100"
-                      }`}
+                    type="button"
+                    onClick={() => {
+                      setMediaMode("PHOTO");
+                      setActivePhotoIdx(idx);
+                    }}
+                    className={`relative w-16 h-12 rounded-lg overflow-hidden shrink-0 border-2 transition-all cursor-pointer ${
+                      mediaMode === "PHOTO" && activePhotoIdx === idx
+                        ? "border-[#e03c31]"
+                        : "border-transparent opacity-60 hover:opacity-100"
+                    }`}
                   >
                     <Image
                       src={img}
@@ -370,6 +457,12 @@ export default function ListingDetailPage() {
                 {listing.isVerified && <VerifiedBadge size="sm" />}
                 {listing.vipTier && listing.vipTier !== "NORMAL" && (
                   <VipBadge tier={listing.vipTier} size="sm" />
+                )}
+                {listing.videoUrl && (
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                    <Video className="w-3.5 h-3.5 text-rose-600 fill-rose-600" />
+                    Có Video thực tế
+                  </span>
                 )}
               </div>
 

@@ -126,6 +126,16 @@ export class CreateListingDto {
   @Type(() => Number)
   @IsNumber({ maxDecimalPlaces: 7 })
   coordinateLng?: number;
+
+  @ApiPropertyOptional({ description: 'URL Video thực tế phòng trọ (Cloudinary)' })
+  @IsOptional()
+  @IsString()
+  videoUrl?: string;
+
+  @ApiPropertyOptional({ description: 'URL ảnh thumbnail trích xuất từ Video' })
+  @IsOptional()
+  @IsString()
+  videoThumbnail?: string;
 }
 
 export class UpdateListingDto extends PartialType(CreateListingDto) {

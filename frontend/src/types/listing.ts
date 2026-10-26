@@ -88,6 +88,7 @@ export interface RoomListing {
   
   images: string[];
   videoUrl?: string;
+  videoThumbnail?: string;
   
   location: ListingLocation;
   amenities: string[]; // List of amenity IDs

@@ -24,6 +24,7 @@ import {
 import {
   MultiUploadResponseDto,
   UploadResponseDto,
+  UploadVideoResponseDto,
 } from './dto/upload-response.dto';
 import { UploadService } from './upload.service';
 
@@ -134,5 +135,52 @@ export class UploadController {
   @ApiResponse({ status: 204, description: 'Image deleted successfully' })
   async remove(@Query('publicId') publicId: string): Promise<void> {
     await this.uploadService.deleteImage(publicId);
+  }
+
+  /**
+   * Upload 1 video thực tế phòng trọ (Single Video Tour).
+   *
+   * Frontend gửi multipart/form-data với field name là "file".
+   *
+   * @param file - File video (mp4, mov, webm, mkv — max 50MB)
+   * @param folder - Optional: folder trên Cloudinary (default: 'tro-mate/videos')
+   */
+  @Post('video')
+  @UseInterceptors(FileInterceptor('file'))
+  @ApiOperation({ summary: 'Upload a single room video tour (max 50MB)' })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        file: { type: 'string', format: 'binary' },
+      },
+      required: ['file'],
+    },
+  })
+  @ApiQuery({
+    name: 'folder',
+    required: false,
+    description: 'Cloudinary folder (default: tro-mate/videos)',
+  })
+  @ApiResponse({ status: 201, type: UploadVideoResponseDto })
+  async uploadVideo(
+    @UploadedFile() file: Express.Multer.File,
+    @Query('folder') folder?: string,
+  ): Promise<UploadVideoResponseDto> {
+    return this.uploadService.uploadVideo(file, folder);
+  }
+
+  @Delete('video')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Delete a video by publicId' })
+  @ApiQuery({
+    name: 'publicId',
+    required: true,
+    description: 'Cloudinary public ID (e.g. tro-mate/videos/abc123)',
+  })
+  @ApiResponse({ status: 204, description: 'Video deleted successfully' })
+  async removeVideo(@Query('publicId') publicId: string): Promise<void> {
+    await this.uploadService.deleteVideo(publicId);
   }
 }

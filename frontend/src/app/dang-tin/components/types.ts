@@ -41,10 +41,17 @@ export interface PostListingFormData {
   area: number;
   amenities: string[];
 
-  // Step 3: Nội dung & Hình ảnh
+  // Step 3: Nội dung & Hình ảnh & Video Tour
   title: string;
   description: string;
   images: UploadedImageItem[];
+  videoFile?: File | null;
+  videoPreviewUrl?: string | null;
+  videoUrl?: string | null;
+  videoThumbnail?: string | null;
+  videoPublicId?: string | null;
+  isVideoUploading?: boolean;
+  videoUploadProgress?: number;
   contactName: string;
   contactPhone: string;
   contactEmail: string;

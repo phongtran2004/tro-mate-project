@@ -934,6 +934,9 @@ export class ListingsService {
       };
     }
 
+    if (data.videoUrl === '') (data as any).videoUrl = null;
+    if (data.videoThumbnail === '') (data as any).videoThumbnail = null;
+
     try {
       return await this.prisma.$transaction(async (tx) => {
         // Cập nhật tọa độ GPS vào Property nếu user đã chỉnh sửa vị trí

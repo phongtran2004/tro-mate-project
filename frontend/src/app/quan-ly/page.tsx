@@ -22,6 +22,7 @@ import {
   X,
   User,
   Loader2,
+  Video,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useLeads } from "@/context/LeadContext";
@@ -515,6 +516,11 @@ export default function DashboardOverviewPage() {
                           sizes="40px"
                           className="object-cover"
                         />
+                        {item.videoUrl && (
+                          <div className="absolute bottom-0 right-0 bg-rose-600 text-white p-0.5 rounded-tl shadow-xs">
+                            <Video className="w-2.5 h-2.5 fill-white" />
+                          </div>
+                        )}
                       </div>
                       <div className="min-w-0">
                         <p className="font-bold text-slate-900 truncate leading-snug">{item.title}</p>
