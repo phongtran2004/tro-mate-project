@@ -24,6 +24,7 @@ export interface UserResponseDto {
   isLandlord?: boolean;
   hasActiveListing?: boolean;
   listingCount?: number;
+  hasPassword?: boolean;
 }
 
 export interface AuthTokensResponse {

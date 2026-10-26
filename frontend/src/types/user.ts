@@ -14,6 +14,7 @@ export interface UserProfile {
   phoneVerified?: boolean;
   isPhoneVerified?: boolean;
   hasVerifiedPhone?: boolean;
+  hasPassword?: boolean;
   isAccountActive?: boolean;
   status?: string;
   wallet?: {

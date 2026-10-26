@@ -45,7 +45,7 @@ const MapView = dynamic(
   }
 );
 
-export default function MapSearchPage() {
+function MapSearchContent() {
   const { listings } = useListings();
 
   // Selected State
@@ -835,5 +835,19 @@ export default function MapSearchPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function MapSearchPage() {
+  return (
+    <React.Suspense
+      fallback={
+        <div className="w-full h-screen flex items-center justify-center bg-slate-50">
+          <div className="w-8 h-8 border-3 border-[#e03c31] border-t-transparent rounded-full animate-spin" />
+        </div>
+      }
+    >
+      <MapSearchContent />
+    </React.Suspense>
   );
 }

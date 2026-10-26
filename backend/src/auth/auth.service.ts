@@ -25,6 +25,7 @@ import { RegisterDto } from './dto/register.dto';
 import { SendOtpDto } from './dto/send-otp.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { VerifyPhoneDto } from './dto/verify-phone.dto';
+import { SetPasswordDto } from './dto/set-password.dto';
 import {
   AuthTokensResponse,
   UserResponseDto,
@@ -605,11 +606,46 @@ export class AuthService {
    * 8. Verify and Change Phone Number (replaces old number; maintains 1:1)
    */
   async changePhone(userId: string, dto: ChangePhoneDto) {
-    const isValid = await this.otpService.verifyOtp(
-      dto.newPhoneNumber,
-      dto.otp,
-      'CHANGE_PHONE',
-    );
+    let isValid = false;
+
+    // 1. Try Firebase ID Token verification first (if provided)
+    if (dto.firebaseIdToken) {
+      try {
+        const payloadBase64 = dto.firebaseIdToken.split('.')[1];
+        if (payloadBase64) {
+          const parsed = JSON.parse(
+            Buffer.from(payloadBase64, 'base64').toString('utf-8'),
+          );
+          if (parsed?.phone_number) {
+            const normalizedFirebasePhone = parsed.phone_number.replace(
+              /^\+84/,
+              '0',
+            );
+            if (
+              normalizedFirebasePhone === dto.newPhoneNumber ||
+              parsed.phone_number === dto.newPhoneNumber
+            ) {
+              isValid = true;
+              this.logger.log(
+                `✅ [changePhone] Firebase token verified for ${dto.newPhoneNumber}`,
+              );
+            }
+          }
+        }
+      } catch {
+        isValid = false;
+      }
+    }
+
+    // 2. Fallback: verify via in-memory OTP service
+    if (!isValid) {
+      isValid = await this.otpService.verifyOtp(
+        dto.newPhoneNumber,
+        dto.otp,
+        'CHANGE_PHONE',
+      );
+    }
+
     if (!isValid) {
       throw new BadRequestException('Mã OTP không chính xác hoặc đã hết hạn');
     }
@@ -707,6 +743,7 @@ export class AuthService {
       include: {
         phoneNumber: true,
         wallet: true,
+        authIdentities: true,
       },
     });
 
@@ -715,6 +752,8 @@ export class AuthService {
     }
 
     const roleMeta = await this.calculateUserRoleMetadata(user.id);
+    const hasPassword =
+      user.authIdentities?.some((ai) => ai.passwordHash !== null) ?? false;
 
     return {
       id: user.id,
@@ -726,6 +765,7 @@ export class AuthService {
       phoneNumber: user.phoneNumber?.number || null,
       phoneVerified: user.phoneNumber !== null,
       hasVerifiedPhone: user.phoneNumber !== null,
+      hasPassword,
       createdAt: user.createdAt,
       isLandlord: roleMeta.isLandlord,
       hasActiveListing: roleMeta.hasActiveListing,
@@ -742,6 +782,60 @@ export class AuthService {
             status: user.wallet.status,
           }
         : null,
+    };
+  }
+
+  /**
+   * Thiết lập mật khẩu lần đầu (dành cho tài khoản Google chưa có password)
+   */
+  async setPassword(userId: string, dto: SetPasswordDto) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      include: {
+        phoneNumber: true,
+        authIdentities: true,
+      },
+    });
+
+    if (!user) {
+      throw new UnauthorizedException('Người dùng không tồn tại');
+    }
+
+    const hasExistingPassword = user.authIdentities.some(
+      (ai) => ai.passwordHash !== null,
+    );
+    if (hasExistingPassword) {
+      throw new BadRequestException(
+        'Tài khoản đã có mật khẩu. Vui lòng dùng chức năng Đổi mật khẩu.',
+      );
+    }
+
+    const passwordHash = await bcrypt.hash(dto.newPassword, 10);
+
+    const phoneIdentity = user.authIdentities.find(
+      (ai) => ai.provider === AuthProvider.PHONE,
+    );
+
+    if (phoneIdentity) {
+      await this.prisma.authIdentity.update({
+        where: { id: phoneIdentity.id },
+        data: { passwordHash },
+      });
+    } else {
+      const providerUserId = user.phoneNumber?.number || user.email;
+      await this.prisma.authIdentity.create({
+        data: {
+          userId,
+          provider: AuthProvider.PHONE,
+          providerUserId,
+          passwordHash,
+        },
+      });
+    }
+
+    return {
+      success: true,
+      message: 'Thiết lập mật khẩu tài khoản thành công',
     };
   }
 

@@ -15,6 +15,7 @@ import {
   Copy,
   Gift,
   ArrowUpRight,
+  ShieldAlert,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { formatCurrency } from "@/lib/utils";
@@ -81,7 +82,17 @@ export function DashboardSidebar() {
           <div className="flex-1 min-w-0">
             <h4 className="font-bold text-xs sm:text-sm text-slate-900 truncate">{user?.fullName || "Trần Phong"}</h4>
             <div className="mt-0.5">
-              <VerifiedBadge size="xs" label="Đã xác thực" />
+              {user?.phoneVerified || user?.isPhoneVerified || user?.hasVerifiedPhone ? (
+                <VerifiedBadge size="xs" label="Đã xác thực" />
+              ) : (
+                <Link
+                  href="/quan-ly/tai-khoan"
+                  className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-700 bg-amber-50 border border-amber-200/80 px-2 py-0.5 rounded-full hover:bg-amber-100 transition-colors"
+                  title="Bấm để xác thực số điện thoại và nâng mức tín nhiệm tài khoản"
+                >
+                  <ShieldAlert className="w-2.5 h-2.5 text-amber-600" /> Chưa xác thực SĐT
+                </Link>
+              )}
             </div>
           </div>
         </div>

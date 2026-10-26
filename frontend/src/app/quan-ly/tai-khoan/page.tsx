@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import Image from "next/image";
 import {
   Camera,
@@ -19,16 +19,24 @@ import {
   KeyRound,
   CreditCard,
   Loader2,
+  Sparkles,
+  ShieldAlert,
+  ArrowRight,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useInvoice } from "@/context/InvoiceContext";
-import { useChangePasswordMutation, useUpdateProfileMutation } from "@/store/api/authApi";
+import {
+  useChangePasswordMutation,
+  useSetPasswordMutation,
+  useUpdateProfileMutation,
+} from "@/store/api/authApi";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
 import { CustomDropdown } from "@/components/ui/CustomDropdown";
 import { ToggleSwitch } from "@/components/ui/ToggleSwitch";
 import { toast } from "sonner";
 import { uploadImage } from "@/lib/cloudinary";
+import { PhoneVerificationModal } from "@/components/dashboard/PhoneVerificationModal";
 
 const POPULAR_BANKS = [
   { value: "MB", label: "MB Bank - Ngân hàng TMCP Quân Đội" },
@@ -43,9 +51,12 @@ const POPULAR_BANKS = [
 
 export default function AccountSettingsPage() {
   const { user, updateProfile } = useAuth();
-  const { bankConfig, updateBankConfig } = useInvoice();
+  const { updateBankConfig } = useInvoice();
+
   const [saveProfile, { isLoading: isSavingProfile }] = useUpdateProfileMutation();
   const [changePassword, { isLoading: isChangingPassword }] = useChangePasswordMutation();
+  const [setPassword, { isLoading: isSettingPassword }] = useSetPasswordMutation();
+
   const [activeTab, setActiveTab] = useState<"PROFILE" | "SECURITY">("PROFILE");
 
   // Profile Form State
@@ -59,6 +70,30 @@ export default function AccountSettingsPage() {
   const [avatar, setAvatar] = useState(user?.avatarUrl || "");
   const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
 
+  // Phone Verification Modal State
+  const [isPhoneModalOpen, setIsPhoneModalOpen] = useState(false);
+  const [phoneModalMode, setPhoneModalMode] = useState<"ADD" | "CHANGE">("CHANGE");
+
+  // Bank Form State (Chỉ lấy từ database của user hiện tại, không lấy cache từ tài khoản cũ)
+  const [bankId, setBankId] = useState(user?.bankCode || "MB");
+  const [accountNumber, setAccountNumber] = useState(user?.bankAccountNumber || "");
+  const [accountHolderName, setAccountHolderName] = useState(
+    user?.bankAccountHolder || (user?.fullName ? user.fullName.toUpperCase() : "")
+  );
+  const [autoQrEnabled, setAutoQrEnabled] = useState(user?.bankAutoQr ?? true);
+  const [isSavingBank, setIsSavingBank] = useState(false);
+
+  // Password Form State
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showCurrentPass, setShowCurrentPass] = useState(false);
+  const [showNewPass, setShowNewPass] = useState(false);
+  const [showConfirmPass, setShowConfirmPass] = useState(false);
+
+  // 2FA Security State
+  const [twoFactorAuth, setTwoFactorAuth] = useState(true);
+
   // Sync state when authenticated user data is fetched
   React.useEffect(() => {
     if (user) {
@@ -71,38 +106,64 @@ export default function AccountSettingsPage() {
       setCompanyName(user.companyName || "");
       setAvatar(user.avatarUrl || "");
 
-      // Đồng bộ thông tin ngân hàng đã lưu trong database
-      if (user.bankCode) setBankId(user.bankCode);
-      else if (bankConfig.bankId) setBankId(bankConfig.bankId);
-
-      if (user.bankAccountNumber) setAccountNumber(user.bankAccountNumber);
-      else if (bankConfig.accountNumber) setAccountNumber(bankConfig.accountNumber);
-
-      if (user.bankAccountHolder) setAccountHolderName(user.bankAccountHolder);
-      else if (bankConfig.accountHolderName) setAccountHolderName(bankConfig.accountHolderName);
-      else if (user.fullName) setAccountHolderName(user.fullName.toUpperCase());
-
-      if (user.bankAutoQr !== undefined && user.bankAutoQr !== null) setAutoQrEnabled(user.bankAutoQr);
-      else if (bankConfig.autoQrEnabled !== undefined) setAutoQrEnabled(bankConfig.autoQrEnabled);
+      setBankId(user.bankCode || "MB");
+      setAccountNumber(user.bankAccountNumber || "");
+      setAccountHolderName(
+        user.bankAccountHolder || (user.fullName ? user.fullName.toUpperCase() : "")
+      );
+      setAutoQrEnabled(user.bankAutoQr ?? true);
     }
   }, [user]);
 
-  // Password Form State
-  const [currentPassword, setCurrentPassword] = useState("");
-  const [newPassword, setNewPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const [showCurrentPass, setShowCurrentPass] = useState(false);
-  const [showNewPass, setShowNewPass] = useState(false);
-  const [showConfirmPass, setShowConfirmPass] = useState(false);
+  // Kiểm tra trạng thái xác thực SĐT và Mật khẩu (Smart Auth)
+  const isPhoneVerified = Boolean(
+    user?.phoneVerified || user?.isPhoneVerified || user?.hasVerifiedPhone || user?.phoneNumber
+  );
+  const hasPassword = Boolean(
+    user?.hasPassword ?? (user?.phoneNumber && !user?.email?.endsWith("@gmail.com"))
+  );
 
-  // Bank Form State
-  const [bankId, setBankId] = useState(bankConfig.bankId || "MB");
-  const [accountNumber, setAccountNumber] = useState(bankConfig.accountNumber || "");
-  const [accountHolderName, setAccountHolderName] = useState(bankConfig.accountHolderName || user?.fullName?.toUpperCase() || "");
-  const [autoQrEnabled, setAutoQrEnabled] = useState(bankConfig.autoQrEnabled ?? true);
+  // ═══════════════════════════════════════════════════════════
+  // Ý TƯỞNG 1.3: TÍNH ĐIỂM HOÀN THIỆN HỒ SƠ & CẤP ĐỘ TÍN NHIỆM
+  // ═══════════════════════════════════════════════════════════
+  const trustMetrics = useMemo(() => {
+    let score = 0;
+    const checks = {
+      basicInfo: false,
+      phoneVerified: false,
+      bankConfigured: false,
+    };
 
-  // 2FA Security State
-  const [twoFactorAuth, setTwoFactorAuth] = useState(true);
+    // 1. Thông tin cơ bản: Có họ tên và email (+30 điểm)
+    if (user?.fullName && user?.email) {
+      score += 30;
+      checks.basicInfo = true;
+    }
+
+    // 2. Xác thực SĐT qua OTP (+40 điểm) -> Đạt nhãn Đã xác thực
+    if (isPhoneVerified) {
+      score += 40;
+      checks.phoneVerified = true;
+    }
+
+    // 3. Cấu hình VietQR Napas247 (+30 điểm) -> Đạt Chủ nhà tin cậy (Chỉ tính khi đã lưu vào hệ thống)
+    if (Boolean(user?.bankAccountNumber?.trim())) {
+      score += 30;
+      checks.bankConfigured = true;
+    }
+
+    let levelLabel = "Cấp 1 — Khởi tạo";
+    let levelBadge = "bg-slate-100 text-slate-700";
+    if (score >= 100) {
+      levelLabel = "Cấp 3 — Chủ nhà Tin cậy (100%)";
+      levelBadge = "bg-emerald-100 text-emerald-800 border-emerald-300";
+    } else if (score >= 70) {
+      levelLabel = "Cấp 2 — Đã Xác Thực (70%)";
+      levelBadge = "bg-blue-100 text-blue-800 border-blue-300";
+    }
+
+    return { score, checks, levelLabel, levelBadge };
+  }, [user, isPhoneVerified, accountNumber]);
 
   // Calculate Password Strength
   const hasMinLen = newPassword.length >= 8;
@@ -114,13 +175,15 @@ export default function AccountSettingsPage() {
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      const response = await saveProfile({ fullName, avatarUrl: avatar || undefined }).unwrap();
+      const response = await saveProfile({
+        fullName,
+        avatarUrl: avatar || undefined,
+      }).unwrap();
       updateProfile(response.data);
+      toast.success("Đã cập nhật thông tin cá nhân thành công!");
     } catch {
       toast.error("Không thể cập nhật thông tin lúc này. Vui lòng thử lại.");
-      return;
     }
-    toast.success("Đã cập nhật thông tin cá nhân thành công!");
   };
 
   const handleAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -150,9 +213,13 @@ export default function AccountSettingsPage() {
     }
   };
 
-  const handleChangePassword = async (e: React.FormEvent) => {
+  // ═══════════════════════════════════════════════════════════
+  // Ý TƯỞNG 1.1: XỬ LÝ MẬT KHẨU THÔNG MINH (SMART AUTH)
+  // ═══════════════════════════════════════════════════════════
+  const handlePasswordSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!currentPassword) {
+
+    if (hasPassword && !currentPassword) {
       toast.error("Vui lòng nhập mật khẩu hiện tại!");
       return;
     }
@@ -166,17 +233,23 @@ export default function AccountSettingsPage() {
     }
 
     try {
-      await changePassword({ currentPassword, newPassword }).unwrap();
-      toast.success("Đổi mật khẩu tài khoản thành công!");
+      if (!hasPassword) {
+        // Tài khoản Google chưa có pass -> Gọi API thiết lập mật khẩu lần đầu
+        await setPassword({ newPassword }).unwrap();
+        toast.success("Thiết lập mật khẩu mới thành công! Giờ bạn có thể đăng nhập bằng mật khẩu.");
+      } else {
+        // Tài khoản đã có pass -> Gọi API đổi mật khẩu thông thường
+        await changePassword({ currentPassword, newPassword }).unwrap();
+        toast.success("Đổi mật khẩu tài khoản thành công!");
+      }
+
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
     } catch (error: any) {
-      toast.error(error?.data?.message || "Không thể đổi mật khẩu. Vui lòng thử lại.");
+      toast.error(error?.data?.message || "Không thể cập nhật mật khẩu. Vui lòng thử lại.");
     }
   };
-
-  const [isSavingBank, setIsSavingBank] = useState(false);
 
   const handleSaveBankConfig = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -196,7 +269,6 @@ export default function AccountSettingsPage() {
 
     setIsSavingBank(true);
     try {
-      // 1. Lưu thông tin tài khoản ngân hàng vào Database qua API
       const res = await saveProfile({
         bankCode: bankId,
         bankName,
@@ -209,7 +281,6 @@ export default function AccountSettingsPage() {
         updateProfile(res.data);
       }
 
-      // 2. Đồng bộ sang InvoiceContext
       updateBankConfig({
         bankId,
         bankName,
@@ -218,7 +289,6 @@ export default function AccountSettingsPage() {
         autoQrEnabled,
       });
 
-      // 3. Đồng bộ vào localStorage để modal rút tiền nhận diện ngay
       localStorage.setItem(
         "tromate_saved_bank_account",
         JSON.stringify({
@@ -229,9 +299,13 @@ export default function AccountSettingsPage() {
         })
       );
 
-      toast.success("Đã lưu tài khoản ngân hàng vào hệ thống! Bạn có thể sử dụng tài khoản này để rút tiền.");
+      toast.success(
+        "Đã lưu tài khoản ngân hàng vào hệ thống! Bạn có thể sử dụng tài khoản này để rút tiền."
+      );
     } catch (err: any) {
-      toast.error(err?.data?.message || "Không thể lưu thông tin ngân hàng vào hệ thống. Vui lòng thử lại!");
+      toast.error(
+        err?.data?.message || "Không thể lưu thông tin ngân hàng vào hệ thống. Vui lòng thử lại!"
+      );
     } finally {
       setIsSavingBank(false);
     }
@@ -242,10 +316,119 @@ export default function AccountSettingsPage() {
       {/* Title */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-4">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">Quản lý tài khoản</h1>
+          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+            Quản lý tài khoản
+          </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Cập nhật hồ sơ cá nhân, thiết lập tài khoản ngân hàng nhận tiền và bảo mật đăng nhập
+            Cập nhật hồ sơ cá nhân, xác minh bảo mật và cấu hình tài khoản ngân hàng nhận tiền
           </p>
+        </div>
+      </div>
+
+      {/* ═══════════════════════════════════════════════════════════
+          Ý TƯỞNG 1.3: THANH THƯỚC ĐO TÍN NHIỆM & HOÀN THIỆN HỒ SƠ
+          ═══════════════════════════════════════════════════════════ */}
+      <div className="bg-slate-50/80 border border-slate-200 rounded-xl p-4 sm:p-5 space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+              <Sparkles className="w-4 h-4" />
+            </div>
+            <div>
+              <h3 className="font-bold text-sm text-slate-900 flex items-center gap-2">
+                Mức độ hoàn thiện hồ sơ: {trustMetrics.score}%
+                <span
+                  className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${trustMetrics.levelBadge}`}
+                >
+                  {trustMetrics.levelLabel}
+                </span>
+              </h3>
+              <p className="text-xs text-slate-500">
+                Hồ sơ đạt 100% giúp tăng độ tin cậy và được ưu tiên đề xuất cho khách tìm phòng
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Progress Bar */}
+        <div className="w-full bg-slate-200 rounded-full h-2 overflow-hidden">
+          <div
+            className="h-full rounded-full transition-all duration-500 bg-gradient-to-r from-amber-500 via-blue-500 to-emerald-500"
+            style={{ width: `${trustMetrics.score}%` }}
+          />
+        </div>
+
+        {/* 3 Verification Checklist Items */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1 text-xs">
+          <div
+            className={`p-2.5 rounded-lg border flex items-center gap-2 ${
+              trustMetrics.checks.basicInfo
+                ? "bg-emerald-50/60 border-emerald-200 text-emerald-800"
+                : "bg-white border-slate-200 text-slate-500"
+            }`}
+          >
+            {trustMetrics.checks.basicInfo ? (
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            ) : (
+              <XCircle className="w-4 h-4 text-slate-300 shrink-0" />
+            )}
+            <span className="font-medium">1. Họ tên & Email</span>
+          </div>
+
+          <div
+            className={`p-2.5 rounded-lg border flex items-center justify-between gap-2 ${
+              trustMetrics.checks.phoneVerified
+                ? "bg-emerald-50/60 border-emerald-200 text-emerald-800"
+                : "bg-amber-50/60 border-amber-200 text-amber-800"
+            }`}
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              {trustMetrics.checks.phoneVerified ? (
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+              ) : (
+                <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0" />
+              )}
+              <span className="font-medium truncate">2. Xác thực SĐT qua OTP</span>
+            </div>
+            {!trustMetrics.checks.phoneVerified && (
+              <button
+                type="button"
+                onClick={() => {
+                  setPhoneModalMode("ADD");
+                  setIsPhoneModalOpen(true);
+                }}
+                className="text-[11px] font-bold text-[#e03c31] hover:underline shrink-0"
+              >
+                Xác minh ngay
+              </button>
+            )}
+          </div>
+
+          <div
+            className={`p-2.5 rounded-lg border flex items-center justify-between gap-2 ${
+              trustMetrics.checks.bankConfigured
+                ? "bg-emerald-50/60 border-emerald-200 text-emerald-800"
+                : "bg-white border-slate-200 text-slate-500"
+            }`}
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              {trustMetrics.checks.bankConfigured ? (
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+              ) : (
+                <XCircle className="w-4 h-4 text-slate-300 shrink-0" />
+              )}
+              <span className="font-medium truncate">3. Tài khoản VietQR nhận tiền</span>
+            </div>
+            {!trustMetrics.checks.bankConfigured && (
+              <button
+                type="button"
+                onClick={() => setActiveTab("SECURITY")}
+                className="text-[11px] font-bold text-[#e03c31] hover:underline shrink-0"
+              >
+                Cài đặt
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
@@ -253,15 +436,21 @@ export default function AccountSettingsPage() {
       <div className="flex border-b border-slate-200 text-xs sm:text-sm font-bold text-slate-500 gap-6">
         <button
           onClick={() => setActiveTab("PROFILE")}
-          className={`pb-3 border-b-2 transition-colors cursor-pointer ${activeTab === "PROFILE" ? "border-[#e03c31] text-[#e03c31]" : "border-transparent hover:text-slate-900"
-            }`}
+          className={`pb-3 border-b-2 transition-colors cursor-pointer ${
+            activeTab === "PROFILE"
+              ? "border-[#e03c31] text-[#e03c31]"
+              : "border-transparent hover:text-slate-900"
+          }`}
         >
           Chỉnh sửa thông tin
         </button>
         <button
           onClick={() => setActiveTab("SECURITY")}
-          className={`pb-3 border-b-2 transition-colors cursor-pointer ${activeTab === "SECURITY" ? "border-[#e03c31] text-[#e03c31]" : "border-transparent hover:text-slate-900"
-            }`}
+          className={`pb-3 border-b-2 transition-colors cursor-pointer ${
+            activeTab === "SECURITY"
+              ? "border-[#e03c31] text-[#e03c31]"
+              : "border-transparent hover:text-slate-900"
+          }`}
         >
           Cài đặt bảo mật & Ngân hàng
         </button>
@@ -291,12 +480,16 @@ export default function AccountSettingsPage() {
             </label>
             <div>
               <h4 className="font-bold text-sm text-slate-800">{fullName}</h4>
-              <p className="text-xs text-slate-500 mt-0.5">Ảnh đại diện giúp khách thuê và chủ nhà nhận diện uy tín</p>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Ảnh đại diện giúp khách thuê và chủ nhà nhận diện uy tín
+              </p>
               <label
                 htmlFor="avatar-upload"
-                className={`mt-2 inline-block text-xs font-semibold text-[#e03c31] hover:underline cursor-pointer ${isUploadingAvatar ? "pointer-events-none opacity-60" : ""}`}
+                className={`mt-2 inline-block text-xs font-semibold text-[#e03c31] hover:underline cursor-pointer ${
+                  isUploadingAvatar ? "pointer-events-none opacity-60" : ""
+                }`}
               >
-                {isUploadingAvatar ? "Đang tải ảnh lên..." : "Thay đổi ảnh đại diện"}
+                {isUploadingAvatar ? "Đang tải ảnh lên Cloudinary..." : "Thay đổi ảnh đại diện"}
               </label>
               <input
                 id="avatar-upload"
@@ -330,34 +523,73 @@ export default function AccountSettingsPage() {
             </div>
           </div>
 
-          {/* Section: Thông tin liên hệ */}
+          {/* Section: Thông tin liên hệ & Số điện thoại OTP */}
           <div className="space-y-3 pt-4 border-t border-slate-100">
             <h3 className="font-bold text-xs sm:text-sm text-slate-900 uppercase tracking-wider text-slate-500">
               2. Thông tin liên hệ & Đăng nhập
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              {/* Số điện thoại chính kèm nút Xác thực / Đổi số bằng OTP */}
               <div>
-                <Input
-                  label="Số điện thoại chính"
-                  value={phone}
-                  disabled
-                  className="bg-slate-100 cursor-not-allowed text-slate-500"
-                />
-                <button
-                  type="button"
-                  onClick={() => toast.info("Liên hệ hotline 1900 6868 để cập nhật số điện thoại chính")}
-                  className="text-xs text-[#e03c31] font-semibold mt-1.5 flex items-center gap-1 hover:underline cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5" /> Thêm số điện thoại phụ
-                </button>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Số điện thoại chính
+                </label>
+                <div className="flex items-center gap-2">
+                  <div className="relative flex-1">
+                    <input
+                      type="text"
+                      value={phone || "Chưa có số điện thoại"}
+                      disabled
+                      className="w-full text-xs font-semibold px-3 py-2.5 bg-slate-100 rounded-lg border border-slate-200 text-slate-700 cursor-not-allowed"
+                    />
+                    {isPhoneVerified && (
+                      <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10.5px] font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                        ✓ Đã xác thực
+                      </span>
+                    )}
+                  </div>
+
+                  {phone ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setPhoneModalMode("CHANGE");
+                        setIsPhoneModalOpen(true);
+                      }}
+                      className="text-xs shrink-0 border-slate-300 text-slate-700 hover:text-[#e03c31] hover:border-[#e03c31]"
+                    >
+                      Đổi số
+                    </Button>
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="primary"
+                      size="sm"
+                      onClick={() => {
+                        setPhoneModalMode("ADD");
+                        setIsPhoneModalOpen(true);
+                      }}
+                      className="text-xs shrink-0 bg-[#e03c31] hover:bg-[#c82b21] font-bold"
+                    >
+                      Liên kết OTP
+                    </Button>
+                  )}
+                </div>
+                <p className="text-[11px] text-slate-500 mt-1">
+                  {isPhoneVerified
+                    ? "Số điện thoại đã được xác thực an toàn qua mã OTP"
+                    : "Xác thực số điện thoại để bảo vệ tài khoản và nhận mã đăng nhập"}
+                </p>
               </div>
 
               <Input
                 label="Email liên hệ *"
                 type="email"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
+                disabled
+                className="bg-slate-100 cursor-not-allowed text-slate-500"
               />
             </div>
           </div>
@@ -391,17 +623,23 @@ export default function AccountSettingsPage() {
           </div>
 
           <div className="pt-2">
-            <Button type="submit" disabled={isSavingProfile} variant="primary" size="md" className="bg-[#e03c31] font-bold px-6 text-xs">
+            <Button
+              type="submit"
+              disabled={isSavingProfile}
+              variant="primary"
+              size="md"
+              className="bg-[#e03c31] font-bold px-6 text-xs"
+            >
               <Save className="w-4 h-4 mr-1.5" /> Lưu thay đổi hồ sơ
             </Button>
           </div>
         </form>
       )}
 
-      {/* Tab 2: Security & Bank Settings - Bố Cục 2 Cột Cân Đối Hoàn Hảo */}
+      {/* Tab 2: Security & Bank Settings */}
       {activeTab === "SECURITY" && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 animate-in fade-in duration-150">
-          {/* CỘT TRÁI (6 Cột): Form Đổi Mật Khẩu với Strength Meter */}
+          {/* CỘT TRÁI (6 Cột): Form Mật khẩu thông minh (Smart Auth) */}
           <div className="lg:col-span-6 space-y-6">
             <div className="bg-slate-50/70 p-5 rounded-xl border border-slate-200">
               <div className="flex items-center gap-2.5 mb-4 pb-3 border-b border-slate-200">
@@ -409,49 +647,70 @@ export default function AccountSettingsPage() {
                   <KeyRound className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="font-bold text-sm text-slate-900">Đổi mật khẩu tài khoản</h3>
-                  <p className="text-[11px] text-slate-500">Nên đổi mật khẩu định kỳ 6 tháng một lần</p>
+                  <h3 className="font-bold text-sm text-slate-900">
+                    {!hasPassword ? "Thiết lập mật khẩu đăng nhập lần đầu" : "Đổi mật khẩu tài khoản"}
+                  </h3>
+                  <p className="text-[11px] text-slate-500">
+                    {!hasPassword
+                      ? "Bạn đang đăng nhập bằng Google. Đặt mật khẩu riêng để bảo vệ tài khoản"
+                      : "Nên đổi mật khẩu định kỳ 6 tháng một lần"}
+                  </p>
                 </div>
               </div>
 
-              <form onSubmit={handleChangePassword} className="space-y-4">
-                {/* Mật khẩu hiện tại */}
-                <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="text-xs font-bold text-slate-700">Mật khẩu hiện tại *</label>
-                    <a
-                      href="#"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        toast.info("Mã xác thực khôi phục mật khẩu đã được gửi đến SĐT của bạn.");
-                      }}
-                      className="text-[11px] text-[#e03c31] font-semibold hover:underline"
-                    >
-                      Quên mật khẩu?
-                    </a>
-                  </div>
-                  <div className="relative">
-                    <input
-                      type={showCurrentPass ? "text" : "password"}
-                      value={currentPassword}
-                      onChange={(e) => setCurrentPassword(e.target.value)}
-                      placeholder="Nhập mật khẩu đang sử dụng"
-                      required
-                      className="w-full text-xs font-medium px-3 py-2.5 pr-10 bg-white rounded-lg border border-slate-300 focus:border-[#e03c31] focus:ring-1 focus:ring-red-200 outline-none"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowCurrentPass(!showCurrentPass)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
-                    >
-                      {showCurrentPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </button>
-                  </div>
+              {!hasPassword && (
+                <div className="mb-4 p-3 bg-blue-50/80 border border-blue-200 rounded-lg text-xs text-blue-800">
+                  <p className="font-bold flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5 text-blue-600" /> Tài khoản Google
+                  </p>
+                  <p className="text-[11px] text-blue-700 mt-0.5">
+                    Sau khi thiết lập mật khẩu, bạn có thể đăng nhập bằng cả Google hoặc Email/SĐT + Mật khẩu.
+                  </p>
                 </div>
+              )}
+
+              <form onSubmit={handlePasswordSubmit} className="space-y-4">
+                {/* Mật khẩu hiện tại (CHỈ HIỂN THỊ KHI ĐÃ CÓ MẬT KHẨU) */}
+                {hasPassword && (
+                  <div>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="text-xs font-bold text-slate-700">Mật khẩu hiện tại *</label>
+                      <a
+                        href="#"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          toast.info("Vui lòng đăng xuất và chọn 'Quên mật khẩu' tại màn hình đăng nhập.");
+                        }}
+                        className="text-[11px] text-[#e03c31] font-semibold hover:underline"
+                      >
+                        Quên mật khẩu?
+                      </a>
+                    </div>
+                    <div className="relative">
+                      <input
+                        type={showCurrentPass ? "text" : "password"}
+                        value={currentPassword}
+                        onChange={(e) => setCurrentPassword(e.target.value)}
+                        placeholder="Nhập mật khẩu đang sử dụng"
+                        required
+                        className="w-full text-xs font-medium px-3 py-2.5 pr-10 bg-white rounded-lg border border-slate-300 focus:border-[#e03c31] focus:ring-1 focus:ring-red-200 outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowCurrentPass(!showCurrentPass)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                      >
+                        {showCurrentPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
+                  </div>
+                )}
 
                 {/* Mật khẩu mới */}
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Mật khẩu mới *</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    {!hasPassword ? "Mật khẩu mới muốn đặt *" : "Mật khẩu mới *"}
+                  </label>
                   <div className="relative">
                     <input
                       type={showNewPass ? "text" : "password"}
@@ -476,32 +735,45 @@ export default function AccountSettingsPage() {
                       <div className="flex items-center justify-between text-[11px]">
                         <span className="text-slate-500">Độ mạnh mật khẩu:</span>
                         <span
-                          className={`font-bold ${strengthScore <= 2
+                          className={`font-bold ${
+                            strengthScore <= 2
                               ? "text-rose-600"
                               : strengthScore === 3
-                                ? "text-amber-600"
-                                : "text-emerald-600"
-                            }`}
+                              ? "text-amber-600"
+                              : "text-emerald-600"
+                          }`}
                         >
                           {strengthScore <= 2 ? "Yếu" : strengthScore === 3 ? "Trung bình" : "Rất an toàn"}
                         </span>
                       </div>
                       <div className="grid grid-cols-4 gap-1.5 h-1.5">
                         <div
-                          className={`rounded-full ${strengthScore >= 1 ? (strengthScore <= 2 ? "bg-rose-500" : "bg-emerald-500") : "bg-slate-200"
-                            }`}
+                          className={`rounded-full ${
+                            strengthScore >= 1
+                              ? strengthScore <= 2
+                                ? "bg-rose-500"
+                                : "bg-emerald-500"
+                              : "bg-slate-200"
+                          }`}
                         />
                         <div
-                          className={`rounded-full ${strengthScore >= 2 ? (strengthScore <= 2 ? "bg-rose-500" : "bg-emerald-500") : "bg-slate-200"
-                            }`}
+                          className={`rounded-full ${
+                            strengthScore >= 2
+                              ? strengthScore <= 2
+                                ? "bg-rose-500"
+                                : "bg-emerald-500"
+                              : "bg-slate-200"
+                          }`}
                         />
                         <div
-                          className={`rounded-full ${strengthScore >= 3 ? "bg-emerald-500" : "bg-slate-200"
-                            }`}
+                          className={`rounded-full ${
+                            strengthScore >= 3 ? "bg-emerald-500" : "bg-slate-200"
+                          }`}
                         />
                         <div
-                          className={`rounded-full ${strengthScore >= 4 ? "bg-emerald-500" : "bg-slate-200"
-                            }`}
+                          className={`rounded-full ${
+                            strengthScore >= 4 ? "bg-emerald-500" : "bg-slate-200"
+                          }`}
                         />
                       </div>
                     </div>
@@ -510,7 +782,9 @@ export default function AccountSettingsPage() {
 
                 {/* Nhập lại mật khẩu */}
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Xác nhận mật khẩu mới *</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Xác nhận mật khẩu mới *
+                  </label>
                   <div className="relative">
                     <input
                       type={showConfirmPass ? "text" : "password"}
@@ -518,10 +792,11 @@ export default function AccountSettingsPage() {
                       onChange={(e) => setConfirmPassword(e.target.value)}
                       placeholder="Nhập lại chính xác mật khẩu mới"
                       required
-                      className={`w-full text-xs font-medium px-3 py-2.5 pr-10 bg-white rounded-lg border outline-none ${confirmPassword && confirmPassword !== newPassword
+                      className={`w-full text-xs font-medium px-3 py-2.5 pr-10 bg-white rounded-lg border outline-none ${
+                        confirmPassword && confirmPassword !== newPassword
                           ? "border-rose-400 focus:border-rose-500"
                           : "border-slate-300 focus:border-[#e03c31]"
-                        }`}
+                      }`}
                     />
                     <button
                       type="button"
@@ -567,8 +842,23 @@ export default function AccountSettingsPage() {
                   </div>
                 </div>
 
-                <Button type="submit" disabled={isChangingPassword} variant="primary" size="md" className="w-full bg-[#e03c31] font-bold text-xs">
-                  <Lock className="w-3.5 h-3.5 mr-1.5" /> Cập nhật mật khẩu mới
+                <Button
+                  type="submit"
+                  disabled={isChangingPassword || isSettingPassword}
+                  variant="primary"
+                  size="md"
+                  className="w-full bg-[#e03c31] font-bold text-xs"
+                >
+                  {isChangingPassword || isSettingPassword ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" /> Đang cập nhật...
+                    </>
+                  ) : (
+                    <>
+                      <Lock className="w-3.5 h-3.5 mr-1.5" />{" "}
+                      {!hasPassword ? "Lưu mật khẩu mới" : "Cập nhật mật khẩu mới"}
+                    </>
+                  )}
                 </Button>
               </form>
             </div>
@@ -584,15 +874,21 @@ export default function AccountSettingsPage() {
                     <QrCode className="w-4 h-4" />
                   </div>
                   <div>
-                    <h3 className="font-bold text-sm text-slate-900">Tài khoản Ngân hàng nhận tiền (VietQR)</h3>
-                    <p className="text-[11px] text-slate-500">Tự động sinh mã VietQR Napas 247 trên hóa đơn phòng</p>
+                    <h3 className="font-bold text-sm text-slate-900">
+                      Tài khoản Ngân hàng nhận tiền (VietQR)
+                    </h3>
+                    <p className="text-[11px] text-slate-500">
+                      Tự động sinh mã VietQR Napas 247 trên hóa đơn phòng
+                    </p>
                   </div>
                 </div>
               </div>
 
               <form onSubmit={handleSaveBankConfig} className="space-y-3.5">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Ngân hàng thụ hưởng *</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Ngân hàng thụ hưởng *
+                  </label>
                   <CustomDropdown
                     value={bankId}
                     options={POPULAR_BANKS}
@@ -603,7 +899,9 @@ export default function AccountSettingsPage() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">Số tài khoản *</label>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Số tài khoản *
+                    </label>
                     <input
                       type="text"
                       value={accountNumber}
@@ -615,12 +913,14 @@ export default function AccountSettingsPage() {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">Tên chủ tài khoản *</label>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Tên chủ tài khoản *
+                    </label>
                     <input
                       type="text"
                       value={accountHolderName}
                       onChange={(e) => setAccountHolderName(e.target.value.toUpperCase())}
-                      placeholder="TRAN PHONG"
+                      placeholder="NGUYEN VAN A"
                       required
                       className="w-full text-xs font-bold uppercase px-3 py-2 bg-white rounded-lg border border-slate-300 focus:border-[#e03c31] outline-none"
                     />
@@ -665,20 +965,30 @@ export default function AccountSettingsPage() {
                 </div>
                 <div>
                   <h3 className="font-bold text-sm text-slate-900">Xác thực đăng nhập 2 lớp (2FA)</h3>
-                  <p className="text-[11px] text-slate-500">Bảo vệ an toàn số dư ví và dữ liệu khách thuê</p>
+                  <p className="text-[11px] text-slate-500">
+                    Bảo vệ an toàn số dư ví và dữ liệu khách thuê
+                  </p>
                 </div>
               </div>
 
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-xs font-bold text-slate-800">Bảo mật bằng mã xác thực qua Zalo / SMS</p>
-                  <p className="text-[11px] text-slate-500">Yêu cầu gửi mã xác nhận khi đăng nhập trên thiết bị hoặc trình duyệt mới</p>
+                  <p className="text-xs font-bold text-slate-800">
+                    Bảo mật bằng mã xác thực qua Zalo / SMS
+                  </p>
+                  <p className="text-[11px] text-slate-500">
+                    Yêu cầu gửi mã xác nhận khi đăng nhập trên thiết bị hoặc trình duyệt mới
+                  </p>
                 </div>
                 <ToggleSwitch
                   checked={twoFactorAuth}
                   onChange={(checked) => {
                     setTwoFactorAuth(checked);
-                    toast.success(checked ? "Đã bật bảo mật 2 lớp qua tin nhắn xác thực" : "Đã tắt bảo mật 2 lớp");
+                    toast.success(
+                      checked
+                        ? "Đã bật bảo mật 2 lớp qua tin nhắn xác thực"
+                        : "Đã tắt bảo mật 2 lớp"
+                    );
                   }}
                   size="sm"
                 />
@@ -698,7 +1008,9 @@ export default function AccountSettingsPage() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => toast.error("Vui lòng liên hệ Hotline 1900 6868 nếu muốn xóa tài khoản vĩnh viễn")}
+                    onClick={() =>
+                      toast.error("Vui lòng liên hệ Hotline 1900 6868 nếu muốn xóa tài khoản vĩnh viễn")
+                    }
                     className="text-xs font-semibold text-rose-600 hover:text-rose-800 border border-rose-200 bg-rose-50/60 px-3 py-1.5 rounded-lg hover:bg-rose-100 transition-colors"
                   >
                     Yêu cầu xóa tài khoản
@@ -709,6 +1021,17 @@ export default function AccountSettingsPage() {
           </div>
         </div>
       )}
+
+      {/* Modal xác thực & Đổi số điện thoại qua OTP */}
+      <PhoneVerificationModal
+        isOpen={isPhoneModalOpen}
+        onClose={() => setIsPhoneModalOpen(false)}
+        mode={phoneModalMode}
+        currentPhone={phone}
+        onSuccess={(newPhone) => {
+          setPhone(newPhone);
+        }}
+      />
     </div>
   );
 }

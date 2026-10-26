@@ -107,6 +107,18 @@ export const authApi = baseApi.injectEndpoints({
       }),
     }),
 
+    setPassword: builder.mutation<
+      ApiResponse<{ success: boolean; message: string }>,
+      { newPassword: string }
+    >({
+      query: (body) => ({
+        url: '/auth/password/set',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['User'],
+    }),
+
     sendAddPhoneOtp: builder.mutation<
       ApiResponse<{ success: boolean; message: string; otp?: string }>,
       { phoneNumber: string }
@@ -143,7 +155,7 @@ export const authApi = baseApi.injectEndpoints({
 
     changePhone: builder.mutation<
       ApiResponse<{ success: boolean; message: string }>,
-      { newPhoneNumber: string; otp: string }
+      { newPhoneNumber: string; otp: string; firebaseIdToken?: string }
     >({
       query: (body) => ({
         url: '/auth/phone/change',
@@ -172,6 +184,7 @@ export const {
   useLazyGetMeQuery,
   useUpdateProfileMutation,
   useChangePasswordMutation,
+  useSetPasswordMutation,
   useSendAddPhoneOtpMutation,
   useVerifyAndAddPhoneMutation,
   useSendChangePhoneOtpMutation,

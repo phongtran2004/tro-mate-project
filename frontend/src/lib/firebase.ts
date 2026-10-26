@@ -131,7 +131,10 @@ export async function sendFirebasePhoneOtp(
     if (!host) {
       host = document.createElement("div");
       host.id = "__tromate_recaptcha_host__";
-      host.style.display = "none";
+      host.style.position = "fixed";
+      host.style.bottom = "0";
+      host.style.right = "0";
+      host.style.zIndex = "999999";
       document.body.appendChild(host);
     }
     // Xóa sạch phần tử bên trong host mà không đụng chạm đến bất kỳ node nào của React

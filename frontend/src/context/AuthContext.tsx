@@ -103,6 +103,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // Chỉ clear auto-select preference, KHÔNG revoke token
       // revoke() sẽ buộc Google hiện consent page lần login tiếp → dễ bị Google 500
       if (typeof window !== "undefined") {
+        localStorage.removeItem("tromate_bank_config");
+        localStorage.removeItem("tromate_invoices");
         const { clearLastGoogleAccessToken } =
           await import("@/components/auth/AuthModal");
         clearLastGoogleAccessToken();
