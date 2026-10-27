@@ -150,5 +150,14 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
     this.logger.log('📢 [REALTIME] Emitting listing packages price update to all clients');
     this.server.emit('catalog:listing_packages_updated', packages);
   }
+
+  /**
+   * Phát sự kiện Bảng xếp hạng Đẩy tin được cập nhật realtime (khi có tin được boost)
+   */
+  notifyLeaderboardUpdated(data?: any) {
+    if (!this.server) return;
+    this.logger.log('📢 [REALTIME] Emitting boost leaderboard updated to all clients');
+    this.server.emit('listings:boost_leaderboard_updated', data);
+  }
 }
 

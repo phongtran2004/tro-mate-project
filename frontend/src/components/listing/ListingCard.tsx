@@ -3,7 +3,7 @@
 import React from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Heart, MapPin, Camera, GraduationCap, Route, Video } from "lucide-react";
+import { Heart, MapPin, Camera, GraduationCap, Route, Video, Zap, Crown } from "lucide-react";
 import { RoomListing } from "@/types/listing";
 import { formatArea, formatPrice, timeAgo } from "@/lib/utils";
 import { useSaved } from "@/context/SavedContext";
@@ -15,6 +15,7 @@ interface ListingCardProps {
   distanceText?: string;
   disableNavigation?: boolean;
   target?: string;
+  isTop1Spotlight?: boolean;
 }
 
 export function ListingCard({
@@ -23,6 +24,7 @@ export function ListingCard({
   distanceText,
   disableNavigation = false,
   target,
+  isTop1Spotlight = false,
 }: ListingCardProps) {
   const { isSaved, toggleSave } = useSaved();
   const saved = isSaved(listing.id);
@@ -53,7 +55,13 @@ export function ListingCard({
       />
 
       {/* Top Badges (Sử dụng hệ thống Badge chuẩn hóa) */}
-      <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5 z-10">
+      <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5 z-10 flex-wrap">
+        {isTop1Spotlight && (
+          <div className="bg-[#e03c31] text-white text-[10px] font-bold px-2 py-0.5 rounded-md flex items-center gap-1 shadow-xs">
+            <Zap className="w-3 h-3 fill-amber-300 text-amber-300" />
+            <span>Đang đẩy tin</span>
+          </div>
+        )}
         {listing.isVerified && <VerifiedBadge overlay size="xs" />}
         {listing.vipTier && listing.vipTier !== "NORMAL" && (
           <VipBadge tier={listing.vipTier} overlay size="xs" />
@@ -79,9 +87,11 @@ export function ListingCard({
   return (
     <>
       <div
-        className={`group bg-white rounded-xl border border-slate-200/80 hover:border-slate-300 transition-all duration-200 overflow-hidden flex ${
-          layout === "grid" ? "flex-col" : "flex-col sm:flex-row"
-        }`}
+        className={`group bg-white rounded-xl transition-all duration-300 overflow-hidden flex ${
+          isTop1Spotlight
+            ? "border border-amber-300 shadow-xs"
+            : "border border-slate-200/80 hover:border-slate-300"
+        } ${layout === "grid" ? "flex-col" : "flex-col sm:flex-row"}`}
       >
         {/* Image Container */}
         {disableNavigation ? (

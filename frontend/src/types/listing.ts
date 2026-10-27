@@ -104,6 +104,35 @@ export interface RoomListing {
   autoRenew?: boolean;
   autoRepostEnabled?: boolean;
   
+  // Spotlight Boost (Cơ chế 1)
+  isSpotlight?: boolean;
+  spotlightExpiresAt?: string | null;
+  spotlightRemainingSeconds?: number;
+  boostCount?: number;
+
   landlord: LandlordContact;
   performance: ListingPerformance;
 }
+
+export interface BoostQuotaResponse {
+  freeBoostsLimit: number;
+  freeBoostsUsedToday: number;
+  freeBoostsUsed?: number;
+  freeBoostsRemaining: number;
+  walletBalance: number;
+  standardPrice: number;
+  durationMinutes: number;
+  quotaPeriod?: 'day' | 'month';
+}
+
+export interface BoostListingResponse {
+  success: boolean;
+  message: string;
+  listingId: string;
+  spotlightExpiresAt: string;
+  remainingSeconds: number;
+  boostCount: number;
+  isFree: boolean;
+  cost: number;
+}
+

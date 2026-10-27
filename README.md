@@ -1729,20 +1729,19 @@ cd frontend && npm run lint && npm run type-check && npm run test
     - Nhúng bản đồ tương tác thu nhỏ MapLibre GL 240px ngay trên trang `/phong-tro/[slug]` hiển thị ghim đỏ phòng trọ, chấm xanh định vị người dùng và thẻ tóm tắt cự ly "đường chim bay".
     - Nút điều hướng *"Tìm trên Bản đồ lớn"* dẫn sang `/ban-do` kèm tham số tọa độ và ID tin đăng, tự động kích hoạt tính năng so sánh cự ly.
 
-- **2026-10-21 (Milestone 6 - Phân tách Tuyệt đối Quyền Cổng Quản trị Admin, Next.js Edge Middleware & Tối ưu PayOS Payout Engine)**:
-  - 🛡️ **Kiến trúc Phòng thủ Đa tầng Tách biệt Cổng Quản trị Admin (`/admin`) & Người dùng (`/`)**:
-    - **Tầng Edge/Server Middleware (`frontend/src/middleware.ts`)**: Đánh chặn trực tiếp tại tầng Edge của Next.js cho toàn bộ matcher `['/admin', '/admin/:path*']`. Đọc cookie `tromate_role`; tự động điều hướng HTTP 307 về `/?unauthorized=1` đối với mọi truy cập không mang role `ADMIN`.
-    - **Tầng Synchronous Client Layout Guard (`frontend/src/app/admin/layout.tsx`)**: Đọc trực tiếp vai trò lưu tại `localStorage` (`tromate_user.role`) ngay tại chu kỳ render đầu tiên của component, ngăn chặn hoàn toàn hiện tượng chớp nháy (FOUC). Áp dụng chính sách Zero-leak (`return null` lập tức, không render spinner chờ làm lộ bố cục) trước khi kích hoạt Toast `"Tài khoản không có quyền!"` và redirect về `/`.
-    - **Thuật toán Điều hướng Thông minh (`handleRoleBasedNavigation` trong `AuthModal.tsx`)**:
-      - Quản trị viên (`ADMIN`): Tự động nhận diện danh tính và chuyển hướng thẳng sang `/admin` ngay sau khi đăng nhập thành công kèm Toast xác nhận.
-      - Người dùng thông thường (Chủ trọ / Khách thuê): Luôn ở lại trang hiện tại / Trang chủ bảo toàn ngữ cảnh duyệt tin. Nếu đang cố tình ở URL `/admin`, hệ thống chủ động đẩy về Trang chủ `/`.
-    - **Đồng bộ hóa Cookie Tự động (`frontend/src/store/authSlice.ts`)**: Tự động duy trì cookie `tromate_role` khớp chính xác với `user.role` xuyên suốt vòng đời session (`login`, `updateUser`, `logout`). Khi đăng xuất thì set `max-age=0` để vô hiệu hóa cookie ngay lập tức.
-    - **Cô lập Điểm chạm Giao diện (UI Isolation)**: Gỡ bỏ nút "Cổng Quản trị Admin" trên Header/Dropdown của người dùng; Header lắng nghe query param `?unauthorized=1` để bắn Toast cảnh báo với ID duy nhất; lược bỏ liên kết chuyển đổi sang CRM cá nhân (`/quan-ly`) trên `AdminSidebar` để phân định rành mạch giữa vai trò giám sát toàn sàn và vận hành nhà trọ cá nhân; đồng bộ hóa chức năng Đăng xuất an toàn.
-  - 💸 **Nâng cấp Động cơ Giải ngân PayOS Payout & Khả năng Phục hồi Kết nối (`backend/src/accounts/billing/payos.service.ts`)**:
-    - **Chế độ Giả lập Giải ngân (Mock Payout Mode)**: Hỗ trợ cấu hình `PAYOS_PAYOUT_MOCK=true` (hoặc tự động fallback khi thiếu cấu hình API Key) cho phép dev/test toàn bộ luồng rút tiền ví về tài khoản ngân hàng VietQR NAPAS tại local mà không phụ thuộc vào cổng chi hộ bên ngoài.
-    - **Xử lý Thông minh Lỗi IP Whitelist (HTTP 403)**: Bắt lỗi từ chối IP từ PayOS Gateway và phản hồi thông điệp hướng dẫn rõ ràng cho lập trình viên.
-    - **Cấu hình Phân giải Tên miền IPv4 First**: Thiết lập `setDefaultResultOrder('ipv4first')` cho Node.js DNS resolver, khắc phục hoàn toàn tình trạng timeout khi phân giải tên miền API PayOS trên môi trường mạng hỗ trợ song song IPv4/IPv6.
-  - 🧪 **Kiểm thử Tự động Toàn diện & Xác thực Hệ thống**:
-    - Frontend Vitest: **15/15 tests pass 100%** (bổ sung bộ 7 kịch bản kiểm thử điều hướng và phân quyền trong `login-navigation-quick.test.ts`).
-    - Backend Vitest: **93/93 tests pass 100%** (phủ đầy đủ Auth, Guards, Billing, Entitlements, Leads, Reports, Health).
-    - TypeScript Type-Check: Cả 2 dự án Frontend và Backend đều biên dịch sạch **0 lỗi** (`tsc --noEmit`).
+- **2026-10-27 (Listing Ranking & Boost Engine Refinement - Tối ưu hóa Thuật toán Xếp hạng VIP, Cơ chế Đẩy tin Spotlight & Quản lý Tin đăng Dashboard)**:
+  - ⚡ **Khắc phục lỗi PostgreSQL NULLS FIRST trong sắp xếp Đẩy tin (`listings.service.ts`)**:
+    - **Nguyên nhân**: Trong PostgreSQL, câu truy vấn `ORDER BY lastRepostedAt DESC` mặc định coi giá trị `NULL` lớn hơn mọi mốc thời gian thực tế (`NULLS FIRST`). Do đó, các bài đăng chưa từng đẩy tin (`lastRepostedAt = NULL`) vô tình bị xếp đè lên trên bài đăng vừa mới đẩy tin có mốc thời gian thực tế.
+    - **Giải pháp**: Cấu hình bổ sung `{ lastRepostedAt: { sort: 'desc', nulls: 'last' } }` trên toàn bộ các câu lệnh sắp xếp ở Backend, đảm bảo bài đăng vừa được đẩy tin luôn chiếm lĩnh vị trí số 1 trong nhóm cùng hạng.
+  - 📊 **Tích hợp Modal Tra cứu Thứ hạng Thực tế (`TierRankingModal.tsx`)**:
+    - Bổ sung nút *"Top 10 cùng hạng"* trên mỗi thẻ bài đăng tại Dashboard quản lý.
+    - Cho phép chủ trọ tra cứu trực quan thứ tự hiển thị thực tế của bài đăng so với các đối thủ trong cùng phân khúc (Kim Cương, Vàng, Bạc, Thường), kèm huy hiệu "Tin của bạn" và "Đang đẩy tin".
+  - 🗂️ **Tối ưu hóa Bố cục & Bộ lọc Quản lý Tin đăng (`ListingManager.tsx`)**:
+    - **Sắp xếp Thông minh Mặc định (`VIP_FIRST`)**: Tự động phân cấp danh sách theo thứ tự ưu tiên: VIP Kim Cương ➔ VIP Vàng ➔ VIP Bạc ➔ Tin Thường; trong cùng hạng, tin đang có Spotlight hoặc vừa đẩy tin gần nhất sẽ nổi lên đầu.
+    - **Thanh lọc nhanh theo Gói VIP (VIP Filter Chips)**: Bổ sung hàng chip lọc trực quan kèm số lượng bài đăng: *Tất cả*, *VIP Kim Cương (màu đỏ `#e03c31` chuẩn thương hiệu)*, *VIP Vàng (icon Crown)*, *VIP Bạc (icon ShieldCheck)*, *Tin Thường*, và *Đang Đẩy*.
+    - **Mở rộng tùy chọn Sắp xếp**: Hỗ trợ 6 chế độ sắp xếp trong Dropdown: Ưu tiên VIP & Đang đẩy, Đang đẩy tin lên đầu, Mới nhất, Lượt xem nhiều nhất, Giá tăng dần, Giá giảm dần.
+  - 🔄 **Đồng bộ hóa API Backend (`/api/v1/listings/mine`)**:
+    - Nâng cấp hàm `findMine` trong `listings.service.ts` hỗ trợ lọc theo `status`, `vipTier`, và đồng bộ thứ tự ưu tiên `priorityLevel` ➔ `lastRepostedAt` ➔ `publishedAt` ➔ `createdAt`.
+  - 🌱 **Script Khởi tạo Dữ liệu Kiểm thử Trạng thái Sạch (`seed-demo-ranking.ts`)**:
+    - Cung cấp script tái hiện toàn diện 14 ca kiểm thử đa phân hạng và kịch bản đẩy tin, hỗ trợ reset hệ thống về trạng thái sạch phục vụ kiểm thử bất kỳ lúc nào.
+

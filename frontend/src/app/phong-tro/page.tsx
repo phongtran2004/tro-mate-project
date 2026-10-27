@@ -8,7 +8,7 @@ import { ListingCard } from "@/components/listing/ListingCard";
 import { useSearchListingsQuery, useGetAmenitiesQuery, mapCategoryToRoomType, mapSortBy } from "@/store/api/listingApi";
 import { FilterCriteria } from "@/types/filter";
 import { RoomCategory, RoomListing } from "@/types/listing";
-import { LayoutGrid, List, MapPin, SlidersHorizontal, Loader2, ChevronLeft, ChevronRight } from "lucide-react";
+import { LayoutGrid, List, MapPin, SlidersHorizontal, Loader2, ChevronLeft, ChevronRight, Crown, Zap } from "lucide-react";
 import { CustomDropdown } from "@/components/ui/CustomDropdown";
 
 function SearchContent() {
@@ -115,6 +115,11 @@ function SearchContent() {
   const listings: RoomListing[] = data?.items || [];
   const totalResults = data?.meta.total || 0;
   const totalPages = data?.meta.totalPages || 1;
+
+  // Xác định bài đăng đang chiếm giữ Top 1 Spotlight
+  const firstSpotlightIndex = useMemo(() => {
+    return listings.findIndex((item) => item.isSpotlight);
+  }, [listings]);
 
   // Reset page when filters change
   useEffect(() => {
@@ -284,8 +289,13 @@ function SearchContent() {
                 : "space-y-3.5"
             }
           >
-            {listings.map((item) => (
-              <ListingCard key={item.id} listing={item} layout={layout} />
+            {listings.map((item, index) => (
+              <ListingCard
+                key={item.id}
+                listing={item}
+                layout={layout}
+                isTop1Spotlight={Boolean(item.isSpotlight && index === firstSpotlightIndex)}
+              />
             ))}
           </div>
 

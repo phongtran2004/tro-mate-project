@@ -23,6 +23,7 @@ import {
   User,
   Loader2,
   Video,
+  Zap,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useLeads } from "@/context/LeadContext";
@@ -34,6 +35,7 @@ import { toast } from "sonner";
 import { ZaloIcon } from "@/components/common/ZaloIcon";
 import DashboardPromoBanner from "@/components/dashboard/DashboardPromoBanner";
 import DashboardAnalyticsCharts from "@/components/dashboard/DashboardAnalyticsCharts";
+import { PushListingModal } from "@/components/dashboard/PushListingModal";
 
 export default function DashboardOverviewPage() {
   const { user, wallet, isAuthenticated } = useAuth();
@@ -43,9 +45,10 @@ export default function DashboardOverviewPage() {
   const [isAlertDismissed, setIsAlertDismissed] = useState(false);
   const [isOnboardingCollapsed, setIsOnboardingCollapsed] = useState(false);
   const [isOnboardingDismissed, setIsOnboardingDismissed] = useState(false);
+  const [pushModalTarget, setPushModalTarget] = useState<{ id: string; title: string } | null>(null);
 
   // Lấy tin đăng thực tế của chủ trọ từ API backend (kèm auto-refetch)
-  const { data: apiMyListings, isLoading: isListingsLoading } = useGetMyListingsQuery(
+  const { data: apiMyListings, isLoading: isListingsLoading, refetch: refetchListings } = useGetMyListingsQuery(
     undefined,
     {
       skip: !isAuthenticated,
@@ -523,7 +526,15 @@ export default function DashboardOverviewPage() {
                         )}
                       </div>
                       <div className="min-w-0">
-                        <p className="font-bold text-slate-900 truncate leading-snug">{item.title}</p>
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <p className="font-bold text-slate-900 truncate leading-snug">{item.title}</p>
+                          {item.isSpotlight && (
+                            <span className="shrink-0 inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded text-[10px] font-bold bg-[#e03c31] text-white">
+                              <Zap className="w-2.5 h-2.5 fill-amber-300 text-amber-300" />
+                              Đang đẩy tin
+                            </span>
+                          )}
+                        </div>
                         <div className="flex items-center gap-1.5 mt-0.5 text-[11px] flex-wrap">
                           <span className="font-bold text-[#e03c31]">
                             {formatPrice(item.price?.monthly || 0)}
@@ -561,13 +572,18 @@ export default function DashboardOverviewPage() {
                         <span>Xem</span>
                         <ExternalLink className="w-3 h-3 text-slate-400" />
                       </Link>
-                      <Link
-                        href="/quan-ly/tin-dang"
-                        title="Đẩy tin lên đầu trang"
-                        className="h-7 w-[64px] rounded-lg bg-red-50 hover:bg-red-100 text-[#e03c31] border border-red-200 font-bold text-[11px] flex items-center justify-center transition-colors shrink-0"
+                      <button
+                        onClick={() => setPushModalTarget({ id: item.id, title: item.title })}
+                        title={item.isSpotlight ? "Gia hạn thêm 60 phút Spotlight" : "Đẩy tin lên đầu trang Spotlight"}
+                        className={`h-7 px-2.5 rounded-lg border font-bold text-[11px] flex items-center gap-1 transition-colors cursor-pointer shrink-0 ${
+                          item.isSpotlight
+                            ? "bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-300"
+                            : "bg-red-50 hover:bg-red-100 text-[#e03c31] border-red-200"
+                        }`}
                       >
-                        Đẩy tin
-                      </Link>
+                        <Zap className={`w-3 h-3 ${item.isSpotlight ? "fill-amber-600 text-amber-600" : "text-[#e03c31]"}`} />
+                        <span>{item.isSpotlight ? "Gia hạn" : "Đẩy tin"}</span>
+                      </button>
                     </div>
                   </div>
                 );
@@ -585,6 +601,19 @@ export default function DashboardOverviewPage() {
         leads={displayLeads}
         listings={displayListings}
       />
+
+      {/* Push Listing Modal */}
+      {pushModalTarget && (
+        <PushListingModal
+          isOpen={!!pushModalTarget}
+          onClose={() => setPushModalTarget(null)}
+          listingId={pushModalTarget.id}
+          listingTitle={pushModalTarget.title}
+          onPushSuccess={() => {
+            refetchListings();
+          }}
+        />
+      )}
     </div>
   );
 }

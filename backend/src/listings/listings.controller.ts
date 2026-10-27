@@ -49,6 +49,13 @@ export class ListingsController {
   findMine(@CurrentUser('id') userId: string, @Query() query: ListingQueryDto) {
     return this.service.findMine(userId, query);
   }
+
+  @Get('boost/quota')
+  @ApiOperation({ summary: 'Lấy thông tin lượt đẩy tin miễn phí & phí đẩy tin' })
+  getBoostQuota(@CurrentUser('id') userId: string) {
+    return this.service.getBoostQuota(userId);
+  }
+
   @Public()
   @Get(':id')
   @ApiOperation({ summary: 'Get published listing details' })
@@ -118,5 +125,16 @@ export class ListingsController {
       userId,
       body.enabled,
     );
+  }
+
+  @RequirePhoneVerification()
+  @Post(':id/boost')
+  @ApiOperation({ summary: 'Đẩy tin Spotlight 60 phút (Làm mới thời gian + Viền phát sáng nổi bật)' })
+  boostListing(
+    @Param() params: IdParamDto,
+    @CurrentUser('id') userId: string,
+    @Body() body?: { voucherCode?: string },
+  ) {
+    return this.service.boostListing(params.id, userId, body?.voucherCode);
   }
 }
