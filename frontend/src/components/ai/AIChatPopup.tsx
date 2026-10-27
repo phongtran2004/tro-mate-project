@@ -7,14 +7,18 @@ import { X, Send, Sparkles, ArrowUpRight, Smile } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { AI_INITIAL_MESSAGES, AI_KNOWLEDGE_BASE, AIChatMessage, matchRealListings } from "@/data/aiData";
 import { useListings } from "@/context/ListingContext";
+import { useAuth } from "@/context/AuthContext";
+import { DepositModal } from "@/components/billing/DepositModal";
 import { formatPrice } from "@/lib/utils";
 import { useCopilotChatMutation } from "@/store/api/aiApi";
 
 export function AIChatPopup() {
   const pathname = usePathname();
   const { listings } = useListings();
+  const { openAuthModal } = useAuth();
 
   const [isOpen, setIsOpen] = useState(false);
+  const [isDepositModalOpen, setIsDepositModalOpen] = useState(false);
   const [messages, setMessages] = useState<AIChatMessage[]>(AI_INITIAL_MESSAGES);
   const [input, setInput] = useState("");
   const [sessionId, setSessionId] = useState<string>(`session-${Date.now()}`);
@@ -61,7 +65,7 @@ export function AIChatPopup() {
 
       const payload = (res as any)?.data?.data || (res as any)?.data || res;
 
-      if (payload && (payload.message || payload.suggestedListings)) {
+      if (payload && (payload.message || payload.suggestedListings || payload.actions)) {
         if (payload.sessionId) setSessionId(payload.sessionId);
 
         const aiResponse: AIChatMessage = {
@@ -71,6 +75,9 @@ export function AIChatPopup() {
           timestamp: new Date().toISOString(),
           suggestedListingItems: payload.suggestedListings || [],
           suggestedListings: payload.suggestedListings?.map((l: any) => l.id) || [],
+          totalMatches: payload.totalMatches,
+          viewAllUrl: payload.viewAllUrl,
+          actions: payload.actions,
           quickReplies: payload.quickReplies || [
             "Xem thêm phòng khu vực lân cận",
             "Giá trên đã bao gồm tiền dịch vụ chưa?",
@@ -295,6 +302,74 @@ export function AIChatPopup() {
                         </div>
                       </Link>
                     ))}
+
+                  </div>
+                )}
+
+                {/* Action CTA Buttons (Ví tiền, Đăng tin, Lịch hẹn, Bản đồ số) */}
+                {msg.actions && msg.actions.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 mt-2 w-full">
+                    {msg.actions.map((act, actIdx) => {
+                      const isPrimary = actIdx === 0;
+                      const cleanLabel = act.label.replace(/^[^\p{L}\p{N}]+/u, '').trim();
+                      const isDeposit = act.actionType === 'DEPOSIT' || cleanLabel.includes('Nạp tiền') || act.url === '#deposit';
+                      const isLogin = act.actionType === 'LOGIN' || act.url === '#login';
+                      const isRegister = act.actionType === 'REGISTER' || act.url === '#register';
+
+                      const buttonClass = isPrimary
+                        ? "inline-flex items-center text-xs font-medium bg-[#e03c31] hover:bg-[#b91c1c] text-white px-3 py-1.5 rounded-lg shadow-2xs transition-colors cursor-pointer"
+                        : "inline-flex items-center text-xs font-medium text-slate-700 hover:text-[#e03c31] bg-white hover:bg-red-50/50 border border-slate-300 hover:border-red-300 px-3 py-1.5 rounded-lg shadow-2xs transition-colors cursor-pointer";
+
+                      if (isDeposit) {
+                        return (
+                          <button
+                            key={actIdx}
+                            type="button"
+                            onClick={() => setIsDepositModalOpen(true)}
+                            className={buttonClass}
+                          >
+                            <span>{cleanLabel}</span>
+                          </button>
+                        );
+                      }
+
+                      if (isLogin) {
+                        return (
+                          <button
+                            key={actIdx}
+                            type="button"
+                            onClick={() => openAuthModal('LOGIN')}
+                            className={buttonClass}
+                          >
+                            <span>{cleanLabel}</span>
+                          </button>
+                        );
+                      }
+
+                      if (isRegister) {
+                        return (
+                          <button
+                            key={actIdx}
+                            type="button"
+                            onClick={() => openAuthModal('REGISTER')}
+                            className={buttonClass}
+                          >
+                            <span>{cleanLabel}</span>
+                          </button>
+                        );
+                      }
+
+                      return (
+                        <Link
+                          key={actIdx}
+                          href={act.url || "#"}
+                          onClick={() => setIsOpen(false)}
+                          className={buttonClass}
+                        >
+                          <span>{cleanLabel}</span>
+                        </Link>
+                      );
+                    })}
                   </div>
                 )}
 
@@ -404,6 +479,12 @@ export function AIChatPopup() {
           </div>
         </div>
       )}
+
+      {/* Global Deposit Modal for AI Copilot */}
+      <DepositModal
+        isOpen={isDepositModalOpen}
+        onClose={() => setIsDepositModalOpen(false)}
+      />
     </div>
   );
 }

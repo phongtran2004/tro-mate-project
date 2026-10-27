@@ -3,12 +3,12 @@
 import React, { useState, useEffect } from "react";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
-import { Sparkles, Check, RefreshCw, Layers, Zap, Loader2, FileText } from "lucide-react";
+import { Sparkles, Check, RefreshCw, Layers, Zap, Loader2 } from "lucide-react";
 import { AI_SAMPLE_TEMPLATES } from "@/data/aiData";
 import { useGenerateListingContentMutation } from "@/store/api/aiApi";
 import { toast } from "sonner";
 
-export type ListingStyle = "professional" | "youthful" | "concise";
+export type ListingStyle = "professional" | "youthful";
 
 interface AITitleDescModalProps {
   isOpen: boolean;
@@ -27,25 +27,35 @@ interface AITitleDescModalProps {
 
 export function AITitleDescModal({ isOpen, onClose, initialData, onApply }: AITitleDescModalProps) {
   const [selectedStyle, setSelectedStyle] = useState<ListingStyle>("professional");
+  const [isBatchLoading, setIsBatchLoading] = useState<boolean>(false);
+  const [loadingStyles, setLoadingStyles] = useState<{ professional: boolean; youthful: boolean }>({
+    professional: false,
+    youthful: false,
+  });
   const [generatedResults, setGeneratedResults] = useState<{
     professional?: { title: string; description: string };
     youthful?: { title: string; description: string };
-    concise?: { title: string; description: string };
   }>({});
 
-  const [generateContent, { isLoading: isGenerating }] = useGenerateListingContentMutation();
+  const [generateContent] = useGenerateListingContentMutation();
 
-  const safeData = React.useMemo(() => ({
-    address: initialData.address || "Khu vực trung tâm, TP. Hồ Chí Minh",
-    area: initialData.area || 30,
-    bedrooms: initialData.bedrooms || 1,
-    bathrooms: initialData.bathrooms || 1,
-    price: initialData.price || "3.5 triệu/tháng",
-    roomType: initialData.roomType || "Phòng trọ",
-    amenities: initialData.amenities || [],
-  }), [initialData]);
+  const safeData = React.useMemo(
+    () => ({
+      address: initialData.address || "Khu vực trung tâm, TP. Hồ Chí Minh",
+      area: initialData.area || 30,
+      bedrooms: initialData.bedrooms || 1,
+      bathrooms: initialData.bathrooms || 1,
+      price: initialData.price || "3.5 triệu/tháng",
+      roomType: initialData.roomType || "Phòng trọ",
+      amenities: initialData.amenities || [],
+    }),
+    [initialData],
+  );
 
-  const fetchAIContent = React.useCallback(async (style: ListingStyle) => {
+  // Sinh cả 2 phong cách trong 1 request duy nhất (Batch Generation - Giảm 50% thời gian)
+  const fetchBatchContent = React.useCallback(async () => {
+    setIsBatchLoading(true);
+    setLoadingStyles({ professional: true, youthful: true });
     try {
       const res = await generateContent({
         address: safeData.address,
@@ -53,62 +63,97 @@ export function AITitleDescModal({ isOpen, onClose, initialData, onApply }: AITi
         price: safeData.price,
         roomType: safeData.roomType,
         amenities: safeData.amenities,
-        style,
+        style: 'all',
       }).unwrap();
 
       const payload = (res as any)?.data?.data || (res as any)?.data || res;
 
-      if (payload && payload.title) {
+      if (payload?.variations) {
+        setGeneratedResults({
+          professional: payload.variations.professional,
+          youthful: payload.variations.youthful,
+        });
+      } else if (payload?.title) {
         setGeneratedResults((prev) => ({
           ...prev,
-          [style]: {
-            title: payload.title,
-            description: payload.description,
-          },
+          professional: { title: payload.title, description: payload.description },
+          youthful: AI_SAMPLE_TEMPLATES.youthful(safeData),
         }));
       }
     } catch {
-      // Fallback seamlessly to local template
-      const fallback = AI_SAMPLE_TEMPLATES[style](safeData);
-      setGeneratedResults((prev) => ({
-        ...prev,
-        [style]: fallback,
-      }));
+      setGeneratedResults({
+        professional: AI_SAMPLE_TEMPLATES.professional(safeData),
+        youthful: AI_SAMPLE_TEMPLATES.youthful(safeData),
+      });
+    } finally {
+      setIsBatchLoading(false);
+      setLoadingStyles({ professional: false, youthful: false });
     }
   }, [generateContent, safeData]);
 
-  // Fetch AI content when modal opens or style changes
+  // Tạo lại riêng 1 phong cách
+  const fetchSingleStyle = React.useCallback(
+    async (style: ListingStyle) => {
+      setLoadingStyles((prev) => ({ ...prev, [style]: true }));
+      try {
+        const res = await generateContent({
+          address: safeData.address,
+          area: safeData.area,
+          price: safeData.price,
+          roomType: safeData.roomType,
+          amenities: safeData.amenities,
+          style,
+        }).unwrap();
+
+        const payload = (res as any)?.data?.data || (res as any)?.data || res;
+
+        if (payload && payload.title) {
+          setGeneratedResults((prev) => ({
+            ...prev,
+            [style]: {
+              title: payload.title,
+              description: payload.description,
+            },
+          }));
+        }
+      } catch {
+        const fallback = AI_SAMPLE_TEMPLATES[style](safeData);
+        setGeneratedResults((prev) => ({
+          ...prev,
+          [style]: fallback,
+        }));
+      } finally {
+        setLoadingStyles((prev) => ({ ...prev, [style]: false }));
+      }
+    },
+    [generateContent, safeData],
+  );
+
+  // Khi mở Modal: Gọi 1 request duy nhất sinh cả 2 phong cách
   useEffect(() => {
     if (isOpen) {
-      if (!generatedResults[selectedStyle]) {
-        fetchAIContent(selectedStyle);
+      if (!generatedResults.professional && !generatedResults.youthful) {
+        fetchBatchContent();
       }
     }
-  }, [isOpen, selectedStyle, generatedResults, fetchAIContent]);
+  }, [isOpen, generatedResults.professional, generatedResults.youthful, fetchBatchContent]);
 
-  // Fallbacks if not yet generated
   const professionalResult =
     generatedResults.professional || AI_SAMPLE_TEMPLATES.professional(safeData);
   const youthfulResult =
     generatedResults.youthful || AI_SAMPLE_TEMPLATES.youthful(safeData);
-  const conciseResult =
-    generatedResults.concise || AI_SAMPLE_TEMPLATES.concise(safeData);
 
-  const currentResult =
-    selectedStyle === "professional"
-      ? professionalResult
-      : selectedStyle === "youthful"
-      ? youthfulResult
-      : conciseResult;
+  const currentResult = selectedStyle === "professional" ? professionalResult : youthfulResult;
+  const isCurrentLoading = loadingStyles[selectedStyle];
 
-  const handleApply = (title: string, description: string) => {
-    onApply(title, description);
+  const handleApply = () => {
+    onApply(currentResult.title, currentResult.description);
     toast.success("Đã áp dụng tiêu đề & mô tả từ AI Trọ Mate!");
     onClose();
   };
 
   const handleRegenerate = () => {
-    fetchAIContent(selectedStyle);
+    fetchSingleStyle(selectedStyle);
   };
 
   return (
@@ -124,96 +169,89 @@ export function AITitleDescModal({ isOpen, onClose, initialData, onApply }: AITi
           <span>Tạo Tiêu đề & Mô tả với AI Trọ Mate</span>
         </div>
       }
-      description="Trợ lý AI tự động viết nội dung hấp dẫn, chuẩn SEO thu hút người thuê thực tế"
+      description="Trợ lý AI tự động phân tích tiện ích & vị trí phòng để viết bài chuẩn SEO thu hút khách thuê"
     >
       <div className="space-y-4">
-        {/* Style Selection Options */}
+        {/* Style Selection Options - 2 Phong cách chuẩn */}
         <div className="space-y-3">
-          {/* Option 1: Chuyên nghiệp / Lịch sự */}
+          {/* Phong cách 1: Lịch sự & Chuyên nghiệp */}
           <div
             onClick={() => setSelectedStyle("professional")}
-            className={`p-3.5 rounded-xl border transition-colors cursor-pointer ${
+            className={`p-4 rounded-xl border transition-all cursor-pointer ${
               selectedStyle === "professional"
-                ? "border-[#e03c31] bg-red-50/40 ring-1 ring-red-200"
+                ? "border-[#e03c31] bg-red-50/40 ring-2 ring-red-200/70 shadow-xs"
                 : "border-slate-200 hover:border-slate-300 bg-white"
             }`}
           >
             <div className="flex items-center justify-between mb-2">
-              <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800">
-                <Layers className="w-3 h-3" /> Lịch sự & Chuyên nghiệp
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-1 rounded-md bg-emerald-100 text-emerald-800">
+                <Layers className="w-3.5 h-3.5" /> Lịch sự & Chuyên nghiệp
               </span>
               <div
-                className={`w-4 h-4 rounded-full border flex items-center justify-center ${
+                className={`w-5 h-5 rounded-full border flex items-center justify-center transition-colors ${
                   selectedStyle === "professional"
                     ? "border-red-600 bg-red-600 text-white"
                     : "border-slate-300"
                 }`}
               >
-                {selectedStyle === "professional" && <Check className="w-3 h-3" />}
+                {selectedStyle === "professional" && <Check className="w-3 h-3 stroke-[3]" />}
               </div>
             </div>
-            <h4 className="font-bold text-xs text-slate-900 mb-1">{professionalResult.title}</h4>
-            <p className="text-xs text-slate-600 line-clamp-3 leading-relaxed whitespace-pre-line">
-              {professionalResult.description}
-            </p>
+
+            {loadingStyles.professional ? (
+              <div className="py-4 space-y-2 animate-pulse">
+                <div className="h-4 bg-slate-200 rounded w-3/4"></div>
+                <div className="h-3 bg-slate-200 rounded w-full"></div>
+                <div className="h-3 bg-slate-200 rounded w-5/6"></div>
+              </div>
+            ) : (
+              <>
+                <h4 className="font-bold text-xs text-slate-900 mb-1.5">{professionalResult.title}</h4>
+                <p className="text-xs text-slate-600 line-clamp-3 leading-relaxed whitespace-pre-line">
+                  {professionalResult.description}
+                </p>
+              </>
+            )}
           </div>
 
-          {/* Option 2: Trẻ trung / Gen Z */}
+          {/* Phong cách 2: Trẻ trung & Hướng sinh viên */}
           <div
             onClick={() => setSelectedStyle("youthful")}
-            className={`p-3.5 rounded-xl border transition-colors cursor-pointer ${
+            className={`p-4 rounded-xl border transition-all cursor-pointer ${
               selectedStyle === "youthful"
-                ? "border-[#e03c31] bg-red-50/40 ring-1 ring-red-200"
+                ? "border-[#e03c31] bg-red-50/40 ring-2 ring-red-200/70 shadow-xs"
                 : "border-slate-200 hover:border-slate-300 bg-white"
             }`}
           >
             <div className="flex items-center justify-between mb-2">
-              <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-md bg-amber-100 text-amber-800">
-                <Zap className="w-3 h-3" /> Trẻ trung & Hướng sinh viên
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-1 rounded-md bg-amber-100 text-amber-800">
+                <Zap className="w-3.5 h-3.5" /> Trẻ trung & Hướng sinh viên
               </span>
               <div
-                className={`w-4 h-4 rounded-full border flex items-center justify-center ${
+                className={`w-5 h-5 rounded-full border flex items-center justify-center transition-colors ${
                   selectedStyle === "youthful"
                     ? "border-red-600 bg-red-600 text-white"
                     : "border-slate-300"
                 }`}
               >
-                {selectedStyle === "youthful" && <Check className="w-3 h-3" />}
+                {selectedStyle === "youthful" && <Check className="w-3 h-3 stroke-[3]" />}
               </div>
             </div>
-            <h4 className="font-bold text-xs text-slate-900 mb-1">{youthfulResult.title}</h4>
-            <p className="text-xs text-slate-600 line-clamp-3 leading-relaxed whitespace-pre-line">
-              {youthfulResult.description}
-            </p>
-          </div>
 
-          {/* Option 3: Ngắn gọn & Súc tích */}
-          <div
-            onClick={() => setSelectedStyle("concise")}
-            className={`p-3.5 rounded-xl border transition-colors cursor-pointer ${
-              selectedStyle === "concise"
-                ? "border-[#e03c31] bg-red-50/40 ring-1 ring-red-200"
-                : "border-slate-200 hover:border-slate-300 bg-white"
-            }`}
-          >
-            <div className="flex items-center justify-between mb-2">
-              <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-md bg-blue-100 text-blue-800">
-                <FileText className="w-3 h-3" /> Ngắn gọn & Súc tích
-              </span>
-              <div
-                className={`w-4 h-4 rounded-full border flex items-center justify-center ${
-                  selectedStyle === "concise"
-                    ? "border-red-600 bg-red-600 text-white"
-                    : "border-slate-300"
-                }`}
-              >
-                {selectedStyle === "concise" && <Check className="w-3 h-3" />}
+            {loadingStyles.youthful ? (
+              <div className="py-4 space-y-2 animate-pulse">
+                <div className="h-4 bg-slate-200 rounded w-3/4"></div>
+                <div className="h-3 bg-slate-200 rounded w-full"></div>
+                <div className="h-3 bg-slate-200 rounded w-5/6"></div>
               </div>
-            </div>
-            <h4 className="font-bold text-xs text-slate-900 mb-1">{conciseResult.title}</h4>
-            <p className="text-xs text-slate-600 line-clamp-3 leading-relaxed whitespace-pre-line">
-              {conciseResult.description}
-            </p>
+            ) : (
+              <>
+                <h4 className="font-bold text-xs text-slate-900 mb-1.5">{youthfulResult.title}</h4>
+                <p className="text-xs text-slate-600 line-clamp-3 leading-relaxed whitespace-pre-line">
+                  {youthfulResult.description}
+                </p>
+              </>
+            )}
           </div>
         </div>
 
@@ -223,17 +261,17 @@ export function AITitleDescModal({ isOpen, onClose, initialData, onApply }: AITi
             variant="ghost"
             size="sm"
             onClick={handleRegenerate}
-            disabled={isGenerating}
+            disabled={isCurrentLoading}
             className="text-xs text-slate-600 hover:text-slate-900"
           >
-            {isGenerating ? (
+            {isCurrentLoading ? (
               <>
-                <Loader2 className="w-3.5 h-3.5 mr-1 animate-spin text-[#e03c31]" />
+                <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin text-[#e03c31]" />
                 Đang viết bằng AI...
               </>
             ) : (
               <>
-                <RefreshCw className="w-3.5 h-3.5 mr-1" /> Tạo lại phiên bản khác
+                <RefreshCw className="w-3.5 h-3.5 mr-1.5" /> Tạo lại phiên bản này bằng AI
               </>
             )}
           </Button>
@@ -245,7 +283,8 @@ export function AITitleDescModal({ isOpen, onClose, initialData, onApply }: AITi
             <Button
               variant="primary"
               size="sm"
-              onClick={() => handleApply(currentResult.title, currentResult.description)}
+              onClick={handleApply}
+              disabled={isCurrentLoading}
               className="bg-[#e03c31] font-bold text-xs"
             >
               Áp dụng mẫu này

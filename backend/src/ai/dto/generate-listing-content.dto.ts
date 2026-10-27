@@ -21,8 +21,8 @@ export class GenerateListingContentDto {
   amenities?: string[];
 
   @IsOptional()
-  @IsIn(['professional', 'youthful', 'concise'])
-  style?: 'professional' | 'youthful' | 'concise';
+  @IsIn(['professional', 'youthful', 'all'])
+  style?: 'professional' | 'youthful' | 'all';
 }
 
 export interface GeneratedListingContentResponse {
@@ -30,4 +30,8 @@ export interface GeneratedListingContentResponse {
   description: string;
   style: string;
   provider: string;
+  variations?: {
+    professional: { title: string; description: string };
+    youthful: { title: string; description: string };
+  };
 }

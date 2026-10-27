@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CircuitBreakerService } from '../core/circuit-breaker.service';
-import { CopilotChatDto, CopilotChatResponse } from '../dto/copilot-chat.dto';
+import { CopilotChatDto, CopilotChatResponse, ChatActionItem } from '../dto/copilot-chat.dto';
 import { ListingStatus, PropertyStatus } from '@prisma/client';
 import {
   ParsedUserQuery,
@@ -298,7 +298,7 @@ Trọ Mate là nền tảng PropTech tiên phong kết hợp Trí tuệ nhân t�
   /**
    * Pipeline chính xử lý đàm thoại thông minh và truy vấn RAG
    */
-  async chat(dto: CopilotChatDto, abortSignal?: AbortSignal): Promise<CopilotChatResponse> {
+  async chat(dto: CopilotChatDto, abortSignal?: AbortSignal, userId?: string): Promise<CopilotChatResponse> {
     const rawText = dto.message.trim();
     const parsed = this.queryParser.parse(rawText);
 
@@ -338,33 +338,166 @@ Trọ Mate là nền tảng PropTech tiên phong kết hợp Trí tuệ nhân t�
       return this.handlePureGreeting(dto.sessionId);
     }
 
-    // 2. Hỏi về vị trí hiện tại / đo khoảng cách ("gần chỗ tôi", "khoảng bao nhiêu km")
+    // 2. Thao tác nhanh & Hành động nghiệp vụ (Actionable Intent: Số dư, Nạp tiền, Lịch hẹn, Đăng tin, GPS)
+    if (parsed.intent === QueryIntent.USER_ACTION) {
+      return this.handleUserAction(parsed, dto, userId, abortSignal);
+    }
+
+    // 3. Hỏi về vị trí hiện tại / đo khoảng cách ("gần chỗ tôi", "khoảng bao nhiêu km")
     if (parsed.intent === QueryIntent.GEOLOCATION_QUERY) {
       return this.handleGeolocationQuery(parsed, dto);
     }
 
-    // 3. Hỏi về hệ thống & tính năng Trọ Mate (Nạp tiền, Đăng tin, Gói VIP, Đặt lịch hẹn, Bản đồ)
+    // 4. Hỏi về hệ thống & tính năng Trọ Mate (Nạp tiền, Đăng tin, Gói VIP, Đặt lịch hẹn, Bản đồ)
     if (parsed.intent === QueryIntent.SYSTEM_GUIDE) {
       return this.handleSystemGuide(parsed, dto, abortSignal);
     }
 
-    // 4. Tư vấn pháp lý / hợp đồng / điện nước (ưu tiên Fast Cache)
+    // 5. Tư vấn pháp lý / hợp đồng / điện nước (ưu tiên Fast Cache)
     if (parsed.intent === QueryIntent.LEGAL_ADVISORY) {
       return this.handleLegalAdvisory(parsed, dto, abortSignal);
     }
 
-    // 5. Tìm bạn ở ghép
+    // 6. Tìm bạn ở ghép
     if (parsed.intent === QueryIntent.ROOMMATE_FINDING) {
       return this.handleRoommateAdvisory(parsed, dto);
     }
 
-    // 6. Tìm kiếm phòng trọ (Geospatial Radius & Multi-Tier Resolution)
+    // 7. Tìm kiếm phòng trọ (Geospatial Radius & Multi-Tier Resolution)
     return this.handleListingSearch(parsed, dto, abortSignal);
   }
 
   // ==========================================
   // INTENT HANDLERS
   // ==========================================
+
+  private async handleUserAction(
+    parsed: ParsedUserQuery,
+    dto: CopilotChatDto,
+    userId?: string,
+    abortSignal?: AbortSignal,
+  ): Promise<CopilotChatResponse> {
+    const actionType = parsed.actionType;
+
+    // 1. Kiểm tra số dư ví
+    if (actionType === 'WALLET_BALANCE') {
+      if (userId) {
+        const wallet = await this.prisma.wallet.findUnique({
+          where: { userId },
+          select: { balance: true, status: true },
+        });
+
+        const balanceNum = wallet ? Number(wallet.balance) : 0;
+        const formatted = balanceNum.toLocaleString('vi-VN');
+
+        return {
+          message: `### 💳 THÔNG TIN VÍ TIỀN TRỌ MATE CỦA BẠN:\n- **Số dư khả dụng:** \`${formatted} đ\`\n- **Trạng thái ví:** ${wallet?.status === 'ACTIVE' ? 'Đang hoạt động bình thường' : 'Đang tạm khóa'}\n\nBạn có thể nạp thêm tiền qua VietQR Napas 247 tự động gạch nợ trong 30 giây để mua gói đẩy tin VIP hoặc gia hạn dịch vụ!`,
+          suggestedListings: [],
+          actions: [
+            { label: 'Nạp tiền vào ví', actionType: 'DEPOSIT', url: '#deposit', icon: 'wallet' },
+            { label: 'Lịch sử giao dịch', actionType: 'NAVIGATE', url: '/quan-ly/goi-dich-vu', icon: 'history' },
+          ],
+          quickReplies: ['Bảng giá các gói đẩy tin VIP', 'Cách nạp tiền bằng VietQR PayOS', 'Tìm phòng trọ giá tốt'],
+          sessionId: dto.sessionId || `session-${Date.now()}`,
+        };
+      } else {
+        return {
+          message: `### 💳 KIỂM TRA SỐ DƯ VÍ TRỌ MATE:\nBạn hiện **chưa đăng nhập** vào hệ thống.\n\nVui lòng đăng nhập vào tài khoản của bạn để xem chính xác số dư ví khả dụng, lịch sử giao dịch và nạp tiền an toàn nhé!`,
+          suggestedListings: [],
+          actions: [
+            { label: 'Đăng nhập ngay', actionType: 'LOGIN', url: '#login', icon: 'log-in' },
+            { label: 'Đăng ký tài khoản mới', actionType: 'REGISTER', url: '#register', icon: 'user-plus' },
+          ],
+          quickReplies: ['Hướng dẫn nạp tiền PayOS', 'Bảng giá gói đẩy tin VIP', 'Tìm phòng trọ sinh viên'],
+          sessionId: dto.sessionId || `session-${Date.now()}`,
+        };
+      }
+    }
+
+    // 2. Nạp tiền ví
+    if (actionType === 'WALLET_DEPOSIT') {
+      return {
+        message: `### ⚡ NẠP TIỀN VÀO VÍ TRỌ MATE QUA VIETQR (PAYOS 24/7):\n- Nạp tiền tức thì qua mã QR ngân hàng Napas 247, hệ thống tự động cộng tiền sau 30 giây.\n- Miễn phí 100% phí giao dịch nạp tiền.\n\nBấm nút bên dưới để mở cửa sổ nạp tiền và chọn mức nạp phù hợp:`,
+        suggestedListings: [],
+        actions: [
+          { label: 'Nạp tiền vào ví', actionType: 'DEPOSIT', url: '#deposit', icon: 'wallet' },
+          { label: 'Lịch sử giao dịch', actionType: 'NAVIGATE', url: '/quan-ly/goi-dich-vu', icon: 'history' },
+        ],
+        quickReplies: ['Kiểm tra số dư của tôi', 'Bảng giá các gói đẩy tin VIP', 'Quy trình đẩy tin lên đầu'],
+        sessionId: dto.sessionId || `session-${Date.now()}`,
+      };
+    }
+
+    // 3. Xem lịch hẹn
+    if (actionType === 'VIEW_APPOINTMENTS') {
+      if (userId) {
+        const appointmentCount = await this.prisma.viewingAppointment.count({
+          where: {
+            lead: {
+              OR: [
+                { userId },
+                { listing: { room: { property: { ownerId: userId } } } },
+              ],
+            },
+            status: { in: ['PENDING', 'CONFIRMED'] },
+          },
+        });
+
+        return {
+          message: `### 📅 QUẢN LÝ LỊCH HẸN XEM PHÒNG TRỌ:\nBạn đang có **${appointmentCount} lịch hẹn** xem phòng đang chờ hoặc đã xác nhận.\n\nBấm nút bên dưới để xem chi tiết thời gian, địa chỉ phòng và số điện thoại liên hệ nhé!`,
+          suggestedListings: [],
+          actions: [
+            { label: 'Xem danh sách lịch hẹn', actionType: 'NAVIGATE', url: '/quan-ly/khach-hang', icon: 'calendar' },
+          ],
+          quickReplies: ['Kinh nghiệm đi xem phòng thực tế', 'Cách hủy hoặc dời lịch hẹn', 'Tìm thêm phòng khác'],
+          sessionId: dto.sessionId || `session-${Date.now()}`,
+        };
+      } else {
+        return {
+          message: `### 📅 LỊCH HẸN XEM PHÒNG TRỌ:\nVui lòng đăng nhập để xem danh sách các lịch hẹn xem phòng trọ mà bạn đã đặt với chủ nhà!`,
+          suggestedListings: [],
+          actions: [
+            { label: 'Đăng nhập ngay', actionType: 'LOGIN', url: '/dang-nhap', icon: 'log-in' },
+          ],
+          quickReplies: ['Quy trình đặt lịch xem phòng', 'Kinh nghiệm xem phòng thực tế'],
+          sessionId: dto.sessionId || `session-${Date.now()}`,
+        };
+      }
+    }
+
+    // 4. Đăng tin mới
+    if (actionType === 'CREATE_LISTING') {
+      return {
+        message: `### ✍️ ĐĂNG TIN CHO THUÊ PHÒNG TRỌ TRÊN TRỌ MATE:\n- Đăng tin hoàn toàn miễn phí, tiếp cận hàng chục ngàn sinh viên và người thuê trọ mỗi ngày.\n- Tích hợp **Trợ lý AI viết bài tự động**: Tự động sinh tiêu đề chuẩn SEO và mô tả phòng trọ thu hút!`,
+        suggestedListings: [],
+        actions: [
+          { label: 'Đăng tin cho thuê mới', actionType: 'NAVIGATE', url: '/dang-tin', icon: 'plus-circle' },
+        ],
+        quickReplies: ['Trợ lý AI viết tin đăng hoạt động thế nào', 'Bảng giá gói đẩy tin VIP', 'Quy định duyệt tin'],
+        sessionId: dto.sessionId || `session-${Date.now()}`,
+      };
+    }
+
+    // 5. Gần tôi / Bản đồ GPS
+    if (actionType === 'NEAR_ME_MAP') {
+      // Nếu client đã gửi tọa độ GPS:
+      if (dto.latitude && dto.longitude) {
+        return this.handleListingSearch(parsed, dto, abortSignal);
+      }
+      return {
+        message: `### 📍 TÌM PHÒNG TRỌ GẦN VỊ TRÍ CỦA BẠN (GPS):\nĐể tìm các phòng trọ gần bạn nhất kèm khoảng cách chính xác theo km, bạn có thể mở ngay Bản đồ số thông minh của Trọ Mate bên dưới:`,
+        suggestedListings: [],
+        actions: [
+          { label: 'Mở Bản đồ tìm phòng gần tôi', actionType: 'OPEN_GPS', url: '/ban-do?nearMe=true', icon: 'map-pin' },
+        ],
+        quickReplies: ['Lọc phòng bán kính dưới 3km', 'Tìm phòng gần trường Đại học', 'Cách đo khoảng cách tới chỗ làm'],
+        sessionId: dto.sessionId || `session-${Date.now()}`,
+      };
+    }
+
+    // Mặc định chuyển sang Listing Search
+    return this.handleListingSearch(parsed, dto, abortSignal);
+  }
 
   private handleSecurityGuardrail(sessionId?: string): CopilotChatResponse {
     return {
@@ -456,8 +589,9 @@ Hãy trả lời người dùng một cách nhiệt tình, thân thiện, rõ r�
         return await provider.generateText(prompt, {
           systemInstruction,
           temperature: 0.5,
+          maxOutputTokens: 350,
           abortSignal,
-          timeoutMs: 4000,
+          timeoutMs: 3500,
         });
       },
       async () =>
@@ -511,8 +645,9 @@ Tư vấn súc tích, khách quan, chính xác theo Luật Nhà Ở và Bộ lu�
         return await provider.generateText(prompt, {
           systemInstruction,
           temperature: 0.5,
+          maxOutputTokens: 350,
           abortSignal,
-          timeoutMs: 4000,
+          timeoutMs: 3500,
         });
       },
       async () =>
@@ -558,6 +693,8 @@ Tư vấn súc tích, khách quan, chính xác theo Luật Nhà Ở và Bộ lu�
       parsed.priceRange,
       parsed.features,
       parsed.rawText,
+      dto.latitude,
+      dto.longitude,
     );
 
     // Xây dựng thông điệp tóm tắt tiêu chí
@@ -624,7 +761,8 @@ Tính cách: Nhiệt tình, chu đáo, am hiểu sâu sắc về bất động s
 
 Quy tắc ứng xử cốt lõi:
 1. Nếu người dùng hỏi tìm phòng: Luôn ưu tiên giới thiệu các phòng thực tế từ danh sách phòng được cung cấp dưới đây. Nêu rõ ưu điểm (vị trí, giá cả, tiện ích). Tuyệt đối KHÔNG đề xuất phòng ở tỉnh/thành phố khác nếu người dùng đã chỉ định tỉnh, quận hoặc trường cụ thể!
-2. Trả lời bằng văn phong tự nhiên, súc tích, chia gạch đầu dòng dễ đọc.`;
+2. Nếu người dùng nhờ gợi ý chung chung (ví dụ: 'đề xuất phòng tốt nhất', 'phòng xịn nhất', không kèm vị trí): Giới thiệu các phòng nổi bật hàng đầu được cung cấp, nêu rõ vị trí và ưu điểm, đồng thời thân thiện mời người dùng chia sẻ thêm khu vực/quận hoặc trường ĐH mong muốn để lọc sát nhất.
+3. Trả lời bằng văn phong tự nhiên, súc tích, chia gạch đầu dòng dễ đọc.`;
 
     const prompt = `Lịch sử đàm thoại gần đây:
 ${dto.history?.map((h) => `${h.role === 'user' ? 'Khách' : 'Trợ lý'}: ${h.content}`).join('\n') || 'Chưa có'}
@@ -639,16 +777,40 @@ Hãy trả lời người dùng thật chu đáo và đưa ra lời khuyên thi�
       async (provider) => {
         return await provider.generateText(prompt, {
           systemInstruction,
-          temperature: 0.7,
+          temperature: 0.6,
+          maxOutputTokens: 350,
           abortSignal,
-          timeoutMs: 4000,
+          timeoutMs: 3500,
         });
       },
       async () => fallbackMessage,
       { abortSignal },
     );
 
-    const formattedListings = matchingListings.slice(0, 3).map((l) => ({
+    // BẢO ĐẢM NHẤT QUÁN TUYỆT ĐỐI GIỮA VĂN BẢN VÀ DANH SÁCH CARDS ĐỀ XUẤT:
+    let filteredListings = matchingListings;
+    if (parsed.district) {
+      const byDistrict = filteredListings.filter(
+        (l) =>
+          l.room?.property?.district?.toLowerCase().includes(parsed.district!.name.toLowerCase()) ||
+          l.room?.property?.address?.toLowerCase().includes(parsed.district!.name.toLowerCase()),
+      );
+      if (byDistrict.length > 0) {
+        filteredListings = byDistrict;
+      }
+    } else if (parsed.province) {
+      const byProvince = filteredListings.filter(
+        (l) =>
+          l.room?.property?.province?.toLowerCase().includes(parsed.province!.name.toLowerCase()) ||
+          l.room?.property?.address?.toLowerCase().includes(parsed.province!.name.toLowerCase()),
+      );
+      if (byProvince.length > 0) {
+        filteredListings = byProvince;
+      }
+    }
+
+    const totalMatches = filteredListings.length;
+    const formattedListings = filteredListings.slice(0, 3).map((l) => ({
       id: l.id,
       title: l.title,
       rentalPrice: Number(l.rentalPrice),
@@ -657,6 +819,35 @@ Hãy trả lời người dùng thật chu đáo và đưa ra lời khuyên thi�
       imageUrl: l.images?.[0]?.imageUrl || null,
       vipTier: l.vipTier,
     }));
+
+    // Xây dựng URL chuyển hướng kèm bộ lọc tìm kiếm
+    const searchParams = new URLSearchParams();
+    if (parsed.province?.name) searchParams.set('province', parsed.province.name);
+    if (parsed.district?.name) searchParams.set('district', parsed.district.name);
+    if (parsed.priceRange.maxPrice) searchParams.set('maxPrice', String(parsed.priceRange.maxPrice));
+    if (parsed.priceRange.minPrice) searchParams.set('minPrice', String(parsed.priceRange.minPrice));
+    if (parsed.features.length > 0) searchParams.set('features', parsed.features.join(','));
+    const viewAllUrl = `/phong-tro${searchParams.toString() ? `?${searchParams.toString()}` : ''}`;
+
+    // Xây dựng danh sách nút hành động Action CTA
+    const actions: ChatActionItem[] = [];
+    if (totalMatches > 3) {
+      actions.push({
+        label: `Xem tất cả ${totalMatches} phòng phù hợp`,
+        actionType: 'NAVIGATE',
+        url: viewAllUrl,
+        icon: 'list',
+      });
+    }
+
+    // Luôn cung cấp lối tắt mở Bản đồ số với bộ lọc
+    const mapUrl = `/ban-do${searchParams.toString() ? `?${searchParams.toString()}` : ''}`;
+    actions.push({
+      label: 'Xem trên Bản đồ số',
+      actionType: 'NAVIGATE',
+      url: mapUrl,
+      icon: 'map',
+    });
 
     const quickReplies = this.generateQuickReplies(
       parsed.rawText,
@@ -669,6 +860,9 @@ Hãy trả lời người dùng thật chu đáo và đưa ra lời khuyên thi�
     return {
       message: aiAnswer || fallbackMessage,
       suggestedListings: formattedListings,
+      totalMatches,
+      viewAllUrl,
+      actions,
       quickReplies,
       sessionId: dto.sessionId || `session-${Date.now()}`,
     };
@@ -678,6 +872,178 @@ Hãy trả lời người dùng thật chu đáo và đưa ra lời khuyên thi�
   // DATABASE RETRIEVAL (GEOSPATIAL & MULTI-TIER)
   // ==========================================
 
+  private buildFeatureCondition(feat: string): any {
+    const lower = feat.toLowerCase();
+
+    // 1. Full nội thất / Đầy đủ nội thất
+    if (lower.includes('full') || lower.includes('nội thất')) {
+      return {
+        OR: [
+          { title: { contains: 'full', mode: 'insensitive' } },
+          { title: { contains: 'nội thất', mode: 'insensitive' } },
+          { description: { contains: 'full', mode: 'insensitive' } },
+          { description: { contains: 'nội thất', mode: 'insensitive' } },
+          {
+            room: {
+              amenities: {
+                some: {
+                  OR: [
+                    { name: { contains: 'Điều hòa', mode: 'insensitive' } },
+                    { name: { contains: 'Tủ lạnh', mode: 'insensitive' } },
+                    { name: { contains: 'Giường', mode: 'insensitive' } },
+                  ],
+                },
+              },
+            },
+          },
+        ],
+      };
+    }
+
+    // 2. Máy lạnh / Điều hòa
+    if (lower.includes('lạnh') || lower.includes('điều hòa')) {
+      return {
+        OR: [
+          { title: { contains: 'máy lạnh', mode: 'insensitive' } },
+          { title: { contains: 'điều hòa', mode: 'insensitive' } },
+          { description: { contains: 'máy lạnh', mode: 'insensitive' } },
+          { description: { contains: 'điều hòa', mode: 'insensitive' } },
+          {
+            room: {
+              amenities: {
+                some: {
+                  OR: [
+                    { name: { contains: 'Điều hòa', mode: 'insensitive' } },
+                    { name: { contains: 'Máy lạnh', mode: 'insensitive' } },
+                  ],
+                },
+              },
+            },
+          },
+        ],
+      };
+    }
+
+    // 3. Cửa sổ / Ban công / Thoáng mát
+    if (lower.includes('cửa sổ') || lower.includes('ban công') || lower.includes('thoáng')) {
+      return {
+        OR: [
+          { title: { contains: 'cửa sổ', mode: 'insensitive' } },
+          { title: { contains: 'ban công', mode: 'insensitive' } },
+          { title: { contains: 'thoáng', mode: 'insensitive' } },
+          { description: { contains: 'cửa sổ', mode: 'insensitive' } },
+          { description: { contains: 'ban công', mode: 'insensitive' } },
+          { description: { contains: 'thoáng', mode: 'insensitive' } },
+          {
+            room: {
+              amenities: {
+                some: {
+                  OR: [
+                    { name: { contains: 'Ban công', mode: 'insensitive' } },
+                    { name: { contains: 'Cửa sổ', mode: 'insensitive' } },
+                  ],
+                },
+              },
+            },
+          },
+        ],
+      };
+    }
+
+    // 4. Gác lửng
+    if (lower.includes('gác')) {
+      return {
+        OR: [
+          { title: { contains: 'gác', mode: 'insensitive' } },
+          { description: { contains: 'gác', mode: 'insensitive' } },
+          {
+            room: {
+              amenities: {
+                some: {
+                  name: { contains: 'gác', mode: 'insensitive' },
+                },
+              },
+            },
+          },
+        ],
+      };
+    }
+
+    // 5. Bếp riêng / Nấu ăn
+    if (lower.includes('bếp')) {
+      return {
+        OR: [
+          { title: { contains: 'bếp', mode: 'insensitive' } },
+          { description: { contains: 'bếp', mode: 'insensitive' } },
+          {
+            room: {
+              amenities: {
+                some: {
+                  name: { contains: 'bếp', mode: 'insensitive' },
+                },
+              },
+            },
+          },
+        ],
+      };
+    }
+
+    // 6. Tủ lạnh
+    if (lower.includes('tủ lạnh')) {
+      return {
+        OR: [
+          { title: { contains: 'tủ lạnh', mode: 'insensitive' } },
+          { description: { contains: 'tủ lạnh', mode: 'insensitive' } },
+          {
+            room: {
+              amenities: {
+                some: {
+                  name: { contains: 'tủ lạnh', mode: 'insensitive' },
+                },
+              },
+            },
+          },
+        ],
+      };
+    }
+
+    // 7. Máy giặt
+    if (lower.includes('máy giặt')) {
+      return {
+        OR: [
+          { title: { contains: 'máy giặt', mode: 'insensitive' } },
+          { description: { contains: 'máy giặt', mode: 'insensitive' } },
+          {
+            room: {
+              amenities: {
+                some: {
+                  name: { contains: 'máy giặt', mode: 'insensitive' },
+                },
+              },
+            },
+          },
+        ],
+      };
+    }
+
+    // Fallback chung cho các tiện ích khác: tìm kiếm cả trong title, desc và amenities
+    return {
+      OR: [
+        { title: { contains: feat, mode: 'insensitive' } },
+        { description: { contains: feat, mode: 'insensitive' } },
+        {
+          room: {
+            amenities: {
+              some: {
+                name: { contains: feat, mode: 'insensitive' },
+              },
+            },
+          },
+        },
+      ],
+    };
+  }
+
   private async queryRelevantListings(
     university: UniversityEntity | null,
     district: DistrictEntity | null,
@@ -685,7 +1051,9 @@ Hãy trả lời người dùng thật chu đáo và đưa ra lời khuyên thi�
     priceRange: PriceRange,
     features: string[],
     rawQuery: string,
-  ) {
+    userLat?: number,
+    userLng?: number,
+  ): Promise<any[]> {
     const selectProjection = {
       id: true,
       title: true,
@@ -719,8 +1087,52 @@ Hãy trả lời người dùng thật chu đáo và đưa ra lời khuyên thi�
     };
 
     try {
-      // TIER 0: GEOSPATIAL BOUNDING BOX (NẾU CÓ TRƯỜNG ĐH)
-      // Tận dụng index @@index([latitude, longitude]) trên bảng Property để quét phòng giáp ranh bán kính radiusKm
+      // TIER 0A: GEOSPATIAL BOUNDING BOX THEO VỊ TRÍ GPS CỦA USER (NẾU CÓ)
+      if (userLat && userLng) {
+        const radius = 3.0; // 3km quanh người dùng
+        const deltaLat = radius / 111.0;
+        const deltaLng = radius / (111.0 * Math.cos((userLat * Math.PI) / 180));
+
+        const minLat = userLat - deltaLat;
+        const maxLat = userLat + deltaLat;
+        const minLng = userLng - deltaLng;
+        const maxLng = userLng + deltaLng;
+
+        const whereGeoUser: any = {
+          status: ListingStatus.PUBLISHED,
+          room: {
+            property: {
+              status: PropertyStatus.ACTIVE,
+              latitude: { gte: minLat, lte: maxLat },
+              longitude: { gte: minLng, lte: maxLng },
+            },
+          },
+        };
+
+        if (priceRange.maxPrice || priceRange.minPrice) {
+          whereGeoUser.rentalPrice = {};
+          if (priceRange.maxPrice) whereGeoUser.rentalPrice.lte = priceRange.maxPrice;
+          if (priceRange.minPrice) whereGeoUser.rentalPrice.gte = priceRange.minPrice;
+        }
+
+        if (features.length > 0) {
+          whereGeoUser.AND = features.map((feat) => this.buildFeatureCondition(feat));
+        }
+
+        const geoUserItems = await this.prisma.listing.findMany({
+          where: whereGeoUser,
+          take: 10,
+          orderBy: [{ priorityLevel: 'desc' }, { isVerified: 'desc' }, { publishedAt: 'desc' }],
+          select: selectProjection,
+        });
+
+        if (geoUserItems.length > 0) {
+          this.logger.log(`📍 Found ${geoUserItems.length} listings using User GPS Bounding Box (r=3km)`);
+          return geoUserItems;
+        }
+      }
+
+      // TIER 0B: GEOSPATIAL BOUNDING BOX (NẾU CÓ TRƯỜNG ĐH)
       if (university && university.latitude && university.longitude) {
         const radius = university.radiusKm || 2.5;
         const deltaLat = radius / 111.0;
@@ -748,9 +1160,13 @@ Hãy trả lời người dùng thật chu đáo và đưa ra lời khuyên thi�
           if (priceRange.minPrice) whereGeo.rentalPrice.gte = priceRange.minPrice;
         }
 
+        if (features.length > 0) {
+          whereGeo.AND = features.map((feat) => this.buildFeatureCondition(feat));
+        }
+
         const geoItems = await this.prisma.listing.findMany({
           where: whereGeo,
-          take: 6,
+          take: 10,
           orderBy: [{ priorityLevel: 'desc' }, { isVerified: 'desc' }, { publishedAt: 'desc' }],
           select: selectProjection,
         });
@@ -763,43 +1179,57 @@ Hãy trả lời người dùng thật chu đáo và đưa ra lời khuyên thi�
         }
       }
 
-      // TIER 1: Khớp Địa điểm (Quận hoặc Tỉnh) + Khớp Giá + Khớp Tiện ích
-      const whereTier1: any = {
-        status: ListingStatus.PUBLISHED,
-        room: {
-          property: {
-            status: PropertyStatus.ACTIVE,
+      // Kiểm tra ý định tìm kiếm theo địa điểm:
+      const locationIntentDetected =
+        /(?:^|[^a-zA-Z0-9à-ỹÀ-Ỹ])(?:ở|o|tại|tai|gần|gan|quanh|khu|vùng|đường|phố|quận|huyện|tỉnh|tp|thành phố)(?:[^a-zA-Z0-9à-ỹÀ-Ỹ]|$)/i.test(
+          rawQuery,
+        );
+
+      if (locationIntentDetected && !district && !province && !university) {
+        return [];
+      }
+
+      // TIER 1: Khớp Địa điểm (Quận hoặc Tỉnh) + Khớp Giá + Khớp Tiện ích (Strict AND)
+      const hasTier1Filter = Boolean(
+        district || province || priceRange.maxPrice || priceRange.minPrice || features.length > 0,
+      );
+
+      if (hasTier1Filter) {
+        const whereTier1: any = {
+          status: ListingStatus.PUBLISHED,
+          room: {
+            property: {
+              status: PropertyStatus.ACTIVE,
+            },
           },
-        },
-      };
+        };
 
-      if (district) {
-        whereTier1.room.property.district = { contains: district.name, mode: 'insensitive' };
-      } else if (province) {
-        whereTier1.room.property.province = { contains: province.name, mode: 'insensitive' };
+        if (district) {
+          whereTier1.room.property.district = { contains: district.name, mode: 'insensitive' };
+        } else if (province) {
+          whereTier1.room.property.province = { contains: province.name, mode: 'insensitive' };
+        }
+
+        if (priceRange.maxPrice || priceRange.minPrice) {
+          whereTier1.rentalPrice = {};
+          if (priceRange.maxPrice) whereTier1.rentalPrice.lte = priceRange.maxPrice;
+          if (priceRange.minPrice) whereTier1.rentalPrice.gte = priceRange.minPrice;
+        }
+
+        // BEST PRACTICE: Khớp đồng thời toàn bộ tiện ích bằng logic AND
+        if (features.length > 0) {
+          whereTier1.AND = features.map((feat) => this.buildFeatureCondition(feat));
+        }
+
+        const items = await this.prisma.listing.findMany({
+          where: whereTier1,
+          take: 10,
+          orderBy: [{ priorityLevel: 'desc' }, { isVerified: 'desc' }, { publishedAt: 'desc' }],
+          select: selectProjection,
+        });
+
+        if (items.length > 0) return items;
       }
-
-      if (priceRange.maxPrice || priceRange.minPrice) {
-        whereTier1.rentalPrice = {};
-        if (priceRange.maxPrice) whereTier1.rentalPrice.lte = priceRange.maxPrice;
-        if (priceRange.minPrice) whereTier1.rentalPrice.gte = priceRange.minPrice;
-      }
-
-      if (features.length > 0) {
-        whereTier1.OR = features.flatMap((feat) => [
-          { title: { contains: feat, mode: 'insensitive' } },
-          { description: { contains: feat, mode: 'insensitive' } },
-        ]);
-      }
-
-      let items = await this.prisma.listing.findMany({
-        where: whereTier1,
-        take: 6,
-        orderBy: [{ priorityLevel: 'desc' }, { isVerified: 'desc' }, { publishedAt: 'desc' }],
-        select: selectProjection,
-      });
-
-      if (items.length > 0) return items;
 
       // TIER 2: Bỏ lọc tiện ích, giữ chặt Địa điểm (Quận/Tỉnh) + Giá
       if ((district || province) && (priceRange.maxPrice || priceRange.minPrice)) {
@@ -820,7 +1250,7 @@ Hãy trả lời người dùng thật chu đáo và đưa ra lời khuyên thi�
         if (priceRange.maxPrice) whereTier2.rentalPrice.lte = priceRange.maxPrice;
         if (priceRange.minPrice) whereTier2.rentalPrice.gte = priceRange.minPrice;
 
-        items = await this.prisma.listing.findMany({
+        const items = await this.prisma.listing.findMany({
           where: whereTier2,
           take: 6,
           orderBy: [{ priorityLevel: 'desc' }, { isVerified: 'desc' }, { publishedAt: 'desc' }],
@@ -846,7 +1276,7 @@ Hãy trả lời người dùng thật chu đáo và đưa ra lời khuyên thi�
           whereTier3.room.property.province = { contains: province.name, mode: 'insensitive' };
         }
 
-        items = await this.prisma.listing.findMany({
+        const items = await this.prisma.listing.findMany({
           where: whereTier3,
           take: 6,
           orderBy: [{ rentalPrice: 'asc' }, { priorityLevel: 'desc' }],
@@ -892,9 +1322,19 @@ Hãy trả lời người dùng thật chu đáo và đưa ra lời khuyên thi�
         }
       }
 
-      // TIER 4: Không có quận/tỉnh nào được chỉ định -> Trả về top phòng nổi bật
-      // Nếu người dùng đã chỉ định quận hoặc tỉnh mà 3 Tiers trên không có -> Trả về rỗng để fallback báo trung thực
-      if (district || province) {
+      // TIER 4: CHỈ TRẢ VỀ PHÒNG NỔI BẬT NẾU NGƯỜI DÙNG YÊU CẦU GỢI Ý CHUNG CHUNG (KHÔNG KÈM VỊ TRÍ)
+      // Tuyệt đối KHÔNG trả về phòng ngẫu nhiên từ tỉnh/thành khác nếu người dùng có tiêu chí tìm kiếm cụ thể
+      const hasSpecificCriteria =
+        district !== null ||
+        province !== null ||
+        university !== null ||
+        locationIntentDetected ||
+        priceRange.maxPrice !== undefined ||
+        priceRange.minPrice !== undefined ||
+        features.length > 0;
+
+      if (hasSpecificCriteria) {
+        // Người dùng tìm theo địa điểm/tiêu chí cụ thể nhưng CSDL không có phòng nào phù hợp -> Trả về rỗng để báo trung thực
         return [];
       }
 

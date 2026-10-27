@@ -97,19 +97,29 @@ export class GeminiProvider implements ILlmProvider {
       const response = await result.response;
       const rawText = response.text();
 
-      try {
-        const cleaned = rawText.replace(/^```json\s*/i, '').replace(/\s*```$/i, '').trim();
-        return JSON.parse(cleaned) as T;
-      } catch (parseError: any) {
-        this.logger.error(`JSON Parse error from Gemini output: ${rawText}`, parseError);
-        throw new Error(`Failed to parse structured JSON from LLM: ${parseError.message}`);
-      }
+      return this.safeJsonParse<T>(rawText);
     };
 
     try {
       return await Promise.race([fetchJson(), timeoutPromise]);
     } finally {
       clearTimeout(timerId!);
+    }
+  }
+
+  private safeJsonParse<T>(rawText: string): T {
+    const cleaned = rawText.replace(/^```json\s*/i, '').replace(/\s*```$/i, '').trim();
+    try {
+      return JSON.parse(cleaned) as T;
+    } catch {
+      // Robust recovery: Thay thế các dấu ngoặc kép không hợp lệ nằm trong nội dung string
+      const recovered = cleaned.replace(/([^\s:,{\[\n])"([^:,}\]\n])/g, "$1'$2");
+      try {
+        return JSON.parse(recovered) as T;
+      } catch (err2: any) {
+        this.logger.error(`JSON Parse error from Gemini output: ${rawText}`, err2);
+        throw new Error(`Failed to parse structured JSON from LLM: ${err2.message}`);
+      }
     }
   }
 

@@ -17,12 +17,25 @@ export class CopilotChatDto {
   message: string;
 
   @IsOptional()
+  latitude?: number;
+
+  @IsOptional()
+  longitude?: number;
+
+  @IsOptional()
   @IsString()
   sessionId?: string;
 
   @IsOptional()
   @IsArray()
   history?: ChatMessageItem[];
+}
+
+export interface ChatActionItem {
+  label: string;
+  actionType: 'NAVIGATE' | 'OPEN_GPS' | 'LOGIN' | 'REGISTER' | 'DEPOSIT' | 'OPEN_MODAL';
+  url?: string;
+  icon?: string;
 }
 
 export interface CopilotChatResponse {
@@ -36,10 +49,9 @@ export interface CopilotChatResponse {
     imageUrl?: string | null;
     vipTier: string;
   }>;
+  totalMatches?: number;
+  viewAllUrl?: string;
+  actions?: ChatActionItem[];
   quickReplies?: string[];
   sessionId?: string;
-  action?: {
-    type: string;
-    payload: any;
-  };
 }

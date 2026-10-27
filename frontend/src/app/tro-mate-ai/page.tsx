@@ -6,15 +6,19 @@ import Link from "next/link";
 import { Bot, Sparkles, Send, ArrowRight, ShieldCheck, Crown } from "lucide-react";
 import { AI_INITIAL_MESSAGES, AI_KNOWLEDGE_BASE, AIChatMessage, matchRealListings } from "@/data/aiData";
 import { useListings } from "@/context/ListingContext";
+import { useAuth } from "@/context/AuthContext";
+import { DepositModal } from "@/components/billing/DepositModal";
 import { formatPrice } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
 import { useCopilotChatMutation } from "@/store/api/aiApi";
 
 export default function TroMateAIPage() {
   const { listings } = useListings();
+  const { openAuthModal } = useAuth();
   const [messages, setMessages] = useState<AIChatMessage[]>(AI_INITIAL_MESSAGES);
   const [input, setInput] = useState("");
   const [sessionId, setSessionId] = useState<string>(`session-${Date.now()}`);
+  const [isDepositModalOpen, setIsDepositModalOpen] = useState(false);
 
   const [copilotChat, { isLoading: isTyping }] = useCopilotChatMutation();
 
@@ -47,7 +51,7 @@ export default function TroMateAIPage() {
 
       const payload = (res as any)?.data?.data || (res as any)?.data || res;
 
-      if (payload && (payload.message || payload.suggestedListings)) {
+      if (payload && (payload.message || payload.suggestedListings || payload.actions)) {
         if (payload.sessionId) setSessionId(payload.sessionId);
 
         const aiResponse: AIChatMessage = {
@@ -57,6 +61,9 @@ export default function TroMateAIPage() {
           timestamp: new Date().toISOString(),
           suggestedListingItems: payload.suggestedListings || [],
           suggestedListings: payload.suggestedListings?.map((l: any) => l.id) || [],
+          totalMatches: payload.totalMatches,
+          viewAllUrl: payload.viewAllUrl,
+          actions: payload.actions,
           quickReplies: payload.quickReplies || [
             "So sánh giá điện nước giữa các khu vực",
             "Kinh nghiệm thuê trọ an toàn tránh mất cọc",
@@ -274,6 +281,73 @@ export default function TroMateAIPage() {
                         <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-[#e03c31] shrink-0" />
                       </Link>
                     ))}
+
+                  </div>
+                )}
+
+                {/* Action CTA Buttons */}
+                {msg.actions && msg.actions.length > 0 && (
+                  <div className="flex flex-wrap gap-2 mt-2.5 w-full max-w-xl">
+                    {msg.actions.map((act, actIdx) => {
+                      const isPrimary = actIdx === 0;
+                      const cleanLabel = act.label.replace(/^[^\p{L}\p{N}]+/u, '').trim();
+                      const isDeposit = act.actionType === 'DEPOSIT' || cleanLabel.includes('Nạp tiền') || act.url === '#deposit';
+                      const isLogin = act.actionType === 'LOGIN' || act.url === '#login';
+                      const isRegister = act.actionType === 'REGISTER' || act.url === '#register';
+
+                      const buttonClass = isPrimary
+                        ? "inline-flex items-center text-xs font-medium bg-[#e03c31] hover:bg-[#b91c1c] text-white px-3.5 py-1.5 rounded-lg shadow-2xs transition-colors cursor-pointer"
+                        : "inline-flex items-center text-xs font-medium text-slate-700 hover:text-[#e03c31] bg-white hover:bg-red-50/50 border border-slate-300 hover:border-red-300 px-3.5 py-1.5 rounded-lg shadow-2xs transition-colors cursor-pointer";
+
+                      if (isDeposit) {
+                        return (
+                          <button
+                            key={actIdx}
+                            type="button"
+                            onClick={() => setIsDepositModalOpen(true)}
+                            className={buttonClass}
+                          >
+                            <span>{cleanLabel}</span>
+                          </button>
+                        );
+                      }
+
+                      if (isLogin) {
+                        return (
+                          <button
+                            key={actIdx}
+                            type="button"
+                            onClick={() => openAuthModal('LOGIN')}
+                            className={buttonClass}
+                          >
+                            <span>{cleanLabel}</span>
+                          </button>
+                        );
+                      }
+
+                      if (isRegister) {
+                        return (
+                          <button
+                            key={actIdx}
+                            type="button"
+                            onClick={() => openAuthModal('REGISTER')}
+                            className={buttonClass}
+                          >
+                            <span>{cleanLabel}</span>
+                          </button>
+                        );
+                      }
+
+                      return (
+                        <Link
+                          key={actIdx}
+                          href={act.url || "#"}
+                          className={buttonClass}
+                        >
+                          <span>{cleanLabel}</span>
+                        </Link>
+                      );
+                    })}
                   </div>
                 )}
 
@@ -420,6 +494,12 @@ export default function TroMateAIPage() {
           </div>
         </div>
       </div>
+
+      {/* Global Deposit Modal for AI Copilot */}
+      <DepositModal
+        isOpen={isDepositModalOpen}
+        onClose={() => setIsDepositModalOpen(false)}
+      />
     </div>
   );
 }

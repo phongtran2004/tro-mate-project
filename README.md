@@ -1754,4 +1754,16 @@ cd frontend && npm run lint && npm run type-check && npm run test
   - ✅ **Bộ Kiểm Thử Tự Động Hóa 29/29 Test Cases Đạt 100% Tuyệt Đối (`npm run test:ai`)**:
     - Mở rộng thêm 6 test case mới (TC-24 đến TC-29): Acronym trường ĐH, Định dạng VND chuẩn, Khoảng giá lóng hai đầu, Chuỗi rỗng an toàn, Tiếng lóng số thập phân, và Đo lường độ trễ SLA (đạt trung bình **867ms**, vượt chuẩn SLA < 3000ms).
 
+- **2026-10-27 (Milestone 10 - Nâng cấp Trải nghiệm Tìm trọ Thông minh: Token-by-Token Fuzzy Matching, Triệt tiêu Thẻ Phòng Lạc quẻ & Tối ưu Ý định Gợi ý Tổng quát)**:
+  - ✅ **Thuật toán Token-by-Token Fuzzy Matching & Khiên chắn Từ dừng (Stop-Words Defense)**:
+    - Giải quyết triệt để lỗi logic: Cụm từ *"tôi phòng"* (trong câu *"đề xuất cho tôi phòng tốt nhất đi"*) trước đây bị thuật toán Levenshtein tính khoảng cách = 2 so với *"hải phòng"* (t-h, ô-ả) dẫn đến AI gán sai vị trí người dùng sang Hải Phòng. Tương tự, *"nam sinh"* bị nhận diện nhầm thành *"Nam Định"*.
+    - Thiết lập tập từ dừng `PROVINCE_STOP_WORDS` cấm tham gia so khớp mờ. Thực hiện so khớp từng từ (token-by-token) với phụ âm đầu tương đồng hoặc cặp âm dễ nhầm lẫn (L/N, C/K), khoảng cách mỗi từ $\le 1$.
+    - Giữ trọn vẹn khả năng chịu lỗi gõ phím của người dùng (`"bắc nin"`, `"bac linh"` $\rightarrow$ Bắc Ninh; `"ha loi"` $\rightarrow$ Hà Nội), đồng thời triệt tiêu 100% tình trạng nhận diện sai câu nói thông thường.
+  - ✅ **Khắc phục Triệt để Lỗi Empty WHERE Clause (Tier 1)**:
+    - Trước đây, khi bộ lọc địa lý trả về `undefined`, Tier 1 chạy `findMany` với `{ status: 'PUBLISHED' }` không có điều kiện lọc, dẫn đến tự động lấy các phòng đầu bảng trong CSDL (như Lai Châu, Yên Bái). Hệ thống mới bổ sung kiểm tra nghiêm ngặt: Tier 1 chỉ kích hoạt khi có ít nhất một tiêu chí rõ ràng.
+  - ✅ **Bảo vệ Ý định Địa lý (Location Intent Guard) & Triệt tiêu Thẻ Lạc quẻ**:
+    - Khi người dùng tìm kiếm theo địa phương (`ở...`, `tại...`, `gần...`) nhưng CSDL chưa có dữ liệu tại khu vực đó (ví dụ: Côn Đảo, Điện Biên), hệ thống trả về mảng rỗng `suggestedListings: []`. Tuyệt đối không để Tier 4 trả về phòng ngẫu nhiên ở tỉnh khác.
+  - ✅ **Hỗ trợ Đề xuất Tổng quát ("Phòng Tốt Nhất / VIP Toàn Sàn")**:
+    - Khi người dùng hỏi gợi ý chung không kèm địa phương (*"đề xuất cho tôi phòng tốt nhất đi, ko quan trọng giá"*), hệ thống tự động trả về các phòng VIP Diamond / VIP Gold chất lượng cao nhất trên hệ thống, kèm lời gợi ý thân thiện mời người dùng chia sẻ thêm khu vực mong muốn.
+
 

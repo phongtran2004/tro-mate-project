@@ -6,7 +6,7 @@ export interface GenerateListingContentRequest {
   price?: string | number;
   roomType?: string;
   amenities?: string[];
-  style?: 'professional' | 'youthful' | 'concise';
+  style?: 'professional' | 'youthful' | 'all';
 }
 
 export interface GenerateListingContentResponse {
@@ -14,12 +14,25 @@ export interface GenerateListingContentResponse {
   description: string;
   style: string;
   provider: string;
+  variations?: {
+    professional: { title: string; description: string };
+    youthful: { title: string; description: string };
+  };
+}
+
+export interface ChatActionItem {
+  label: string;
+  actionType: 'NAVIGATE' | 'OPEN_GPS' | 'LOGIN' | 'CALL' | 'ZALO';
+  url?: string;
+  icon?: string;
 }
 
 export interface CopilotChatRequest {
   message: string;
   sessionId?: string;
   history?: Array<{ role: 'user' | 'assistant'; content: string }>;
+  latitude?: number;
+  longitude?: number;
 }
 
 export interface SuggestedListingItem {
@@ -35,6 +48,9 @@ export interface SuggestedListingItem {
 export interface CopilotChatResponse {
   message: string;
   suggestedListings?: SuggestedListingItem[];
+  totalMatches?: number;
+  viewAllUrl?: string;
+  actions?: ChatActionItem[];
   quickReplies?: string[];
   sessionId?: string;
 }

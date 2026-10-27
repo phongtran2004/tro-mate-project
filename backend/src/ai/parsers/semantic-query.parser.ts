@@ -18,13 +18,22 @@ export enum QueryIntent {
   LEGAL_ADVISORY = 'LEGAL_ADVISORY',
   ROOMMATE_FINDING = 'ROOMMATE_FINDING',
   GEOLOCATION_QUERY = 'GEOLOCATION_QUERY',
+  USER_ACTION = 'USER_ACTION',
   SYSTEM_GUIDE = 'SYSTEM_GUIDE',
   SECURITY_GUARDRAIL = 'SECURITY_GUARDRAIL',
   SEARCH_LISTINGS = 'SEARCH_LISTINGS',
 }
 
+export type UserActionType =
+  | 'WALLET_BALANCE'
+  | 'WALLET_DEPOSIT'
+  | 'VIEW_APPOINTMENTS'
+  | 'CREATE_LISTING'
+  | 'NEAR_ME_MAP';
+
 export interface ParsedUserQuery {
   intent: QueryIntent;
+  actionType?: UserActionType;
   province: ProvinceEntity | null;
   university: UniversityEntity | null;
   district: DistrictEntity | null;
@@ -54,12 +63,27 @@ export class SemanticQueryParser {
       };
     }
 
-    // Tự động suy luận tỉnh nếu có quận hoặc trường ĐH
-    if (!province && district) {
-      province = {
-        name: district.province,
-        keywords: [district.province.toLowerCase()],
-      };
+    // NGUYÊN TẮC NHẤT QUÁN THỨ BẬC ĐỊA LÝ (Hierarchical Geo Consistency):
+    // 1. Nếu có Quận/Huyện, Tỉnh/Thành PHẢI trực thuộc Quận/Huyện đó (district.province).
+    // Nếu province được trích xuất (từ fuzzy match hoặc xung đột) mà không trùng với district.province:
+    // Kiểm tra xem người dùng có thực sự gõ đích danh province đó không (exact boundary match).
+    // Nếu không (hoặc là do fuzzy sai lệch), buộc phải gán province theo district.province.
+    if (district) {
+      if (!province) {
+        province = {
+          name: district.province,
+          keywords: [district.province.toLowerCase()],
+        };
+      } else if (district.province.toLowerCase() !== province.name.toLowerCase()) {
+        const lowerText = text.toLowerCase();
+        const hasExactProvince = province.keywords.some((k) => this.matchKeywordWithBoundary(lowerText, k));
+        if (!hasExactProvince) {
+          province = {
+            name: district.province,
+            keywords: [district.province.toLowerCase()],
+          };
+        }
+      }
     } else if (!province && university) {
       province = {
         name: university.province,
@@ -69,9 +93,11 @@ export class SemanticQueryParser {
 
     const priceRange = this.extractPriceRange(text);
     const features = this.extractFeatures(text);
+    const actionType = this.detectAction(text.toLowerCase()) || undefined;
 
     return {
-      intent,
+      intent: actionType ? QueryIntent.USER_ACTION : intent,
+      actionType,
       province,
       university,
       district,
@@ -79,6 +105,116 @@ export class SemanticQueryParser {
       features,
       rawText: text,
     };
+  }
+
+  /**
+   * Phát hiện các ý định hành động cụ thể (Action Intent Detection)
+   */
+  detectAction(lower: string): UserActionType | null {
+    // 1. Kiểm tra / Tra cứu số dư ví
+    if (
+      lower.includes('kiểm tra số dư') ||
+      lower.includes('kiem tra so du') ||
+      lower.includes('tra cứu số dư') ||
+      lower.includes('tra cuu so du') ||
+      lower.includes('số dư của tôi') ||
+      lower.includes('so du cua toi') ||
+      lower.includes('số dư tài khoản') ||
+      lower.includes('so du tai khoan') ||
+      lower.includes('ví của tôi') ||
+      lower.includes('vi cua toi') ||
+      lower.includes('ví tiền của tôi') ||
+      lower.includes('vi tien cua toi') ||
+      lower.includes('xem số dư') ||
+      lower.includes('xem so du') ||
+      lower.includes('xem ví') ||
+      lower.includes('xem vi') ||
+      lower.includes('tôi còn bao nhiêu tiền') ||
+      lower.includes('toi con bao nhieu tien') ||
+      lower.includes('tài khoản còn bao nhiêu') ||
+      lower.includes('tai khoan con bao nhieu') ||
+      lower.includes('số dư ví') ||
+      lower.includes('so du vi') ||
+      lower.includes('kiểm tra ví') ||
+      lower.includes('kiem tra vi') ||
+      lower.includes('tra cứu ví') ||
+      lower.includes('tra cuu vi') ||
+      lower.includes('check số dư') ||
+      lower.includes('check ví') ||
+      ((lower.includes('số dư') || lower.includes('so du')) &&
+        (lower.includes('nạp') || lower.includes('nap') || lower.includes('ví') || lower.includes('vi') || lower.includes('tài khoản') || lower.includes('tai khoan')))
+    ) {
+      return 'WALLET_BALANCE';
+    }
+
+    // 2. Nạp tiền ví
+    if (
+      lower.includes('nạp tiền') ||
+      lower.includes('nap tien') ||
+      lower.includes('nạp ví') ||
+      lower.includes('nap vi') ||
+      lower.includes('nạp tiền vào ví') ||
+      lower.includes('nap tien vao vi') ||
+      lower.includes('muốn nạp tiền') ||
+      lower.includes('muon nap tien') ||
+      lower.includes('cách nạp tiền') ||
+      lower.includes('cach nap tien') ||
+      lower.includes('nạp thêm tiền') ||
+      lower.includes('nap them tien')
+    ) {
+      return 'WALLET_DEPOSIT';
+    }
+
+    // 3. Xem lịch hẹn
+    if (
+      lower.includes('lịch hẹn của tôi') ||
+      lower.includes('lich hen cua toi') ||
+      lower.includes('xem lịch hẹn') ||
+      lower.includes('xem lich hen') ||
+      lower.includes('danh sách lịch hẹn') ||
+      lower.includes('danh sach lich hen') ||
+      lower.includes('lịch xem phòng') ||
+      lower.includes('lich xem phong') ||
+      lower.includes('lịch hẹn') ||
+      lower.includes('lich hen')
+    ) {
+      return 'VIEW_APPOINTMENTS';
+    }
+
+    // 4. Đăng tin mới
+    if (
+      lower.includes('đăng tin') ||
+      lower.includes('dang tin') ||
+      lower.includes('tạo tin') ||
+      lower.includes('tao tin') ||
+      lower.includes('muốn cho thuê') ||
+      lower.includes('đăng phòng') ||
+      lower.includes('dang phong')
+    ) {
+      return 'CREATE_LISTING';
+    }
+
+    if (
+      (lower.includes('gần tôi') ||
+        lower.includes('gan toi') ||
+        lower.includes('quanh tôi') ||
+        lower.includes('quanh toi') ||
+        lower.includes('gần vị trí của tôi') ||
+        lower.includes('gan vi tri cua toi') ||
+        lower.includes('gần chỗ tôi') ||
+        lower.includes('gan cho toi') ||
+        lower.includes('vị trí của tôi') ||
+        lower.includes('vi tri cua toi') ||
+        lower.includes('quanh đây') ||
+        lower.includes('gần đây')) &&
+      !lower.includes('quận') &&
+      !lower.includes('huyện') &&
+      !lower.includes('tỉnh')
+    ) {
+      return 'NEAR_ME_MAP';
+    }
+
+    return null;
   }
 
   /**
@@ -256,15 +392,137 @@ export class SemanticQueryParser {
   }
 
   /**
-   * 2. Trích xuất Tỉnh/Thành phố từ câu truy vấn (Hà Nội, Hồ Chí Minh, Đà Nẵng, Bình Dương...)
+   * 2. Trích xuất Tỉnh/Thành phố từ câu truy vấn (Hỗ trợ khớp chính xác & Fuzzy Typo Tolerance: 'bắc nin', 'bac linh'...)
    */
   extractProvince(text: string): ProvinceEntity | null {
+    if (!text) return null;
+    const lower = text.toLowerCase().trim();
+
+    // Pass 1: Khớp chính xác theo boundary từ khóa (Siêu tốc < 0.1ms)
     for (const p of VIETNAM_PROVINCES) {
-      if (p.keywords.some((k) => this.matchKeywordWithBoundary(text, k))) {
+      if (p.keywords.some((k) => this.matchKeywordWithBoundary(lower, k))) {
         return p;
       }
     }
+
+    // Pass 2: Fuzzy Matching cho các lỗi gõ thiếu ký tự / gõ sai telex (ví dụ: 'bắc nin', 'bac linh', 'ha loi')
+    // Đảm bảo nghiêm ngặt: Tuyệt đối không cho phép ghép từ dừng (tôi, cho, phòng, trọ) thành tỉnh thành
+    const cleanTokens = lower
+      .replace(/[.,!?;:'"()[\]{}]/g, ' ')
+      .split(/\s+/)
+      .filter(Boolean);
+
+    const candidates: string[] = [];
+    for (let len = 2; len <= 3; len++) {
+      for (let i = 0; i <= cleanTokens.length - len; i++) {
+        candidates.push(cleanTokens.slice(i, i + len).join(' '));
+      }
+    }
+
+    for (const cand of candidates) {
+      for (const p of VIETNAM_PROVINCES) {
+        // CHỈ fuzzy matching với tên tỉnh thành chính thức (canonical province name),
+        // TUYỆT ĐỐI KHÔNG fuzzy match với các địa danh thị xã/huyện phụ (như 'phủ lý', 'từ sơn'...)
+        // vì độ dài ngắn dễ trùng âm / nhầm lẫn với tên đường phố hoặc quận huyện (vd: 'phú lê' -> 'phủ lý')
+        const provinceNamesToMatch = [p.name.toLowerCase()];
+        const noDiacriticName = this.removeDiacritics(p.name.toLowerCase());
+        if (noDiacriticName !== p.name.toLowerCase()) {
+          provinceNamesToMatch.push(noDiacriticName);
+        }
+
+        for (const kw of provinceNamesToMatch) {
+          if (kw.length < 4) continue;
+          if (this.isFuzzyTokenMatch(cand, kw)) {
+            return p;
+          }
+        }
+      }
+    }
+
     return null;
+  }
+
+  /**
+   * Danh sách từ dừng và từ vựng thông dụng trong bất động sản & ngữ pháp
+   * Tuyệt đối không dùng làm ứng viên so sánh sai chính tả cho tỉnh thành
+   */
+  private static readonly PROVINCE_STOP_WORDS = new Set([
+    'tôi', 'toi', 'tao', 'minh', 'mình', 'bạn', 'ban', 'em', 'anh', 'chi', 'chị',
+    'cho', 'giúp', 'giup', 'can', 'cần', 'muon', 'muốn', 'tim', 'tìm', 'thue', 'thuê',
+    'xem', 'de', 'đề', 'xuat', 'xuất', 'tot', 'tốt', 'nhat', 'nhất', 'di', 'đi',
+    'gia', 'giá', 'phong', 'phòng', 'tro', 'trọ', 'nha', 'nhà', 'sinh', 'nam', 'nu', 'nữ',
+    'ko', 'khong', 'không', 'quan', 'trong', 'trọng', 'nào', 'nao', 'gì', 'gi',
+    'được', 'duoc', 'xin', 'chào', 'chao', 'alo', 'với', 'voi', 'ở', 'tại', 'gần',
+  ]);
+
+  /**
+   * Khớp fuzzy từng từ trong cụm (Token-by-Token Fuzzy Matching)
+   * Chống hoàn toàn lỗi sai nhầm "tôi phòng" -> "Hải Phòng", "nam sinh" -> "Nam Định"
+   */
+  private isFuzzyTokenMatch(cand: string, kw: string): boolean {
+    const cTokens = cand.split(/\s+/).filter(Boolean);
+    const kTokens = kw.split(/\s+/).filter(Boolean);
+    if (cTokens.length !== kTokens.length) return false;
+
+    let totalEdits = 0;
+    for (let i = 0; i < cTokens.length; i++) {
+      const c = cTokens[i];
+      const k = kTokens[i];
+      if (c === k) continue;
+
+      // Không cho phép từ dừng trở thành từ bị gõ sai
+      if (SemanticQueryParser.PROVINCE_STOP_WORDS.has(c)) return false;
+      if (Math.abs(c.length - k.length) > 1) return false;
+
+      // Ký tự đầu phải tương đồng (hoặc cặp dễ nhầm lẫn L/N, C/K trong tiếng Việt)
+      const c0 = c[0];
+      const k0 = k[0];
+      const allowedInitial =
+        c0 === k0 ||
+        ((c0 === 'l' || c0 === 'n') && (k0 === 'l' || k0 === 'n')) ||
+        ((c0 === 'c' || c0 === 'k') && (k0 === 'c' || k0 === 'k'));
+
+      if (!allowedInitial) return false;
+
+      const d = this.levenshteinDistance(c, k);
+      if (d > 1) return false;
+      totalEdits += d;
+    }
+    return totalEdits > 0 && totalEdits <= 2;
+  }
+
+  /**
+   * Chuẩn hóa bỏ dấu tiếng Việt
+   */
+  private removeDiacritics(str: string): string {
+    return str
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/đ/g, 'd')
+      .replace(/Đ/g, 'D');
+  }
+
+  /**
+   * Tính khoảng cách Levenshtein giữa hai chuỗi phục vụ sửa lỗi gõ phím
+   */
+  private levenshteinDistance(a: string, b: string): number {
+    const matrix: number[][] = [];
+    for (let i = 0; i <= b.length; i++) matrix[i] = [i];
+    for (let j = 0; j <= a.length; j++) matrix[0][j] = j;
+    for (let i = 1; i <= b.length; i++) {
+      for (let j = 1; j <= a.length; j++) {
+        if (b.charAt(i - 1) === a.charAt(j - 1)) {
+          matrix[i][j] = matrix[i - 1][j - 1];
+        } else {
+          matrix[i][j] = Math.min(
+            matrix[i - 1][j - 1] + 1,
+            matrix[i][j - 1] + 1,
+            matrix[i - 1][j] + 1,
+          );
+        }
+      }
+    }
+    return matrix[b.length][a.length];
   }
 
   /**
@@ -434,8 +692,40 @@ export class SemanticQueryParser {
     if ((lower.includes('thang máy') || lower.includes('thang may')) && !isNegated('thang máy')) {
       features.push('thang máy');
     }
-    if ((lower.includes('cửa sổ') || lower.includes('cua so') || lower.includes('thoáng')) && !isNegated('cửa sổ')) {
+    if (
+      (lower.includes('đầy đủ nội thất') ||
+        lower.includes('day du noi that') ||
+        lower.includes('full nội thất') ||
+        lower.includes('full noi that') ||
+        lower.includes('nội thất đầy đủ') ||
+        lower.includes('noi that day du') ||
+        lower.includes('full đồ') ||
+        lower.includes('full do')) &&
+      !isNegated('nội thất')
+    ) {
+      features.push('full nội thất');
+    }
+    if (
+      (lower.includes('cửa sổ') ||
+        lower.includes('cua so') ||
+        lower.includes('cửa sổ lớn') ||
+        lower.includes('view thoáng') ||
+        lower.includes('thoáng mát') ||
+        lower.includes('thoáng đãng')) &&
+      !isNegated('cửa sổ')
+    ) {
       features.push('cửa sổ');
+    }
+    if (
+      (lower.includes('bếp riêng') ||
+        lower.includes('bep rieng') ||
+        lower.includes('nấu ăn') ||
+        lower.includes('nau an') ||
+        lower.includes('cho nấu ăn')) &&
+      !isNegated('bếp') &&
+      !isNegated('nấu ăn')
+    ) {
+      features.push('bếp riêng');
     }
     if (
       lower.includes('wc riêng') ||

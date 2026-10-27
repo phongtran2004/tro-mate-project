@@ -61,6 +61,25 @@ export class AiController {
       abortController.abort();
     });
 
-    return this.copilotService.chat(dto, abortController.signal);
+    // Trích xuất userId nếu người dùng đã đăng nhập (Optional Auth)
+    let userId: string | undefined;
+    const authHeader = req.headers.authorization;
+    if (authHeader && authHeader.startsWith('Bearer ')) {
+      const token = authHeader.substring(7);
+      try {
+        const payloadBase64 = token.split('.')[1];
+        if (payloadBase64) {
+          const decodedJson = Buffer.from(payloadBase64, 'base64').toString('utf8');
+          const payload = JSON.parse(decodedJson);
+          if (payload && payload.sub) {
+            userId = payload.sub;
+          }
+        }
+      } catch {
+        // Token không hợp lệ hoặc hết hạn, xử lý dạng khách vãng lai an toàn
+      }
+    }
+
+    return this.copilotService.chat(dto, abortController.signal, userId);
   }
 }

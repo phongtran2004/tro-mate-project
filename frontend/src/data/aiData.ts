@@ -15,6 +15,14 @@ export interface AIChatMessage {
     imageUrl?: string | null;
     vipTier: string;
   }>;
+  totalMatches?: number;
+  viewAllUrl?: string;
+  actions?: Array<{
+    label: string;
+    actionType: 'NAVIGATE' | 'OPEN_GPS' | 'LOGIN' | 'CALL' | 'ZALO';
+    url?: string;
+    icon?: string;
+  }>;
   quickReplies?: string[];
 }
 
@@ -117,13 +125,5 @@ Liên hệ ngay để xem phòng trực tiếp và nhận ưu đãi tốt nhất
 🌿 Không chung chủ, giờ giấc tự do 24/7, bạn bè đến chơi thoải mái.
 🌿 Gần nhiều trường ĐH và siêu thị, di chuyển 5 phút là tới.
 💰 Giá cực yêu: ${roomData.price}. Inbox hoặc alo mình để chốt phòng ngay nha!`
-  }),
-  concise: (roomData: { address: string; area: number; bedrooms: number; bathrooms: number; price: string }) => ({
-    title: `Cho thuê phòng trọ ${roomData.area}m2 tại ${roomData.address.split(',')[0]} - Giá: ${roomData.price}`,
-    description: `THÔNG TIN PHÒNG TRỌ:\n• Địa chỉ: ${roomData.address}\n• Diện tích: ${roomData.area}m2\n• Giá thuê: ${roomData.price}\n\nTIỆN NGHI BAO GỒM:\n- Đầy đủ tiện nghi cơ bản, điều hòa, phòng khép kín\n- An ninh đảm bảo, camera 24/7, giờ giấc tự do\n• Liên hệ trực tiếp chính chủ để xem phòng.`
-  }),
-  short: (roomData: { address: string; area: number; bedrooms: number; bathrooms: number; price: string }) => ({
-    title: `Cho thuê phòng ${roomData.area}m2 giá ${roomData.price} tại ${roomData.address}`,
-    description: `Cho thuê phòng trọ ${roomData.area}m2 tại ${roomData.address}. Phòng khép kín, có điều hòa, nóng lạnh, gác xép, chỗ để xe miễn phí, an ninh đảm bảo, giờ tự do. Giá ${roomData.price}. Liên hệ trực tiếp chủ nhà.`
   })
 };
