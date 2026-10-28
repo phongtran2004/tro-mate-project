@@ -22,9 +22,10 @@ export interface GenerateListingContentResponse {
 
 export interface ChatActionItem {
   label: string;
-  actionType: 'NAVIGATE' | 'OPEN_GPS' | 'LOGIN' | 'CALL' | 'ZALO';
+  actionType: 'NAVIGATE' | 'OPEN_GPS' | 'LOGIN' | 'REGISTER' | 'DEPOSIT' | 'BOOK_APPOINTMENT' | 'CALL' | 'ZALO' | 'OPEN_MODAL';
   url?: string;
   icon?: string;
+  metadata?: Record<string, any>;
 }
 
 export interface CopilotChatRequest {

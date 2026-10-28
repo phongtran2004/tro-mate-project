@@ -33,9 +33,10 @@ export class CopilotChatDto {
 
 export interface ChatActionItem {
   label: string;
-  actionType: 'NAVIGATE' | 'OPEN_GPS' | 'LOGIN' | 'REGISTER' | 'DEPOSIT' | 'OPEN_MODAL';
+  actionType: 'NAVIGATE' | 'OPEN_GPS' | 'LOGIN' | 'REGISTER' | 'DEPOSIT' | 'BOOK_APPOINTMENT' | 'OPEN_MODAL';
   url?: string;
   icon?: string;
+  metadata?: Record<string, any>;
 }
 
 export interface CopilotChatResponse {

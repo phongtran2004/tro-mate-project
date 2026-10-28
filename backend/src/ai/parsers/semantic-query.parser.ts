@@ -11,6 +11,7 @@ import {
 export interface PriceRange {
   minPrice?: number;
   maxPrice?: number;
+  isCheapestFirst?: boolean;
 }
 
 export enum QueryIntent {
@@ -27,13 +28,22 @@ export enum QueryIntent {
 export type UserActionType =
   | 'WALLET_BALANCE'
   | 'WALLET_DEPOSIT'
+  | 'VIP_PACKAGE'
+  | 'INVOICE_MANAGEMENT'
   | 'VIEW_APPOINTMENTS'
+  | 'BOOK_APPOINTMENT'
   | 'CREATE_LISTING'
   | 'NEAR_ME_MAP';
 
 export interface ParsedUserQuery {
   intent: QueryIntent;
   actionType?: UserActionType;
+  actionPayload?: {
+    time?: string;
+    date?: string;
+    targetListingQuery?: string;
+    depositAmount?: number;
+  };
   province: ProvinceEntity | null;
   university: UniversityEntity | null;
   district: DistrictEntity | null;
@@ -95,9 +105,46 @@ export class SemanticQueryParser {
     const features = this.extractFeatures(text);
     const actionType = this.detectAction(text.toLowerCase()) || undefined;
 
+    // Trích xuất tham số chi tiết cho Function Calling (Booking, Deposit, Appointment)
+    let actionPayload: ParsedUserQuery['actionPayload'] = undefined;
+    if (actionType === 'BOOK_APPOINTMENT') {
+      let timeMatch = text.match(/(?:lúc\s*)?(\d{1,2})(?:h|:)(\d{2})?(?:\s*(?:sáng|chiều|tối))?/i);
+      let timeStr = '09:00';
+      if (timeMatch) {
+        const hour = parseInt(timeMatch[1], 10);
+        const minute = timeMatch[2] ? parseInt(timeMatch[2], 10) : 0;
+        const isPm = /chiều|tối/i.test(timeMatch[0]) && hour < 12;
+        const finalHour = isPm ? hour + 12 : hour;
+        timeStr = `${String(finalHour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+      } else {
+        const simpleHourMatch = text.match(/(\d{1,2})\s*(?:h|giờ)/i);
+        if (simpleHourMatch) {
+          const hour = parseInt(simpleHourMatch[1], 10);
+          timeStr = `${String(hour).padStart(2, '0')}:00`;
+        }
+      }
+
+      // Trích xuất tên phòng / đường phố / tiêu đề phòng cần đặt lịch
+      let targetQuery = text
+        .replace(/(?:tôi\s*)?(?:muốn\s*)?(?:đặt|book|lên|hẹn)?\s*(?:lịch\s*)?(?:hẹn)?\s*(?:xem\s*)?(?:phòng)?\s*(?:lúc\s*)?\d{1,2}(?:h\d{0,2}|:\d{2}|(?:\s*giờ))?\s*(?:sáng|chiều|tối)?\s*(?:cho\s*)?(?:phòng)?/gi, '')
+        .trim();
+      targetQuery = targetQuery.replace(/^(?:cho|ở|tại|phòng)\s+/i, '').trim();
+
+      actionPayload = {
+        time: timeStr,
+        targetListingQuery: targetQuery,
+      };
+    } else if (actionType === 'WALLET_DEPOSIT') {
+      const depositAmount = this.extractDepositAmount(text);
+      actionPayload = {
+        depositAmount,
+      };
+    }
+
     return {
       intent: actionType ? QueryIntent.USER_ACTION : intent,
       actionType,
+      actionPayload,
       province,
       university,
       district,
@@ -105,6 +152,32 @@ export class SemanticQueryParser {
       features,
       rawText: text,
     };
+  }
+
+  /**
+   * Trích xuất số tiền nạp từ câu hỏi (ví dụ: "nạp 50k" -> 50000, "100k" -> 100000, "1tr" -> 1000000, "50.000" -> 50000)
+   */
+  extractDepositAmount(text: string): number | undefined {
+    // 1. Dạng 50k, 100k, 200k, 500k, 50 nghìn, 100 ngàn
+    const kMatch = text.match(/(\d+(?:\.\d+)?)\s*(?:k|nghìn|ngàn)\b/i);
+    if (kMatch) {
+      return Math.round(parseFloat(kMatch[1]) * 1000);
+    }
+
+    // 2. Dạng 1tr, 2 triệu, 1.5tr, 2 củ
+    const trMatch = text.match(/(\d+(?:\.\d+)?)\s*(?:tr|triệu|trieu|củ|cu|m)\b/i);
+    if (trMatch) {
+      return Math.round(parseFloat(trMatch[1]) * 1000000);
+    }
+
+    // 3. Dạng số có dấu chấm/phẩy: 50.000, 100.000, 500.000, hoặc số thuần: 50000, 100000
+    const rawNumberMatch = text.match(/(?:nạp|nap)\s*(?:tiền|ví|khoản)?\s*(\d{1,3}(?:[.,]\d{3})+|\d{4,9})\s*(?:đ|đồng|vnd)?/i);
+    if (rawNumberMatch) {
+      const cleanNum = rawNumberMatch[1].replace(/[.,]/g, '');
+      return parseInt(cleanNum, 10);
+    }
+
+    return undefined;
   }
 
   /**
@@ -147,25 +220,63 @@ export class SemanticQueryParser {
       return 'WALLET_BALANCE';
     }
 
-    // 2. Nạp tiền ví
-    if (
+    // 2. Nạp tiền ví (Nạp 50k, tôi muốn nạp 50k, nạp 100k vào ví, nạp tiền, nạp ví, cách nạp, nạp qua payos/vietqr...)
+    const isDepositIntent =
       lower.includes('nạp tiền') ||
       lower.includes('nap tien') ||
       lower.includes('nạp ví') ||
       lower.includes('nap vi') ||
-      lower.includes('nạp tiền vào ví') ||
-      lower.includes('nap tien vao vi') ||
-      lower.includes('muốn nạp tiền') ||
-      lower.includes('muon nap tien') ||
-      lower.includes('cách nạp tiền') ||
-      lower.includes('cach nap tien') ||
-      lower.includes('nạp thêm tiền') ||
-      lower.includes('nap them tien')
-    ) {
+      lower.includes('nạp vào ví') ||
+      lower.includes('nap vao vi') ||
+      lower.includes('nạp vô ví') ||
+      lower.includes('nap vo vi') ||
+      lower.includes('muốn nạp') ||
+      lower.includes('muon nap') ||
+      lower.includes('cần nạp') ||
+      lower.includes('can nap') ||
+      lower.includes('cách nạp') ||
+      lower.includes('cach nap') ||
+      lower.includes('hướng dẫn nạp') ||
+      lower.includes('huong dan nap') ||
+      lower.includes('nạp thêm') ||
+      lower.includes('nap them') ||
+      lower.includes('nạp payos') ||
+      lower.includes('nạp vietqr') ||
+      /(?:nạp|nap)\s*(?:\d+|tiền|tien|ví|vi|[kKmMđĐ])/i.test(lower) ||
+      /(?:nạp|nap)\s+(?:\d+|nửa|một|hai|ba|bốn|năm)\s*(?:k|nghìn|ngàn|tr|triệu|củ|m|đồng|đ)/i.test(lower);
+
+    if (isDepositIntent && !lower.includes('cọc') && !lower.includes('đặt cọc') && !lower.includes('hoàn cọc')) {
       return 'WALLET_DEPOSIT';
     }
 
-    // 3. Xem lịch hẹn
+    // 3. Đặt lịch hẹn xem phòng (Function Calling Tool: BOOK_APPOINTMENT) - Ưu tiên cao hơn VIEW_APPOINTMENTS
+    if (
+      lower.includes('đặt lịch') ||
+      lower.includes('dat lich') ||
+      lower.includes('book lịch') ||
+      lower.includes('book lich') ||
+      lower.includes('hẹn xem phòng') ||
+      lower.includes('hen xem phong') ||
+      lower.includes('hẹn chủ trọ') ||
+      lower.includes('hen chu tro') ||
+      lower.includes('hẹn gặp') ||
+      lower.includes('muốn xem phòng') ||
+      lower.includes('muon xem phong') ||
+      lower.includes('lên lịch xem') ||
+      lower.includes('len lich xem') ||
+      (lower.includes('lịch hẹn') &&
+        (lower.includes('cho phòng') ||
+          lower.includes('lúc') ||
+          lower.includes('ngày') ||
+          lower.includes('h') ||
+          lower.includes('giờ') ||
+          lower.includes('sáng') ||
+          lower.includes('chiều')))
+    ) {
+      return 'BOOK_APPOINTMENT';
+    }
+
+    // 4. Xem danh sách lịch hẹn (VIEW_APPOINTMENTS)
     if (
       lower.includes('lịch hẹn của tôi') ||
       lower.includes('lich hen cua toi') ||
@@ -181,19 +292,66 @@ export class SemanticQueryParser {
       return 'VIEW_APPOINTMENTS';
     }
 
-    // 4. Đăng tin mới
+    // 5. Đăng tin mới (CREATE_LISTING)
     if (
       lower.includes('đăng tin') ||
       lower.includes('dang tin') ||
       lower.includes('tạo tin') ||
       lower.includes('tao tin') ||
       lower.includes('muốn cho thuê') ||
+      lower.includes('muon cho thue') ||
+      lower.includes('có phòng muốn cho thuê') ||
       lower.includes('đăng phòng') ||
-      lower.includes('dang phong')
+      lower.includes('dang phong') ||
+      lower.includes('hướng dẫn đăng bài') ||
+      lower.includes('tạo bài đăng') ||
+      lower.includes('đăng bài cho thuê')
     ) {
       return 'CREATE_LISTING';
     }
 
+    // 6. Gói VIP & Đẩy tin (VIP_PACKAGE)
+    if (
+      lower.includes('gói vip') ||
+      lower.includes('goi vip') ||
+      lower.includes('bảng giá vip') ||
+      lower.includes('bang gia vip') ||
+      lower.includes('vip kim cương') ||
+      lower.includes('vip vàng') ||
+      lower.includes('vip bạc') ||
+      lower.includes('mua vip') ||
+      lower.includes('nâng cấp vip') ||
+      lower.includes('đẩy tin') ||
+      lower.includes('day tin') ||
+      lower.includes('đẩy bài') ||
+      lower.includes('lên top') ||
+      lower.includes('chi phí đăng tin') ||
+      lower.includes('phí đăng tin') ||
+      lower.includes('gói dịch vụ') ||
+      lower.includes('gói hội viên')
+    ) {
+      return 'VIP_PACKAGE';
+    }
+
+    // 7. Quản lý hóa đơn & chốt điện nước & nhắc nợ Zalo (INVOICE_MANAGEMENT)
+    if (
+      lower.includes('chốt điện nước') ||
+      lower.includes('chot dien nuoc') ||
+      lower.includes('lập hóa đơn') ||
+      lower.includes('lap hoa don') ||
+      lower.includes('quản lý hóa đơn') ||
+      lower.includes('quan ly hoa don') ||
+      lower.includes('nhắc nợ') ||
+      lower.includes('nhac no') ||
+      lower.includes('nhắc nợ zalo') ||
+      lower.includes('zalo zns') ||
+      lower.includes('gạch nợ vietqr') ||
+      lower.includes('tính tiền điện nước')
+    ) {
+      return 'INVOICE_MANAGEMENT';
+    }
+
+    // 8. Bản đồ định vị GPS (NEAR_ME_MAP)
     if (
       (lower.includes('gần tôi') ||
         lower.includes('gan toi') ||
@@ -269,7 +427,9 @@ export class SemanticQueryParser {
 
     // 3. Hỏi về Toàn diện Hệ thống & Tính năng Trọ Mate (Trừ thông tin mật)
     const isSystem =
-      (lower.includes('nạp tiền') ||
+      (/(?:nạp|nap)\s*(?:\d+|tiền|tien|ví|vi|[kKmMđĐ])/i.test(lower) ||
+        lower.includes('nạp tiền') ||
+        lower.includes('muốn nạp') ||
         lower.includes('ví') ||
         lower.includes('payos') ||
         lower.includes('vietqr') ||
@@ -601,6 +761,18 @@ export class SemanticQueryParser {
       .replace(new RegExp(`(\\d+)\\s*lốp${nonWordBoundary}`, 'gi'), (_, n) => `${parseInt(n, 10) * 0.1} triệu`)
       .replace(new RegExp(`(\\d+)\\s*xị${nonWordBoundary}`, 'gi'), (_, n) => `${parseInt(n, 10) * 0.1} triệu`);
 
+    // Kiểm tra yêu cầu sắp xếp giá rẻ nhất
+    const isCheapestFirst =
+      lower.includes('rẻ nhất') ||
+      lower.includes('re nhat') ||
+      lower.includes('rẻ hơn') ||
+      lower.includes('thấp nhất') ||
+      lower.includes('thap nhat') ||
+      lower.includes('giá mềm') ||
+      lower.includes('gia mem') ||
+      lower.includes('hạt dẻ') ||
+      lower.includes('hat de');
+
     // Dạng 1: Khoảng giá "2 - 3.5 triệu", "từ 2tr đến 3tr5", "2 củ đến 3 củ rưỡi", "từ 2 đến 4 triệu"
     const rangeMatch = normalized.match(
       /(\d+(?:[.,]\d+)?)\s*(?:triệu|trieu|tr)?\s*(?:-|đến|den|tới|toi)\s*(\d+(?:[.,]\d+)?)\s*(?:triệu|trieu|tr)/i,
@@ -611,6 +783,7 @@ export class SemanticQueryParser {
       return {
         minPrice: Math.round(min * 1_000_000),
         maxPrice: Math.round(max * 1_000_000),
+        isCheapestFirst,
       };
     }
 
@@ -620,7 +793,7 @@ export class SemanticQueryParser {
     );
     if (underMatch) {
       const val = parseFloat(underMatch[1].replace(',', '.'));
-      return { maxPrice: Math.round(val * 1_000_000) };
+      return { maxPrice: Math.round(val * 1_000_000), isCheapestFirst };
     }
 
     // Dạng 3: "tầm 3 triệu" / "khoảng 3 triệu" / "tầm 2tr"
@@ -629,7 +802,7 @@ export class SemanticQueryParser {
     );
     if (approxMatch) {
       const val = parseFloat(approxMatch[1].replace(',', '.'));
-      return { maxPrice: Math.round(val * 1_000_000) };
+      return { maxPrice: Math.round(val * 1_000_000), isCheapestFirst };
     }
 
     // Dạng 4: "trên 5 triệu" / "tối thiểu 3tr" / "> 3 triệu" / "từ 3 triệu"
@@ -638,7 +811,7 @@ export class SemanticQueryParser {
     );
     if (overMatch) {
       const val = parseFloat(overMatch[1].replace(',', '.'));
-      return { minPrice: Math.round(val * 1_000_000) };
+      return { minPrice: Math.round(val * 1_000_000), isCheapestFirst };
     }
 
     // Dạng 5: Số triệu đứng độc lập kèm từ khóa giá: "giá 3 triệu", "giá 2.5tr", "phòng 3 củ"
@@ -647,10 +820,10 @@ export class SemanticQueryParser {
     );
     if (simpleMatch) {
       const val = parseFloat(simpleMatch[1].replace(',', '.'));
-      return { maxPrice: Math.round(val * 1_000_000) };
+      return { maxPrice: Math.round(val * 1_000_000), isCheapestFirst };
     }
 
-    return {};
+    return { isCheapestFirst };
   }
 
   /**

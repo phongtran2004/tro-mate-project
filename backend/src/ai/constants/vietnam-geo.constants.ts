@@ -67,6 +67,7 @@ export const VIETNAM_DISTRICTS: DistrictEntity[] = [
   { keywords: ['ngũ hành sơn', 'ngu hanh son'], name: 'Ngũ Hành Sơn', province: 'Đà Nẵng' },
   { keywords: ['liên chiểu', 'lien chieu'], name: 'Liên Chiểu', province: 'Đà Nẵng' },
   { keywords: ['cẩm lệ', 'cam le'], name: 'Cẩm Lệ', province: 'Đà Nẵng' },
+  { keywords: ['thành phố ninh bình', 'tp ninh bình', 'tp. ninh bình', 'tp ninh binh'], name: 'Thành phố Ninh Bình', province: 'Ninh Bình' },
 ];
 
 export const VIETNAM_UNIVERSITIES: UniversityEntity[] = [
@@ -222,6 +223,16 @@ export const VIETNAM_UNIVERSITIES: UniversityEntity[] = [
     longitude: 105.7766,
     radiusKm: 2.5,
     keywords: ['tài chính', 'học viện tài chính', 'mỏ địa chất', 'aof'],
+  },
+  {
+    name: 'ĐH Hoa Lư (Ninh Bình)',
+    shortName: 'HLU',
+    district: 'Thành phố Ninh Bình',
+    province: 'Ninh Bình',
+    latitude: 20.2520,
+    longitude: 105.9740,
+    radiusKm: 6.0,
+    keywords: ['hoa lư', 'hoa lu', 'đại học hoa lư', 'dai hoc hoa lu', 'đh hoa lư', 'dh hoa lu', 'trường đại học hoa lư'],
   },
 ];
 

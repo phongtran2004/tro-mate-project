@@ -364,9 +364,15 @@ export function usePostListingForm(options?: UsePostListingFormOptions) {
             contactName: formData.contactName || undefined,
             contactPhone: formData.contactPhone || undefined,
             contactEmail: formData.contactEmail || undefined,
-            // Cập nhật toa độ GPS nếu user đã thay đổi
-            coordinateLat: formData.coordinateLat ?? undefined,
-            coordinateLng: formData.coordinateLng ?? undefined,
+            // Cập nhật tọa độ GPS nếu user đã thay đổi (làm sạch tránh lỗi validation)
+            coordinateLat:
+              formData.coordinateLat != null && !isNaN(Number(formData.coordinateLat))
+                ? Number(Number(formData.coordinateLat).toFixed(7))
+                : undefined,
+            coordinateLng:
+              formData.coordinateLng != null && !isNaN(Number(formData.coordinateLng))
+                ? Number(Number(formData.coordinateLng).toFixed(7))
+                : undefined,
             images: listingImages,
           },
         }).unwrap();
@@ -559,9 +565,15 @@ export function usePostListingForm(options?: UsePostListingFormOptions) {
           contactName: formData.contactName || undefined,
           contactPhone: formData.contactPhone || undefined,
           contactEmail: formData.contactEmail || undefined,
-          // Toa do GPS chinh xac — neu co se hien thi chinh xac tren ban do
-          coordinateLat: formData.coordinateLat ?? undefined,
-          coordinateLng: formData.coordinateLng ?? undefined,
+          // Tọa độ GPS chính xác — làm sạch giá trị số chuẩn float
+          coordinateLat:
+            formData.coordinateLat != null && !isNaN(Number(formData.coordinateLat))
+              ? Number(Number(formData.coordinateLat).toFixed(7))
+              : undefined,
+          coordinateLng:
+            formData.coordinateLng != null && !isNaN(Number(formData.coordinateLng))
+              ? Number(Number(formData.coordinateLng).toFixed(7))
+              : undefined,
           images: listingImages,
         }).unwrap();
       } catch (listingErr: any) {

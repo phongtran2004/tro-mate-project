@@ -287,6 +287,117 @@ Trọ Mate là nền tảng PropTech tiên phong kết hợp Trí tuệ nhân t�
         quickReplies: ['Mở Bản đồ số tìm phòng quanh tôi', 'Hướng dẫn đăng tin cho thuê', 'Bảng giá các gói đẩy tin VIP'],
       },
     ],
+    [
+      'hội viên',
+      {
+        content: `### 💎 GÓI HỘI VIÊN CHỦ TRỌ (MEMBERSHIP PACKAGES):
+- Dành riêng cho Chủ trọ quản lý nhiều phòng, tối ưu hóa chi phí đăng tin:
+1. **Quyền lợi nổi bật:**
+   - Tặng kèm voucher đẩy tin VIP Kim Cương / VIP Vàng hàng tháng.
+   - Giảm trực tiếp từ 15% - 30% giá mua các gói đẩy tin lẻ.
+   - Huy hiệu "Chủ trọ Kim Cương / Hội viên uy tín" trên trang cá nhân và tin đăng.
+2. **Cách đăng ký:** Vào mục **Quản lý tài khoản** ➔ Chọn **Gói Hội viên** ➔ Chọn chu kỳ thanh toán (1 tháng, 3 tháng, 1 năm) qua ví Trọ Mate!`,
+        quickReplies: ['Bảng giá các gói đẩy tin VIP', 'Cách nạp tiền vào ví', 'Đăng tin cho thuê mới'],
+      },
+    ],
+    [
+      'duyệt tin',
+      {
+        content: `### ⏱️ QUY ĐỊNH & THỜI GIAN KIỂM DUYỆT TIN ĐĂNG:
+1. **Thời gian duyệt:** Ban quản trị Trọ Mate kiểm duyệt tin đăng trong vòng **30 phút - 2 giờ làm việc** (8h00 - 22h00 hàng ngày).
+2. **Tiêu chuẩn tin được duyệt ngay:**
+   - Địa chỉ phòng trọ chính xác, rõ ràng số nhà, tên đường, phường/xã.
+   - Giá thuê minh bạch, đúng thực tế thị trường.
+   - Tối thiểu 3 ảnh chụp thực tế rõ nét, không chèn watermark số điện thoại đè lên ảnh.
+   - Tài khoản đã xác thực số điện thoại OTP.
+3. **Lưu ý:** Tin đăng có dấu hiệu phòng ảo, lừa đảo cọc sẽ bị từ chối và khóa tài khoản vĩnh viễn!`,
+        quickReplies: ['Mẹo chụp ảnh phòng trọ đẹp', 'Trợ lý AI viết bài tự động', 'Chính sách bảo mật Trọ Mate'],
+      },
+    ],
+    [
+      'chụp ảnh',
+      {
+        content: `### 📸 5 MẸO CHỤP ẢNH PHÒNG TRỌ THU HÚT KHÁCH GẤP 3 LẦN:
+1. **Ánh sáng tự nhiên:** Mở toang rèm cửa sổ và bật tất cả đèn trong phòng, chụp vào ban ngày (9h - 15h).
+2. **Góc chụp rộng:** Đứng ở góc phòng ngang tầm mắt, chụp bao quát toàn bộ không gian sàn và trần.
+3. **Dọn dẹp gọn gàng:** Dọn sạch rác, đồ dùng cá nhân bừa bộn trước khi chụp.
+4. **Đầy đủ các khu vực:** Bắt buộc có ảnh: Không gian ngủ/sinh hoạt, Nhà vệ sinh (WC), Khu vực bếp, Ban công/cửa sổ và Khu để xe/cổng vào.
+5. **Không dùng filter đổi màu:** Chụp chân thực để khách xem phòng thực tế không bị hụt hẫng!`,
+        quickReplies: ['Trợ lý AI viết mô tả phòng', 'Quy trình đăng tin cho thuê', 'Bảng giá gói đẩy tin VIP'],
+      },
+    ],
+    [
+      'tích xanh',
+      {
+        content: `### 🛡️ HUY HIỆU TÍCH XANH CHÍNH CHỦ TRÊN TRỌ MATE:
+1. **Ý nghĩa:** Tích xanh khẳng định tin đăng thuộc sở hữu của chủ nhà hoặc người quản lý chính thức, giúp tăng độ uy tín và lượt liên hệ của khách thuê gấp 3 lần.
+2. **Cách nhận Tích xanh:**
+   - **Bước 1:** Xác thực số điện thoại chính chủ bằng mã OTP.
+   - **Bước 2:** Vào mục **Hồ sơ cá nhân** ➔ Chọn **Xác minh chính chủ**.
+   - **Bước 3:** Tải lên ảnh chụp CCCD/CMND và Giấy chứng nhận quyền sở hữu nhà (hoặc Hợp đồng ủy quyền quản lý vận hành).
+3. **Thời gian xét duyệt:** Trong vòng 24h làm việc.`,
+        quickReplies: ['Quy định kiểm duyệt tin', 'Bảo mật thông tin cá nhân', 'Đăng tin cho thuê mới'],
+      },
+    ],
+    [
+      'thú cưng',
+      {
+        content: `### 🐾 PHÒNG TRỌ CHO PHÉP NUÔI THÚ CƯNG (PET-FRIENDLY):
+- Trọ Mate có hệ thống gắn nhãn riêng cho phòng **Cho phép nuôi thú cưng** (chó, mèo):
+1. **Dành cho Người thuê:** Khi tìm phòng, bạn có thể lọc theo tiện ích "Nuôi thú cưng" hoặc nhắn AI để tìm phòng thoáng mát có ban công.
+2. **Kinh nghiệm thuê phòng:**
+   - Luôn trao đổi trước với chủ nhà về giống thú cưng, cân nặng và thói quen vệ sinh.
+   - Ký cam kết bảo đảm vệ sinh chung, không để thú cưng gây tiếng ồn ảnh hưởng phòng lân cận.
+   - Chủ nhà có thể yêu cầu phụ thu vệ sinh hoặc tiền cọc thiết bị nếu thú cưng làm hư hại rèm/nệm.`,
+        quickReplies: ['Tìm phòng có ban công thoáng', 'Kinh nghiệm thuê phòng trọ', 'Mẫu hợp đồng thuê trọ'],
+      },
+    ],
+    [
+      'khóa vân tay',
+      {
+        content: `### 🔐 PHÒNG TRỌ GIỜ GIẤC TỰ DO & KHÓA VÂN TAY:
+1. **Đặc điểm nổi bật:**
+   - Không chung chủ, bạn được cấp vân tay hoặc thẻ từ để ra vào cổng 24/24.
+   - Hệ thống camera an ninh giám sát hành lang và khu để xe xuyên suốt ngày đêm.
+2. **Lợi ích:** Cực kỳ phù hợp cho sinh viên làm thêm ca tối hoặc người đi làm văn phòng linh hoạt giờ giấc.
+👉 Bạn có thể nhắn cho mình: *"Tìm phòng trọ giờ giấc tự do không chung chủ"* kèm khu vực mong muốn để mình lọc ngay nhé!`,
+        quickReplies: ['Tìm phòng giờ giấc tự do', 'Tìm phòng có camera an ninh', 'Kinh nghiệm xem phòng thực tế'],
+      },
+    ],
+    [
+      'sleepbox',
+      {
+        content: `### 📦 MÔ HÌNH SLEEPBOX & KÍ TÚC XÁ CAO CẤP:
+1. **Đặc điểm:** Mô hình phòng ngủ dạng hộp kén riêng tư, trang bị đầy đủ nệm, bàn gấp, đèn đọc sách, ổ cắm điện, máy lạnh 24/7 và rèm che tuyệt đối kín đáo.
+2. **Giá thuê:** Dao động từ **900.000đ - 1.800.000đ/tháng** (thường đã bao trọn gói tiền điện, tiền nước, wifi và dọn vệ sinh hàng tuần).
+3. **Ưu điểm:** Chi phí siêu tiết kiệm, không gian sạch sẽ, vị trí trung tâm gần các trường đại học lớn.`,
+        quickReplies: ['Tìm Sleepbox giá rẻ gần tôi', 'So sánh Sleepbox và Phòng trọ thường', 'Kinh nghiệm ở KTX'],
+      },
+    ],
+    [
+      'hoàn cọc',
+      {
+        content: `### 💰 QUY TRÌNH & ĐIỀU KIỆN HOÀN LẠI TIỀN CỌC KHI HẾT HỢP ĐỒNG:
+1. **Thời gian báo trước:** Báo cho chủ nhà trước tối thiểu **30 ngày** (hoặc theo số ngày ghi rõ trong Hợp đồng thuê).
+2. **Chốt số điện nước:** Cùng chủ trọ ghi lại chỉ số công tơ điện nước vào ngày trả phòng.
+3. **Đối chiếu hiện trạng:** Kiểm kê lại tài sản, đồ đạc theo **Biên bản bàn giao lúc nhận phòng**.
+4. **Nhận lại tiền cọc:** Chủ trọ trừ đi tiền điện nước kỳ cuối và chi phí hư hỏng (nếu có do lỗi người thuê), sau đó chuyển khoản trả lại tiền cọc ngay khi nhận lại chìa khóa phòng.`,
+        quickReplies: ['Mẫu hợp đồng thuê trọ chuẩn', 'Mẫu biên bản bàn giao phòng', 'Cách giải quyết khi chủ nhà quỵt cọc'],
+      },
+    ],
+    [
+      'bàn giao',
+      {
+        content: `### 📋 CHECKLIST BIÊN BẢN BÀN GIAO PHÒNG TRỌ (CHỐNG MẤT CỌC):
+- Khi nhận phòng, bạn nhất định phải cùng chủ nhà lập biên bản ghi nhận:
+1. **Chỉ số công tơ:** Số điện (kWh) và số nước (m³) tại thời điểm bắt đầu vào ở (chụp ảnh lưu lại).
+2. **Tình trạng tường và gạch:** Ghi nhận các vết nứt, bong tróc sơn, ố vàng sẵn có.
+3. **Thiết bị điện tử:** Kiểm tra máy lạnh (làm lạnh tốt không, remote), bình nóng lạnh, bóng đèn, quạt trần.
+4. **Nhà vệ sinh:** Vòi sen, lavabo, bồn cầu có bị rò rỉ nước hay tắc nghẽn không.
+5. **Chìa khóa & Thẻ từ:** Số lượng chìa khóa cổng, khóa phòng, thẻ xe được cấp.`,
+        quickReplies: ['Quy trình hoàn tiền cọc', 'Mẫu hợp đồng thuê trọ', 'Kinh nghiệm thuê phòng sinh viên'],
+      },
+    ],
   ]);
 
   constructor(
@@ -301,6 +412,21 @@ Trọ Mate là nền tảng PropTech tiên phong kết hợp Trí tuệ nhân t�
   async chat(dto: CopilotChatDto, abortSignal?: AbortSignal, userId?: string): Promise<CopilotChatResponse> {
     const rawText = dto.message.trim();
     const parsed = this.queryParser.parse(rawText);
+
+    // Lưu vết câu hỏi vào CSDL (SearchQuery) nếu có userId để phục vụ thống kê & analytics
+    if (userId) {
+      this.prisma.searchQuery
+        .create({
+          data: {
+            rawQuery: rawText,
+            searchType: 'AI_COPILOT',
+            userId,
+          },
+        })
+        .catch((err) => {
+          this.logger.debug(`Failed to log searchQuery: ${err.message}`);
+        });
+    }
 
     // 0. Kế thừa ngữ cảnh đàm thoại đa lượt (Multi-turn Context Continuity)
     // Nếu câu hỏi hiện tại thiếu địa điểm (ví dụ: "Có phòng nào có ban công không bạn?"),
@@ -364,7 +490,7 @@ Trọ Mate là nền tảng PropTech tiên phong kết hợp Trí tuệ nhân t�
     }
 
     // 7. Tìm kiếm phòng trọ (Geospatial Radius & Multi-Tier Resolution)
-    return this.handleListingSearch(parsed, dto, abortSignal);
+    return this.handleListingSearch(parsed, dto, abortSignal, userId);
   }
 
   // ==========================================
@@ -416,14 +542,27 @@ Trọ Mate là nền tảng PropTech tiên phong kết hợp Trí tuệ nhân t�
 
     // 2. Nạp tiền ví
     if (actionType === 'WALLET_DEPOSIT') {
+      const depositAmount = parsed.actionPayload?.depositAmount;
+      const formattedAmount = depositAmount ? `${depositAmount.toLocaleString('vi-VN')} đ` : null;
+      const buttonLabel = formattedAmount ? `Nạp ${formattedAmount} vào ví` : 'Nạp tiền vào ví';
+
       return {
-        message: `### ⚡ NẠP TIỀN VÀO VÍ TRỌ MATE QUA VIETQR (PAYOS 24/7):\n- Nạp tiền tức thì qua mã QR ngân hàng Napas 247, hệ thống tự động cộng tiền sau 30 giây.\n- Miễn phí 100% phí giao dịch nạp tiền.\n\nBấm nút bên dưới để mở cửa sổ nạp tiền và chọn mức nạp phù hợp:`,
+        message: depositAmount
+          ? `### ⚡ NẠP ${formattedAmount} VÀO VÍ TRỌ MATE QUA VIETQR (PAYOS 24/7):\n- Nạp tiền tự động qua mã QR ngân hàng Napas 247 (tích hợp PayOS), hệ thống tự động gạch nợ và cộng số dư sau **30 giây**.\n- Miễn phí 100% phí giao dịch.\n\nBấm nút bên dưới để mở cửa sổ nạp tiền và thanh toán nhanh số tiền **${formattedAmount}**:`
+          : `### ⚡ NẠP TIỀN VÀO VÍ TRỌ MATE QUA VIETQR (PAYOS 24/7):\n- Nạp tiền tức thì qua mã QR ngân hàng Napas 247, hệ thống tự động cộng tiền sau **30 giây**.\n- Miễn phí 100% phí giao dịch nạp tiền.\n\nBấm nút bên dưới để mở cửa sổ nạp tiền và chọn mức nạp phù hợp:`,
         suggestedListings: [],
         actions: [
-          { label: 'Nạp tiền vào ví', actionType: 'DEPOSIT', url: '#deposit', icon: 'wallet' },
-          { label: 'Lịch sử giao dịch', actionType: 'NAVIGATE', url: '/quan-ly/goi-dich-vu', icon: 'history' },
+          {
+            label: buttonLabel,
+            actionType: 'DEPOSIT',
+            url: '#deposit',
+            icon: 'wallet',
+            metadata: depositAmount ? { amount: depositAmount } : undefined,
+          },
+          { label: 'Kiểm tra số dư ví', actionType: 'NAVIGATE', url: '#balance', icon: 'credit-card' },
+          { label: 'Bảng giá gói đẩy tin VIP', actionType: 'NAVIGATE', url: '/quan-ly/goi-dich-vu', icon: 'zap' },
         ],
-        quickReplies: ['Kiểm tra số dư của tôi', 'Bảng giá các gói đẩy tin VIP', 'Quy trình đẩy tin lên đầu'],
+        quickReplies: ['Kiểm tra số dư của tôi', 'Bảng giá các gói đẩy tin VIP', 'Cách đăng tin cho thuê mới'],
         sessionId: dto.sessionId || `session-${Date.now()}`,
       };
     }
@@ -447,7 +586,7 @@ Trọ Mate là nền tảng PropTech tiên phong kết hợp Trí tuệ nhân t�
           message: `### 📅 QUẢN LÝ LỊCH HẸN XEM PHÒNG TRỌ:\nBạn đang có **${appointmentCount} lịch hẹn** xem phòng đang chờ hoặc đã xác nhận.\n\nBấm nút bên dưới để xem chi tiết thời gian, địa chỉ phòng và số điện thoại liên hệ nhé!`,
           suggestedListings: [],
           actions: [
-            { label: 'Xem danh sách lịch hẹn', actionType: 'NAVIGATE', url: '/quan-ly/khach-hang', icon: 'calendar' },
+            { label: 'Xem danh sách lịch hẹn', actionType: 'NAVIGATE', url: '/quan-ly/khach-hang' },
           ],
           quickReplies: ['Kinh nghiệm đi xem phòng thực tế', 'Cách hủy hoặc dời lịch hẹn', 'Tìm thêm phòng khác'],
           sessionId: dto.sessionId || `session-${Date.now()}`,
@@ -457,9 +596,179 @@ Trọ Mate là nền tảng PropTech tiên phong kết hợp Trí tuệ nhân t�
           message: `### 📅 LỊCH HẸN XEM PHÒNG TRỌ:\nVui lòng đăng nhập để xem danh sách các lịch hẹn xem phòng trọ mà bạn đã đặt với chủ nhà!`,
           suggestedListings: [],
           actions: [
-            { label: 'Đăng nhập ngay', actionType: 'LOGIN', url: '/dang-nhap', icon: 'log-in' },
+            { label: 'Đăng nhập ngay', actionType: 'LOGIN', url: '/dang-nhap' },
           ],
           quickReplies: ['Quy trình đặt lịch xem phòng', 'Kinh nghiệm xem phòng thực tế'],
+          sessionId: dto.sessionId || `session-${Date.now()}`,
+        };
+      }
+    }
+
+    // 3.5 Đặt lịch hẹn xem phòng (Function Calling Tool: BOOK_APPOINTMENT)
+    if (actionType === 'BOOK_APPOINTMENT') {
+      const targetQuery = parsed.actionPayload?.targetListingQuery || parsed.rawText;
+      const scheduledTime = parsed.actionPayload?.time || '09:00';
+
+      // 1. Tìm kiếm phòng trong CSDL theo tiêu đề hoặc địa chỉ
+      let matchedListing = await this.prisma.listing.findFirst({
+        where: {
+          status: ListingStatus.PUBLISHED,
+          OR: [
+            { title: { contains: targetQuery.slice(0, 35), mode: 'insensitive' } },
+            { room: { property: { address: { contains: targetQuery.slice(0, 35), mode: 'insensitive' } } } },
+            { room: { property: { name: { contains: targetQuery.slice(0, 35), mode: 'insensitive' } } } },
+          ],
+        },
+        select: {
+          id: true,
+          title: true,
+          rentalPrice: true,
+          images: { take: 1, select: { imageUrl: true } },
+          room: {
+            select: {
+              area: true,
+              property: {
+                select: {
+                  name: true,
+                  address: true,
+                  ward: true,
+                  district: true,
+                  province: true,
+                  ownerId: true,
+                  owner: {
+                    select: {
+                      id: true,
+                      fullName: true,
+                      avatarUrl: true,
+                      phoneNumber: {
+                        select: { number: true },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      });
+
+      // 2. Nếu chưa thấy, trích xuất các từ khóa đặc trưng (Lê Đại Hành, Hoa Lư, studio...)
+      if (!matchedListing) {
+        const keywords = ['Lê Đại Hành', 'Hoa Lư', 'studio', 'Ninh Bình'].filter((kw) =>
+          targetQuery.toLowerCase().includes(kw.toLowerCase()),
+        );
+        if (keywords.length > 0) {
+          matchedListing = await this.prisma.listing.findFirst({
+            where: {
+              status: ListingStatus.PUBLISHED,
+              AND: keywords.map((kw) => ({
+                OR: [
+                  { title: { contains: kw, mode: 'insensitive' } },
+                  { room: { property: { address: { contains: kw, mode: 'insensitive' } } } },
+                ],
+              })),
+            },
+            select: {
+              id: true,
+              title: true,
+              rentalPrice: true,
+              images: { take: 1, select: { imageUrl: true } },
+              room: {
+                select: {
+                  area: true,
+                  property: {
+                    select: {
+                      name: true,
+                      address: true,
+                      ward: true,
+                      district: true,
+                      province: true,
+                      ownerId: true,
+                      owner: {
+                        select: {
+                          id: true,
+                          fullName: true,
+                          avatarUrl: true,
+                          phoneNumber: {
+                            select: { number: true },
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          });
+        }
+      }
+
+      if (matchedListing) {
+        const prop = matchedListing.room?.property;
+        const owner = prop?.owner;
+        const phone = owner?.phoneNumber?.number || '';
+        const formattedPrice = Number(matchedListing.rentalPrice).toLocaleString('vi-VN');
+        const formattedAddress = `${prop?.address}, ${prop?.ward}, ${prop?.district}, ${prop?.province}`;
+
+        return {
+          message: `### 📅 XÁC NHẬN ĐẶT LỊCH HẸN XEM PHÒNG TRỌ:\n\nTrợ lý AI đã ghi nhận yêu cầu đặt lịch hẹn của bạn:\n- **Phòng:** ${matchedListing.title}\n- **Thời gian hẹn:** **${scheduledTime}** hôm nay / ngày mai\n- **Địa chỉ xem phòng:** ${formattedAddress}\n- **Giá thuê:** ${formattedPrice} đ/tháng\n- **Chủ trọ liên hệ:** ${owner?.fullName || 'Chủ trọ Trọ Mate'} (${phone ? `SĐT: ${phone}` : 'Đã xác thực'})\n\nBấm nút **"Xác nhận đặt lịch xem phòng lúc ${scheduledTime}"** bên dưới để mở cửa sổ hoàn tất lịch hẹn và gửi thông báo trực tiếp tới chủ trọ nhé!`,
+          suggestedListings: [
+            {
+              id: matchedListing.id,
+              title: matchedListing.title,
+              rentalPrice: Number(matchedListing.rentalPrice),
+              area: matchedListing.room?.area || 25,
+              address: formattedAddress,
+              imageUrl: matchedListing.images?.[0]?.imageUrl || null,
+              vipTier: 'NORMAL',
+            },
+          ],
+          actions: [
+            {
+              label: `Xác nhận đặt lịch xem phòng lúc ${scheduledTime}`,
+              actionType: 'BOOK_APPOINTMENT',
+              url: `/phong-tro/${matchedListing.id}`,
+              metadata: {
+                listingId: matchedListing.id,
+                listingTitle: matchedListing.title,
+                scheduledTime,
+                landlord: {
+                  id: owner?.id || prop?.ownerId,
+                  fullName: owner?.fullName || 'Chủ nhà',
+                  phoneNumber: phone,
+                  avatarUrl: owner?.avatarUrl || null,
+                  isPhoneVerified: true,
+                },
+              },
+            },
+            {
+              label: 'Xem chi tiết phòng',
+              actionType: 'NAVIGATE',
+              url: `/phong-tro/${matchedListing.id}`,
+            },
+          ],
+          quickReplies: [
+            'Xem danh sách lịch hẹn của tôi',
+            'Kinh nghiệm đi xem phòng trọ thực tế',
+            'Tìm thêm phòng khác quanh khu vực này',
+          ],
+          sessionId: dto.sessionId || `session-${Date.now()}`,
+        };
+      } else {
+        return {
+          message: `### 📅 ĐẶT LỊCH HẸN XEM PHÒNG TRỌ:\n\nBạn đang muốn đặt lịch xem phòng vào lúc **${scheduledTime}**. Tuy nhiên, mình chưa tìm thấy thông tin chính xác của phòng trọ này trong hệ thống.\n\nBạn có thể tìm kiếm phòng trọ mong muốn bên dưới và bấm nút **"Đặt lịch xem phòng"** ngay trên trang chi tiết nhé!`,
+          suggestedListings: [],
+          actions: [
+            {
+              label: 'Tìm kiếm phòng trọ',
+              actionType: 'NAVIGATE',
+              url: '/phong-tro',
+            },
+          ],
+          quickReplies: [
+            'Tìm phòng trọ gần tôi nhất',
+            'Xem danh sách lịch hẹn của tôi',
+          ],
           sessionId: dto.sessionId || `session-${Date.now()}`,
         };
       }
@@ -468,35 +777,65 @@ Trọ Mate là nền tảng PropTech tiên phong kết hợp Trí tuệ nhân t�
     // 4. Đăng tin mới
     if (actionType === 'CREATE_LISTING') {
       return {
-        message: `### ✍️ ĐĂNG TIN CHO THUÊ PHÒNG TRỌ TRÊN TRỌ MATE:\n- Đăng tin hoàn toàn miễn phí, tiếp cận hàng chục ngàn sinh viên và người thuê trọ mỗi ngày.\n- Tích hợp **Trợ lý AI viết bài tự động**: Tự động sinh tiêu đề chuẩn SEO và mô tả phòng trọ thu hút!`,
+        message: `### ✍️ ĐĂNG TIN CHO THUÊ PHÒNG TRỌ TRÊN TRỌ MATE:\n- Đăng tin hoàn toàn miễn phí, tiếp cận hàng chục ngàn sinh viên và người thuê trọ mỗi ngày.\n- Tích hợp **Trợ lý AI viết bài tự động**: Tự động sinh tiêu đề chuẩn SEO và mô tả phòng trọ thu hút!\n\nBấm nút bên dưới để bắt đầu đăng tin cho thuê phòng của bạn:`,
         suggestedListings: [],
         actions: [
           { label: 'Đăng tin cho thuê mới', actionType: 'NAVIGATE', url: '/dang-tin', icon: 'plus-circle' },
+          { label: 'Bảng giá gói đẩy tin VIP', actionType: 'NAVIGATE', url: '/quan-ly/goi-dich-vu', icon: 'zap' },
         ],
         quickReplies: ['Trợ lý AI viết tin đăng hoạt động thế nào', 'Bảng giá gói đẩy tin VIP', 'Quy định duyệt tin'],
         sessionId: dto.sessionId || `session-${Date.now()}`,
       };
     }
 
-    // 5. Gần tôi / Bản đồ GPS
-    if (actionType === 'NEAR_ME_MAP') {
-      // Nếu client đã gửi tọa độ GPS:
-      if (dto.latitude && dto.longitude) {
-        return this.handleListingSearch(parsed, dto, abortSignal);
-      }
+    // 4.5 Gói VIP & Đẩy tin (VIP_PACKAGE)
+    if (actionType === 'VIP_PACKAGE') {
       return {
-        message: `### 📍 TÌM PHÒNG TRỌ GẦN VỊ TRÍ CỦA BẠN (GPS):\nĐể tìm các phòng trọ gần bạn nhất kèm khoảng cách chính xác theo km, bạn có thể mở ngay Bản đồ số thông minh của Trọ Mate bên dưới:`,
+        message: `### 🚀 BẢNG GIÁ & QUYỀN LỢI CÁC GÓI ĐẨY TIN VIP:\n\n1. **💎 VIP Kim Cương (Diamond):** Ghim Top 1 toàn sàn, khung viền đỏ nổi bật, nhãn Kim Cương sang trọng. Tiếp cận khách thuê gấp 10 lần.\n2. **⭐ VIP Vàng (Gold):** Ghim Top 2 danh sách, khung viền cam, ưu tiên hiển thị cao trên kết quả tìm kiếm.\n3. **🥈 VIP Bạc (Silver):** Ghim Top 3, chi phí tiết kiệm cho chủ trọ cá nhân.\n4. **⚡ Gói Đẩy Tin Tự Động:** Tự động đưa tin lên đầu trang vào các khung giờ vàng (11h30 và 19h30).\n\nBấm nút bên dưới để xem bảng giá chi tiết và kích hoạt gói VIP cho phòng của bạn:`,
         suggestedListings: [],
         actions: [
-          { label: 'Mở Bản đồ tìm phòng gần tôi', actionType: 'OPEN_GPS', url: '/ban-do?nearMe=true', icon: 'map-pin' },
+          { label: 'Xem bảng giá & Mua gói VIP', actionType: 'NAVIGATE', url: '/quan-ly/goi-dich-vu', icon: 'zap' },
+          { label: 'Nạp tiền vào ví', actionType: 'DEPOSIT', url: '#deposit', icon: 'wallet' },
         ],
-        quickReplies: ['Lọc phòng bán kính dưới 3km', 'Tìm phòng gần trường Đại học', 'Cách đo khoảng cách tới chỗ làm'],
+        quickReplies: ['Cách nạp tiền vào ví', 'Mẹo chụp ảnh phòng trọ đẹp', 'Trợ lý AI viết mô tả phòng'],
+        sessionId: dto.sessionId || `session-${Date.now()}`,
+      };
+    }
+
+    // 4.6 Quản lý hóa đơn & điện nước & nhắc nợ Zalo (INVOICE_MANAGEMENT)
+    if (actionType === 'INVOICE_MANAGEMENT') {
+      return {
+        message: `### 🧾 QUẢN LÝ HÓA ĐƠN & CHỐT ĐIỆN NƯỚC (PMS):\n\n1. **Chốt số điện nước:** Cuối tháng chỉ cần nhập số điện (kWh) và nước (m³) mới, hệ thống tự động trừ chỉ số cũ và nhân đơn giá.\n2. **Xuất hóa đơn VietQR:** Mỗi hóa đơn phòng có một mã QR chuyển khoản riêng biệt, khách thanh toán là tự động gạch nợ thành công.\n3. **Nhắc nợ Zalo ZNS 1-chạm:** Gửi tin nhắn thông báo tiền phòng trực tiếp vào Zalo người thuê chỉ với 1 cú click.\n\nBấm nút bên dưới để vào mục Quản lý Hóa đơn:`,
+        suggestedListings: [],
+        actions: [
+          { label: 'Mở Quản lý Hóa đơn', actionType: 'NAVIGATE', url: '/quan-ly/hoa-don', icon: 'file-text' },
+          { label: 'Hướng dẫn chốt số điện nước', actionType: 'NAVIGATE', url: '/tro-giup/chot-dien-nuoc', icon: 'help-circle' },
+        ],
+        quickReplies: ['Cách lập hóa đơn điện nước', 'Gạch nợ tự động VietQR', 'Quy định giá điện nước nhà nước'],
+        sessionId: dto.sessionId || `session-${Date.now()}`,
+      };
+    }
+
+    // 5. Gần tôi / Bản đồ GPS
+    if (actionType === 'NEAR_ME_MAP') {
+      // Nếu client đã gửi tọa độ GPS: trực tiếp tìm phòng và đề xuất phòng gần nhất
+      if (dto.latitude && dto.longitude) {
+        return this.handleListingSearch(parsed, dto, abortSignal, userId);
+      }
+      return {
+        message: `### 📍 TÌM PHÒNG TRỌ GẦN VỊ TRÍ CỦA BẠN (GPS):\nĐể tìm các phòng trọ gần bạn nhất kèm khoảng cách chính xác theo km, bạn có thể bấm **"Bật định vị tìm phòng gần tôi"** bên dưới hoặc mở Bản đồ số:`,
+        suggestedListings: [],
+        actions: [
+          { label: 'Bật định vị tìm phòng gần tôi', actionType: 'OPEN_GPS', url: '/ban-do?nearMe=true' },
+          { label: 'Xem trên Bản đồ số', actionType: 'NAVIGATE', url: '/ban-do?nearMe=true' },
+        ],
+        quickReplies: ['Lọc phòng bán kính dưới 3km', 'Tìm phòng gần trường Đại học', 'Phòng rẻ nhất gần tôi'],
         sessionId: dto.sessionId || `session-${Date.now()}`,
       };
     }
 
     // Mặc định chuyển sang Listing Search
-    return this.handleListingSearch(parsed, dto, abortSignal);
+    return this.handleListingSearch(parsed, dto, abortSignal, userId);
   }
 
   private handleSecurityGuardrail(sessionId?: string): CopilotChatResponse {
@@ -685,7 +1024,48 @@ Tư vấn súc tích, khách quan, chính xác theo Luật Nhà Ở và Bộ lu�
     parsed: ParsedUserQuery,
     dto: CopilotChatDto,
     abortSignal?: AbortSignal,
+    userId?: string,
   ): Promise<CopilotChatResponse> {
+    const lower = parsed.rawText.toLowerCase();
+
+    // Guardrail: Nếu câu hỏi là tác vụ hệ thống hoặc tài chính mà không có tiêu chí tìm phòng, chuyển hướng ngay để không gợi ý phòng trọ bừa bãi
+    const isActionOrSysQuery =
+      /(?:nạp|nap)\s*(?:\d+|tiền|tien|ví|vi|payos|vietqr)/i.test(lower) ||
+      lower.includes('số dư') ||
+      lower.includes('so du') ||
+      lower.includes('gói vip') ||
+      lower.includes('bảng giá vip') ||
+      lower.includes('đẩy tin') ||
+      lower.includes('hóa đơn') ||
+      lower.includes('chốt điện nước') ||
+      lower.includes('nhắc nợ') ||
+      lower.includes('đăng tin') ||
+      lower.includes('muốn cho thuê');
+
+    const isFindingRoomExplicit =
+      lower.includes('tìm phòng') ||
+      lower.includes('thuê phòng') ||
+      lower.includes('có phòng') ||
+      lower.includes('phòng trọ') ||
+      lower.includes('sleepbox') ||
+      lower.includes('căn hộ') ||
+      lower.includes('ở ghép') ||
+      Boolean(parsed.district || parsed.university || parsed.province);
+
+    if (isActionOrSysQuery && !isFindingRoomExplicit) {
+      if (
+        /(?:nạp|nap)/i.test(lower) ||
+        lower.includes('số dư') ||
+        lower.includes('ví') ||
+        lower.includes('vip') ||
+        lower.includes('hóa đơn') ||
+        lower.includes('đăng tin')
+      ) {
+        return this.handleUserAction(parsed, dto, userId, abortSignal);
+      }
+      return this.handleSystemGuide(parsed, dto, abortSignal);
+    }
+
     const matchingListings = await this.queryRelevantListings(
       parsed.university,
       parsed.district,
@@ -752,7 +1132,7 @@ Tư vấn súc tích, khách quan, chính xác theo Luật Nhà Ở và Bộ lu�
       .slice(0, 4)
       .map(
         (l, i) =>
-          `[Phòng ${i + 1}] ID: ${l.id} | Tiêu đề: ${l.title} | Giá: ${Number(l.rentalPrice).toLocaleString('vi-VN')} đ/tháng | DT: ${l.room?.area || 25}m² | Địa chỉ: ${l.room?.property?.address}, ${l.room?.property?.ward}, ${l.room?.property?.district}, ${l.room?.property?.province} | Tiện ích: ${l.room?.amenities?.map((a: any) => a.name).join(', ') || 'Cơ bản'} | VIP: ${l.vipTier}`,
+          `[Phòng ${i + 1}] ID: ${l.id} | Tiêu đề: ${l.title} | Giá: ${Number(l.rentalPrice).toLocaleString('vi-VN')} đ/tháng | DT: ${l.room?.area || 25}m² | Cự ly: ${l.distanceKm !== undefined ? `Cách vị trí của bạn ~${l.distanceKm} km` : 'Trong khu vực'} | Địa chỉ: ${l.room?.property?.address}, ${l.room?.property?.ward}, ${l.room?.property?.district}, ${l.room?.property?.province} | Tiện ích: ${l.room?.amenities?.map((a: any) => a.name).join(', ') || 'Cơ bản'} | VIP: ${l.vipTier}`,
       )
       .join('\n');
 
@@ -762,7 +1142,8 @@ Tính cách: Nhiệt tình, chu đáo, am hiểu sâu sắc về bất động s
 Quy tắc ứng xử cốt lõi:
 1. Nếu người dùng hỏi tìm phòng: Luôn ưu tiên giới thiệu các phòng thực tế từ danh sách phòng được cung cấp dưới đây. Nêu rõ ưu điểm (vị trí, giá cả, tiện ích). Tuyệt đối KHÔNG đề xuất phòng ở tỉnh/thành phố khác nếu người dùng đã chỉ định tỉnh, quận hoặc trường cụ thể!
 2. Nếu người dùng nhờ gợi ý chung chung (ví dụ: 'đề xuất phòng tốt nhất', 'phòng xịn nhất', không kèm vị trí): Giới thiệu các phòng nổi bật hàng đầu được cung cấp, nêu rõ vị trí và ưu điểm, đồng thời thân thiện mời người dùng chia sẻ thêm khu vực/quận hoặc trường ĐH mong muốn để lọc sát nhất.
-3. Trả lời bằng văn phong tự nhiên, súc tích, chia gạch đầu dòng dễ đọc.`;
+3. Về nạp tiền & ví: Hệ thống Trọ Mate tích hợp cổng thanh toán VietQR Napas 24/7 (cổng PayOS) tự động 100%. Tuyệt đối KHÔNG ĐƯỢC NÓI 'tính năng nạp tiền tạm bảo trì' hay 'không áp dụng qua chat'. Thay vào đó, hướng dẫn người dùng bấm nút nạp tiền trên màn hình.
+4. Trả lời bằng văn phong tự nhiên, súc tích, chia gạch đầu dòng dễ đọc.`;
 
     const prompt = `Lịch sử đàm thoại gần đây:
 ${dto.history?.map((h) => `${h.role === 'user' ? 'Khách' : 'Trợ lý'}: ${h.content}`).join('\n') || 'Chưa có'}
@@ -810,15 +1191,18 @@ Hãy trả lời người dùng thật chu đáo và đưa ra lời khuyên thi�
     }
 
     const totalMatches = filteredListings.length;
-    const formattedListings = filteredListings.slice(0, 3).map((l) => ({
-      id: l.id,
-      title: l.title,
-      rentalPrice: Number(l.rentalPrice),
-      area: l.room?.area || 25,
-      address: `${l.room?.property?.address}, ${l.room?.property?.ward}, ${l.room?.property?.district}`,
-      imageUrl: l.images?.[0]?.imageUrl || null,
-      vipTier: l.vipTier,
-    }));
+    const formattedListings = filteredListings.slice(0, 3).map((l) => {
+      const distStr = l.distanceKm !== undefined ? ` • Cách ~${l.distanceKm} km` : '';
+      return {
+        id: l.id,
+        title: l.title,
+        rentalPrice: Number(l.rentalPrice),
+        area: l.room?.area || 25,
+        address: `${l.room?.property?.address}, ${l.room?.property?.ward}, ${l.room?.property?.district}${distStr}`,
+        imageUrl: l.images?.[0]?.imageUrl || null,
+        vipTier: l.vipTier,
+      };
+    });
 
     // Xây dựng URL chuyển hướng kèm bộ lọc tìm kiếm
     const searchParams = new URLSearchParams();
@@ -1044,6 +1428,18 @@ Hãy trả lời người dùng thật chu đáo và đưa ra lời khuyên thi�
     };
   }
 
+  private calculateHaversineDistance(lat1: number, lon1: number, lat2: number, lon2: number): number {
+    const R = 6371; // Bán kính Trái Đất (km)
+    const dLat = ((lat2 - lat1) * Math.PI) / 180;
+    const dLon = ((lon2 - lon1) * Math.PI) / 180;
+    const a =
+      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) *
+      Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    return Math.round(R * c * 10) / 10;
+  }
+
   private async queryRelevantListings(
     university: UniversityEntity | null,
     district: DistrictEntity | null,
@@ -1089,46 +1485,73 @@ Hãy trả lời người dùng thật chu đáo và đưa ra lời khuyên thi�
     try {
       // TIER 0A: GEOSPATIAL BOUNDING BOX THEO VỊ TRÍ GPS CỦA USER (NẾU CÓ)
       if (userLat && userLng) {
-        const radius = 3.0; // 3km quanh người dùng
-        const deltaLat = radius / 111.0;
-        const deltaLng = radius / (111.0 * Math.cos((userLat * Math.PI) / 180));
+        // Tự động mở rộng bán kính tìm kiếm lũy tiến (3km -> 10km -> 30km -> 100km)
+        const progressiveRadii = [3.0, 10.0, 30.0, 100.0];
 
-        const minLat = userLat - deltaLat;
-        const maxLat = userLat + deltaLat;
-        const minLng = userLng - deltaLng;
-        const maxLng = userLng + deltaLng;
+        for (const radius of progressiveRadii) {
+          const deltaLat = radius / 111.0;
+          const deltaLng = radius / (111.0 * Math.cos((userLat * Math.PI) / 180));
 
-        const whereGeoUser: any = {
-          status: ListingStatus.PUBLISHED,
-          room: {
-            property: {
-              status: PropertyStatus.ACTIVE,
-              latitude: { gte: minLat, lte: maxLat },
-              longitude: { gte: minLng, lte: maxLng },
+          const minLat = userLat - deltaLat;
+          const maxLat = userLat + deltaLat;
+          const minLng = userLng - deltaLng;
+          const maxLng = userLng + deltaLng;
+
+          const whereGeoUser: any = {
+            status: ListingStatus.PUBLISHED,
+            room: {
+              property: {
+                status: PropertyStatus.ACTIVE,
+                latitude: { gte: minLat, lte: maxLat },
+                longitude: { gte: minLng, lte: maxLng },
+              },
             },
-          },
-        };
+          };
 
-        if (priceRange.maxPrice || priceRange.minPrice) {
-          whereGeoUser.rentalPrice = {};
-          if (priceRange.maxPrice) whereGeoUser.rentalPrice.lte = priceRange.maxPrice;
-          if (priceRange.minPrice) whereGeoUser.rentalPrice.gte = priceRange.minPrice;
-        }
+          if (priceRange.maxPrice || priceRange.minPrice) {
+            whereGeoUser.rentalPrice = {};
+            if (priceRange.maxPrice) whereGeoUser.rentalPrice.lte = priceRange.maxPrice;
+            if (priceRange.minPrice) whereGeoUser.rentalPrice.gte = priceRange.minPrice;
+          }
 
-        if (features.length > 0) {
-          whereGeoUser.AND = features.map((feat) => this.buildFeatureCondition(feat));
-        }
+          if (features.length > 0) {
+            whereGeoUser.AND = features.map((feat) => this.buildFeatureCondition(feat));
+          }
 
-        const geoUserItems = await this.prisma.listing.findMany({
-          where: whereGeoUser,
-          take: 10,
-          orderBy: [{ priorityLevel: 'desc' }, { isVerified: 'desc' }, { publishedAt: 'desc' }],
-          select: selectProjection,
-        });
+          const rawGeoItems = await this.prisma.listing.findMany({
+            where: whereGeoUser,
+            take: 20,
+            select: selectProjection,
+          });
 
-        if (geoUserItems.length > 0) {
-          this.logger.log(`📍 Found ${geoUserItems.length} listings using User GPS Bounding Box (r=3km)`);
-          return geoUserItems;
+          // Tính khoảng cách Haversine chính xác theo km cho từng phòng
+          const itemsWithDistance = rawGeoItems
+            .map((item) => {
+              const propLat = item.room?.property?.latitude;
+              const propLng = item.room?.property?.longitude;
+              const distanceKm =
+                propLat && propLng ? this.calculateHaversineDistance(userLat, userLng, propLat, propLng) : 999;
+              return { ...item, distanceKm };
+            })
+            .filter((item) => item.distanceKm <= radius);
+
+          if (itemsWithDistance.length > 0) {
+            // Sắp xếp: Nếu người dùng yêu cầu 'rẻ nhất' -> sort theo giá trước, khoảng cách sau. Ngược lại sort theo khoảng cách gần nhất.
+            if (priceRange.isCheapestFirst) {
+              itemsWithDistance.sort(
+                (a, b) => Number(a.rentalPrice) - Number(b.rentalPrice) || a.distanceKm - b.distanceKm,
+              );
+            } else {
+              itemsWithDistance.sort(
+                (a, b) => a.distanceKm - b.distanceKm || Number(a.rentalPrice) - Number(b.rentalPrice),
+              );
+            }
+
+            this.logger.log(
+              `📍 Found ${itemsWithDistance.length} listings using User GPS (radius=${radius}km, cheapestFirst=${Boolean(priceRange.isCheapestFirst)})`,
+            );
+            return itemsWithDistance.slice(0, 6);
+          }
         }
       }
 

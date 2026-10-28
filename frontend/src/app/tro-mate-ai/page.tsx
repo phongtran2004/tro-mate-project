@@ -3,11 +3,13 @@
 import React, { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Bot, Sparkles, Send, ArrowRight, ShieldCheck, Crown } from "lucide-react";
+import { Bot, Sparkles, Send, ArrowRight, ShieldCheck, Crown, RotateCcw } from "lucide-react";
 import { AI_INITIAL_MESSAGES, AI_KNOWLEDGE_BASE, AIChatMessage, matchRealListings } from "@/data/aiData";
 import { useListings } from "@/context/ListingContext";
 import { useAuth } from "@/context/AuthContext";
 import { DepositModal } from "@/components/billing/DepositModal";
+import { ContactLandlordModal } from "@/components/listing/ContactLandlordModal";
+import { LandlordContact } from "@/types/listing";
 import { formatPrice } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
 import { useCopilotChatMutation } from "@/store/api/aiApi";
@@ -19,10 +21,83 @@ export default function TroMateAIPage() {
   const [input, setInput] = useState("");
   const [sessionId, setSessionId] = useState<string>(`session-${Date.now()}`);
   const [isDepositModalOpen, setIsDepositModalOpen] = useState(false);
+  const [depositDefaultAmount, setDepositDefaultAmount] = useState<number>(500000);
+  const [appointmentModal, setAppointmentModal] = useState<{
+    isOpen: boolean;
+    landlord: LandlordContact;
+    listingTitle: string;
+    listingId: string;
+  }>({
+    isOpen: false,
+    landlord: {
+      id: "",
+      name: "",
+      phoneNumber: "",
+      isVerified: false,
+    },
+    listingTitle: "",
+    listingId: "",
+  });
+  const [userLocation, setUserLocation] = useState<{ latitude: number; longitude: number } | null>(null);
+  const textareaRef = React.useRef<HTMLTextAreaElement>(null);
 
   const [copilotChat, { isLoading: isTyping }] = useCopilotChatMutation();
 
-  const handleSendMessage = async (textToSend?: string) => {
+  // Khôi phục lịch sử chat từ localStorage
+  React.useEffect(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const saved = localStorage.getItem("tro_mate_ai_chat_history");
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            setMessages(parsed);
+          }
+        }
+      } catch (e) {
+        console.debug("Failed to load chat history:", e);
+      }
+    }
+  }, []);
+
+  // Tự động lưu lịch sử đàm thoại mỗi khi có tin nhắn mới
+  React.useEffect(() => {
+    if (typeof window !== "undefined" && messages.length > 1) {
+      try {
+        localStorage.setItem("tro_mate_ai_chat_history", JSON.stringify(messages));
+      } catch (e) {
+        console.debug("Failed to persist chat history:", e);
+      }
+    }
+  }, [messages]);
+
+  const handleClearHistory = () => {
+    setMessages(AI_INITIAL_MESSAGES);
+    const newSessionId = `session-${Date.now()}`;
+    setSessionId(newSessionId);
+    if (typeof window !== "undefined") {
+      localStorage.removeItem("tro_mate_ai_chat_history");
+    }
+  };
+
+  React.useEffect(() => {
+    if (typeof window !== "undefined" && navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          setUserLocation({
+            latitude: pos.coords.latitude,
+            longitude: pos.coords.longitude,
+          });
+        },
+        (err) => {
+          console.debug("GPS permission denied or timeout:", err.message);
+        },
+        { enableHighAccuracy: false, timeout: 6000, maximumAge: 600000 }
+      );
+    }
+  }, []);
+
+  const handleSendMessage = async (textToSend?: string, customCoords?: { latitude: number; longitude: number }) => {
     const userText = textToSend || input.trim();
     if (!userText || isTyping) return;
 
@@ -43,10 +118,14 @@ export default function TroMateAIPage() {
         content: m.text,
       }));
 
+      const activeCoords = customCoords || userLocation;
+
       const res = await copilotChat({
         message: userText,
         sessionId,
         history,
+        latitude: activeCoords?.latitude,
+        longitude: activeCoords?.longitude,
       }).unwrap();
 
       const payload = (res as any)?.data?.data || (res as any)?.data || res;
@@ -216,9 +295,20 @@ export default function TroMateAIPage() {
                 <p className="text-[11px] text-slate-500">Trí tuệ nhân tạo tư vấn phòng trọ trực tuyến 24/7</p>
               </div>
             </div>
-            <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full">
-              Trực tuyến
-            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleClearHistory}
+                className="inline-flex items-center gap-1.5 text-xs text-slate-600 hover:text-[#e03c31] bg-slate-100 hover:bg-red-50 border border-slate-200 hover:border-red-200 px-2.5 py-1 rounded-md transition-colors cursor-pointer"
+                title="Làm mới cuộc trò chuyện"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Đoạn chat mới</span>
+              </button>
+              <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full">
+                Trực tuyến
+              </span>
+            </div>
           </div>
 
           {/* Messages */}
@@ -304,7 +394,12 @@ export default function TroMateAIPage() {
                           <button
                             key={actIdx}
                             type="button"
-                            onClick={() => setIsDepositModalOpen(true)}
+                            onClick={() => {
+                              if (act.metadata?.amount) {
+                                setDepositDefaultAmount(Number(act.metadata.amount));
+                              }
+                              setIsDepositModalOpen(true);
+                            }}
                             className={buttonClass}
                           >
                             <span>{cleanLabel}</span>
@@ -331,6 +426,63 @@ export default function TroMateAIPage() {
                             key={actIdx}
                             type="button"
                             onClick={() => openAuthModal('REGISTER')}
+                            className={buttonClass}
+                          >
+                            <span>{cleanLabel}</span>
+                          </button>
+                        );
+                      }
+
+                      if (act.actionType === 'BOOK_APPOINTMENT') {
+                        return (
+                          <button
+                            key={actIdx}
+                            type="button"
+                            onClick={() => {
+                              if (act.metadata?.landlord) {
+                                setAppointmentModal({
+                                  isOpen: true,
+                                  landlord: {
+                                    id: act.metadata.landlord.id || '',
+                                    name: act.metadata.landlord.name || act.metadata.landlord.fullName || 'Chủ trọ',
+                                    phoneNumber: act.metadata.landlord.phoneNumber || '',
+                                    avatar: act.metadata.landlord.avatar || act.metadata.landlord.avatarUrl || undefined,
+                                    isVerified: true,
+                                  },
+                                  listingTitle: act.metadata.listingTitle || 'Phòng trọ',
+                                  listingId: act.metadata.listingId || '',
+                                });
+                              }
+                            }}
+                            className={buttonClass}
+                          >
+                            <span>{cleanLabel}</span>
+                          </button>
+                        );
+                      }
+
+                      if (act.actionType === 'OPEN_GPS') {
+                        return (
+                          <button
+                            key={actIdx}
+                            type="button"
+                            onClick={() => {
+                              if (typeof window !== "undefined" && navigator.geolocation) {
+                                navigator.geolocation.getCurrentPosition(
+                                  (pos) => {
+                                    const loc = { latitude: pos.coords.latitude, longitude: pos.coords.longitude };
+                                    setUserLocation(loc);
+                                    handleSendMessage("Tìm phòng trọ gần tôi nhất", loc);
+                                  },
+                                  () => {
+                                    window.location.href = "/ban-do?nearMe=true";
+                                  },
+                                  { enableHighAccuracy: true, timeout: 8000 }
+                                );
+                              } else {
+                                window.location.href = "/ban-do?nearMe=true";
+                              }
+                            }}
                             className={buttonClass}
                           >
                             <span>{cleanLabel}</span>
@@ -426,14 +578,28 @@ export default function TroMateAIPage() {
                 e.preventDefault();
                 handleSendMessage();
               }}
-              className="flex items-center gap-2 bg-slate-50 p-1.5 rounded-lg border border-slate-300 focus-within:border-[#e03c31] focus-within:bg-white focus-within:ring-1 focus-within:ring-red-200 transition-colors"
+              className="flex items-end gap-2 bg-slate-50 p-2 rounded-lg border border-slate-300 focus-within:border-[#e03c31] focus-within:bg-white focus-within:ring-1 focus-within:ring-red-200 transition-colors"
             >
-              <input
-                type="text"
+              <textarea
+                ref={textareaRef}
+                rows={1}
                 value={input}
-                onChange={(e) => setInput(e.target.value)}
-                placeholder="Nhập nhu cầu của bạn (VD: Tìm phòng trọ quận Gò Vấp dưới 3 triệu có gác...)"
-                className="flex-1 bg-transparent px-2.5 py-1 text-xs sm:text-sm text-slate-900 outline-none placeholder:text-slate-400"
+                onChange={(e) => {
+                  setInput(e.target.value);
+                  e.target.style.height = "auto";
+                  e.target.style.height = `${Math.min(e.target.scrollHeight, 120)}px`;
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey) {
+                    e.preventDefault();
+                    handleSendMessage();
+                    if (textareaRef.current) {
+                      textareaRef.current.style.height = "auto";
+                    }
+                  }
+                }}
+                placeholder="Nhập nhu cầu của bạn (Shift+Enter để xuống dòng)..."
+                className="flex-1 bg-transparent px-2.5 py-1 text-xs sm:text-sm text-slate-900 outline-none placeholder:text-slate-400 resize-none max-h-28 leading-relaxed overflow-y-auto"
               />
               <Button
                 type="submit"
@@ -469,10 +635,10 @@ export default function TroMateAIPage() {
                 🛡 &quot;Kinh nghiệm đặt cọc phòng trọ tránh bị mất tiền&quot;
               </li>
               <li
-                onClick={() => handleSendMessage("Tìm Studio Quận 1 full nội thất có ban công")}
+                onClick={() => handleSendMessage("Tìm Studio full nội thất có ban công")}
                 className="p-2.5 rounded-lg bg-slate-50 hover:bg-red-50 hover:text-[#e03c31] cursor-pointer transition-colors border border-slate-100"
               >
-                🛋 &quot;Tìm Studio Quận 1 full nội thất có ban công&quot;
+                🛋 &quot;Tìm Studio full nội thất có ban công&quot;
               </li>
               <li
                 onClick={() => handleSendMessage("Quy định giá điện nước phòng trọ theo nhà nước")}
@@ -499,7 +665,20 @@ export default function TroMateAIPage() {
       <DepositModal
         isOpen={isDepositModalOpen}
         onClose={() => setIsDepositModalOpen(false)}
+        defaultAmount={depositDefaultAmount}
       />
+
+      {/* Contact & Appointment Modal for AI Copilot */}
+      {appointmentModal.isOpen && (
+        <ContactLandlordModal
+          isOpen={appointmentModal.isOpen}
+          onClose={() => setAppointmentModal((prev) => ({ ...prev, isOpen: false }))}
+          landlord={appointmentModal.landlord}
+          listingTitle={appointmentModal.listingTitle}
+          listingId={appointmentModal.listingId}
+          initialTab="APPOINTMENT"
+        />
+      )}
     </div>
   );
 }
