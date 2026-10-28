@@ -846,10 +846,44 @@ export class AuthService {
     userId: string,
     dto: UpdateProfileDto,
   ): Promise<UserResponseDto> {
+    if (dto.bankAccountNumber !== undefined && dto.bankAccountNumber.trim() !== '') {
+      const cleanAcc = dto.bankAccountNumber.trim();
+      if (!/^\d{6,19}$/.test(cleanAcc)) {
+        throw new BadRequestException('Số tài khoản ngân hàng không hợp lệ (phải từ 6 đến 19 chữ số)');
+      }
+      if (/^(\d)\1+$/.test(cleanAcc)) {
+        throw new BadRequestException('Số tài khoản không tồn tại hoặc không hợp lệ (STK ảo gồm các số lặp lại)');
+      }
+      const sequentialPatterns = ['0123456789', '123456789', '12345678', '123456', '987654321', '87654321'];
+      if (sequentialPatterns.some(p => cleanAcc.includes(p))) {
+        throw new BadRequestException('Số tài khoản không tồn tại hoặc không hợp lệ (STK ảo dạng dãy số liên tiếp)');
+      }
+      if (new Set(cleanAcc.split('')).size <= 2 && cleanAcc.length >= 8) {
+        throw new BadRequestException('Số tài khoản không tồn tại hoặc không hợp lệ (STK ảo nghi ngờ số rác)');
+      }
+    }
+
+    if (dto.email !== undefined && dto.email.trim() !== '') {
+      const cleanEmail = dto.email.trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+        throw new BadRequestException('Định dạng địa chỉ email không hợp lệ');
+      }
+      const existingEmail = await this.prisma.user.findFirst({
+        where: {
+          email: cleanEmail,
+          id: { not: userId },
+        },
+      });
+      if (existingEmail) {
+        throw new ConflictException('Địa chỉ email này đã được sử dụng bởi một tài khoản khác trong hệ thống');
+      }
+    }
+
     const user = await this.prisma.user.update({
       where: { id: userId },
       data: {
         ...(dto.fullName !== undefined && { fullName: dto.fullName.trim() }),
+        ...(dto.email !== undefined && { email: dto.email.trim().toLowerCase() }),
         ...(dto.avatarUrl !== undefined && { avatarUrl: dto.avatarUrl.trim() }),
         ...(dto.bankCode !== undefined && { bankCode: dto.bankCode.trim() }),
         ...(dto.bankName !== undefined && { bankName: dto.bankName.trim() }),
@@ -863,7 +897,13 @@ export class AuthService {
       },
     });
 
-    const roleMeta = await this.calculateUserRoleMetadata(user.id);
+    const [roleMeta, identity] = await Promise.all([
+      this.calculateUserRoleMetadata(user.id),
+      this.prisma.authIdentity.findFirst({
+        where: { userId: user.id, passwordHash: { not: null } },
+        select: { id: true },
+      }),
+    ]);
 
     return {
       id: user.id,
@@ -875,6 +915,7 @@ export class AuthService {
       phoneNumber: user.phoneNumber?.number || null,
       phoneVerified: user.phoneNumber !== null,
       hasVerifiedPhone: user.phoneNumber !== null,
+      hasPassword: Boolean(identity),
       createdAt: user.createdAt,
       isLandlord: roleMeta.isLandlord,
       hasActiveListing: roleMeta.hasActiveListing,
@@ -907,7 +948,7 @@ export class AuthService {
       throw new BadRequestException('Tài khoản chưa thiết lập mật khẩu đăng nhập');
     }
     if (!(await bcrypt.compare(dto.currentPassword, identity.passwordHash))) {
-      throw new UnauthorizedException('Mật khẩu hiện tại không chính xác');
+      throw new BadRequestException('Mật khẩu hiện tại không chính xác');
     }
 
     const passwordHash = await bcrypt.hash(dto.newPassword, 10);
@@ -966,7 +1007,7 @@ export class AuthService {
       role: user.role,
     };
 
-    const [accessToken, refreshToken, roleMeta] = await Promise.all([
+    const [accessToken, refreshToken, roleMeta, identity] = await Promise.all([
       this.jwtService.signAsync(payload, {
         secret: this.accessSecret,
         expiresIn: this.accessExpiresIn as any,
@@ -979,6 +1020,10 @@ export class AuthService {
         },
       ),
       this.calculateUserRoleMetadata(user.id),
+      this.prisma.authIdentity.findFirst({
+        where: { userId: user.id, passwordHash: { not: null } },
+        select: { id: true },
+      }),
     ]);
 
     return {
@@ -996,6 +1041,7 @@ export class AuthService {
         phoneNumber: verifiedPhoneNumber,
         phoneVerified: verifiedPhoneNumber !== null,
         hasVerifiedPhone: verifiedPhoneNumber !== null,
+        hasPassword: Boolean(identity),
         isLandlord: roleMeta.isLandlord,
         hasActiveListing: roleMeta.hasActiveListing,
         listingCount: roleMeta.listingCount,

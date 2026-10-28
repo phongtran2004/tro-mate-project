@@ -15,6 +15,7 @@ import {
   TransactionStatus,
   TransactionType,
   UserRole,
+  VoucherStatus,
   WalletStatus,
 } from '@prisma/client';
 import { UpgradeListingDto } from './dto/upgrade-listing.dto';
@@ -572,24 +573,43 @@ export class ListingsService {
       throw new NotFoundException('Tin đăng hiện không khả dụng');
     }
 
-    // Tự động tăng lượt xem tin trong database & phát WebSocket realtime
-    this.prisma.listing
-      .update({
+    // Chỉ trả về thông tin tin đăng mà không tự ý tăng viewCount để tránh spam F5 / back-forward
+    return listing;
+  }
+
+  /**
+   * Tăng lượt xem thực tế khi người dùng click hợp lệ từ trang chủ / tìm kiếm
+   */
+  async incrementView(id: string) {
+    const listing = await this.prisma.listing.findUnique({
+      where: { id },
+      select: { id: true, posterId: true, status: true, viewCount: true },
+    });
+    if (!listing || listing.status !== ListingStatus.PUBLISHED) {
+      return { success: false };
+    }
+
+    try {
+      const updated = await this.prisma.listing.update({
         where: { id },
         data: { viewCount: { increment: 1 } },
-      })
-      .then((updated) => {
-        this.realtimeGateway?.notifyListingView(listing.posterId, {
-          listingId: id,
-          viewCount: updated.viewCount || (listing.viewCount || 0) + 1,
-        });
-      })
-      .catch((err) => this.logger.warn(`Failed to increment viewCount for listing ${id}: ${err.message}`));
+        select: { id: true, viewCount: true, posterId: true },
+      });
 
-    return {
-      ...listing,
-      viewCount: (listing.viewCount || 0) + 1,
-    };
+      this.realtimeGateway?.notifyListingView(listing.posterId, {
+        listingId: id,
+        viewCount: updated.viewCount,
+      });
+
+      return {
+        success: true,
+        listingId: id,
+        viewCount: updated.viewCount,
+      };
+    } catch (err: any) {
+      this.logger.warn(`Failed to track view for listing ${id}: ${err.message}`);
+      return { success: false };
+    }
   }
 
   /**
@@ -617,22 +637,20 @@ export class ListingsService {
         title: { contains: query.search, mode: 'insensitive' },
       }),
     };
+    const effectiveLimit = query.limit || 500;
     const [items, total] = await this.prisma.$transaction([
       this.prisma.listing.findMany({
         where,
         skip: query.skip,
-        take: query.limit,
+        take: effectiveLimit,
         orderBy: [
-          { priorityLevel: 'desc' },
-          { lastRepostedAt: { sort: 'desc', nulls: 'last' } },
-          { publishedAt: 'desc' },
           { createdAt: 'desc' },
         ],
         include: listingInclude,
       }),
       this.prisma.listing.count({ where }),
     ]);
-    return paginate(items, total, query.page, query.limit);
+    return paginate(items, total, query.page, effectiveLimit);
   }
 
   async findAdminAll(query: ListingQueryDto) {
@@ -737,7 +755,7 @@ export class ListingsService {
 
     // Pre-tx voucher check (early error feedback)
     let voucherPrecheck = 0;
-    if (voucherCode) {
+    if (voucherCode && voucherCode !== 'FREE_VIP_QUOTA') {
       voucherPrecheck = await this.entitlementService.validateVoucher(voucherCode, userId);
     }
 
@@ -1070,13 +1088,26 @@ export class ListingsService {
 
     const entitlement = await this.entitlementService.getActiveEntitlement(userId);
 
-    // Pre-tx voucher validation
+    // Pre-tx voucher validation or free quota check
     let voucherPrecheck = 0;
-    if (dto.voucherCode) {
+    let isFreeQuota = false;
+    if (dto.voucherCode === 'FREE_VIP_QUOTA') {
+      if (!entitlement || entitlement.freeActivationsRemaining <= 0) {
+        throw new BadRequestException('Bạn đã sử dụng hết số lượt kích hoạt VIP miễn phí trong gói hội viên.');
+      }
+      const requestedPriority = ListingsService.TIER_PRIORITY[dto.targetTier];
+      const allowedPriority = entitlement.allowedTier ? ListingsService.TIER_PRIORITY[entitlement.allowedTier] : -1;
+      if (requestedPriority > allowedPriority) {
+        throw new BadRequestException(`Gói hội viên của bạn chỉ hỗ trợ kích hoạt tối đa hạng ${entitlement.allowedTier}`);
+      }
+      isFreeQuota = true;
+    } else if (dto.voucherCode) {
       voucherPrecheck = await this.entitlementService.validateVoucher(dto.voucherCode, userId);
     }
 
-    const calc = this.entitlementService.calculatePrice(baseAmount, entitlement, voucherPrecheck);
+    const calc = isFreeQuota
+      ? { baseAmount, discountPercent: 100, discountAmount: baseAmount, voucherAmount: 0, finalAmount: 0 }
+      : this.entitlementService.calculatePrice(baseAmount, entitlement, voucherPrecheck);
     const totalPrice = calc.finalAmount;
 
     // 5. Verify wallet balance
@@ -1151,8 +1182,15 @@ export class ListingsService {
         include: listingInclude,
       });
 
-      // 6e. Consume voucher atomically after debit succeeded
-      if (dto.voucherCode && voucherPrecheck > 0) {
+      // 6e. Consume voucher or free quota atomically after debit succeeded
+      if (isFreeQuota && entitlement) {
+        const quotaConsumed = await this.entitlementService.tryConsumeQuotaActivation(
+          entitlement.subscriptionId, dto.targetTier, entitlement, tx as any,
+        );
+        if (!quotaConsumed) {
+          throw new BadRequestException('Không thể sử dụng lượt VIP miễn phí (đã hết lượt hoặc không hợp lệ).');
+        }
+      } else if (dto.voucherCode && voucherPrecheck > 0) {
         await this.entitlementService.consumeVoucher(
           tx as any, dto.voucherCode, userId, purchase.id,
         );
@@ -1449,40 +1487,30 @@ export class ListingsService {
       orderBy: { createdAt: 'desc' },
     });
 
-    let freeBoostsLimit = 3; // Mặc định tài khoản Free: 3 lượt đẩy miễn phí / tháng
-    let quotaPeriod: 'day' | 'month' = 'month';
+    const isMember = Boolean(activeSub?.membershipPackage);
+    let freeBoostsLimit = 0; // Tài khoản thường (không phải hội viên): 0 lượt miễn phí
+    const quotaPeriod: 'package' = 'package';
 
     if (activeSub?.membershipPackage) {
       const pkgName = activeSub.membershipPackage.name.toLowerCase();
-      quotaPeriod = 'day';
       if (pkgName.includes('kim cương') || pkgName.includes('diamond')) {
-        freeBoostsLimit = 5; // Hội viên Kim Cương: 5 lượt / ngày (150 lượt/tháng)
-      } else if (pkgName.includes('vàng') || pkgName.includes('gold')) {
-        freeBoostsLimit = 2; // Hội viên Vàng: 2 lượt / ngày (60 lượt/tháng)
+        freeBoostsLimit = 5; // Hội viên Kim Cương: 5 lượt đẩy tin Spotlight (theo gói)
+      } else if (pkgName.includes('vàng') || pkgName.includes('gold') || pkgName.includes('pro')) {
+        freeBoostsLimit = 2; // Hội viên VIP Pro / Vàng: 2 lượt đẩy tin Spotlight (theo gói)
       } else if (pkgName.includes('bạc') || pkgName.includes('silver')) {
-        freeBoostsLimit = 1; // Hội viên Bạc: 1 lượt / ngày (30 lượt/tháng)
+        freeBoostsLimit = 1; // Hội viên Bạc / Cơ bản: 1 lượt đẩy tin Spotlight (theo gói)
       } else {
         freeBoostsLimit = 1;
       }
     }
 
-    // 2. Đếm số lượt miễn phí đã dùng
-    const now = new Date();
-    let periodStartDate: Date;
-
-    if (quotaPeriod === 'month') {
-      // Tính từ ngày 1 của tháng hiện tại
-      periodStartDate = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0);
-    } else {
-      // Tính từ 00:00:00 ngày hôm nay
-      periodStartDate = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0);
-    }
-
+    // 2. Đếm số lượt miễn phí đã dùng trong chu kỳ gói hội viên hiện tại
+    const subStart = activeSub?.startAt || activeSub?.createdAt || new Date(0);
     const freeBoostsUsed = await this.prisma.listingBoostHistory.count({
       where: {
         userId,
         isFree: true,
-        createdAt: { gte: periodStartDate },
+        createdAt: { gte: subStart },
       },
     });
 
@@ -1494,7 +1522,7 @@ export class ListingsService {
       select: { balance: true, status: true },
     });
 
-    const STANDARD_PRICE = 5000; // Đơn giá chuẩn hợp lý: 5.000 VNĐ / lượt Spotlight 60 phút
+    const STANDARD_PRICE = 100000; // Đơn giá dịch vụ đẩy tin Spotlight 60 phút: 100.000 VNĐ / lượt
 
     return {
       freeBoostsLimit,
@@ -1505,6 +1533,7 @@ export class ListingsService {
       standardPrice: STANDARD_PRICE,
       durationMinutes: 60,
       quotaPeriod,
+      isMember,
     };
   }
 
@@ -1550,8 +1579,8 @@ export class ListingsService {
       finalPrice = 0;
       isFree = true;
     } else {
-      // Hết lượt miễn phí -> Tính phí chuẩn 5.000 VNĐ
-      const STANDARD_PRICE = quota.standardPrice || 5000;
+      // Hết lượt miễn phí -> Tính phí chuẩn 100.000 VNĐ
+      const STANDARD_PRICE = quota.standardPrice || 100000;
       let discount = 0;
 
       if (voucherCode) {
@@ -1626,7 +1655,22 @@ export class ListingsService {
         });
       }
 
-      // C. Ghi nhận lịch sử đẩy tin
+      // C. Trừ số lượng voucher (đánh dấu USED) nếu có sử dụng voucher
+      if (voucherCode) {
+        await tx.membershipVoucher.updateMany({
+          where: {
+            id: voucherCode,
+            userId,
+            status: VoucherStatus.ACTIVE,
+          },
+          data: {
+            status: VoucherStatus.USED,
+            usedAt: now,
+          },
+        });
+      }
+
+      // D. Ghi nhận lịch sử đẩy tin
       await tx.listingBoostHistory.create({
         data: {
           listingId,

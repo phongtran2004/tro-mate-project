@@ -325,7 +325,11 @@ export const UpgradeVipModal: React.FC<UpgradeVipModalProps> = ({
             )}
             {appliedVoucher && (
               <div className="flex justify-between text-emerald-600 font-bold">
-                <span>Voucher áp dụng ({appliedVoucher.code}):</span>
+                <span>
+                  {appliedVoucher.code === "FREE_VIP_QUOTA"
+                    ? "Vé kích hoạt VIP miễn phí:"
+                    : `Voucher áp dụng (${appliedVoucher.code}):`}
+                </span>
                 <span>- {formatCurrency(voucherDiscountAmount)}</span>
               </div>
             )}
@@ -341,21 +345,36 @@ export const UpgradeVipModal: React.FC<UpgradeVipModalProps> = ({
           <div className="p-3 rounded-xl border border-dashed border-red-200 bg-red-50/50 flex items-center justify-between gap-3 text-xs">
             <div className="flex items-center gap-2">
               <span className="font-mono font-bold text-[#e03c31]">
-                {appliedVoucher ? appliedVoucher.code : "Chọn Voucher"}
+                {appliedVoucher
+                  ? appliedVoucher.code === "FREE_VIP_QUOTA"
+                    ? "Vé VIP Hội viên"
+                    : appliedVoucher.code
+                  : "Chọn Voucher"}
               </span>
               <span className="text-slate-500">
                 {appliedVoucher ? `(${appliedVoucher.title})` : "Áp dụng voucher để miễn phí"}
               </span>
             </div>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setIsVoucherModalOpen(true)}
-              className="text-xs border-[#e03c31] text-[#e03c31] hover:bg-red-50"
-            >
-              {appliedVoucher ? "Đổi mã" : "Chọn voucher"}
-            </Button>
+            <div className="flex items-center gap-1.5 shrink-0">
+              {appliedVoucher && (
+                <button
+                  type="button"
+                  onClick={() => setAppliedVoucher(null)}
+                  className="text-[11px] text-slate-500 hover:text-red-600 hover:underline px-1 py-1"
+                >
+                  Bỏ chọn
+                </button>
+              )}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setIsVoucherModalOpen(true)}
+                className="text-xs border-[#e03c31] text-[#e03c31] hover:bg-red-50"
+              >
+                {appliedVoucher ? "Đổi mã" : "Chọn voucher"}
+              </Button>
+            </div>
           </div>
 
           <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
@@ -374,6 +393,8 @@ export const UpgradeVipModal: React.FC<UpgradeVipModalProps> = ({
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
                   Đang xử lý...
                 </span>
+              ) : finalTotal === 0 ? (
+                "Xác nhận nâng cấp (Miễn phí 100%)"
               ) : (
                 "Xác nhận thanh toán"
               )}

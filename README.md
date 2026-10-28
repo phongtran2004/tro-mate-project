@@ -1745,3 +1745,30 @@ cd frontend && npm run lint && npm run type-check && npm run test
   - 🌱 **Script Khởi tạo Dữ liệu Kiểm thử Trạng thái Sạch (`seed-demo-ranking.ts`)**:
     - Cung cấp script tái hiện toàn diện 14 ca kiểm thử đa phân hạng và kịch bản đẩy tin, hỗ trợ reset hệ thống về trạng thái sạch phục vụ kiểm thử bất kỳ lúc nào.
 
+- **2026-10-28 (Anti-Spam View Tracking Engine, Pure Click-Through Verification & Boost Service Policy Modernization)**:
+  - 👁️ **Tái cấu trúc Logic Đếm Lượt Xem Chống Spam Toàn diện (Anti-Spam Pure Click-Through & Session Guard)**:
+    - **Vấn đề trước đây**: Endpoint `GET /api/v1/listings/:id` (`findOne`) tự động chạy lệnh tăng `viewCount: { increment: 1 }`. Điều này khiến số lượt xem bị tăng ảo liên tục (lên đến hàng ngàn lượt xem) khi người dùng F5 (reload), bấm Back/Forward, browser prefetch, hoặc chủ nhà trọ vào xem tin của chính mình.
+    - **Tách biệt Side-effect ở Backend**:
+      - Gỡ bỏ hoàn toàn việc tự động tăng view trong `ListingsService.findOne()`.
+      - Xây dựng endpoint chuyên trách `POST /api/v1/listings/:id/view` (`incrementView`) chỉ ghi nhận khi có yêu cầu hợp lệ và phát sự kiện realtime `notifyListingView`.
+    - **Cơ chế Xác thực Vé Click 1 lần & Bảo vệ Phiên ở Frontend (`viewTracking.ts`)**:
+      - `markListingClicked(listingId)`: Cấp vé click trong `sessionStorage` khi người dùng bấm vào thẻ tin từ các vị trí bên ngoài (Danh sách tin, Trang chủ, Bản đồ `MapView`, Gợi ý trợ lý AI `AIChatPopup`, `tro-mate-ai`).
+      - `consumeListingClickTicket(listingId)`:
+        - Tiêu thụ và huỷ vé click ngay khi trang chi tiết được mở.
+        - Chặn tuyệt đối hành vi Reload (F5) và Back/Forward của trình duyệt thông qua W3C Performance Navigation Timing (`navigation.type === 'reload' | 'back_forward'`).
+        - Ngăn chặn lặp lại lượt xem trong cùng một phiên duyệt web (`tro_mate_viewed_session_{id}`).
+        - **Hỗ trợ lượt truy cập giá trị từ liên kết chia sẻ ngoài (External Link Sharing)**: Khi người dùng chia sẻ link tin sang Zalo, Facebook..., người nhận mở lên lần đầu tiên vẫn được tính 1 lượt xem hợp lệ, nhưng không thể spam F5 hay back/forward.
+        - **Bộ lọc Chính chủ (`!isOwner`)**: Tuyệt đối không tính lượt xem khi chủ bài đăng tự xem tin của mình.
+  - 🚀 **Chuẩn hóa Chính sách Quyền lợi Gói VIP, Đẩy tin & Bảng giá Dịch vụ**:
+    - **Quyền lợi Gói VIP Kim Cương**: Tặng 5 lượt đẩy tin cố định trong suốt chu kỳ gói (thay vì cấp 5 lượt mỗi ngày).
+    - **Giá Đẩy tin Mua lẻ / Hết Voucher**: Cập nhật giá đẩy tin tiêu chuẩn là **100.000đ / lượt** (thay vì 5.000đ).
+    - **Đồng bộ Giao diện Modal Đẩy tin (`PushListingModal.tsx`)**:
+      - Loại bỏ toàn bộ các biểu tượng tia chớp AI dư thừa, đưa bảng màu về màu đỏ chủ đạo chuẩn thương hiệu Trọ Mate (`#e03c31`).
+      - Tự động gắn nhãn cảnh báo *"Voucher không áp dụng"* cho các mã giảm giá không phù hợp với dịch vụ đẩy tin.
+    - **Bóc tách Đặc quyền Hội viên & Voucher Giảm giá (`/quan-ly/goi-dich-vu`)**:
+      - Tách riêng quyền lợi *"Chiết khấu -40% gói VIP"* thành Banner **Đặc quyền Hội viên** chuyên biệt, không tính gộp vào số lượng voucher sử dụng một lần.
+      - Chuẩn hóa nhãn nhập liệu thành *"Chọn voucher giảm giá"* tại form Đăng tin ([`Step4PackagePayment.tsx`](file:///d:/DOAN/tro-mate-project/frontend/src/app/dang-tin/components/Step4PackagePayment.tsx)) và Modal gia hạn tin ([`RelistModal.tsx`](file:///d:/DOAN/tro-mate-project/frontend/src/components/dashboard/RelistModal.tsx)).
+  - 🎯 **Điều chỉnh Bố cục Hiển thị Đẩy tin Trang chủ (`BestChoiceSection.tsx`)**:
+    - Bảo toàn tab *"Lựa chọn tốt nhất dành cho bạn"* theo nguyên mẫu ban đầu để đội ngũ phát triển chuyên trách tiếp tục hoàn thiện.
+    - Áp dụng logic ưu tiên hiển thị bài đẩy tin theo phân cấp từ cao xuống thấp (VIP Kim Cương ➔ VIP Vàng ➔ VIP Bạc ➔ Tin Thường) tại tab *"Phòng trọ phù hợp dành cho bạn"*.
+

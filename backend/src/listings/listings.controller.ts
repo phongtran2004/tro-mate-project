@@ -62,6 +62,14 @@ export class ListingsController {
   findOne(@Param() params: IdParamDto) {
     return this.service.findOne(params.id);
   }
+
+  @Public()
+  @Post(':id/view')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Ghi nhận 1 lượt xem khi click hợp lệ từ danh sách' })
+  trackView(@Param() params: IdParamDto) {
+    return this.service.incrementView(params.id);
+  }
   @Get(':id/owner')
   @ApiOperation({ summary: 'Get listing details for owner/admin (any status)' })
   findOneForOwner(

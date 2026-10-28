@@ -249,20 +249,25 @@ export const Step4PackagePayment: React.FC<Step4Props> = ({
 
             <div>
               <label className="block text-xs font-semibold text-slate-800 mb-2">
-                Mã giảm giá
+                Chọn voucher giảm giá
               </label>
               {formData.voucher ? (
                 <div className="flex items-center gap-2 p-2 border border-emerald-200 bg-emerald-50 rounded-lg text-xs">
                   <Ticket className="w-4 h-4 text-emerald-600 flex-shrink-0" />
                   <div className="flex-1 min-w-0">
                     <span className="font-bold text-emerald-700 block truncate">
-                      {formData.voucher.code}
+                      {formData.voucher.code === "FREE_VIP_QUOTA"
+                        ? "Vé VIP Hội viên (Miễn phí 100%)"
+                        : formData.voucher.code}
                     </span>
                     <span className="text-emerald-600 text-[11px]">
-                      Giảm{" "}
-                      {formData.voucher.discountPercent
-                        ? `${formData.voucher.discountPercent}%`
-                        : formatCurrency(formData.voucher.discountAmount || 0)}
+                      {formData.voucher.code === "FREE_VIP_QUOTA"
+                        ? "Miễn phí 100% gói tin"
+                        : `Giảm ${
+                            formData.voucher.discountPercent
+                              ? `${formData.voucher.discountPercent}%`
+                              : formatCurrency(formData.voucher.discountAmount || 0)
+                          }`}
                     </span>
                   </div>
                   <button
@@ -278,7 +283,7 @@ export const Step4PackagePayment: React.FC<Step4Props> = ({
                   onClick={() => setIsVoucherModalOpen(true)}
                   className="p-2 border border-dashed border-slate-200 rounded-lg text-xs text-slate-400 text-center cursor-pointer hover:bg-slate-50"
                 >
-                  Bấm để chọn mã giảm giá (nếu có)
+                  Bấm để chọn voucher giảm giá (nếu có)
                 </div>
               )}
             </div>
@@ -323,7 +328,7 @@ export const Step4PackagePayment: React.FC<Step4Props> = ({
               <div className="pt-2 border-t border-slate-100 flex justify-between items-center text-sm">
                 <span className="font-bold text-slate-900">Tổng thanh toán:</span>
                 <span className="text-base font-bold text-[#e03c31]">
-                  {formatCurrency(calculation.finalTotal)}
+                  {calculation.finalTotal === 0 ? "0 đ (Miễn phí)" : formatCurrency(calculation.finalTotal)}
                 </span>
               </div>
             </div>
@@ -365,6 +370,7 @@ export const Step4PackagePayment: React.FC<Step4Props> = ({
           onChange("voucher", v);
           setIsVoucherModalOpen(false);
         }}
+        filterType="LISTING"
       />
     </div>
   );

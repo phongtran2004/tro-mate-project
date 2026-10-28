@@ -109,6 +109,7 @@ export interface RoomListing {
   spotlightExpiresAt?: string | null;
   spotlightRemainingSeconds?: number;
   boostCount?: number;
+  lastRepostedAt?: string | null;
 
   landlord: LandlordContact;
   performance: ListingPerformance;
@@ -123,6 +124,7 @@ export interface BoostQuotaResponse {
   standardPrice: number;
   durationMinutes: number;
   quotaPeriod?: 'day' | 'month';
+  isMember?: boolean;
 }
 
 export interface BoostListingResponse {

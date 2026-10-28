@@ -193,9 +193,15 @@ export function Header() {
                       {/* User Info Header - Chuẩn Batdongsan với điểm nhấn đỏ thương hiệu */}
                       <div className="p-4 border-b border-slate-100 bg-gradient-to-b from-red-50/30 via-white to-white">
                         <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-full bg-red-50 text-[#e03c31] font-bold text-sm flex items-center justify-center overflow-hidden shrink-0 border border-red-100 shadow-2xs">
+                          <div className="relative w-10 h-10 rounded-full bg-red-50 text-[#e03c31] font-bold text-sm flex items-center justify-center overflow-hidden shrink-0 border border-red-100 shadow-2xs">
                             {user.avatarUrl ? (
-                              <Image src={user.avatarUrl} alt={user.fullName} width={40} height={40} className="object-cover" />
+                              <Image
+                                src={user.avatarUrl}
+                                alt={user.fullName || "Avatar"}
+                                fill
+                                sizes="40px"
+                                className="object-cover"
+                              />
                             ) : (
                               user.fullName.charAt(0).toUpperCase()
                             )}

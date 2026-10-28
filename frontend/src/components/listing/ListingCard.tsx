@@ -8,6 +8,7 @@ import { RoomListing } from "@/types/listing";
 import { formatArea, formatPrice, timeAgo } from "@/lib/utils";
 import { useSaved } from "@/context/SavedContext";
 import { VerifiedBadge, VipBadge } from "@/components/common/Badge";
+import { markListingClicked } from "@/lib/viewTracking";
 
 interface ListingCardProps {
   listing: RoomListing;
@@ -99,6 +100,7 @@ export function ListingCard({
         ) : (
           <Link
             href={`/phong-tro/${listing.slug}`}
+            onClick={() => markListingClicked(listing.id)}
             target={target}
             rel={target === "_blank" ? "noopener noreferrer" : undefined}
             className={imageClass}
@@ -120,6 +122,7 @@ export function ListingCard({
             ) : (
               <Link
                 href={`/phong-tro/${listing.slug}`}
+                onClick={() => markListingClicked(listing.id)}
                 target={target}
                 rel={target === "_blank" ? "noopener noreferrer" : undefined}
                 className="block"

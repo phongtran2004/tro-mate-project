@@ -8,6 +8,7 @@ import { AI_INITIAL_MESSAGES, AI_KNOWLEDGE_BASE, AIChatMessage, matchRealListing
 import { useListings } from "@/context/ListingContext";
 import { formatPrice } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
+import { markListingClicked } from "@/lib/viewTracking";
 
 export default function TroMateAIPage() {
   const { listings } = useListings();
@@ -146,6 +147,7 @@ export default function TroMateAIPage() {
                         <Link
                           key={item.id}
                           href={`/phong-tro/${item.slug}`}
+                          onClick={() => markListingClicked(item.id)}
                           className="flex items-center gap-3 bg-white p-3 rounded-lg border border-slate-200 hover:border-red-400 hover:shadow-xs transition-colors group"
                         >
                           <div className="w-14 h-14 rounded-md overflow-hidden relative bg-slate-100 shrink-0">

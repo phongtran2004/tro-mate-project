@@ -72,11 +72,17 @@ export function DashboardSidebar() {
       <div className="space-y-4">
         {/* User Card */}
         <div className="flex items-center gap-3 p-3 bg-slate-50 rounded-xl border border-slate-200">
-          <div className="w-10 h-10 rounded-full bg-[#fde8e8] text-[#e03c31] font-semibold text-sm flex items-center justify-center overflow-hidden shrink-0 shadow-none border-0">
+          <div className="relative w-10 h-10 rounded-full bg-slate-100 text-[#e03c31] font-semibold text-sm flex items-center justify-center overflow-hidden shrink-0 border border-slate-200">
             {user?.avatarUrl ? (
-              <Image src={user.avatarUrl} alt={user.fullName} width={40} height={40} className="object-cover" />
+              <Image
+                src={user.avatarUrl}
+                alt={user?.fullName || "Avatar"}
+                fill
+                sizes="40px"
+                className="object-cover"
+              />
             ) : (
-              user?.fullName.charAt(0) || "P"
+              user?.fullName?.charAt(0)?.toUpperCase() || "P"
             )}
           </div>
           <div className="flex-1 min-w-0">

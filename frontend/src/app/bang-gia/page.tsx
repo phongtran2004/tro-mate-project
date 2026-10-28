@@ -112,11 +112,11 @@ export default function PricingPage() {
 
       // Spotlight boost quota theo cấp hội viên
       if (pkg.priorityLevel >= 10) {
-        features.push("⚡ 5 lượt đẩy tin Spotlight 60p miễn phí / ngày (150 lượt/tháng)");
+        features.push("5 lượt đẩy tin Spotlight 60p miễn phí");
       } else if (pkg.priorityLevel >= 5) {
-        features.push("⚡ 2 lượt đẩy tin Spotlight 60p miễn phí / ngày (60 lượt/tháng)");
+        features.push("2 lượt đẩy tin Spotlight 60p miễn phí");
       } else {
-        features.push("⚡ 1 lượt đẩy tin Spotlight 60p miễn phí / ngày (30 lượt/tháng)");
+        features.push("1 lượt đẩy tin Spotlight 60p miễn phí");
       }
 
       if (freeListing) {

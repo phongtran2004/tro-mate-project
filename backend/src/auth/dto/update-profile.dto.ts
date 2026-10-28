@@ -17,6 +17,14 @@ export class UpdateProfileDto {
   @MinLength(2, { message: 'Họ và tên phải có tối thiểu 2 ký tự' })
   @MaxLength(100, { message: 'Họ và tên không vượt quá 100 ký tự' })
   fullName?: string;
+ 
+  @ApiPropertyOptional({
+    example: 'chutro@tromate.vn',
+    description: 'Địa chỉ email định danh tài khoản',
+  })
+  @IsOptional()
+  @IsString()
+  email?: string;
 
   @ApiPropertyOptional({
     example: 'https://example.com/avatar.jpg',

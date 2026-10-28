@@ -18,10 +18,14 @@ export interface ActiveEntitlement {
   packageName?: string;
   freeActivationsUsed: number;
   freeQuotaLimit: number;
+  freeActivationsRemaining: number;
   allowedTier: ListingPackageTier | null;
   discountPercent: number;
   voucherBenefitAmount: number;
   subscriptionEndAt: Date;
+  spotlightBoostsLimit: number;
+  spotlightBoostsUsed: number;
+  spotlightBoostsRemaining: number;
 }
 
 export interface PriceCalculation {
@@ -53,15 +57,49 @@ export class EntitlementService {
     const discount = benefits.find((b) => b.type === 'LISTING_DISCOUNT');
     const voucher = benefits.find((b) => b.type === 'VOUCHER');
 
+    const freeQuotaLimit = freeListing ? Number(freeListing.value) : 0;
+    const freeActivationsUsed = sub.freeActivationsUsed || 0;
+    const freeActivationsRemaining = Math.max(0, freeQuotaLimit - freeActivationsUsed);
+
+    let spotlightBoostsLimit = 0;
+    if (sub.membershipPackage) {
+      const pkgName = sub.membershipPackage.name.toLowerCase();
+      if (pkgName.includes('kim cương') || pkgName.includes('diamond')) {
+        spotlightBoostsLimit = 5;
+      } else if (pkgName.includes('vàng') || pkgName.includes('gold') || pkgName.includes('pro')) {
+        spotlightBoostsLimit = 2;
+      } else if (pkgName.includes('bạc') || pkgName.includes('silver')) {
+        spotlightBoostsLimit = 1;
+      } else {
+        spotlightBoostsLimit = 1;
+      }
+    }
+
+    const subStart = sub.startAt || sub.createdAt || new Date(0);
+    const spotlightBoostsUsed = (this.prisma.listingBoostHistory as any)?.count
+      ? await this.prisma.listingBoostHistory.count({
+          where: {
+            userId,
+            isFree: true,
+            createdAt: { gte: subStart },
+          },
+        })
+      : 0;
+    const spotlightBoostsRemaining = Math.max(0, spotlightBoostsLimit - spotlightBoostsUsed);
+
     return {
       subscriptionId: sub.id,
       packageName: sub.membershipPackage?.name,
-      freeActivationsUsed: sub.freeActivationsUsed,
-      freeQuotaLimit: freeListing ? Number(freeListing.value) : 0,
+      freeActivationsUsed,
+      freeQuotaLimit,
+      freeActivationsRemaining,
       allowedTier: freeListing?.allowedTier ?? null,
       discountPercent: discount ? Number(discount.value) : 0,
       voucherBenefitAmount: voucher ? Number(voucher.value) : 0,
       subscriptionEndAt: sub.endAt,
+      spotlightBoostsLimit,
+      spotlightBoostsUsed,
+      spotlightBoostsRemaining,
     };
   }
 
@@ -117,26 +155,54 @@ export class EntitlementService {
     this.logger.log(`Issued voucher user=${userId} sub=${subscriptionId} amount=${voucherBenefitAmount}`);
   }
 
-  /** Returns authenticated user's active eligible MembershipVouchers. Expires stale ones. */
-  async getActiveVouchers(userId: string) {
+  /** Returns user's MembershipVouchers, filtered by status if specified (or all), with stale ones expired. */
+  async getUserVouchers(userId: string, status?: string) {
     const now = new Date();
     await this.prisma.membershipVoucher.updateMany({
       where: { userId, status: VoucherStatus.ACTIVE, expiresAt: { lte: now } },
       data: { status: VoucherStatus.EXPIRED },
     });
+
+    const where: any = { userId };
+    if (status === 'USED') {
+      where.status = VoucherStatus.USED;
+    } else if (status === 'EXPIRED') {
+      where.status = VoucherStatus.EXPIRED;
+    } else if (status === 'all') {
+      // return all statuses
+    } else {
+      where.status = VoucherStatus.ACTIVE;
+      where.expiresAt = { gt: now };
+    }
+
     const vouchers = await this.prisma.membershipVoucher.findMany({
-      where: { userId, status: VoucherStatus.ACTIVE, expiresAt: { gt: now } },
-      select: { id: true, amount: true, status: true, expiresAt: true, createdAt: true, subscriptionId: true },
-      orderBy: { expiresAt: 'asc' },
+      where,
+      select: {
+        id: true,
+        amount: true,
+        status: true,
+        expiresAt: true,
+        usedAt: true,
+        createdAt: true,
+        subscriptionId: true,
+      },
+      orderBy: [{ status: 'asc' }, { expiresAt: 'asc' }],
     });
+
     return vouchers.map((v) => ({
       id: v.id,
       amount: Number(v.amount),
       status: v.status,
       expiresAt: v.expiresAt,
+      usedAt: v.usedAt,
       createdAt: v.createdAt,
       subscriptionId: v.subscriptionId,
     }));
+  }
+
+  /** Returns authenticated user's active eligible MembershipVouchers. Expires stale ones. */
+  async getActiveVouchers(userId: string) {
+    return this.getUserVouchers(userId, 'ACTIVE');
   }
 
   /** Read-only voucher validation; returns amount. */

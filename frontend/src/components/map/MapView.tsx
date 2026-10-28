@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { RoomListing } from "@/types/listing";
 import { formatArea, formatPrice } from "@/lib/utils";
+import { markListingClicked } from "@/lib/viewTracking";
 import {
   LandmarkPoint,
   createGeoJsonCircle,
@@ -1142,6 +1143,12 @@ export function MapView({
         onSelectListing(null);
       });
     }
+
+    container.querySelectorAll("a").forEach((link) => {
+      link.addEventListener("click", () => {
+        markListingClicked(selectedListing.id);
+      });
+    });
 
     const popup = new maplibregl.Popup({
       anchor: "bottom",

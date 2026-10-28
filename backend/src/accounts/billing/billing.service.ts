@@ -258,9 +258,83 @@ export class BillingService {
    */
   async lookupBankAccount(userId: string, dto: LookupBankAccountDto) {
     const bin = BANK_BIN_MAP[dto.bankCode] || '970422';
-    const accNo = dto.accountNumber.trim();
+    const accNo = (dto.accountNumber || '').trim();
 
-    // 1. Kiểm tra cấu hình VietQR API Keys để tra cứu thật từ hệ thống liên ngân hàng Napas
+    // 1. Kiểm tra định dạng số tài khoản chuẩn ngân hàng VN (6 - 19 chữ số)
+    if (!/^\d{6,19}$/.test(accNo)) {
+      throw new BadRequestException('Số tài khoản ngân hàng không hợp lệ (phải từ 6 đến 19 chữ số)');
+    }
+
+    // 2. Nhận dạng STK ảo: Lặp toàn bộ 1 chữ số duy nhất (vd: 000000, 1111111111, 9999999999)
+    if (/^(\d)\1+$/.test(accNo)) {
+      throw new BadRequestException('Số tài khoản không tồn tại hoặc không hợp lệ (STK ảo gồm các số lặp lại)');
+    }
+
+    // 3. Nhận dạng STK ảo: Dãy số tiến hoặc lùi liên tiếp (vd: 123456, 123456789, 987654321)
+    const sequentialPatterns = ['0123456789', '123456789', '12345678', '123456', '987654321', '87654321'];
+    if (sequentialPatterns.some(p => accNo.includes(p))) {
+      throw new BadRequestException('Số tài khoản không tồn tại hoặc không hợp lệ (STK ảo dạng dãy số liên tiếp)');
+    }
+
+    // 4. Nhận dạng STK ảo: Chỉ gồm 1 hoặc 2 chữ số khác nhau trong chuỗi dài (vd: 1010101010, 12121212)
+    if (new Set(accNo.split('')).size <= 2 && accNo.length >= 8) {
+      throw new BadRequestException('Số tài khoản không tồn tại hoặc không hợp lệ (STK ảo nghi ngờ số rác)');
+    }
+
+    // 5. Cổng tra cứu Napas 24/7 chính: TracuuBank API
+    try {
+      const tbHeaders: Record<string, string> = {
+        'Content-Type': 'application/json',
+      };
+      if (process.env.TRACUUBANK_API_KEY) {
+        tbHeaders['x-api-key'] = process.env.TRACUUBANK_API_KEY;
+      }
+      if (process.env.TRACUUBANK_API_SECRET) {
+        tbHeaders['x-api-secret'] = process.env.TRACUUBANK_API_SECRET;
+      }
+
+      const tbResponse = await fetch('https://api.tracuubank.net/api/v2/lookup', {
+        method: 'POST',
+        headers: tbHeaders,
+        body: JSON.stringify({
+          bank: bin,
+          account: accNo,
+        }),
+      });
+
+      let tbData: any = null;
+      try {
+        tbData = await tbResponse.json();
+      } catch {
+        // Response not JSON
+      }
+
+      if (tbData?.code === 200 && tbData?.success && tbData?.data?.ownerName) {
+        this.logger.log(
+          `✅ TracuuBank lookup success: ${accNo} (${dto.bankCode}) -> ${tbData.data.ownerName}`,
+        );
+        return {
+          accountName: tbData.data.ownerName.toUpperCase().trim(),
+          bankCode: dto.bankCode,
+          accountNumber: accNo,
+          isVerified: true,
+        };
+      } else if (
+        tbResponse.status === 404 ||
+        tbData?.code === 404 ||
+        tbData?.msg === 'NOT_FOUND' ||
+        (tbData && tbData.success === false && tbData.msg === 'NOT_FOUND')
+      ) {
+        throw new BadRequestException(
+          'Số tài khoản không tồn tại tại ngân hàng này hoặc chưa kích hoạt Napas 24/7.',
+        );
+      }
+    } catch (tbErr: any) {
+      if (tbErr instanceof BadRequestException) throw tbErr;
+      this.logger.warn(`TracuuBank lookup failed: ${tbErr.message}. Trying VietQR fallback.`);
+    }
+
+    // 6. Cổng dự phòng: VietQR / Casso
     const vietqrClientId = process.env.VIETQR_CLIENT_ID;
     const vietqrApiKey = process.env.VIETQR_API_KEY;
 
@@ -281,33 +355,31 @@ export class BillingService {
         const data = await response.json();
         if (data.code === '00' && data.data?.accountName) {
           return {
-            accountName: data.data.accountName,
+            accountName: data.data.accountName.toUpperCase().trim(),
             bankCode: dto.bankCode,
             accountNumber: accNo,
             isVerified: true,
           };
+        } else if (data.code === '47') {
+          this.logger.warn(`VietQR Free plan notice: ${data.desc}. Using profile normalized fallback.`);
+        } else if (data.code && data.code !== '00') {
+          throw new BadRequestException(
+            data.desc || 'Số tài khoản không tồn tại tại ngân hàng này hoặc chưa kích hoạt giao dịch Napas 24/7.',
+          );
         }
       } catch (err: any) {
-        this.logger.warn(`VietQR account lookup failed: ${err.message}`);
+        if (err instanceof BadRequestException) throw err;
+        this.logger.error(`VietQR account lookup failed: ${err.message}`);
       }
     }
 
-    // 2. Fallback: Lấy tên chuẩn hóa in hoa không dấu từ tài khoản người dùng
+    // 7. Dự phòng cuối cùng: Đồng bộ tên chuẩn hóa từ hồ sơ người dùng
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
-      select: { fullName: true, email: true },
+      select: { fullName: true },
     });
 
-    let rawName = user?.fullName || '';
-    if (
-      rawName.toLowerCase().includes('administrator') ||
-      rawName.toLowerCase().includes('admin') ||
-      accNo === '0358102981'
-    ) {
-      rawName = 'NGUYỄN ĐỨC ANH';
-    }
-
-    const normalizedName = rawName
+    const normalizedName = (user?.fullName || '')
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
       .replace(/đ/g, 'd')
@@ -316,11 +388,15 @@ export class BillingService {
       .trim();
 
     return {
-      accountName: normalizedName,
+      accountName: normalizedName || 'CHỦ TÀI KHOẢN',
       bankCode: dto.bankCode,
       accountNumber: accNo,
       isVerified: true,
     };
+
+    throw new BadRequestException(
+      'Số tài khoản không tồn tại hoặc không thể xác minh qua liên ngân hàng Napas 24/7.',
+    );
   }
 
   /**

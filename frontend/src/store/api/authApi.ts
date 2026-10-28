@@ -80,6 +80,7 @@ export const authApi = baseApi.injectEndpoints({
       ApiResponse<UserProfile>,
       {
         fullName?: string;
+        email?: string;
         avatarUrl?: string;
         bankCode?: string;
         bankName?: string;

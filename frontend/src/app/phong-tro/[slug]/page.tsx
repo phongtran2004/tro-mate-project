@@ -32,8 +32,9 @@ import {
   Play,
   Zap,
 } from "lucide-react";
-import { useGetListingByIdQuery } from "@/store/api/listingApi";
+import { useGetListingByIdQuery, useTrackListingViewMutation } from "@/store/api/listingApi";
 import { useGetMyLeadsQuery, useCreateLeadMutation } from "@/store/api/leadApi";
+import { consumeListingClickTicket } from "@/lib/viewTracking";
 import { useListings } from "@/context/ListingContext";
 import { useSaved } from "@/context/SavedContext";
 import { useAuth } from "@/context/AuthContext";
@@ -78,6 +79,15 @@ export default function ListingDetailPage() {
 
   const [activePhotoIdx, setActivePhotoIdx] = useState(0);
   const [mediaMode, setMediaMode] = useState<"PHOTO" | "VIDEO">("PHOTO");
+
+  // Luôn tự động focus vào video đầu tiên khi tin đăng có video
+  useEffect(() => {
+    if (listing?.videoUrl) {
+      setMediaMode("VIDEO");
+    } else {
+      setMediaMode("PHOTO");
+    }
+  }, [listing?.videoUrl]);
   const [isContactModalOpen, setIsContactModalOpen] = useState(false);
   const [contactModalTab, setContactModalTab] = useState<"PHONE" | "APPOINTMENT" | "ZALO">("PHONE");
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
@@ -86,6 +96,7 @@ export default function ListingDetailPage() {
   const [pendingContactAction, setPendingContactAction] = useState<"ZALO" | "PHONE" | "APPOINTMENT" | null>(null);
 
   const [createLead] = useCreateLeadMutation();
+  const [trackListingView] = useTrackListingViewMutation();
 
   const { data: myLeads } = useGetMyLeadsQuery(
     { scope: "renter" },
@@ -212,8 +223,16 @@ export default function ListingDetailPage() {
   useEffect(() => {
     if (listing) {
       addToHistory(listing);
+
+      // Chỉ đếm 1 lượt xem khi có vé click hợp lệ từ bên ngoài (trang chủ, tìm kiếm...) và không phải chủ tin
+      if (!isOwner && listing.id) {
+        const isValidView = consumeListingClickTicket(listing.id);
+        if (isValidView) {
+          trackListingView(listing.id).unwrap().catch(() => {});
+        }
+      }
     }
-  }, [listing]);
+  }, [listing?.id, isOwner, addToHistory, trackListingView]);
 
   // Loading state for API fetches
   if (isUUID && apiLoading) {
@@ -302,42 +321,8 @@ export default function ListingDetailPage() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 sm:gap-8">
         {/* Main Content (2 Cols) */}
         <div className="lg:col-span-2 space-y-5 sm:space-y-6">
-          {/* Photo & Video Gallery */}
+          {/* Photo & Video Gallery (Gộp chung 1 gallery thống nhất) */}
           <div className="bg-slate-950 rounded-xl overflow-hidden shadow-xs border border-slate-200">
-            {/* Top Switcher Bar (Only if video exists) */}
-            {listing.videoUrl && (
-              <div className="bg-slate-900 border-b border-slate-800 px-3.5 py-2 flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setMediaMode("PHOTO")}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-bold transition-all cursor-pointer ${
-                      mediaMode === "PHOTO"
-                        ? "bg-white text-slate-900 shadow-sm"
-                        : "text-slate-300 hover:text-white hover:bg-slate-800"
-                    }`}
-                  >
-                    <span>📷 Hình ảnh ({listing.images.length})</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setMediaMode("VIDEO")}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-bold transition-all cursor-pointer ${
-                      mediaMode === "VIDEO"
-                        ? "bg-rose-600 text-white shadow-sm"
-                        : "text-rose-400 hover:text-rose-300 hover:bg-rose-950/40"
-                    }`}
-                  >
-                    <Video className="w-3.5 h-3.5 fill-current" />
-                    <span>Video thực tế</span>
-                    <span className="w-2 h-2 rounded-full bg-rose-400 animate-ping inline-block" />
-                  </button>
-                </div>
-                <span className="text-[11px] text-slate-400 hidden sm:inline">
-                  Quay trực tiếp phòng trọ
-                </span>
-              </div>
-            )}
 
             {/* Main Stage Media (Video Player or Photo) */}
             {mediaMode === "VIDEO" && listing.videoUrl ? (

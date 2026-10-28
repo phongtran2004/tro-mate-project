@@ -557,7 +557,7 @@ export function ListingManager() {
                       }`}>
                       {item.vipTier === "VIP_DIAMOND" && "🌟 Đang ưu tiên vị trí cao nhất trên toàn hệ thống"}
                       {item.vipTier === "VIP_GOLD" && "✨ Ưu tiên hiển thị nổi bật trên trang 1 tìm kiếm"}
-                      {item.vipTier === "VIP_SILVER" && "⚡ Ưu tiên tiếp cận trước các bài đăng thường"}
+                      {item.vipTier === "VIP_SILVER" && "Ưu tiên tiếp cận trước các bài đăng thường"}
                       {(!item.vipTier || item.vipTier === "NORMAL") && "💡 Nâng cấp VIP hoặc Đẩy tin để đưa phòng lên trang đầu"}
                     </span>
                   </div>

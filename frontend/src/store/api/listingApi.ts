@@ -358,6 +358,7 @@ export function transformApiListing(api: ApiListing): RoomListing {
       ? Math.max(0, Math.floor((new Date(api.spotlightExpiresAt).getTime() - Date.now()) / 1000))
       : 0,
     boostCount: api.boostCount || 0,
+    lastRepostedAt: (api as any).lastRepostedAt || null,
   };
 }
 
@@ -448,8 +449,8 @@ export const listingApi = baseApi.injectEndpoints({
     >({
       query: (params) => {
         const queryParams = new URLSearchParams();
+        queryParams.set('limit', String(params?.limit || 500));
         if (params?.page) queryParams.set('page', String(params.page));
-        if (params?.limit) queryParams.set('limit', String(params.limit));
         return `/listings/mine?${queryParams.toString()}`;
       },
       transformResponse: (response: BackendResponse<PaginatedResponse<ApiListing>>) => ({
@@ -466,7 +467,7 @@ export const listingApi = baseApi.injectEndpoints({
         body,
       }),
       transformResponse: (response: any) => response?.data || response,
-      invalidatesTags: ['Listing'],
+      invalidatesTags: ['Listing', 'Wallet', 'Voucher', 'Subscription'],
     }),
 
     updateListing: builder.mutation<ApiListing, { id: string; body: any }>({
@@ -517,6 +518,8 @@ export const listingApi = baseApi.injectEndpoints({
         { type: 'Listing', id: 'SEARCH' },
         'Listing',
         'Wallet',
+        'Voucher',
+        'Subscription',
       ],
     }),
 
@@ -580,7 +583,26 @@ export const listingApi = baseApi.injectEndpoints({
         body: { voucherCode },
       }),
       transformResponse: (response: any) => response?.data || response,
-      invalidatesTags: (_result, _error, { id }) => [{ type: 'Listing', id }, 'Listing', 'Wallet'],
+      invalidatesTags: (_result, _error, { id }) => [
+        { type: 'Listing', id },
+        'Listing',
+        'Wallet',
+        'Voucher',
+        'Subscription',
+      ],
+    }),
+
+    /**
+     * Ghi nhận 1 lượt xem khi click hợp lệ từ danh sách bên ngoài
+     * POST /listings/:id/view
+     */
+    trackListingView: builder.mutation<{ success: boolean; viewCount?: number }, string>({
+      query: (id) => ({
+        url: `/listings/${id}/view`,
+        method: 'POST',
+      }),
+      transformResponse: (response: any) => response?.data || response,
+      invalidatesTags: (_result, _error, id) => [{ type: 'Listing', id }],
     }),
   }),
 });
@@ -599,5 +621,6 @@ export const {
   useUpdateAutoRepostMutation,
   useGetBoostQuotaQuery,
   useBoostListingMutation,
+  useTrackListingViewMutation,
 } = listingApi;
 

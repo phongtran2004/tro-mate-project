@@ -199,10 +199,7 @@ function PostListingContent() {
                     <span>Lưu thay đổi</span>
                   </>
                 ) : (
-                  <>
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    <span>Hoàn tất & Đăng tin</span>
-                  </>
+                  <span>Hoàn tất & Đăng tin</span>
                 )}
               </Button>
             )}

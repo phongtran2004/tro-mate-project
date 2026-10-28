@@ -64,7 +64,13 @@ export const authSlice = createSlice({
       const { accessToken, refreshToken, user } = action.payload;
       state.accessToken = accessToken;
       if (refreshToken) state.refreshToken = refreshToken;
-      state.user = user;
+      state.user = {
+        ...user,
+        hasPassword:
+          user.hasPassword !== undefined
+            ? user.hasPassword
+            : state.user?.hasPassword,
+      };
       state.isAuthenticated = true;
       state.isPhoneVerified =
         !!user.phoneVerified ||

@@ -8,6 +8,7 @@ import { usePathname } from "next/navigation";
 import { AI_INITIAL_MESSAGES, AI_KNOWLEDGE_BASE, AIChatMessage, matchRealListings } from "@/data/aiData";
 import { useListings } from "@/context/ListingContext";
 import { formatPrice } from "@/lib/utils";
+import { markListingClicked } from "@/lib/viewTracking";
 
 export function AIChatPopup() {
   const pathname = usePathname();
@@ -167,7 +168,10 @@ export function AIChatPopup() {
                         <Link
                           key={listing.id}
                           href={`/phong-tro/${listing.slug}`}
-                          onClick={() => setIsOpen(false)}
+                          onClick={() => {
+                            markListingClicked(listing.id);
+                            setIsOpen(false);
+                          }}
                           className="flex items-center gap-2.5 bg-white p-2 rounded-lg border border-slate-200 hover:border-red-400 hover:shadow-xs transition-colors group"
                         >
                           <div className="w-12 h-12 relative rounded-md overflow-hidden shrink-0 bg-slate-100">

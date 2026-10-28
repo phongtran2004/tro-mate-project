@@ -10,6 +10,7 @@ import {
   CheckCircle2,
   Loader2,
   ExternalLink,
+  ArrowRight,
 } from "lucide-react";
 import Link from "next/link";
 import { toast } from "sonner";
@@ -35,16 +36,39 @@ export const POPULAR_BANKS = [
   { code: "MB", name: "MB Bank", fullName: "Ngân hàng TMCP Quân Đội" },
   { code: "VCB", name: "Vietcombank", fullName: "Ngoại thương Việt Nam" },
   { code: "TCB", name: "Techcombank", fullName: "Kỹ thương Việt Nam" },
-  { code: "VPB", name: "VPBank", fullName: "Việt Nam Thịnh Vượng" },
-  { code: "ACB", name: "ACB", fullName: "Ngân hàng TMCP Á Châu" },
-  { code: "BIDV", name: "BIDV", fullName: "Đầu tư & Phát triển Việt Nam" },
+  { code: "ICB", name: "VietinBank", fullName: "Công Thương Việt Nam" },
   { code: "CTG", name: "VietinBank", fullName: "Công Thương Việt Nam" },
+  { code: "BIDV", name: "BIDV", fullName: "Đầu tư & Phát triển Việt Nam" },
+  { code: "ACB", name: "ACB", fullName: "Ngân hàng TMCP Á Châu" },
+  { code: "VPB", name: "VPBank", fullName: "Việt Nam Thịnh Vượng" },
   { code: "TPB", name: "TPBank", fullName: "Tiên Phong Bank" },
   { code: "STB", name: "Sacombank", fullName: "Sài Gòn Thương Tín" },
   { code: "AGR", name: "Agribank", fullName: "Nông nghiệp & PTNT Việt Nam" },
   { code: "HDB", name: "HDBank", fullName: "Phát triển TP.HCM" },
   { code: "OCB", name: "OCB", fullName: "Phương Đông" },
   { code: "SHB", name: "SHB", fullName: "Sài Gòn - Hà Nội" },
+  { code: "VIB", name: "VIB", fullName: "Quốc tế Việt Nam" },
+  { code: "MSB", name: "MSB", fullName: "Hàng Hải Việt Nam" },
+  { code: "LPB", name: "LPBank", fullName: "Lộc Phát Việt Nam" },
+  { code: "SEAB", name: "SeABank", fullName: "Đông Nam Á" },
+  { code: "NAB", name: "Nam A Bank", fullName: "Nam Á" },
+  { code: "SCB", name: "SCB", fullName: "Sài Gòn" },
+  { code: "BAB", name: "Bac A Bank", fullName: "Bắc Á" },
+  { code: "BVB", name: "BVBank", fullName: "Bản Việt" },
+  { code: "VAB", name: "VietABank", fullName: "Việt Á" },
+  { code: "KLB", name: "KienlongBank", fullName: "Kiên Long" },
+  { code: "ABB", name: "ABBANK", fullName: "An Bình" },
+  { code: "VIETBANK", name: "VietBank", fullName: "Việt Nam Thương Tín" },
+  { code: "PVCB", name: "PVcomBank", fullName: "Đại Chúng Việt Nam" },
+  { code: "PGB", name: "PGBank", fullName: "Thịnh vượng và Phát triển" },
+  { code: "BAOVIET", name: "BaoViet Bank", fullName: "Bảo Việt" },
+  { code: "SAIGONBANK", name: "Saigonbank", fullName: "Sài Gòn Công Thương" },
+  { code: "COOPBANK", name: "Co-opBank", fullName: "Hợp tác xã Việt Nam" },
+  { code: "SHINHAN", name: "Shinhan Bank", fullName: "Shinhan Việt Nam" },
+  { code: "WOORI", name: "Woori Bank", fullName: "Woori Việt Nam" },
+  { code: "TIMO", name: "Timo", fullName: "Ngân hàng số Timo" },
+  { code: "CAKE", name: "CAKE", fullName: "Ngân hàng số Cake by VPBank" },
+  { code: "UBANK", name: "Ubank", fullName: "Ngân hàng số Ubank by VPBank" },
 ];
 
 const PRESET_AMOUNTS = [50000, 100000, 200000, 500000, 1000000];
@@ -61,17 +85,18 @@ export function WithdrawModal({ isOpen, onClose }: WithdrawModalProps) {
 
   const walletBalance = walletData?.balance ?? 0;
 
-  // Registered bank account info (from user in DB or bankConfig fallback)
-  const registeredBankCode = user?.bankCode || bankConfig.bankId || "MB";
+  // Registered bank account info (strictly from authenticated user profile in DB)
+  const registeredBankCode = user?.bankCode || "MB";
   const registeredBankName =
     user?.bankName ||
-    bankConfig.bankName ||
     POPULAR_BANKS.find((b) => b.code === registeredBankCode)?.name ||
     registeredBankCode;
-  const registeredAccountNumber = (user?.bankAccountNumber || bankConfig.accountNumber || "").trim();
-  const registeredAccountHolder = (user?.bankAccountHolder || bankConfig.accountHolderName || user?.fullName?.toUpperCase() || "").trim();
+  const registeredAccountNumber = (user?.bankAccountNumber || "").trim();
+  const registeredAccountHolder = (user?.bankAccountHolder || "").trim();
 
-  const hasRegisteredBank = Boolean(registeredAccountNumber.length >= 6 && registeredAccountHolder.length >= 2);
+  const hasRegisteredBank = Boolean(
+    registeredAccountNumber.length >= 6 && registeredAccountHolder.length >= 2
+  );
 
   // Form states
   const [bankCode, setBankCode] = useState(registeredBankCode);
@@ -327,7 +352,7 @@ export function WithdrawModal({ isOpen, onClose }: WithdrawModalProps) {
 
           {/* 3. Tài khoản ngân hàng nhận tiền */}
           {!hasRegisteredBank ? (
-            <div className="p-4 bg-amber-50/90 rounded-xl border border-amber-200/90 space-y-3">
+            <div className="p-4 bg-amber-50/90 rounded-xl border border-amber-200/90">
               <div className="flex items-start gap-3">
                 <div className="w-8 h-8 rounded-lg bg-amber-100 text-amber-800 flex items-center justify-center shrink-0 mt-0.5">
                   <AlertCircle className="w-4 h-4 text-amber-700" />
@@ -340,17 +365,6 @@ export function WithdrawModal({ isOpen, onClose }: WithdrawModalProps) {
                     Theo quy định bảo mật hệ thống, <strong>chỉ tài khoản ngân hàng đã đăng ký</strong> mới có thể rút tiền. Vui lòng thiết lập thông tin ngân hàng thụ hưởng trước khi thực hiện giao dịch.
                   </p>
                 </div>
-              </div>
-
-              <div className="pt-1">
-                <Link
-                  href="/quan-ly/tai-khoan"
-                  onClick={onClose}
-                  className="flex items-center justify-center gap-1.5 w-full py-2.5 px-3 rounded-lg bg-[#e03c31] hover:bg-[#c93228] text-white font-bold text-xs shadow-2xs transition-colors cursor-pointer"
-                >
-                  <span>Đi đến Cài đặt để đăng ký tài khoản ngân hàng</span>
-                  <ExternalLink className="w-3.5 h-3.5" />
-                </Link>
               </div>
             </div>
           ) : (
@@ -389,22 +403,32 @@ export function WithdrawModal({ isOpen, onClose }: WithdrawModalProps) {
 
           {/* 4. Nút hành động chính */}
           <div className="pt-1">
-            <Button
-              type="submit"
-              variant="primary"
-              size="lg"
-              className="w-full bg-[#e03c31] hover:bg-[#c93228] font-bold text-sm sm:text-base py-2.5 sm:py-3 cursor-pointer shadow-sm disabled:opacity-50"
-              isLoading={isSubmitting}
-              disabled={!isFormValid}
-            >
-              {!hasRegisteredBank
-                ? "Vui lòng đăng ký tài khoản ngân hàng trước"
-                : isInsufficient
-                ? "Số dư ví không đủ"
-                : isBelowMin && amount > 0
-                ? "Số tiền rút tối thiểu 10.000 đ"
-                : `Xác nhận rút ${formatCurrency(amount)}`}
-            </Button>
+            {!hasRegisteredBank ? (
+              <Link
+                href="/quan-ly/tai-khoan"
+                onClick={onClose}
+                className="flex items-center justify-center gap-2 w-full py-3 px-4 rounded-xl bg-[#e03c31] hover:bg-[#c93228] text-white font-bold text-sm sm:text-base shadow-sm transition-colors cursor-pointer"
+              >
+                <CreditCard className="w-4 h-4" />
+                <span>Đi đến Cài đặt để đăng ký tài khoản ngân hàng</span>
+                <ArrowRight className="w-4 h-4 ml-0.5" />
+              </Link>
+            ) : (
+              <Button
+                type="submit"
+                variant="primary"
+                size="lg"
+                className="w-full bg-[#e03c31] hover:bg-[#c93228] font-bold text-sm sm:text-base py-2.5 sm:py-3 cursor-pointer shadow-sm disabled:opacity-50"
+                isLoading={isSubmitting}
+                disabled={!isFormValid}
+              >
+                {isInsufficient
+                  ? "Số dư ví không đủ"
+                  : isBelowMin && amount > 0
+                  ? "Số tiền rút tối thiểu 10.000 đ"
+                  : `Xác nhận rút ${formatCurrency(amount)}`}
+              </Button>
+            )}
           </div>
         </form>
       ) : (

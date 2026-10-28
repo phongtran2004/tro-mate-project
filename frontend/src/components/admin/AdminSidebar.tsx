@@ -77,9 +77,15 @@ export function AdminSidebar() {
       <div className="space-y-4">
         {/* User Card - Chuẩn Template Trọ Mate */}
         <div className="flex items-center gap-3 p-3 bg-slate-50 rounded-xl border border-slate-200">
-          <div className="w-10 h-10 rounded-full bg-[#fde8e8] text-[#e03c31] font-semibold text-sm flex items-center justify-center overflow-hidden shrink-0 shadow-none border-0">
+          <div className="relative w-10 h-10 rounded-full bg-slate-100 text-[#e03c31] font-semibold text-sm flex items-center justify-center overflow-hidden shrink-0 border border-slate-200">
             {user?.avatarUrl ? (
-              <Image src={user.avatarUrl} alt={displayName} width={40} height={40} className="object-cover" />
+              <Image
+                src={user.avatarUrl}
+                alt={displayName}
+                fill
+                sizes="40px"
+                className="object-cover"
+              />
             ) : (
               displayName.charAt(0) || "A"
             )}

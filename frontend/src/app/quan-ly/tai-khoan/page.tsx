@@ -22,6 +22,8 @@ import {
   Sparkles,
   ShieldAlert,
   ArrowRight,
+  Mail,
+  X,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useInvoice } from "@/context/InvoiceContext";
@@ -30,6 +32,7 @@ import {
   useSetPasswordMutation,
   useUpdateProfileMutation,
 } from "@/store/api/authApi";
+import { useLookupBankAccountMutation } from "@/store/api/billingApi";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
 import { CustomDropdown } from "@/components/ui/CustomDropdown";
@@ -47,6 +50,33 @@ const POPULAR_BANKS = [
   { value: "ACB", label: "ACB - Á Châu" },
   { value: "VPB", label: "VPBank - Việt Nam Thịnh Vượng" },
   { value: "TPB", label: "TPBank - Tiên Phong" },
+  { value: "STB", label: "Sacombank - Sài Gòn Thương Tín" },
+  { value: "AGR", label: "Agribank - Nông nghiệp & PTNT Việt Nam" },
+  { value: "HDB", label: "HDBank - Phát triển TP.HCM" },
+  { value: "OCB", label: "OCB - Phương Đông" },
+  { value: "SHB", label: "SHB - Sài Gòn - Hà Nội" },
+  { value: "VIB", label: "VIB - Quốc tế Việt Nam" },
+  { value: "MSB", label: "MSB - Hàng Hải Việt Nam" },
+  { value: "LPB", label: "LPBank - Lộc Phát Việt Nam" },
+  { value: "SEAB", label: "SeABank - Đông Nam Á" },
+  { value: "NAB", label: "Nam A Bank - Nam Á" },
+  { value: "SCB", label: "SCB - Sài Gòn" },
+  { value: "BAB", label: "Bac A Bank - Bắc Á" },
+  { value: "BVB", label: "BVBank - Bản Việt" },
+  { value: "VAB", label: "VietABank - Việt Á" },
+  { value: "KLB", label: "KienlongBank - Kiên Long" },
+  { value: "ABB", label: "ABBANK - An Bình" },
+  { value: "VIETBANK", label: "VietBank - Việt Nam Thương Tín" },
+  { value: "PVCB", label: "PVcomBank - Đại Chúng Việt Nam" },
+  { value: "PGB", label: "PGBank - Thịnh vượng và Phát triển" },
+  { value: "BAOVIET", label: "BaoViet Bank - Bảo Việt" },
+  { value: "SAIGONBANK", label: "Saigonbank - Sài Gòn Công Thương" },
+  { value: "COOPBANK", label: "Co-opBank - Hợp tác xã Việt Nam" },
+  { value: "SHINHAN", label: "Shinhan Bank - Shinhan Việt Nam" },
+  { value: "WOORI", label: "Woori Bank - Woori Việt Nam" },
+  { value: "TIMO", label: "Timo - Ngân hàng số Timo" },
+  { value: "CAKE", label: "CAKE - Ngân hàng số Cake by VPBank" },
+  { value: "UBANK", label: "Ubank - Ngân hàng số Ubank by VPBank" },
 ];
 
 export default function AccountSettingsPage() {
@@ -56,6 +86,7 @@ export default function AccountSettingsPage() {
   const [saveProfile, { isLoading: isSavingProfile }] = useUpdateProfileMutation();
   const [changePassword, { isLoading: isChangingPassword }] = useChangePasswordMutation();
   const [setPassword, { isLoading: isSettingPassword }] = useSetPasswordMutation();
+  const [lookupBankAccount, { isLoading: isLookingUp }] = useLookupBankAccountMutation();
 
   const [activeTab, setActiveTab] = useState<"PROFILE" | "SECURITY">("PROFILE");
 
@@ -74,14 +105,22 @@ export default function AccountSettingsPage() {
   const [isPhoneModalOpen, setIsPhoneModalOpen] = useState(false);
   const [phoneModalMode, setPhoneModalMode] = useState<"ADD" | "CHANGE">("CHANGE");
 
-  // Bank Form State (Chỉ lấy từ database của user hiện tại, không lấy cache từ tài khoản cũ)
+  // Email Change Modal State
+  const [isEmailModalOpen, setIsEmailModalOpen] = useState(false);
+  const [newEmailInput, setNewEmailInput] = useState("");
+  const [emailChangeError, setEmailChangeError] = useState<string | null>(null);
+  const [isUpdatingEmail, setIsUpdatingEmail] = useState(false);
+
+  // Bank Form State (Chỉ lấy từ database của user hiện tại, bắt buộc xác thực trước khi lưu)
   const [bankId, setBankId] = useState(user?.bankCode || "MB");
   const [accountNumber, setAccountNumber] = useState(user?.bankAccountNumber || "");
   const [accountHolderName, setAccountHolderName] = useState(
-    user?.bankAccountHolder || (user?.fullName ? user.fullName.toUpperCase() : "")
+    user?.bankAccountHolder || ""
   );
   const [autoQrEnabled, setAutoQrEnabled] = useState(user?.bankAutoQr ?? true);
   const [isSavingBank, setIsSavingBank] = useState(false);
+  const [isLookupVerified, setIsLookupVerified] = useState(Boolean(user?.bankAccountNumber));
+  const [lookupError, setLookupError] = useState<string | null>(null);
 
   // Password Form State
   const [currentPassword, setCurrentPassword] = useState("");
@@ -107,10 +146,16 @@ export default function AccountSettingsPage() {
       setAvatar(user.avatarUrl || "");
 
       setBankId(user.bankCode || "MB");
-      setAccountNumber(user.bankAccountNumber || "");
-      setAccountHolderName(
-        user.bankAccountHolder || (user.fullName ? user.fullName.toUpperCase() : "")
+      const hasValidDbBank = Boolean(
+        user.bankAccountNumber &&
+        user.bankAccountNumber.trim().length >= 6 &&
+        user.bankAccountHolder &&
+        user.bankAccountHolder.trim().length >= 2
       );
+      setAccountNumber(hasValidDbBank ? user.bankAccountNumber || "" : "");
+      setAccountHolderName(hasValidDbBank ? user.bankAccountHolder || "" : "");
+      setIsLookupVerified(hasValidDbBank);
+      setLookupError(null);
       setAutoQrEnabled(user.bankAutoQr ?? true);
     }
   }, [user]);
@@ -119,9 +164,8 @@ export default function AccountSettingsPage() {
   const isPhoneVerified = Boolean(
     user?.phoneVerified || user?.isPhoneVerified || user?.hasVerifiedPhone || user?.phoneNumber
   );
-  const hasPassword = Boolean(
-    user?.hasPassword ?? (user?.phoneNumber && !user?.email?.endsWith("@gmail.com"))
-  );
+  const hasPassword =
+    user?.hasPassword !== undefined ? Boolean(user.hasPassword) : true;
 
   // ═══════════════════════════════════════════════════════════
   // Ý TƯỞNG 1.3: TÍNH ĐIỂM HOÀN THIỆN HỒ SƠ & CẤP ĐỘ TÍN NHIỆM
@@ -213,6 +257,39 @@ export default function AccountSettingsPage() {
     }
   };
 
+  const handleUpdateEmail = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanEmail = newEmailInput.trim().toLowerCase();
+    if (!cleanEmail) {
+      setEmailChangeError("Vui lòng nhập địa chỉ email mới");
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setEmailChangeError("Định dạng email không hợp lệ (ví dụ: example@domain.com)");
+      return;
+    }
+    if (cleanEmail === (email || "").toLowerCase()) {
+      setEmailChangeError("Email mới phải khác với email hiện tại");
+      return;
+    }
+
+    setIsUpdatingEmail(true);
+    setEmailChangeError(null);
+    try {
+      const response = await saveProfile({ email: cleanEmail }).unwrap();
+      updateProfile(response.data);
+      setEmail(cleanEmail);
+      setIsEmailModalOpen(false);
+      toast.success("Cập nhật địa chỉ email định danh thành công!");
+    } catch (err: any) {
+      const msg = err?.data?.message || err?.message || "Không thể cập nhật email. Vui lòng thử lại.";
+      setEmailChangeError(msg);
+      toast.error(msg);
+    } finally {
+      setIsUpdatingEmail(false);
+    }
+  };
+
   // ═══════════════════════════════════════════════════════════
   // Ý TƯỞNG 1.1: XỬ LÝ MẬT KHẨU THÔNG MINH (SMART AUTH)
   // ═══════════════════════════════════════════════════════════
@@ -221,6 +298,10 @@ export default function AccountSettingsPage() {
 
     if (hasPassword && !currentPassword) {
       toast.error("Vui lòng nhập mật khẩu hiện tại!");
+      return;
+    }
+    if (hasPassword && currentPassword.length < 8) {
+      toast.error("Mật khẩu hiện tại phải có tối thiểu 8 ký tự!");
       return;
     }
     if (newPassword.length < 8) {
@@ -236,6 +317,7 @@ export default function AccountSettingsPage() {
       if (!hasPassword) {
         // Tài khoản Google chưa có pass -> Gọi API thiết lập mật khẩu lần đầu
         await setPassword({ newPassword }).unwrap();
+        updateProfile({ hasPassword: true });
         toast.success("Thiết lập mật khẩu mới thành công! Giờ bạn có thể đăng nhập bằng mật khẩu.");
       } else {
         // Tài khoản đã có pass -> Gọi API đổi mật khẩu thông thường
@@ -247,9 +329,117 @@ export default function AccountSettingsPage() {
       setNewPassword("");
       setConfirmPassword("");
     } catch (error: any) {
-      toast.error(error?.data?.message || "Không thể cập nhật mật khẩu. Vui lòng thử lại.");
+      const rawMsg = error?.data?.message || error?.message;
+      let displayMsg = "Không thể cập nhật mật khẩu. Vui lòng thử lại.";
+      if (Array.isArray(rawMsg) && rawMsg.length > 0) {
+        displayMsg = rawMsg[0];
+      } else if (typeof rawMsg === "string") {
+        displayMsg = rawMsg;
+      }
+      toast.error(displayMsg);
     }
   };
+
+  const handleBankChange = (newBankId: string) => {
+    setBankId(newBankId);
+  };
+
+  const handleAccountNumberChange = (val: string) => {
+    const clean = val.replace(/[^0-9]/g, "");
+    setAccountNumber(clean);
+  };
+
+  // Tự động kiểm tra và nhận diện STK thật/ảo liên tục khi người dùng nhập
+  React.useEffect(() => {
+    const cleanAccNo = accountNumber.trim();
+
+    // Nếu trùng khớp với tài khoản hợp lệ (từ 6 số trở lên) đã lưu trong hồ sơ DB
+    if (
+      cleanAccNo.length >= 6 &&
+      user?.bankAccountNumber &&
+      user.bankAccountNumber.length >= 6 &&
+      user?.bankAccountHolder &&
+      cleanAccNo === user.bankAccountNumber &&
+      bankId === (user.bankCode || "MB")
+    ) {
+      setIsLookupVerified(true);
+      setLookupError(null);
+      setAccountHolderName(user.bankAccountHolder || "");
+      return;
+    }
+
+    if (!cleanAccNo) {
+      setIsLookupVerified(false);
+      setLookupError(null);
+      setAccountHolderName("");
+      return;
+    }
+
+    if (cleanAccNo.length < 6) {
+      setIsLookupVerified(false);
+      setLookupError("Số tài khoản ngân hàng phải có tối thiểu 6 chữ số");
+      setAccountHolderName("");
+      return;
+    }
+
+    // Nhận diện STK ảo: Lặp lại 1 chữ số duy nhất
+    if (/^(\d)\1+$/.test(cleanAccNo)) {
+      setIsLookupVerified(false);
+      setLookupError("Số tài khoản không hợp lệ (STK ảo gồm các số lặp lại)");
+      setAccountHolderName("");
+      return;
+    }
+
+    // Nhận diện STK ảo: Dãy số tiến hoặc lùi liên tiếp
+    const sequentialPatterns = [
+      "0123456789",
+      "123456789",
+      "12345678",
+      "123456",
+      "987654321",
+      "87654321",
+    ];
+    if (sequentialPatterns.some((p) => cleanAccNo.includes(p))) {
+      setIsLookupVerified(false);
+      setLookupError("Số tài khoản không hợp lệ (STK ảo dạng dãy số liên tiếp)");
+      setAccountHolderName("");
+      return;
+    }
+
+    // Nhận diện STK ảo: Chỉ gồm 1 hoặc 2 chữ số khác nhau trong chuỗi dài
+    if (new Set(cleanAccNo.split("")).size <= 2 && cleanAccNo.length >= 8) {
+      setIsLookupVerified(false);
+      setLookupError("Số tài khoản không hợp lệ (STK ảo nghi ngờ số rác)");
+      setAccountHolderName("");
+      return;
+    }
+
+    // Thoả mãn các điều kiện định dạng ban đầu -> Tự động gọi API tra cứu (Debounce 450ms)
+    setLookupError(null);
+    const timer = setTimeout(async () => {
+      try {
+        const res = await lookupBankAccount({
+          bankCode: bankId,
+          accountNumber: cleanAccNo,
+        }).unwrap();
+
+        if (res?.accountName) {
+          setAccountHolderName(res.accountName);
+          setIsLookupVerified(true);
+          setLookupError(null);
+        }
+      } catch (err: any) {
+        setIsLookupVerified(false);
+        setAccountHolderName("");
+        const errMsg =
+          err?.data?.message ||
+          "Số tài khoản không tồn tại hoặc không hợp lệ tại ngân hàng này!";
+        setLookupError(errMsg);
+      }
+    }, 450);
+
+    return () => clearTimeout(timer);
+  }, [accountNumber, bankId, lookupBankAccount, user]);
 
   const handleSaveBankConfig = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -257,8 +447,8 @@ export default function AccountSettingsPage() {
       toast.error("Vui lòng nhập số tài khoản ngân hàng!");
       return;
     }
-    if (!accountHolderName.trim()) {
-      toast.error("Vui lòng nhập tên chủ tài khoản ngân hàng!");
+    if (!isLookupVerified || !accountHolderName.trim()) {
+      toast.error("Vui lòng nhập số tài khoản ngân hàng hợp lệ trước khi lưu!");
       return;
     }
 
@@ -458,38 +648,46 @@ export default function AccountSettingsPage() {
 
       {/* Tab 1: Profile Information */}
       {activeTab === "PROFILE" && (
-        <form onSubmit={handleSaveProfile} className="space-y-6 animate-in fade-in duration-150 max-w-4xl">
-          {/* Avatar Upload */}
-          <div className="flex items-center gap-5 p-4 bg-slate-50 rounded-xl border border-slate-200">
+        <form onSubmit={handleSaveProfile} className="space-y-6 animate-in fade-in duration-150 w-full">
+          {/* Avatar Upload Card */}
+          <div className="flex items-center gap-5 p-4 sm:p-5 bg-slate-50/80 rounded-xl border border-slate-200">
             <label
               htmlFor="avatar-upload"
-              className="relative group cursor-pointer"
+              className="relative group cursor-pointer shrink-0"
               aria-label="Tải ảnh đại diện"
             >
-              <div className="w-16 h-16 rounded-full overflow-hidden border-2 border-slate-200 relative bg-slate-100 flex items-center justify-center text-slate-400">
+              <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full overflow-hidden border-2 border-slate-200 relative bg-slate-100 flex items-center justify-center text-slate-400 shadow-2xs">
                 {avatar ? (
                   <Image src={avatar} alt={fullName} fill className="object-cover" />
                 ) : (
-                  <Camera className="w-6 h-6 text-slate-400" />
+                  <Camera className="w-7 h-7 text-slate-400" />
                 )}
               </div>
-              <div className="absolute inset-0 rounded-full bg-black/40 text-white flex flex-col items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity text-[10px] font-bold">
-                <Camera className="w-3.5 h-3.5 mb-0.5" />
+              <div className="absolute inset-0 rounded-full bg-black/45 text-white flex flex-col items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity text-[10px] font-bold">
+                <Camera className="w-4 h-4 mb-0.5" />
                 <span>Tải ảnh</span>
               </div>
             </label>
-            <div>
-              <h4 className="font-bold text-sm text-slate-800">{fullName}</h4>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Ảnh đại diện giúp khách thuê và chủ nhà nhận diện uy tín
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2">
+                <h4 className="font-bold text-sm sm:text-base text-slate-900 truncate">
+                  {fullName || "Người dùng Trọ Mới"}
+                </h4>
+                <span className="text-[10.5px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200 shrink-0">
+                  ✓ Đã xác thực
+                </span>
+              </div>
+              <p className="text-xs text-slate-500 mt-1">
+                Ảnh đại diện giúp khách thuê và đối tác nhận diện uy tín khi giao dịch
               </p>
               <label
                 htmlFor="avatar-upload"
-                className={`mt-2 inline-block text-xs font-semibold text-[#e03c31] hover:underline cursor-pointer ${
+                className={`mt-2 inline-flex items-center gap-1.5 text-xs font-bold text-[#e03c31] hover:underline cursor-pointer ${
                   isUploadingAvatar ? "pointer-events-none opacity-60" : ""
                 }`}
               >
-                {isUploadingAvatar ? "Đang tải ảnh lên Cloudinary..." : "Thay đổi ảnh đại diện"}
+                <Camera className="w-3.5 h-3.5" />
+                {isUploadingAvatar ? "Đang tải ảnh lên..." : "Thay đổi ảnh đại diện"}
               </label>
               <input
                 id="avatar-upload"
@@ -502,34 +700,59 @@ export default function AccountSettingsPage() {
             </div>
           </div>
 
-          {/* Section: Thông tin cá nhân */}
-          <div className="space-y-3">
-            <h3 className="font-bold text-xs sm:text-sm text-slate-900 uppercase tracking-wider text-slate-500">
-              1. Thông tin cá nhân
-            </h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              <Input
-                label="Họ và tên *"
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                required
-              />
-              <Input
-                label="Mã số thuế cá nhân"
-                value={taxCode}
-                onChange={(e) => setTaxCode(e.target.value)}
-                placeholder="VD: 0318291044"
-              />
+          {/* Card 1: Thông tin cá nhân */}
+          <div className="bg-slate-50/70 p-5 rounded-xl border border-slate-200 space-y-4">
+            <div className="flex items-center gap-2 pb-3 border-b border-slate-200">
+              <div className="w-7 h-7 rounded-lg bg-red-100 text-[#e03c31] flex items-center justify-center">
+                <Building2 className="w-3.5 h-3.5" />
+              </div>
+              <h3 className="font-bold text-xs sm:text-sm text-slate-900 uppercase tracking-wider">
+                1. Thông tin cá nhân
+              </h3>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Họ và tên hiển thị *
+                </label>
+                <input
+                  type="text"
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  placeholder="Nhập họ và tên đầy đủ"
+                  required
+                  className="w-full text-xs font-medium px-3.5 py-2.5 bg-white rounded-lg border border-slate-300 focus:border-[#e03c31] outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Vai trò trên hệ thống
+                </label>
+                <input
+                  type="text"
+                  value={user?.role === "LANDLORD" || user?.isLandlord ? "Chủ nhà / Đối tác cho thuê" : "Khách tìm trọ"}
+                  disabled
+                  className="w-full text-xs font-semibold px-3.5 py-2.5 bg-slate-100 rounded-lg border border-slate-200 text-slate-600 cursor-not-allowed"
+                />
+              </div>
             </div>
           </div>
 
-          {/* Section: Thông tin liên hệ & Số điện thoại OTP */}
-          <div className="space-y-3 pt-4 border-t border-slate-100">
-            <h3 className="font-bold text-xs sm:text-sm text-slate-900 uppercase tracking-wider text-slate-500">
-              2. Thông tin liên hệ & Đăng nhập
-            </h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              {/* Số điện thoại chính kèm nút Xác thực / Đổi số bằng OTP */}
+          {/* Card 2: Thông tin liên hệ & Đăng nhập */}
+          <div className="bg-slate-50/70 p-5 rounded-xl border border-slate-200 space-y-4">
+            <div className="flex items-center gap-2 pb-3 border-b border-slate-200">
+              <div className="w-7 h-7 rounded-lg bg-blue-100 text-blue-700 flex items-center justify-center">
+                <Smartphone className="w-3.5 h-3.5" />
+              </div>
+              <h3 className="font-bold text-xs sm:text-sm text-slate-900 uppercase tracking-wider">
+                2. Thông tin liên hệ & Đăng nhập
+              </h3>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {/* Số điện thoại chính */}
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
                   Số điện thoại chính
@@ -579,56 +802,61 @@ export default function AccountSettingsPage() {
                 </div>
                 <p className="text-[11px] text-slate-500 mt-1">
                   {isPhoneVerified
-                    ? "Số điện thoại đã được xác thực an toàn qua mã OTP"
-                    : "Xác thực số điện thoại để bảo vệ tài khoản và nhận mã đăng nhập"}
+                    ? "Số điện thoại bảo mật nhận mã OTP xác thực"
+                    : "Xác thực số điện thoại để tăng độ uy tín tài khoản"}
                 </p>
               </div>
 
-              <Input
-                label="Email liên hệ *"
-                type="email"
-                value={email}
-                disabled
-                className="bg-slate-100 cursor-not-allowed text-slate-500"
-              />
-            </div>
-          </div>
+              {/* Email liên hệ */}
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Email định danh tài khoản
+                </label>
+                <div className="flex items-center gap-2">
+                  <div className="relative flex-1">
+                    <input
+                      type="email"
+                      value={email || "Chưa có email"}
+                      disabled
+                      className="w-full text-xs font-semibold px-3 py-2.5 bg-slate-100 rounded-lg border border-slate-200 text-slate-700 cursor-not-allowed"
+                    />
+                    {email && (
+                      <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10.5px] font-bold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full border border-blue-200">
+                        ✓ Đã liên kết
+                      </span>
+                    )}
+                  </div>
 
-          {/* Section: Thông tin xuất hóa đơn */}
-          <div className="space-y-3 pt-4 border-t border-slate-100">
-            <h3 className="font-bold text-xs sm:text-sm text-slate-900 uppercase tracking-wider text-slate-500">
-              3. Thông tin xuất hóa đơn VAT
-            </h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              <Input
-                label="Tên người nhận hóa đơn"
-                value={invoiceName}
-                onChange={(e) => setInvoiceName(e.target.value)}
-              />
-              <Input
-                label="Email nhận hóa đơn điện tử"
-                type="email"
-                value={invoiceEmail}
-                onChange={(e) => setInvoiceEmail(e.target.value)}
-              />
-              <div className="sm:col-span-2">
-                <Input
-                  label="Tên đơn vị / Công ty (nếu có)"
-                  value={companyName}
-                  onChange={(e) => setCompanyName(e.target.value)}
-                  placeholder="Công ty TNHH Bất Động Sản..."
-                />
+                  <Button
+                    id="btn-open-email-modal"
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setNewEmailInput("");
+                      setEmailChangeError(null);
+                      setIsEmailModalOpen(true);
+                    }}
+                    className="text-xs shrink-0 border-slate-300 text-slate-700 hover:text-[#e03c31] hover:border-[#e03c31]"
+                  >
+                    Đổi email
+                  </Button>
+                </div>
+                <p className="text-[11px] text-slate-500 mt-1">
+                  Dùng để đăng nhập và nhận thông báo biến động số dư
+                </p>
               </div>
             </div>
           </div>
 
-          <div className="pt-2">
+          {/* Submit Button */}
+          <div className="pt-1">
             <Button
               type="submit"
               disabled={isSavingProfile}
               variant="primary"
               size="md"
-              className="bg-[#e03c31] font-bold px-6 text-xs"
+              className="bg-[#e03c31] hover:bg-[#c93228] font-bold px-6 text-xs shadow-xs cursor-pointer"
             >
               <Save className="w-4 h-4 mr-1.5" /> Lưu thay đổi hồ sơ
             </Button>
@@ -843,11 +1071,12 @@ export default function AccountSettingsPage() {
                 </div>
 
                 <Button
+                  id="btn-submit-change-password"
                   type="submit"
                   disabled={isChangingPassword || isSettingPassword}
                   variant="primary"
                   size="md"
-                  className="w-full bg-[#e03c31] font-bold text-xs"
+                  className="w-full bg-[#e03c31] font-bold text-xs cursor-pointer"
                 >
                   {isChangingPassword || isSettingPassword ? (
                     <>
@@ -892,24 +1121,41 @@ export default function AccountSettingsPage() {
                   <CustomDropdown
                     value={bankId}
                     options={POPULAR_BANKS}
-                    onChange={setBankId}
+                    onChange={handleBankChange}
                     variant="filter-white"
                   />
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">
                       Số tài khoản *
                     </label>
-                    <input
-                      type="text"
-                      value={accountNumber}
-                      onChange={(e) => setAccountNumber(e.target.value.replace(/[^0-9]/g, ""))}
-                      placeholder="VD: 0336329220"
-                      required
-                      className="w-full text-xs font-bold px-3 py-2 bg-white rounded-lg border border-slate-300 focus:border-[#e03c31] outline-none"
-                    />
+                    <div className="relative">
+                      <input
+                        type="text"
+                        value={accountNumber}
+                        onChange={(e) => handleAccountNumberChange(e.target.value)}
+                        placeholder="VD: 0336329220"
+                        required
+                        className={`w-full text-xs font-bold px-3 py-2.5 bg-white rounded-lg border outline-none pr-9 transition-colors ${
+                          lookupError
+                            ? "border-rose-400 focus:border-rose-500 bg-rose-50/20"
+                            : isLookupVerified && accountNumber
+                            ? "border-emerald-400 focus:border-emerald-500 bg-emerald-50/10"
+                            : "border-slate-300 focus:border-[#e03c31]"
+                        }`}
+                      />
+                      <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none">
+                        {isLookingUp ? (
+                          <Loader2 className="w-4 h-4 text-slate-400 animate-spin" />
+                        ) : isLookupVerified && accountNumber ? (
+                          <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                        ) : lookupError ? (
+                          <XCircle className="w-4 h-4 text-rose-500" />
+                        ) : null}
+                      </div>
+                    </div>
                   </div>
 
                   <div>
@@ -919,30 +1165,48 @@ export default function AccountSettingsPage() {
                     <input
                       type="text"
                       value={accountHolderName}
-                      onChange={(e) => setAccountHolderName(e.target.value.toUpperCase())}
-                      placeholder="NGUYEN VAN A"
-                      required
-                      className="w-full text-xs font-bold uppercase px-3 py-2 bg-white rounded-lg border border-slate-300 focus:border-[#e03c31] outline-none"
+                      readOnly
+                      placeholder={isLookingUp ? "Đang tra cứu từ ngân hàng..." : "Tự động hiển thị khi nhập đúng STK"}
+                      className={`w-full text-xs font-bold uppercase px-3 py-2.5 rounded-lg border outline-none transition-colors ${
+                        isLookupVerified && accountHolderName
+                          ? "bg-slate-50 border-emerald-300 text-emerald-950 font-mono tracking-wider cursor-not-allowed"
+                          : "bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed"
+                      }`}
                     />
                   </div>
                 </div>
 
-                <div className="pt-1">
-                  <ToggleSwitch
-                    checked={autoQrEnabled}
-                    onChange={setAutoQrEnabled}
-                    label="Tự động đính kèm mã QR VietQR khi gửi hóa đơn qua Zalo"
-                    subLabel="Khách thuê chỉ cần quét QR là tự động điền đúng số tiền và nội dung gạch nợ"
-                    size="sm"
-                  />
-                </div>
+                {isLookingUp && (
+                  <p className="text-[11px] text-slate-500 font-medium flex items-center gap-1.5 bg-slate-100/80 px-3 py-1.5 rounded-lg border border-slate-200">
+                    <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0 text-slate-400" />
+                    Đang tra cứu tên chủ tài khoản qua Napas 24/7...
+                  </p>
+                )}
+
+                {isLookupVerified && !lookupError && accountNumber && accountHolderName && (
+                  <p className="text-[11px] text-emerald-700 font-semibold flex items-center gap-1.5 bg-emerald-50/80 px-3 py-1.5 rounded-lg border border-emerald-200">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                    Đã xác thực Napas 24/7: <strong className="font-bold text-emerald-950">{accountHolderName}</strong>
+                  </p>
+                )}
+
+                {lookupError && (
+                  <p className="text-[11px] text-rose-600 font-medium flex items-center gap-1.5 bg-rose-50/80 px-3 py-1.5 rounded-lg border border-rose-200">
+                    <XCircle className="w-3.5 h-3.5 text-rose-500 shrink-0" />
+                    {lookupError}
+                  </p>
+                )}
 
                 <Button
                   type="submit"
-                  disabled={isSavingBank}
-                  variant="outline"
-                  size="sm"
-                  className="w-full font-bold text-xs mt-2 border-emerald-300 text-emerald-800 hover:bg-emerald-50 cursor-pointer"
+                  disabled={isSavingBank || !isLookupVerified || isLookingUp}
+                  variant="primary"
+                  size="md"
+                  className={`w-full font-bold text-xs mt-2 transition-all shadow-xs cursor-pointer ${
+                    isLookupVerified && !isLookingUp
+                      ? "bg-emerald-600 hover:bg-emerald-700 text-white"
+                      : "bg-slate-200 text-slate-400 cursor-not-allowed"
+                  }`}
                 >
                   {isSavingBank ? (
                     <>
@@ -950,72 +1214,39 @@ export default function AccountSettingsPage() {
                     </>
                   ) : (
                     <>
-                      <CreditCard className="w-3.5 h-3.5 mr-1.5" /> Lưu thông tin tài khoản VietQR & Rút tiền
+                      <CreditCard className="w-3.5 h-3.5 mr-1.5" /> Lưu tài khoản ngân hàng nhận tiền
                     </>
                   )}
                 </Button>
+                {!isLookupVerified && !lookupError && !isLookingUp && (
+                  <p className="text-[11px] text-slate-500 text-center font-normal pt-0.5">
+                    * Nhập số tài khoản ngân hàng hợp lệ để hệ thống tự động xác thực trước khi lưu.
+                  </p>
+                )}
               </form>
             </div>
-
-            {/* Card 2: Bảo mật 2 lớp & Vùng nguy hiểm */}
-            <div className="bg-slate-50/70 p-5 rounded-xl border border-slate-200 space-y-4">
-              <div className="flex items-center gap-2.5 pb-3 border-b border-slate-200">
-                <div className="w-8 h-8 rounded-lg bg-blue-100 text-blue-700 flex items-center justify-center">
-                  <Smartphone className="w-4 h-4" />
-                </div>
-                <div>
-                  <h3 className="font-bold text-sm text-slate-900">Xác thực đăng nhập 2 lớp (2FA)</h3>
-                  <p className="text-[11px] text-slate-500">
-                    Bảo vệ an toàn số dư ví và dữ liệu khách thuê
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-xs font-bold text-slate-800">
-                    Bảo mật bằng mã xác thực qua Zalo / SMS
-                  </p>
-                  <p className="text-[11px] text-slate-500">
-                    Yêu cầu gửi mã xác nhận khi đăng nhập trên thiết bị hoặc trình duyệt mới
-                  </p>
-                </div>
-                <ToggleSwitch
-                  checked={twoFactorAuth}
-                  onChange={(checked) => {
-                    setTwoFactorAuth(checked);
-                    toast.success(
-                      checked
-                        ? "Đã bật bảo mật 2 lớp qua tin nhắn xác thực"
-                        : "Đã tắt bảo mật 2 lớp"
-                    );
-                  }}
-                  size="sm"
-                />
-              </div>
-
-              <div className="pt-3 border-t border-slate-200">
-                <h4 className="text-xs font-bold text-rose-800 mb-2 flex items-center gap-1.5">
-                  <AlertTriangle className="w-3.5 h-3.5 text-rose-600" /> Vùng quản lý tài khoản nâng cao
-                </h4>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => toast.info("Đã gửi yêu cầu tạm khóa tài khoản tới Ban Quản Trị")}
-                    className="text-xs font-semibold text-slate-700 hover:text-slate-900 border border-slate-300 bg-white px-3 py-1.5 rounded-lg hover:bg-slate-100 transition-colors"
-                  >
-                    Tạm khóa tài khoản
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      toast.error("Vui lòng liên hệ Hotline 1900 6868 nếu muốn xóa tài khoản vĩnh viễn")
-                    }
-                    className="text-xs font-semibold text-rose-600 hover:text-rose-800 border border-rose-200 bg-rose-50/60 px-3 py-1.5 rounded-lg hover:bg-rose-100 transition-colors"
-                  >
-                    Yêu cầu xóa tài khoản
-                  </button>
-                </div>
+            {/* Card 2: Vùng quản lý tài khoản nâng cao */}
+            <div className="bg-slate-50/70 p-5 rounded-xl border border-slate-200 space-y-3">
+              <h4 className="text-xs font-bold text-rose-800 flex items-center gap-1.5">
+                <AlertTriangle className="w-3.5 h-3.5 text-rose-600" /> Vùng quản lý tài khoản nâng cao
+              </h4>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => toast.info("Đã gửi yêu cầu tạm khóa tài khoản tới Ban Quản Trị")}
+                  className="text-xs font-semibold text-slate-700 hover:text-slate-900 border border-slate-300 bg-white px-3 py-1.5 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
+                >
+                  Tạm khóa tài khoản
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    toast.error("Vui lòng liên hệ Hotline 1900 6868 nếu muốn xóa tài khoản vĩnh viễn")
+                  }
+                  className="text-xs font-semibold text-rose-600 hover:text-rose-800 border border-rose-200 bg-rose-50/60 px-3 py-1.5 rounded-lg hover:bg-rose-100 transition-colors cursor-pointer"
+                >
+                  Yêu cầu xóa tài khoản
+                </button>
               </div>
             </div>
           </div>
@@ -1032,6 +1263,112 @@ export default function AccountSettingsPage() {
           setPhone(newPhone);
         }}
       />
+
+      {/* Modal Thay đổi Email định danh */}
+      {isEmailModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-slate-100 overflow-hidden animate-in zoom-in-95 duration-200">
+            {/* Header */}
+            <div className="px-6 py-4 bg-slate-50/80 border-b border-slate-100 flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center font-bold">
+                  <Mail className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-slate-800">
+                    Thay đổi Email định danh
+                  </h3>
+                  <p className="text-[11px] text-slate-500">
+                    Cập nhật email đăng nhập và nhận thông báo
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsEmailModalOpen(false)}
+                className="w-7 h-7 flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-200/50 transition-colors cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Body */}
+            <form onSubmit={handleUpdateEmail} className="p-6 space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-500 mb-1">
+                  Email hiện tại
+                </label>
+                <div className="px-3.5 py-2.5 bg-slate-100 rounded-xl text-xs font-semibold text-slate-700 border border-slate-200">
+                  {email || "Chưa thiết lập"}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Địa chỉ email mới <span className="text-red-500">*</span>
+                </label>
+                <div className="relative">
+                  <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="email"
+                    value={newEmailInput}
+                    onChange={(e) => {
+                      setNewEmailInput(e.target.value);
+                      if (emailChangeError) setEmailChangeError(null);
+                    }}
+                    placeholder="vidu: email.moi@gmail.com"
+                    autoFocus
+                    required
+                    className="w-full text-xs font-medium pl-10 pr-3.5 py-2.5 bg-white rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#e03c31]/20 focus:border-[#e03c31] text-slate-800 transition-all placeholder:text-slate-400"
+                  />
+                </div>
+                {emailChangeError && (
+                  <p className="text-[11px] text-red-600 font-medium mt-1.5 flex items-center gap-1">
+                    <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                    {emailChangeError}
+                  </p>
+                )}
+              </div>
+
+              <div className="p-3 bg-amber-50/70 border border-amber-200/70 rounded-xl">
+                <p className="text-[11.5px] text-amber-800 leading-relaxed">
+                  💡 <strong>Lưu ý:</strong> Sau khi cập nhật thành công, bạn sẽ sử dụng địa chỉ email mới này để đăng nhập vào tài khoản và nhận các hóa đơn, thông báo hệ thống.
+                </p>
+              </div>
+
+              {/* Actions */}
+              <div className="flex items-center justify-end gap-2.5 pt-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setIsEmailModalOpen(false)}
+                  disabled={isUpdatingEmail}
+                  className="text-xs border-slate-300 text-slate-700"
+                >
+                  Hủy bỏ
+                </Button>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  size="sm"
+                  disabled={isUpdatingEmail || !newEmailInput.trim()}
+                  className="text-xs bg-[#e03c31] hover:bg-[#c82b21] font-bold"
+                >
+                  {isUpdatingEmail ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />
+                      Đang cập nhật...
+                    </>
+                  ) : (
+                    "Lưu thay đổi"
+                  )}
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

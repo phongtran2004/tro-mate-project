@@ -7,6 +7,7 @@ import { MapPin, Trophy } from "lucide-react";
 import { RoomListing } from "@/types/listing";
 import { formatArea, formatPrice } from "@/lib/utils";
 import { VerifiedBadge, VipBadge } from "@/components/common/Badge";
+import { markListingClicked } from "@/lib/viewTracking";
 
 // Dữ liệu tin đăng mẫu chất lượng cao (dùng khi danh sách đang tải hoặc chưa đủ 5 bài)
 const FALLBACK_TOP_LISTINGS: RoomListing[] = [
@@ -192,6 +193,7 @@ export function BestChoiceSection({ listings = [] }: BestChoiceSectionProps) {
           <Link
             key={heroListing.id}
             href={`/phong-tro/${heroListing.slug}`}
+            onClick={() => markListingClicked(heroListing.id)}
             className="relative rounded-xl overflow-hidden border border-slate-200 shadow-xs block sm:col-span-2 lg:col-span-2 lg:row-span-2 min-h-[300px] sm:min-h-[360px] lg:min-h-[400px] group cursor-pointer"
           >
             {/* Ảnh phòng trọ thực tế */}
@@ -259,6 +261,7 @@ export function BestChoiceSection({ listings = [] }: BestChoiceSectionProps) {
             <Link
               key={listing.id}
               href={`/phong-tro/${listing.slug}`}
+              onClick={() => markListingClicked(listing.id)}
               className="relative rounded-xl overflow-hidden border border-slate-200 shadow-xs block min-h-[175px] sm:min-h-[190px] group cursor-pointer"
             >
               {/* Ảnh phòng trọ thực tế */}

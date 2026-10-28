@@ -22,9 +22,42 @@ export function FeaturedListings({ listings, isLoading, activeCategory = "ALL" }
     setVisibleCount(INITIAL_COUNT);
   }, [activeCategory]);
 
-  const filteredListings = activeCategory === "ALL"
-    ? listings
-    : listings.filter((item) => item.category === activeCategory);
+  const filteredListings = React.useMemo(() => {
+    const list = activeCategory === "ALL"
+      ? [...(listings || [])]
+      : (listings || []).filter((item) => item.category === activeCategory);
+
+    // Trọng số ưu tiên cấp bậc VIP từ cao xuống thấp
+    const VIP_WEIGHTS: Record<string, number> = {
+      VIP_DIAMOND: 4,
+      VIP_GOLD: 3,
+      VIP_SILVER: 2,
+      NORMAL: 1,
+    };
+
+    // Áp dụng logic đẩy tin: Sắp xếp từ cao xuống thấp từ VIP Kim Cương, VIP Vàng, VIP Bạc...
+    // Trong mỗi cấp bậc VIP, tin nào được ĐẨY TIN (Spotlight Boost) sẽ nhảy lên vị trí đầu tiên
+    return [...list].sort((a, b) => {
+      // 1. Phân cấp VIP từ cao xuống thấp
+      const weightA = VIP_WEIGHTS[a.vipTier || "NORMAL"] || 1;
+      const weightB = VIP_WEIGHTS[b.vipTier || "NORMAL"] || 1;
+      if (weightA !== weightB) {
+        return weightB - weightA;
+      }
+
+      // 2. Trong cùng cấp bậc VIP: Tin được đẩy tin (Spotlight) ưu tiên đứng đầu
+      const aSpotlight = a.isSpotlight ? 1 : 0;
+      const bSpotlight = b.isSpotlight ? 1 : 0;
+      if (aSpotlight !== bSpotlight) {
+        return bSpotlight - aSpotlight;
+      }
+
+      // 3. Ưu tiên bài có thời gian đẩy tin / làm mới / đăng tin mới nhất
+      const timeA = new Date(a.lastRepostedAt || a.createdAt).getTime();
+      const timeB = new Date(b.lastRepostedAt || b.createdAt).getTime();
+      return timeB - timeA;
+    });
+  }, [listings, activeCategory]);
 
   const displayedListings = filteredListings.slice(0, visibleCount);
   const hasMore = visibleCount < filteredListings.length;
