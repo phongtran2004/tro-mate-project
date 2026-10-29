@@ -662,21 +662,41 @@ export class ListingsService {
         : query.isVerified === true || String(query.isVerified) === 'true';
 
     const where: Prisma.ListingWhereInput = {
-      ...(query.status && { status: query.status }),
       ...(isVerifiedBool !== undefined && { isVerified: isVerifiedBool }),
       ...(query.verificationStatus && { verificationStatus: query.verificationStatus }),
       ...(query.vipTier && { vipTier: query.vipTier }),
       ...(query.province && { room: { property: { province: query.province } } }),
       ...(query.district && { room: { property: { district: query.district } } }),
-      ...(query.search && {
+    };
+
+    const andConditions: Prisma.ListingWhereInput[] = [];
+
+    if (query.status === ListingStatus.REJECTED) {
+      // Tab "Bị từ chối": bao gồm cả tin bị từ chối duyệt bài VÀ tin bị từ chối cấp tích xanh
+      andConditions.push({
+        OR: [
+          { status: ListingStatus.REJECTED },
+          { verificationStatus: VerificationStatus.REJECTED },
+        ],
+      });
+    } else if (query.status) {
+      andConditions.push({ status: query.status });
+    }
+
+    if (query.search) {
+      andConditions.push({
         OR: [
           { title: { contains: query.search, mode: 'insensitive' } },
           { id: { contains: query.search, mode: 'insensitive' } },
           { poster: { fullName: { contains: query.search, mode: 'insensitive' } } },
           { poster: { phoneNumber: { number: { contains: query.search } } } },
         ],
-      }),
-    };
+      });
+    }
+
+    if (andConditions.length > 0) {
+      where.AND = andConditions;
+    }
     const [items, total] = await this.prisma.$transaction([
       this.prisma.listing.findMany({
         where,
@@ -991,7 +1011,7 @@ export class ListingsService {
     if (data.videoThumbnail === '') (data as any).videoThumbnail = null;
 
     try {
-      return await this.prisma.$transaction(async (tx) => {
+      const updated = await this.prisma.$transaction(async (tx) => {
         // Cập nhật tọa độ GPS vào Property nếu user đã chỉnh sửa vị trí
         if (coordinateLat != null && coordinateLng != null) {
           const listing = await tx.listing.findUnique({
@@ -1021,6 +1041,22 @@ export class ListingsService {
           include: listingInclude,
         });
       });
+
+      try {
+        this.realtimeGateway?.notifyListingUpdated(updated.posterId, {
+          id: updated.id,
+          title: updated.title,
+          status: updated.status,
+          isVerified: updated.isVerified,
+          verificationStatus: updated.verificationStatus,
+          verificationRejectionReason: updated.verificationRejectionReason,
+          rejectionReason: updated.rejectionReason,
+        });
+      } catch (e: any) {
+        this.logger.warn(`Failed to broadcast listing update socket: ${e.message}`);
+      }
+
+      return updated;
     } catch (error) {
       rethrowPrismaError(error, 'Listing');
     }
@@ -1338,7 +1374,7 @@ export class ListingsService {
       throw new BadRequestException('Tin đăng này đã được cấp tích xanh xác thực chính chủ');
     }
 
-    return this.prisma.listing.update({
+    const updated = await this.prisma.listing.update({
       where: { id },
       data: {
         verificationStatus: VerificationStatus.PENDING,
@@ -1348,6 +1384,21 @@ export class ListingsService {
       },
       include: listingInclude,
     });
+
+    try {
+      this.realtimeGateway?.notifyVerificationRequested({
+        listingId: id,
+        listingTitle: listing.title,
+        posterId: listing.posterId,
+        posterName: listing.poster?.fullName,
+        note: dto.note.trim(),
+        submittedAt: new Date().toISOString(),
+      });
+    } catch (e: any) {
+      this.logger.warn(`Failed to broadcast verification request socket: ${e.message}`);
+    }
+
+    return updated;
   }
 
   private validateCoverImages(images?: { isCover?: boolean; imageUrl?: string }[]) {

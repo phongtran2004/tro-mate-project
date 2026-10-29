@@ -404,8 +404,13 @@ function AdminListingsContent() {
                             <span>{new Date(item.createdAt).toLocaleDateString("vi-VN")}</span>
                           </div>
                           {item.rejectionReason && item.status === "REJECTED" && (
-                            <p className="mt-0.5 truncate text-[11px] font-medium text-rose-600">
+                            <p className="mt-0.5 truncate text-[11px] font-medium text-rose-600" title={`Lý do từ chối tin: ${item.rejectionReason}`}>
                               Lý do: {item.rejectionReason}
+                            </p>
+                          )}
+                          {item.verificationStatus === "REJECTED" && item.verificationRejectionReason && (
+                            <p className="mt-0.5 truncate text-[11px] font-medium text-rose-600" title={`Lý do từ chối xác thực: ${item.verificationRejectionReason}`}>
+                              Lý do từ chối xác thực: {item.verificationRejectionReason}
                             </p>
                           )}
                         </div>

@@ -128,7 +128,14 @@ export class AdminUsersService {
       this.prisma.listing.count({ where: { status: 'PENDING' } }),
       this.prisma.listing.count({ where: { status: 'PUBLISHED' } }),
       this.prisma.listing.count({ where: { status: 'HIDDEN' } }),
-      this.prisma.listing.count({ where: { status: 'REJECTED' } }),
+      this.prisma.listing.count({
+        where: {
+          OR: [
+            { status: 'REJECTED' },
+            { verificationStatus: 'REJECTED' },
+          ],
+        },
+      }),
       this.prisma.listing.count({ where: { status: 'EXPIRED' } }),
       this.prisma.listing.count({ where: { status: 'DRAFT' } }),
       this.prisma.report.count(),

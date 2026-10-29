@@ -53,6 +53,12 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
       if (user?.id) {
         newSocket.emit("join_user", user.id);
       }
+      if (
+        user?.role === "ADMIN" ||
+        (typeof window !== "undefined" && window.location.pathname.startsWith("/admin"))
+      ) {
+        newSocket.emit("join_admin");
+      }
     });
 
     newSocket.on("disconnect", () => {
@@ -104,6 +110,65 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
       dispatch(baseApi.util.invalidateTags([{ type: "Wallet" }]));
     });
 
+    // Lắng nghe cập nhật tin đăng hoặc tích xanh realtime từ Admin
+    const handleListingUpdated = (data: any) => {
+      // Tự động làm mới cache Listing trên toàn hệ thống (không cần F5)
+      dispatch(baseApi.util.invalidateTags([{ type: "Listing" }]));
+
+      if (data?.verificationStatus === "VERIFIED") {
+        toast.success(`🎉 Tin đăng "${data?.title || ""}" của bạn đã được Admin cấp Tích xanh chính chủ!`, {
+          duration: 7000,
+        });
+      } else if (data?.verificationStatus === "REJECTED") {
+        toast.error(
+          `❌ Hồ sơ xác minh tin "${data?.title || ""}" bị từ chối: ${
+            data?.verificationRejectionReason || "Vui lòng kiểm tra lại giấy tờ."
+          }`,
+          { duration: 8000 }
+        );
+      } else if (data?.status === "REJECTED") {
+        toast.error(
+          `❌ Tin đăng "${data?.title || ""}" đã bị từ chối duyệt: ${
+            data?.rejectionReason || "Không đạt tiêu chuẩn kiểm duyệt."
+          }`,
+          { duration: 8000 }
+        );
+      } else if (data?.status === "PUBLISHED" && data?.previousStatus === "PENDING") {
+        toast.success(`✅ Tin đăng "${data?.title || ""}" đã được phê duyệt và hiển thị trên sàn!`, {
+          duration: 6000,
+        });
+      }
+    };
+
+    // Lắng nghe có hồ sơ xác minh mới từ chủ trọ gửi lên (dành cho Admin)
+    const handleVerificationRequested = (data: any) => {
+      // Invalidate cache Listing để tự động nhảy số hồ sơ chờ duyệt và cập nhật bảng
+      dispatch(baseApi.util.invalidateTags([{ type: "Listing" }]));
+
+      const isAdmin =
+        user?.role === "ADMIN" ||
+        (typeof window !== "undefined" && window.location.pathname.startsWith("/admin"));
+
+      if (!isAdmin) return;
+
+      toast.info(
+        `📋 Hồ sơ xác minh mới: Chủ trọ ${data?.posterName || ""} vừa gửi hồ sơ cho tin "${data?.listingTitle || ""}"`,
+        {
+          duration: 8000,
+          action: {
+            label: "Xem ngay",
+            onClick: () => {
+              window.location.href = "/admin/tin-dang";
+            },
+          },
+        }
+      );
+    };
+
+    const handleAdminListingUpdated = (_data: any) => {
+      dispatch(baseApi.util.invalidateTags([{ type: "Listing" }]));
+    };
+
     // Thông báo khiếu nại mới realtime tới Admin
     const handleNewReport = (report: any) => {
       // Invalidate tags để tự động nhảy số khiếu nại chờ xử lý và cập nhật bảng
@@ -150,6 +215,9 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
       dispatch(baseApi.util.invalidateTags(["Package"]));
     };
 
+    newSocket.on("listing:updated", handleListingUpdated);
+    newSocket.on("admin:verification_requested", handleVerificationRequested);
+    newSocket.on("admin:listing_updated", handleAdminListingUpdated);
     newSocket.on("admin:report_created", handleNewReport);
     newSocket.on("catalog:listing_packages_updated", handlePackagesUpdated);
 
@@ -161,6 +229,9 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
     }
 
     return () => {
+      newSocket.off("listing:updated", handleListingUpdated);
+      newSocket.off("admin:verification_requested", handleVerificationRequested);
+      newSocket.off("admin:listing_updated", handleAdminListingUpdated);
       newSocket.off("admin:report_created", handleNewReport);
       newSocket.off("catalog:listing_packages_updated", handlePackagesUpdated);
       newSocket.disconnect();
