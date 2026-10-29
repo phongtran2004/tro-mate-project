@@ -310,7 +310,7 @@ function AdminListingsContent() {
           >
             <option value="ALL">Mọi trạng thái xác thực</option>
             <option value="PENDING">
-              ⏳ Hồ sơ chờ thẩm định {stats?.pendingVerificationsCount ? `(${stats.pendingVerificationsCount})` : ""}
+              Hồ sơ chờ thẩm định {stats?.pendingVerificationsCount ? `(${stats.pendingVerificationsCount})` : ""}
             </option>
             <option value="VERIFIED">Đã xác thực (Tích xanh)</option>
             <option value="REJECTED">Bị từ chối xác thực</option>
@@ -323,7 +323,7 @@ function AdminListingsContent() {
       {(stats?.pendingVerificationsCount || 0) > 0 && verifiedFilter !== "PENDING" && (
         <div className="flex items-center justify-between p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-800">
           <div className="flex items-center gap-2 font-medium">
-            <Clock className="w-4 h-4 text-amber-600 shrink-0" />
+            <FileText className="w-4 h-4 text-amber-600 shrink-0" />
             <span>
               Hệ thống hiện có <strong>{stats?.pendingVerificationsCount}</strong> hồ sơ xin cấp tích xanh chính chủ đang chờ bạn thẩm định.
             </span>
@@ -457,10 +457,9 @@ function AdminListingsContent() {
                       {item.verificationStatus === "PENDING" ? (
                         <button
                           onClick={() => setDossierTarget(item)}
-                          className="inline-flex items-center justify-center w-[110px] gap-1 whitespace-nowrap rounded-md border border-amber-300 bg-amber-50 hover:bg-amber-100 py-0.5 text-[11px] font-bold text-amber-800 text-center shadow-2xs cursor-pointer transition-colors"
+                          className="inline-flex items-center justify-center w-[95px] whitespace-nowrap rounded-md border border-amber-300 bg-amber-50 hover:bg-amber-100 py-0.5 text-[11px] font-bold text-amber-800 text-center shadow-2xs cursor-pointer transition-colors"
                           title="Hồ sơ đang chờ duyệt. Bấm để xem chi tiết & thẩm định"
                         >
-                          <Clock className="size-3 text-amber-600 shrink-0" />
                           <span>Chờ duyệt</span>
                         </button>
                       ) : item.isVerified || item.verificationStatus === "VERIFIED" ? (
@@ -557,7 +556,7 @@ function AdminListingsContent() {
                               <div
                                 className={cn(
                                   "absolute right-0 z-30 w-52 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl text-left text-xs divide-y divide-slate-100",
-                                  index >= (data?.items?.length ?? 0) - 3
+                                  (data?.items?.length ?? 0) > 4 && index >= (data?.items?.length ?? 0) - 2
                                     ? "bottom-full mb-1.5"
                                     : "top-full mt-1.5"
                                 )}

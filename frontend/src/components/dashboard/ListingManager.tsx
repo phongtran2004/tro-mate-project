@@ -621,7 +621,6 @@ export function ListingManager() {
                           className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100/80 text-xs font-semibold text-amber-800 transition-colors cursor-pointer"
                           title="Hồ sơ đang chờ Admin thẩm định. Nhấp để xem hoặc cập nhật thông tin"
                         >
-                          <Clock className="w-3.5 h-3.5 text-amber-600" />
                           <span>Hồ sơ đang chờ duyệt</span>
                           <span className="text-[10px] text-amber-700 bg-amber-200/80 px-1 rounded font-bold">Đang xử lý</span>
                         </button>
