@@ -28,6 +28,8 @@ export interface AdminStats {
   normalCount: number;
   verifiedListings: number;
   pendingVerificationsCount?: number;
+  rejectedVerificationsCount?: number;
+  totalDossiersCount?: number;
 }
 
 export interface AdminListing {

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, Suspense } from "react";
+import React, { useState, useEffect, useMemo, Suspense } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -51,20 +51,33 @@ function AdminListingsContent() {
   const initialVip = searchParams.get("vip") || "ALL";
   const initialSearch = searchParams.get("search") || "";
 
+  const [mainMode, setMainMode] = useState<"LISTINGS" | "VERIFICATIONS">(
+    initialVerified && initialVerified !== "ALL" ? "VERIFICATIONS" : "LISTINGS"
+  );
   const [activeTab, setActiveTab] = useState<string>(initialStatus);
+  const [dossierTab, setDossierTab] = useState<string>(
+    initialVerified === "PENDING"
+      ? "PENDING"
+      : initialVerified === "VERIFIED"
+      ? "VERIFIED"
+      : initialVerified === "REJECTED"
+      ? "REJECTED"
+      : "ALL"
+  );
   const [vipFilter, setVipFilter] = useState<string>(initialVip);
-  const [verifiedFilter, setVerifiedFilter] = useState<string>(initialVerified);
   const [searchTerm, setSearchTerm] = useState<string>(initialSearch);
   const [page, setPage] = useState<number>(1);
 
   // Sync state if URL search parameters change dynamically
   useEffect(() => {
     const verifiedParam = searchParams.get("verified");
-    if (verifiedParam) {
-      setVerifiedFilter(verifiedParam);
+    if (verifiedParam && verifiedParam !== "ALL") {
+      setMainMode("VERIFICATIONS");
+      setDossierTab(verifiedParam);
     }
     const statusParam = searchParams.get("status");
     if (statusParam) {
+      setMainMode("LISTINGS");
       setActiveTab(statusParam);
     }
     const vipParam = searchParams.get("vip");
@@ -87,27 +100,26 @@ function AdminListingsContent() {
 
   const { data: stats, refetch: refetchStats } = useGetAdminStatsQuery();
 
-  const { data, isLoading, refetch: refetchListings } = useGetAdminListingsQuery({
-    page,
-    limit: 12,
-    status: activeTab === "ALL" ? undefined : activeTab,
-    vipTier: vipFilter === "ALL" ? undefined : vipFilter,
-    isVerified:
-      verifiedFilter === "ALL" || verifiedFilter === "PENDING" || verifiedFilter === "REJECTED"
-        ? undefined
-        : verifiedFilter === "VERIFIED"
-        ? true
-        : false,
-    verificationStatus:
-      verifiedFilter === "PENDING"
-        ? "PENDING"
-        : verifiedFilter === "REJECTED"
-        ? "REJECTED"
-        : verifiedFilter === "VERIFIED"
-        ? "VERIFIED"
-        : undefined,
-    search: searchTerm || undefined,
-  });
+  const queryParams = useMemo(() => {
+    if (mainMode === "VERIFICATIONS") {
+      return {
+        page,
+        limit: 12,
+        vipTier: vipFilter === "ALL" ? undefined : vipFilter,
+        verificationStatus: dossierTab === "ALL" ? "ALL_DOSSIERS" : dossierTab,
+        search: searchTerm || undefined,
+      };
+    }
+    return {
+      page,
+      limit: 12,
+      status: activeTab === "ALL" ? undefined : activeTab,
+      vipTier: vipFilter === "ALL" ? undefined : vipFilter,
+      search: searchTerm || undefined,
+    };
+  }, [mainMode, page, activeTab, dossierTab, vipFilter, searchTerm]);
+
+  const { data, isLoading, refetch: refetchListings } = useGetAdminListingsQuery(queryParams);
 
   const [dossierTarget, setDossierTarget] = useState<AdminListing | null>(null);
   const [dossierRejectReason, setDossierRejectReason] = useState<string>("");
@@ -203,13 +215,20 @@ function AdminListingsContent() {
   };
 
   const postTabs = [
-    { id: "ALL", label: "Tất cả tin đăng", count: stats?.totalListings || data?.total || 0 },
+    { id: "ALL", label: "Tất cả tin đăng", count: stats?.totalListings || 0 },
     { id: "PUBLISHED", label: "Đang hiển thị", count: stats?.publishedListings || 0 },
-    { id: "DRAFT", label: "Bản nháp", count: stats?.draftListings || 0 },
     { id: "PENDING", label: "Chờ duyệt", count: stats?.pendingListings || 0, alert: (stats?.pendingListings || 0) > 0 },
+    { id: "REJECTED", label: "Bị từ chối", count: stats?.rejectedListings || 0 },
     { id: "HIDDEN", label: "Đã tạm ẩn", count: stats?.hiddenListings || 0 },
     { id: "EXPIRED", label: "Đã hết hạn", count: stats?.expiredListings || 0 },
-    { id: "REJECTED", label: "Bị từ chối", count: stats?.rejectedListings || 0 },
+    { id: "DRAFT", label: "Bản nháp", count: stats?.draftListings || 0 },
+  ];
+
+  const dossierTabs = [
+    { id: "ALL", label: "Tất cả hồ sơ", count: stats?.totalDossiersCount || 0 },
+    { id: "PENDING", label: "Chờ thẩm định", count: stats?.pendingVerificationsCount || 0, alert: (stats?.pendingVerificationsCount || 0) > 0 },
+    { id: "VERIFIED", label: "Đã cấp tích xanh", count: stats?.verifiedListings || 0 },
+    { id: "REJECTED", label: "Bị từ chối hồ sơ", count: stats?.rejectedVerificationsCount || 0 },
   ];
 
   return (
@@ -226,53 +245,153 @@ function AdminListingsContent() {
         </div>
 
         <div className="text-xs text-slate-500 font-medium">
-          Tổng số: <strong className="text-slate-900 font-bold text-sm">{data?.total || 0}</strong> tin đăng
+          Tổng số: <strong className="text-slate-900 font-bold text-sm">{data?.total || 0}</strong> {mainMode === "VERIFICATIONS" ? "hồ sơ" : "tin đăng"}
         </div>
       </div>
 
-      {/* Tabs có bổ sung Số đếm (Counter Badge) */}
-      <div className="flex flex-wrap items-center gap-2">
-        {postTabs.map((tab) => {
-          const isActive = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              onClick={() => {
-                setActiveTab(tab.id);
-                setPage(1);
-              }}
+      {/* 2 Tab Lớn Điều Hướng Chính */}
+      <div className="flex items-center gap-2 border-b border-slate-200 pb-3">
+        <button
+          onClick={() => {
+            setMainMode("LISTINGS");
+            setPage(1);
+          }}
+          className={cn(
+            "flex items-center gap-2.5 px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all cursor-pointer",
+            mainMode === "LISTINGS"
+              ? "bg-[#e03c31] text-white shadow-sm shadow-red-500/20"
+              : "bg-white text-slate-600 hover:bg-slate-100 hover:text-slate-900 border border-slate-200"
+          )}
+        >
+          <Layers className="size-4" />
+          <span>Kiểm duyệt bài đăng</span>
+          <span
+            className={cn(
+              "px-2 py-0.5 rounded-full text-[11px] font-semibold",
+              mainMode === "LISTINGS"
+                ? "bg-white/20 text-white"
+                : "bg-slate-100 text-slate-600"
+            )}
+          >
+            {stats?.totalListings || 0}
+          </span>
+        </button>
+
+        <button
+          onClick={() => {
+            setMainMode("VERIFICATIONS");
+            setPage(1);
+          }}
+          className={cn(
+            "flex items-center gap-2.5 px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all cursor-pointer relative",
+            mainMode === "VERIFICATIONS"
+              ? "bg-amber-600 text-white shadow-sm shadow-amber-600/20"
+              : "bg-white text-slate-600 hover:bg-slate-100 hover:text-slate-900 border border-slate-200"
+          )}
+        >
+          <ShieldCheck className={cn("size-4", mainMode === "VERIFICATIONS" ? "text-white" : "text-emerald-600")} />
+          <span>Thẩm định hồ sơ tích xanh</span>
+          {(stats?.pendingVerificationsCount || 0) > 0 ? (
+            <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-500 text-white animate-pulse">
+              {stats?.pendingVerificationsCount} chờ duyệt
+            </span>
+          ) : (
+            <span
               className={cn(
-                "inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-all cursor-pointer border",
-                isActive
-                  ? "bg-slate-900 text-white border-slate-900 shadow-xs"
-                  : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
+                "px-2 py-0.5 rounded-full text-[11px] font-semibold",
+                mainMode === "VERIFICATIONS"
+                  ? "bg-white/20 text-white"
+                  : "bg-slate-100 text-slate-600"
               )}
             >
-              <span>{tab.label}</span>
-              <span
+              {stats?.totalDossiersCount || 0}
+            </span>
+          )}
+        </button>
+      </div>
+
+      {/* Sub Tabs tương ứng với Mode đã chọn */}
+      <div className="flex flex-wrap items-center gap-2">
+        {mainMode === "LISTINGS" ? (
+          postTabs.map((tab) => {
+            const isActive = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                onClick={() => {
+                  setActiveTab(tab.id);
+                  setPage(1);
+                }}
                 className={cn(
-                  "rounded px-1.5 py-0.5 text-[10px] font-bold",
+                  "inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-all cursor-pointer border",
                   isActive
-                    ? "bg-white/20 text-white"
-                    : tab.alert && tab.count > 0
-                    ? "bg-rose-100 text-rose-700"
-                    : "bg-slate-100 text-slate-500"
+                    ? "bg-slate-900 text-white border-slate-900 shadow-xs"
+                    : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
                 )}
               >
-                {tab.count}
-              </span>
-            </button>
-          );
-        })}
+                <span>{tab.label}</span>
+                <span
+                  className={cn(
+                    "rounded px-1.5 py-0.5 text-[10px] font-bold",
+                    isActive
+                      ? "bg-white/20 text-white"
+                      : tab.alert && tab.count > 0
+                      ? "bg-rose-100 text-rose-700"
+                      : "bg-slate-100 text-slate-500"
+                  )}
+                >
+                  {tab.count}
+                </span>
+              </button>
+            );
+          })
+        ) : (
+          dossierTabs.map((tab) => {
+            const isActive = dossierTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                onClick={() => {
+                  setDossierTab(tab.id);
+                  setPage(1);
+                }}
+                className={cn(
+                  "inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-all cursor-pointer border",
+                  isActive
+                    ? "bg-amber-600 text-white border-amber-600 shadow-xs"
+                    : "bg-white text-slate-600 border-slate-200 hover:bg-amber-50/50"
+                )}
+              >
+                <span>{tab.label}</span>
+                <span
+                  className={cn(
+                    "rounded px-1.5 py-0.5 text-[10px] font-bold",
+                    isActive
+                      ? "bg-white/20 text-white"
+                      : tab.alert && tab.count > 0
+                      ? "bg-rose-100 text-rose-700 font-extrabold"
+                      : "bg-slate-100 text-slate-500"
+                  )}
+                >
+                  {tab.count}
+                </span>
+              </button>
+            );
+          })
+        )}
       </div>
 
       {/* Search and Filters Bar */}
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5">
-        <div className="relative md:col-span-2">
+        <div className="relative sm:col-span-2 md:col-span-3">
           <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
           <input
             type="text"
-            placeholder="Nhập mã tin, tiêu đề, chủ trọ hoặc số điện thoại..."
+            placeholder={
+              mainMode === "VERIFICATIONS"
+                ? "Tìm mã tin, tiêu đề, tên chủ trọ hoặc SĐT người nộp hồ sơ..."
+                : "Nhập mã tin, tiêu đề, chủ trọ hoặc số điện thoại..."
+            }
             value={searchTerm}
             onChange={(e) => {
               setSearchTerm(e.target.value);
@@ -298,44 +417,26 @@ function AdminListingsContent() {
             <option value="NORMAL">Tin thường</option>
           </select>
         </div>
-
-        <div>
-          <select
-            value={verifiedFilter}
-            onChange={(e) => {
-              setVerifiedFilter(e.target.value);
-              setPage(1);
-            }}
-            className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs sm:text-sm text-slate-700 outline-none focus:border-[#e03c31] focus:ring-1 focus:ring-red-200 cursor-pointer"
-          >
-            <option value="ALL">Mọi trạng thái xác thực</option>
-            <option value="PENDING">
-              Hồ sơ chờ thẩm định {stats?.pendingVerificationsCount ? `(${stats.pendingVerificationsCount})` : ""}
-            </option>
-            <option value="VERIFIED">Đã xác thực (Tích xanh)</option>
-            <option value="REJECTED">Bị từ chối xác thực</option>
-            <option value="UNVERIFIED">Chưa có tích xanh</option>
-          </select>
-        </div>
       </div>
 
-      {/* Banner thông báo hồ sơ chờ duyệt nếu có */}
-      {(stats?.pendingVerificationsCount || 0) > 0 && verifiedFilter !== "PENDING" && (
+      {/* Banner thông báo hồ sơ chờ duyệt nếu có (chỉ hiện khi đang ở tab Kiểm duyệt bài đăng) */}
+      {mainMode === "LISTINGS" && (stats?.pendingVerificationsCount || 0) > 0 && (
         <div className="flex items-center justify-between p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-800">
           <div className="flex items-center gap-2 font-medium">
             <FileText className="w-4 h-4 text-amber-600 shrink-0" />
             <span>
-              Hệ thống hiện có <strong>{stats?.pendingVerificationsCount}</strong> hồ sơ xin cấp tích xanh chính chủ đang chờ bạn thẩm định.
+              Hệ thống hiện có <strong>{stats?.pendingVerificationsCount}</strong> hồ sơ xin cấp tích xanh chính chủ đang chờ thẩm định.
             </span>
           </div>
           <button
             onClick={() => {
-              setVerifiedFilter("PENDING");
+              setMainMode("VERIFICATIONS");
+              setDossierTab("PENDING");
               setPage(1);
             }}
             className="px-2.5 py-1 bg-amber-600 hover:bg-amber-700 text-white rounded-lg font-bold text-[11px] transition-colors cursor-pointer"
           >
-            Lọc hồ sơ chờ duyệt
+            Chuyển sang Thẩm định hồ sơ
           </button>
         </div>
       )}
@@ -345,32 +446,193 @@ function AdminListingsContent() {
         <div className="overflow-x-auto min-h-[360px]">
           <table className="w-full text-left text-xs border-collapse">
             <thead className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-semibold text-xs">
-              <tr>
-                <th className="py-3.5 pl-4 pr-3">Bài đăng</th>
-                <th className="py-3.5 px-3 whitespace-nowrap">Chủ trọ / Liên hệ</th>
-                <th className="py-3.5 px-3 whitespace-nowrap">Giá thuê</th>
-                <th className="py-3.5 px-3 whitespace-nowrap">Hạng VIP</th>
-                <th className="py-3.5 px-3 whitespace-nowrap">Xác thực</th>
-                <th className="py-3.5 px-3 whitespace-nowrap">Trạng thái</th>
-                <th className="py-3.5 pl-3 pr-4 text-right whitespace-nowrap">Hành động</th>
-              </tr>
+              {mainMode === "VERIFICATIONS" ? (
+                <tr>
+                  <th className="py-3.5 pl-4 pr-3">Bài đăng</th>
+                  <th className="py-3.5 px-3 whitespace-nowrap">Chủ trọ nộp hồ sơ</th>
+                  <th className="py-3.5 px-3 whitespace-nowrap">Hồ sơ / Giấy tờ đính kèm</th>
+                  <th className="py-3.5 px-3 whitespace-nowrap">Trạng thái tích xanh</th>
+                  <th className="py-3.5 px-3 whitespace-nowrap">Trạng thái tin</th>
+                  <th className="py-3.5 pl-3 pr-4 text-right whitespace-nowrap">Hành động</th>
+                </tr>
+              ) : (
+                <tr>
+                  <th className="py-3.5 pl-4 pr-3">Bài đăng</th>
+                  <th className="py-3.5 px-3 whitespace-nowrap">Chủ trọ / Liên hệ</th>
+                  <th className="py-3.5 px-3 whitespace-nowrap">Giá thuê</th>
+                  <th className="py-3.5 px-3 whitespace-nowrap">Hạng VIP</th>
+                  <th className="py-3.5 px-3 whitespace-nowrap">Xác thực</th>
+                  <th className="py-3.5 px-3 whitespace-nowrap">Trạng thái</th>
+                  <th className="py-3.5 pl-3 pr-4 text-right whitespace-nowrap">Hành động</th>
+                </tr>
+              )}
             </thead>
             <tbody className="divide-y divide-slate-100">
               {isLoading ? (
                 <tr>
-                  <td colSpan={7} className="py-12 text-center text-slate-400">
-                    Đang tải dữ liệu tin đăng...
+                  <td colSpan={mainMode === "VERIFICATIONS" ? 6 : 7} className="py-12 text-center text-slate-400">
+                    Đang tải dữ liệu {mainMode === "VERIFICATIONS" ? "hồ sơ xác minh..." : "tin đăng..."}
                   </td>
                 </tr>
               ) : data?.items?.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-12 text-center text-slate-400">
-                    Không tìm thấy bài đăng nào phù hợp với bộ lọc.
+                  <td colSpan={mainMode === "VERIFICATIONS" ? 6 : 7} className="py-12 text-center text-slate-400">
+                    {mainMode === "VERIFICATIONS"
+                      ? "Không tìm thấy hồ sơ xác thực nào phù hợp với bộ lọc."
+                      : "Không tìm thấy bài đăng nào phù hợp với bộ lọc."}
                   </td>
                 </tr>
               ) : (
-                data?.items?.map((item, index) => (
-                  <tr key={item.id} className="group hover:bg-[#f8fafc] transition-colors">
+                data?.items?.map((item, index) =>
+                  mainMode === "VERIFICATIONS" ? (
+                    <tr key={item.id} className="group hover:bg-[#f8fafc] transition-colors">
+                      {/* Cột 1: Bài đăng */}
+                      <td className="py-4 pl-4 pr-3 max-w-[280px]">
+                        <div className="flex items-center gap-3">
+                          <div className="size-11 shrink-0 rounded-lg bg-slate-100 overflow-hidden relative border border-slate-200">
+                            {item.images?.[0]?.imageUrl ? (
+                              <Image
+                                src={item.images[0].imageUrl}
+                                alt={item.title}
+                                fill
+                                className="object-cover"
+                              />
+                            ) : (
+                              <div className="w-full h-full flex items-center justify-center text-[10px] text-slate-400">
+                                Ảnh trống
+                              </div>
+                            )}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <Link
+                              href={`/phong-tro/${item.id}`}
+                              target="_blank"
+                              className="font-bold text-xs text-slate-900 hover:text-[#e03c31] truncate block transition-colors"
+                            >
+                              {item.title}
+                            </Link>
+                            <div className="mt-1 flex items-center gap-1.5 text-[11px] text-slate-400 truncate">
+                              <span className="font-mono text-slate-500">#{item.id.slice(-8)}</span>
+                              <span>•</span>
+                              <span>{item.room?.property?.district || "Hà Nội"}</span>
+                              <span>•</span>
+                              <span>{formatCurrency(item.rentalPrice)}</span>
+                            </div>
+                          </div>
+                        </div>
+                      </td>
+
+                      {/* Cột 2: Chủ trọ nộp hồ sơ */}
+                      <td className="py-4 px-3 whitespace-nowrap">
+                        <div className="text-xs font-bold text-slate-900">{item.poster.fullName}</div>
+                        <div className="mt-0.5 font-mono text-[11px] text-slate-500">
+                          {item.poster.phoneNumber?.number || "Chưa có SĐT"}
+                        </div>
+                        {item.verificationSubmittedAt && (
+                          <div className="mt-1 text-[10px] text-amber-700 flex items-center gap-1 font-medium">
+                            <Clock className="size-2.5" />
+                            <span>Nộp: {new Date(item.verificationSubmittedAt).toLocaleDateString("vi-VN")}</span>
+                          </div>
+                        )}
+                      </td>
+
+                      {/* Cột 3: Hồ sơ / Ghi chú đính kèm */}
+                      <td className="py-4 px-3 max-w-[240px]">
+                        {item.verificationNote ? (
+                          <button
+                            onClick={() => setDossierTarget(item)}
+                            className="text-left group flex items-start gap-1.5 p-2 rounded-lg bg-amber-50/70 hover:bg-amber-100 border border-amber-200/80 transition-colors cursor-pointer w-full"
+                            title="Bấm để xem chi tiết toàn bộ hồ sơ"
+                          >
+                            <FileText className="size-3.5 text-amber-600 shrink-0 mt-0.5" />
+                            <span className="text-[11px] text-amber-900 line-clamp-2 leading-snug">
+                              {item.verificationNote}
+                            </span>
+                          </button>
+                        ) : (
+                          <span className="text-slate-400 text-xs italic">Không có ghi chú</span>
+                        )}
+                      </td>
+
+                      {/* Cột 4: Kết quả tích xanh */}
+                      <td className="py-4 px-3 whitespace-nowrap">
+                        {item.verificationStatus === "PENDING" ? (
+                          <span className="inline-flex items-center justify-center w-[110px] gap-1 whitespace-nowrap rounded-md border border-amber-300 bg-amber-50 py-1 text-[11px] font-bold text-amber-800 shadow-2xs">
+                            <Clock className="size-3 text-amber-600" />
+                            <span>Chờ thẩm định</span>
+                          </span>
+                        ) : item.isVerified || item.verificationStatus === "VERIFIED" ? (
+                          <span className="inline-flex items-center justify-center w-[110px] gap-1 whitespace-nowrap rounded-md border border-emerald-200 bg-emerald-50 py-1 text-[11px] font-bold text-emerald-800 shadow-2xs">
+                            <CheckCircle2 className="size-3 text-emerald-600" />
+                            <span>Đã cấp tích xanh</span>
+                          </span>
+                        ) : item.verificationStatus === "REJECTED" ? (
+                          <div>
+                            <span
+                              className="inline-flex items-center justify-center w-[110px] gap-1 whitespace-nowrap rounded-md border border-rose-200 bg-rose-50 py-1 text-[11px] font-bold text-rose-700 shadow-2xs"
+                              title={item.verificationRejectionReason ? `Lý do: ${item.verificationRejectionReason}` : undefined}
+                            >
+                              <XCircle className="size-3 text-rose-500" />
+                              <span>Bị từ chối hồ sơ</span>
+                            </span>
+                            {item.verificationRejectionReason && (
+                              <p className="mt-1 text-[10px] font-medium text-rose-600 truncate max-w-[140px]" title={item.verificationRejectionReason}>
+                                Lý do: {item.verificationRejectionReason}
+                              </p>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-slate-400 text-xs pl-8">-</span>
+                        )}
+                      </td>
+
+                      {/* Cột 5: Trạng thái tin */}
+                      <td className="py-4 px-3 whitespace-nowrap">
+                        {item.status === "PUBLISHED" ? (
+                          <span className="inline-flex items-center justify-center w-[95px] gap-1.5 whitespace-nowrap rounded-md border border-slate-200/90 bg-slate-50 py-0.5 text-[11px] font-medium text-slate-700 shadow-2xs">
+                            <span className="size-1.5 rounded-full bg-emerald-500 shrink-0"></span>
+                            <span>Đang hiển thị</span>
+                          </span>
+                        ) : item.status === "PENDING" ? (
+                          <span className="inline-flex items-center justify-center w-[95px] gap-1.5 whitespace-nowrap rounded-md border border-amber-200/80 bg-amber-50/70 py-0.5 text-[11px] font-medium text-amber-700 shadow-2xs">
+                            <span className="size-1.5 rounded-full bg-amber-500 shrink-0"></span>
+                            <span>Chờ duyệt bài</span>
+                          </span>
+                        ) : item.status === "REJECTED" ? (
+                          <span className="inline-flex items-center justify-center w-[95px] whitespace-nowrap rounded-md border border-rose-200/80 bg-rose-50/70 py-0.5 text-[11px] font-medium text-rose-700 shadow-2xs">
+                            Bị từ chối tin
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center justify-center w-[95px] whitespace-nowrap rounded-md border border-slate-200 bg-slate-100 py-0.5 text-[11px] font-medium text-slate-600 shadow-2xs">
+                            {item.status}
+                          </span>
+                        )}
+                      </td>
+
+                      {/* Cột 6: Hành động thẩm định */}
+                      <td className="py-4 pl-3 pr-4 text-right whitespace-nowrap">
+                        <div className="flex items-center justify-end gap-2">
+                          <a
+                            href={`/phong-tro/${item.id}`}
+                            target="_blank"
+                            title="Xem bài đăng trên sàn tìm phòng"
+                            className="flex size-7 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-500 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-800 transition-colors shadow-2xs"
+                          >
+                            <ExternalLink className="size-3.5" />
+                          </a>
+
+                          <button
+                            onClick={() => setDossierTarget(item)}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs transition-colors cursor-pointer shadow-2xs"
+                          >
+                            <FileText className="size-3.5" />
+                            <span>Thẩm định hồ sơ</span>
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ) : (
+                    <tr key={item.id} className="group hover:bg-[#f8fafc] transition-colors">
                     {/* Cột 1: Bài đăng (Giới hạn max-w để nhường chỗ cho các cột badge) */}
                     <td className="py-4 pl-4 pr-3 max-w-[300px]">
                       <div className="flex items-center gap-3">
@@ -406,11 +668,6 @@ function AdminListingsContent() {
                           {item.rejectionReason && item.status === "REJECTED" && (
                             <p className="mt-0.5 truncate text-[11px] font-medium text-rose-600" title={`Lý do từ chối tin: ${item.rejectionReason}`}>
                               Lý do: {item.rejectionReason}
-                            </p>
-                          )}
-                          {item.verificationStatus === "REJECTED" && item.verificationRejectionReason && (
-                            <p className="mt-0.5 truncate text-[11px] font-medium text-rose-600" title={`Lý do từ chối xác thực: ${item.verificationRejectionReason}`}>
-                              Lý do từ chối xác thực: {item.verificationRejectionReason}
                             </p>
                           )}
                         </div>

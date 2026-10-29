@@ -107,6 +107,8 @@ export class AdminUsersService {
       normalCount,
       verifiedListings,
       pendingVerificationsCount,
+      rejectedVerificationsCount,
+      totalDossiersCount,
     ] = await this.prisma.$transaction([
       this.prisma.user.count(),
       this.prisma.user.count({ where: { role: 'ADMIN' } }),
@@ -128,14 +130,7 @@ export class AdminUsersService {
       this.prisma.listing.count({ where: { status: 'PENDING' } }),
       this.prisma.listing.count({ where: { status: 'PUBLISHED' } }),
       this.prisma.listing.count({ where: { status: 'HIDDEN' } }),
-      this.prisma.listing.count({
-        where: {
-          OR: [
-            { status: 'REJECTED' },
-            { verificationStatus: 'REJECTED' },
-          ],
-        },
-      }),
+      this.prisma.listing.count({ where: { status: 'REJECTED' } }),
       this.prisma.listing.count({ where: { status: 'EXPIRED' } }),
       this.prisma.listing.count({ where: { status: 'DRAFT' } }),
       this.prisma.report.count(),
@@ -162,6 +157,8 @@ export class AdminUsersService {
       this.prisma.listing.count({ where: { vipTier: 'NORMAL' } }),
       this.prisma.listing.count({ where: { isVerified: true } }),
       this.prisma.listing.count({ where: { verificationStatus: 'PENDING' } }),
+      this.prisma.listing.count({ where: { verificationStatus: 'REJECTED' } }),
+      this.prisma.listing.count({ where: { verificationStatus: { in: ['PENDING', 'VERIFIED', 'REJECTED'] } } }),
     ]);
 
     return {
@@ -189,6 +186,8 @@ export class AdminUsersService {
       normalCount,
       verifiedListings,
       pendingVerificationsCount,
+      rejectedVerificationsCount,
+      totalDossiersCount,
     };
   }
 

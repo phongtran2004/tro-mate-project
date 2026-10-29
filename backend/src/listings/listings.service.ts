@@ -661,9 +661,16 @@ export class ListingsService {
         ? undefined
         : query.isVerified === true || String(query.isVerified) === 'true';
 
+    let verificationStatusFilter: any = undefined;
+    if ((query.verificationStatus as any) === 'ALL_DOSSIERS') {
+      verificationStatusFilter = { in: [VerificationStatus.PENDING, VerificationStatus.VERIFIED, VerificationStatus.REJECTED] };
+    } else if (query.verificationStatus && (query.verificationStatus as any) !== 'ALL') {
+      verificationStatusFilter = query.verificationStatus;
+    }
+
     const where: Prisma.ListingWhereInput = {
       ...(isVerifiedBool !== undefined && { isVerified: isVerifiedBool }),
-      ...(query.verificationStatus && { verificationStatus: query.verificationStatus }),
+      ...(verificationStatusFilter && { verificationStatus: verificationStatusFilter }),
       ...(query.vipTier && { vipTier: query.vipTier }),
       ...(query.province && { room: { property: { province: query.province } } }),
       ...(query.district && { room: { property: { district: query.district } } }),
@@ -671,15 +678,7 @@ export class ListingsService {
 
     const andConditions: Prisma.ListingWhereInput[] = [];
 
-    if (query.status === ListingStatus.REJECTED) {
-      // Tab "Bị từ chối": bao gồm cả tin bị từ chối duyệt bài VÀ tin bị từ chối cấp tích xanh
-      andConditions.push({
-        OR: [
-          { status: ListingStatus.REJECTED },
-          { verificationStatus: VerificationStatus.REJECTED },
-        ],
-      });
-    } else if (query.status) {
+    if (query.status && (query.status as any) !== 'ALL') {
       andConditions.push({ status: query.status });
     }
 
