@@ -341,9 +341,9 @@ export function transformApiListing(api: ApiListing): RoomListing {
     },
 
     performance: {
-      views: typeof api.viewCount === 'number' ? api.viewCount : ((api._count?.favorites || 0) * 12 + ((api.title.length * 7) % 80) + 25),
-      leadsCount: api._count.leads,
-      savedCount: api._count.favorites,
+      views: Number(api.viewCount ?? 0),
+      leadsCount: api._count?.leads || 0,
+      savedCount: api._count?.favorites || 0,
     },
 
     // Auto-repost settings

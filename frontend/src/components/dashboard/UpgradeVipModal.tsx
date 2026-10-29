@@ -55,17 +55,21 @@ export const UpgradeVipModal: React.FC<UpgradeVipModalProps> = ({
   const [upgradeVip, { isLoading: isUpgrading }] = useUpgradeListingVipMutation();
   const { refreshWallet } = useAuth();
 
-  // Chỉ hiển thị các hạng cao hơn hạng hiện tại
+  // Cho phép chọn các hạng cao hơn hoặc bằng hạng hiện tại (hỗ trợ nâng cấp và gia hạn cùng hạng)
   const availableTiers = useMemo(() => {
     const currentPriority = TIER_PRIORITY[currentTier];
     return TIER_ORDER.filter(
-      (tier) => TIER_PRIORITY[tier] > currentPriority && tier !== "NORMAL"
+      (tier) => TIER_PRIORITY[tier] >= currentPriority && tier !== "NORMAL"
     ) as VIPTier[];
   }, [currentTier]);
 
-  // Mặc định chọn hạng cao nhất có thể
+  // Mặc định chọn hạng hiện tại nếu có, hoặc hạng cao nhất
   const [selectedTier, setSelectedTier] = useState<VIPTier>(
-    availableTiers.length > 0 ? availableTiers[availableTiers.length - 1] : "VIP_DIAMOND"
+    availableTiers.includes(currentTier) && currentTier !== "NORMAL"
+      ? currentTier
+      : availableTiers.length > 0
+      ? availableTiers[availableTiers.length - 1]
+      : "VIP_DIAMOND"
   );
   const [selectedDays, setSelectedDays] = useState<number>(7);
   const [appliedVoucher, setAppliedVoucher] = useState<VoucherItem | null>(null);
@@ -136,8 +140,9 @@ export const UpgradeVipModal: React.FC<UpgradeVipModalProps> = ({
         voucherCode: appliedVoucher?.code,
       }).unwrap();
 
+      const isRenew = selectedTier === currentTier;
       toast.success(
-        `Đã nâng cấp "${listingTitle}" lên gói ${DEFAULT_TIER_CONFIG[selectedTier].name} (${selectedDays} ngày) thành công! Số dư ví: ${formatCurrency(result.wallet.newBalance)}`
+        `Đã ${isRenew ? "gia hạn" : "nâng cấp"} "${listingTitle}" ${isRenew ? "thêm" : "lên gói"} ${DEFAULT_TIER_CONFIG[selectedTier].name} (${selectedDays} ngày) thành công! Số dư ví: ${formatCurrency(result.wallet.newBalance)}`
       );
       // Cập nhật số dư ví realtime trên toàn app (header, sidebar...)
       await refreshWallet();
@@ -145,7 +150,7 @@ export const UpgradeVipModal: React.FC<UpgradeVipModalProps> = ({
       onClose();
     } catch (err: any) {
       const message =
-        err?.data?.message || err?.data?.data?.message || "Nâng cấp VIP thất bại. Vui lòng thử lại.";
+        err?.data?.message || err?.data?.data?.message || "Thao tác gói VIP thất bại. Vui lòng thử lại.";
       toast.error(message);
     }
   };
@@ -163,22 +168,19 @@ export const UpgradeVipModal: React.FC<UpgradeVipModalProps> = ({
     }
   };
 
-  // Nếu không còn hạng nào cao hơn → không render gì
+  // Nếu không còn hạng nào khả dụng
   if (availableTiers.length === 0) {
     return (
       <Modal
         isOpen={isOpen}
         onClose={onClose}
-        title="Nâng cấp gói hiển thị VIP"
+        title="Nâng cấp & Gia hạn gói hiển thị VIP"
         description={listingTitle}
       >
         <div className="py-8 text-center">
           <Gem className="w-12 h-12 mx-auto text-red-500 mb-3" />
           <p className="text-sm font-semibold text-slate-900">
-            Tin đăng đã ở hạng VIP cao nhất (Kim Cương)!
-          </p>
-          <p className="text-xs text-slate-500 mt-1">
-            Không có hạng VIP nào cao hơn để nâng cấp.
+            Tin đăng thường không khả dụng để nâng cấp trong modal này.
           </p>
           <Button variant="secondary" size="sm" onClick={onClose} className="mt-4">
             Đóng
@@ -193,7 +195,7 @@ export const UpgradeVipModal: React.FC<UpgradeVipModalProps> = ({
       <Modal
         isOpen={isOpen}
         onClose={onClose}
-        title="Nâng cấp gói hiển thị VIP"
+        title="Nâng cấp & Gia hạn gói hiển thị VIP"
         description={listingTitle}
       >
         <div className="space-y-4">
@@ -203,7 +205,7 @@ export const UpgradeVipModal: React.FC<UpgradeVipModalProps> = ({
             <span className={`font-bold ${DEFAULT_TIER_CONFIG[currentTier].textColor}`}>
               {DEFAULT_TIER_CONFIG[currentTier].name}
             </span>
-            <span className="text-slate-400 ml-auto">→ Chọn hạng muốn nâng cấp</span>
+            <span className="text-slate-400 ml-auto">→ Chọn gói muốn gia hạn hoặc nâng cấp</span>
           </div>
 
           {/* VIP Tiers Selection — chỉ hiện hạng cao hơn hiện tại */}

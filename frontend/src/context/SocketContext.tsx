@@ -150,13 +150,8 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
       dispatch(baseApi.util.invalidateTags(["Package"]));
     };
 
-    const handleLeaderboardUpdated = () => {
-      dispatch(baseApi.util.invalidateTags([{ type: "Listing" }]));
-    };
-
     newSocket.on("admin:report_created", handleNewReport);
     newSocket.on("catalog:listing_packages_updated", handlePackagesUpdated);
-    newSocket.on("listings:boost_leaderboard_updated", handleLeaderboardUpdated);
 
     if (
       user?.role === "ADMIN" ||
@@ -168,7 +163,6 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
     return () => {
       newSocket.off("admin:report_created", handleNewReport);
       newSocket.off("catalog:listing_packages_updated", handlePackagesUpdated);
-      newSocket.off("listings:boost_leaderboard_updated", handleLeaderboardUpdated);
       newSocket.disconnect();
       socketRef.current = null;
     };

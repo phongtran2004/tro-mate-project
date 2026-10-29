@@ -152,12 +152,10 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
   }
 
   /**
-   * Phát sự kiện Bảng xếp hạng Đẩy tin được cập nhật realtime (khi có tin được boost)
+   * Phát sự kiện Bảng xếp hạng Đẩy tin (Đã tắt phát socket toàn sàn để tránh bảng tin người dùng bị nhảy liên tục)
    */
-  notifyLeaderboardUpdated(data?: any) {
-    if (!this.server) return;
-    this.logger.log('📢 [REALTIME] Emitting boost leaderboard updated to all clients');
-    this.server.emit('listings:boost_leaderboard_updated', data);
+  notifyLeaderboardUpdated(_data?: any) {
+    // Tắt broadcast realtime toàn sàn theo yêu cầu kỹ thuật để giữ bảng tin ổn định
   }
 }
 

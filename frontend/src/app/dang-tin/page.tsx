@@ -196,7 +196,11 @@ function PostListingContent() {
                 {isEditMode ? (
                   <>
                     <Save className="w-3.5 h-3.5" />
-                    <span>Lưu thay đổi</span>
+                    <span>
+                      {formData.isRenewing || (existingListing && formData.selectedTier !== existingListing.vipTier)
+                        ? "Thanh toán & Lưu thay đổi"
+                        : "Lưu thay đổi"}
+                    </span>
                   </>
                 ) : (
                   <span>Hoàn tất & Đăng tin</span>

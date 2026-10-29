@@ -1872,3 +1872,18 @@ cd frontend && npm run lint && npm run type-check && npm run test
     - Bảo toàn tab *"Lựa chọn tốt nhất dành cho bạn"* theo nguyên mẫu ban đầu để đội ngũ phát triển chuyên trách tiếp tục hoàn thiện.
     - Áp dụng logic ưu tiên hiển thị bài đẩy tin theo phân cấp từ cao xuống thấp (VIP Kim Cương ➔ VIP Vàng ➔ VIP Bạc ➔ Tin Thường) tại tab *"Phòng trọ phù hợp dành cho bạn"*.
 
+- **2026-10-29 (Listing View Synchronization, Same-Tier VIP Renewal & Feed Stability Optimization)**:
+  - 👁️ **Đồng bộ hóa Lượt xem Thực tế (View Count Sync & Anti-Spam Integration)**:
+    - Loại bỏ hoàn toàn công thức tạo view ảo `(favorites * 12 + ...)` trong [`listingApi.ts`](frontend/src/store/api/listingApi.ts) và logic random views khi đẩy tin trong [`ListingContext.tsx`](frontend/src/context/ListingContext.tsx).
+    - Lượt xem `views` trên toàn bộ hệ thống (Quản lý tin đăng, Dashboard phân tích) phản ánh chính xác 100% cột `viewCount` thực tế từ cơ sở dữ liệu PostgreSQL.
+  - 🔄 **Gia hạn Gói cùng cấp trong Chỉnh sửa Tin (`Step4PackagePayment.tsx`, `usePostListingForm.ts`, `UpgradeVipModal.tsx`, `listings.service.ts`)**:
+    - Bổ sung bộ chọn tùy chọn giữa "Giữ nguyên hạn tin hiện tại (0đ)" và "Gia hạn thêm gói này (Cộng dồn ngày)" trong [`Step4PackagePayment.tsx`](frontend/src/app/dang-tin/components/Step4PackagePayment.tsx).
+    - Giữ nguyên toàn bộ giao diện chọn thời hạn hiển thị (5, 7, 10, 15, 30 ngày), modal chọn voucher giảm giá / vé VIP hội viên, tóm tắt chi phí và số dư ví khi gia hạn cùng cấp.
+    - Nâng cấp API `upgradeListing` ở Backend ([`listings.service.ts`](backend/src/listings/listings.service.ts)) hỗ trợ gia hạn cùng hạng (`targetPriority >= currentPriority`) và tính toán cộng dồn thời gian hết hạn (`packageExpiredAt`, `expiredAt`).
+    - Nâng cấp [`UpgradeVipModal.tsx`](frontend/src/components/dashboard/UpgradeVipModal.tsx) cho phép chọn gói cùng cấp để gia hạn ngày hiển thị bằng voucher hoặc ví, cập nhật tiêu đề thành *"Nâng cấp & Gia hạn gói hiển thị VIP"*.
+  - ⚡ **Ổn định Bảng tin & Gỡ bỏ Broadcast Socket.IO Đẩy tin Toàn sàn (`SocketContext.tsx`, `realtime.gateway.ts`)**:
+    - Gỡ bỏ listener `listings:boost_leaderboard_updated` trong [`SocketContext.tsx`](frontend/src/context/SocketContext.tsx) và vô hiệu hóa broadcast socket toàn hệ thống khi đẩy tin trong [`realtime.gateway.ts`](backend/src/realtime/realtime.gateway.ts).
+    - Giữ bảng tin công cộng (Trang chủ, Bản đồ số) ổn định mượt mà, không bị giật lag hay nhảy vị trí bài đăng liên tục khi có nhiều người đẩy tin cùng lúc.
+    - Chủ trọ đẩy tin vẫn nhận được cập nhật tức thì cục bộ trên giao diện của mình thông qua cơ chế refetch trực tiếp sau thao tác.
+
+

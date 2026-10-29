@@ -428,16 +428,20 @@ export function usePostListingForm(options?: UsePostListingFormOptions) {
           }).unwrap();
         }
 
-        // Upgrade VIP tier if changed (requires wallet payment)
+        // Nâng cấp VIP hoặc gia hạn thêm gói cùng cấp (trừ tiền ví + áp dụng voucher)
         const currentTier = existingListing?.vipTier || "NORMAL";
         const newTier = formData.selectedTier;
-        if (newTier !== currentTier && newTier !== "NORMAL") {
+        const isUpgrading = newTier !== currentTier && newTier !== "NORMAL";
+        const isRenewingSameTier = Boolean(formData.isRenewing) && newTier !== "NORMAL";
+
+        if (isUpgrading || isRenewingSameTier) {
           await upgradeVipApi({
             id: editListingId,
             targetTier: newTier,
             durationDays: formData.durationDays || 30,
+            voucherCode: formData.voucher?.code || undefined,
           }).unwrap();
-          // Refresh wallet balance in header after payment
+          // Cập nhật số dư ví trên header & context sau khi thanh toán
           await refreshWallet();
         }
 

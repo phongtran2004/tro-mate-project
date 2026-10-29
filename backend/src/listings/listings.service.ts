@@ -1053,24 +1053,33 @@ export class ListingsService {
     // 1. Validate listing ownership & status
     const listing = await this.prisma.listing.findUnique({
       where: { id: listingId },
-      select: { id: true, posterId: true, status: true, vipTier: true, priorityLevel: true, title: true },
+      select: {
+        id: true,
+        posterId: true,
+        status: true,
+        vipTier: true,
+        priorityLevel: true,
+        title: true,
+        packageExpiredAt: true,
+        expiredAt: true,
+      },
     });
     if (!listing) throw new NotFoundException('Tin đăng không tồn tại');
     if (listing.posterId !== userId) throw new ForbiddenException('Bạn không sở hữu tin đăng này');
     if (listing.status !== ListingStatus.PUBLISHED) {
-      throw new BadRequestException('Chỉ có thể nâng cấp VIP cho tin đang hiển thị (PUBLISHED)');
+      throw new BadRequestException('Chỉ có thể nâng cấp VIP hoặc gia hạn cho tin đang hiển thị (PUBLISHED)');
     }
 
-    // 2. Validate target tier is higher than current
+    // 2. Validate target tier is equal or higher than current (allows same tier renewal)
     const currentPriority = ListingsService.TIER_PRIORITY[listing.vipTier];
     const targetPriority = ListingsService.TIER_PRIORITY[dto.targetTier];
 
     if (dto.targetTier === ListingPackageTier.NORMAL) {
       throw new BadRequestException('Không thể nâng cấp lên hạng NORMAL');
     }
-    if (targetPriority <= currentPriority) {
+    if (targetPriority < currentPriority) {
       throw new BadRequestException(
-        `Hạng VIP mới (${dto.targetTier}) phải cao hơn hạng hiện tại (${listing.vipTier})`,
+        `Hạng VIP mới (${dto.targetTier}) không được thấp hơn hạng hiện tại (${listing.vipTier})`,
       );
     }
 
@@ -1124,7 +1133,16 @@ export class ListingsService {
 
     // 6. Execute everything in a single transaction
     const now = new Date();
-    const packageExpiredAt = new Date(now.getTime() + dto.durationDays * 24 * 60 * 60 * 1000);
+    // Nếu gia hạn cùng gói hoặc gói cũ còn hạn, cộng dồn tiếp số ngày vào mốc hết hạn
+    const basePackageExpiredAt = listing.packageExpiredAt && new Date(listing.packageExpiredAt) > now
+      ? new Date(listing.packageExpiredAt)
+      : now;
+    const packageExpiredAt = new Date(basePackageExpiredAt.getTime() + dto.durationDays * 24 * 60 * 60 * 1000);
+
+    const baseListingExpiredAt = listing.expiredAt && new Date(listing.expiredAt) > now
+      ? new Date(listing.expiredAt)
+      : now;
+    const listingExpiredAt = new Date(baseListingExpiredAt.getTime() + dto.durationDays * 24 * 60 * 60 * 1000);
 
     // Generate unique reference code & order code
     const timestampSuffix = Date.now().toString().slice(-6);
@@ -1178,6 +1196,7 @@ export class ListingsService {
           vipTier: dto.targetTier,
           priorityLevel: targetPriority,
           packageExpiredAt,
+          expiredAt: listingExpiredAt,
         },
         include: listingInclude,
       });
@@ -1248,9 +1267,9 @@ export class ListingsService {
 
     const currentPriority = ListingsService.TIER_PRIORITY[listing.vipTier];
 
-    // Filter tiers higher than current
+    // Filter tiers higher than or equal to current (allows same-tier renewal)
     const availableTiers = ListingsService.TIER_ORDER.filter(
-      (tier) => ListingsService.TIER_PRIORITY[tier] > currentPriority,
+      (tier) => ListingsService.TIER_PRIORITY[tier] >= currentPriority && tier !== 'NORMAL',
     );
 
     if (availableTiers.length === 0) {

@@ -53,7 +53,7 @@ export function ListingProvider({ children }: { children: React.ReactNode }) {
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
       performance: {
-        views: 1,
+        views: 0,
         leadsCount: 0,
         savedCount: 0,
         rankPosition: 1,
@@ -92,10 +92,8 @@ export function ListingProvider({ children }: { children: React.ReactNode }) {
           return {
             ...item,
             updatedAt: new Date().toISOString(),
-            performance: {
-              ...item.performance,
-              views: item.performance.views + Math.floor(Math.random() * 50 + 20),
-            },
+            isSpotlight: true,
+            lastRepostedAt: new Date().toISOString(),
           };
         }
         return item;
