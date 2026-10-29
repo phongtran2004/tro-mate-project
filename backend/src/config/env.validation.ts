@@ -72,6 +72,18 @@ export class EnvironmentVariables {
   @IsString()
   @IsOptional()
   PAYOS_MOCK_MODE: string = 'true';
+
+  @IsString()
+  @IsOptional()
+  GEMINI_API_KEY?: string;
+
+  @IsString()
+  @IsOptional()
+  AI_PROVIDER?: string;
+
+  @IsString()
+  @IsOptional()
+  GEMINI_MODEL?: string;
 }
 
 export function validateEnv(config: Record<string, unknown>) {
