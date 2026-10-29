@@ -27,6 +27,7 @@ export interface AdminStats {
   vipSilverCount: number;
   normalCount: number;
   verifiedListings: number;
+  pendingVerificationsCount?: number;
 }
 
 export interface AdminListing {
@@ -38,6 +39,10 @@ export interface AdminListing {
   status: 'DRAFT' | 'PENDING' | 'PUBLISHED' | 'REJECTED' | 'HIDDEN' | 'EXPIRED';
   isVerified: boolean;
   verifiedAt: string | null;
+  verificationStatus?: 'NONE' | 'PENDING' | 'VERIFIED' | 'REJECTED';
+  verificationNote?: string | null;
+  verificationSubmittedAt?: string | null;
+  verificationRejectionReason?: string | null;
   vipTier: 'NORMAL' | 'VIP_SILVER' | 'VIP_GOLD' | 'VIP_DIAMOND';
   priorityLevel: number;
   rejectionReason?: string | null;
@@ -204,7 +209,7 @@ export const adminApi = baseApi.injectEndpoints({
 
     getAdminListings: builder.query<
       PaginatedResult<AdminListing>,
-      { page?: number; limit?: number; status?: string; isVerified?: boolean; vipTier?: string; search?: string }
+      { page?: number; limit?: number; status?: string; isVerified?: boolean; verificationStatus?: string; vipTier?: string; search?: string }
     >({
       query: (params) => {
         const q = new URLSearchParams();
@@ -212,6 +217,7 @@ export const adminApi = baseApi.injectEndpoints({
         if (params.limit) q.set('limit', String(params.limit));
         if (params.status && params.status !== 'ALL') q.set('status', params.status);
         if (params.isVerified !== undefined) q.set('isVerified', String(params.isVerified));
+        if (params.verificationStatus && params.verificationStatus !== 'ALL') q.set('verificationStatus', params.verificationStatus);
         if (params.vipTier && params.vipTier !== 'ALL') q.set('vipTier', params.vipTier);
         if (params.search) q.set('search', params.search);
         return `/listings/admin/all?${q.toString()}`;
@@ -229,7 +235,14 @@ export const adminApi = baseApi.injectEndpoints({
 
     updateListingModeration: builder.mutation<
       AdminListing,
-      { id: string; status?: string; isVerified?: boolean; rejectionReason?: string }
+      {
+        id: string;
+        status?: string;
+        isVerified?: boolean;
+        verificationStatus?: string;
+        verificationRejectionReason?: string;
+        rejectionReason?: string;
+      }
     >({
       query: ({ id, ...body }) => ({
         url: `/listings/${id}`,

@@ -1885,5 +1885,26 @@ cd frontend && npm run lint && npm run type-check && npm run test
     - Gỡ bỏ listener `listings:boost_leaderboard_updated` trong [`SocketContext.tsx`](frontend/src/context/SocketContext.tsx) và vô hiệu hóa broadcast socket toàn hệ thống khi đẩy tin trong [`realtime.gateway.ts`](backend/src/realtime/realtime.gateway.ts).
     - Giữ bảng tin công cộng (Trang chủ, Bản đồ số) ổn định mượt mà, không bị giật lag hay nhảy vị trí bài đăng liên tục khi có nhiều người đẩy tin cùng lúc.
     - Chủ trọ đẩy tin vẫn nhận được cập nhật tức thì cục bộ trên giao diện của mình thông qua cơ chế refetch trực tiếp sau thao tác.
+  - 🛡️ **Hệ thống Hồ sơ Thẩm định & Cấp Tích xanh Xác thực Chính chủ Toàn diện (Full-Stack Listing Verification Workflow)**:
+    - **Cơ sở dữ liệu & Mô hình (`schema.prisma`)**:
+      - Bổ sung enum `VerificationStatus` (`NONE`, `PENDING`, `VERIFIED`, `REJECTED`) và các trường trên `Listing`: `verificationStatus`, `verificationNote`, `verificationSubmittedAt`, `verificationRejectionReason` kèm chỉ mục `@@index([verificationStatus])`.
+    - **Backend API & Nghiệp vụ (`listings.controller.ts`, `listings.service.ts`, `admin-users.service.ts`)**:
+      - `POST /api/v1/listings/:id/request-verification`: Chủ trọ nộp hồ sơ gửi kèm ghi chú, link Google Drive hoặc Zalo; chuyển trạng thái sang `PENDING`.
+      - `PATCH /api/v1/listings/:id`: Cập nhật logic thẩm định cho Admin: khi cấp tích xanh chuyển `verificationStatus = 'VERIFIED'`, `isVerified = true`; khi từ chối chuyển `verificationStatus = 'REJECTED'` kèm lý do từ chối `verificationRejectionReason`.
+      - `GET /api/v1/listings/admin/all`: Bổ sung tham số lọc `verificationStatus`.
+      - `GET /api/v1/users/admin/stats`: Bổ sung chỉ số `pendingVerificationsCount` đếm số hồ sơ đang chờ thẩm định.
+    - **Giao diện Chủ trọ (`ListingManager.tsx`, `VerifyListingModal.tsx`, `listingApi.ts`)**:
+      - Kết nối mutation `useRequestListingVerificationMutation` vào modal `VerifyListingModal.tsx`.
+      - Quản lý tin đăng tự động chuyển đổi nút linh hoạt theo trạng thái:
+        - `PENDING`: Huy hiệu *"⏳ Hồ sơ đang chờ duyệt (Đang xử lý)"*, bấm vào để xem lại ghi chú hoặc bổ sung thông tin.
+        - `REJECTED`: Nút *"Gửi lại hồ sơ (Bị từ chối)"* hiển thị tooltip lý do từ chối từ ban quản trị.
+        - `NONE`: Nút *"Gửi hồ sơ xác minh (Tăng uy tín)"*.
+        - `VERIFIED`: Tự động ẩn nút và gắn huy hiệu xanh *"ĐÃ XÁC THỰC"*.
+    - **Giao diện Quản trị Admin (`/admin/tin-dang`, `adminApi.ts`)**:
+      - Banner cảnh báo nổi bật khi có hồ sơ mới cần duyệt: *"Hệ thống hiện có N hồ sơ xin cấp tích xanh chính chủ đang chờ bạn thẩm định"*.
+      - Bộ lọc mở rộng: Thêm lựa chọn *"⏳ Hồ sơ chờ thẩm định (N)"* và *"Bị từ chối xác thực"*.
+      - Cột "Xác thực": Hiển thị nút *"Chờ duyệt"* màu hổ phách, nhấp vào mở ngay Modal Thẩm định Hồ sơ chi tiết.
+      - **Modal Thẩm định Hồ sơ chuyên biệt**: Xem thông tin chủ trọ, ngày nộp, link Google Drive/Zalo (tự động nhận diện URL thành liên kết ngoài bấm 1 chạm) cùng 2 hành động: **[Cấp tích xanh xác thực]** hoặc **[Từ chối hồ sơ kèm lý do]**.
+
 
 

@@ -102,6 +102,13 @@ enum ReportStatus {
   REJECTED
 }
 
+enum VerificationStatus {
+  NONE
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
 enum PurchaseStatus {
   PENDING
   ACTIVE
@@ -328,6 +335,10 @@ model Listing {
   packageExpiredAt DateTime?
   isVerified      Boolean              @default(false)
   verifiedAt      DateTime?
+  verificationStatus          VerificationStatus   @default(NONE)
+  verificationNote            String?
+  verificationSubmittedAt     DateTime?
+  verificationRejectionReason String?
   viewCount       Int                  @default(0)
 
   // Auto-repost scheduling (ON/OFF toggle)
@@ -377,6 +388,7 @@ model Listing {
   @@index([priorityLevel])
   @@index([vipTier])
   @@index([isVerified])
+  @@index([verificationStatus])
   @@index([rentalPrice])
   @@index([publishedAt])
   @@index([spotlightExpiresAt])

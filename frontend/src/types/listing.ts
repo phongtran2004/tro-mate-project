@@ -95,6 +95,10 @@ export interface RoomListing {
   
   vipTier: VIPTier;
   isVerified: boolean; // Nhãn "XÁC THỰC"
+  verificationStatus?: 'NONE' | 'PENDING' | 'VERIFIED' | 'REJECTED';
+  verificationNote?: string | null;
+  verificationSubmittedAt?: string | null;
+  verificationRejectionReason?: string | null;
   isDirectOwner: boolean; // Chính chủ
   
   status: ListingStatus;

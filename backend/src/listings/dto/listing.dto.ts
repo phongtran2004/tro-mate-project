@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
-import { ListingPackageTier, ListingStatus, RentalType, RoomType } from '@prisma/client';
+import { ListingPackageTier, ListingStatus, RentalType, RoomType, VerificationStatus } from '@prisma/client';
 import { Type, Transform } from 'class-transformer';
 import {
   IsArray,
@@ -7,6 +7,7 @@ import {
   IsDateString,
   IsEnum,
   IsInt,
+  IsNotEmpty,
   IsNumber,
   IsOptional,
   IsString,
@@ -154,10 +155,27 @@ export class UpdateListingDto extends PartialType(CreateListingDto) {
   @IsBoolean()
   isVerified?: boolean;
 
+  @ApiPropertyOptional({ enum: VerificationStatus })
+  @IsOptional()
+  @IsEnum(VerificationStatus)
+  verificationStatus?: VerificationStatus;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  verificationRejectionReason?: string;
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()
   rejectionReason?: string;
+}
+
+export class RequestVerificationDto {
+  @ApiProperty({ description: 'Ghi chú đính kèm, link Google Drive hoặc Zalo xác minh' })
+  @IsString()
+  @IsNotEmpty()
+  note: string;
 }
 
 export class ListingQueryDto extends PaginationQueryDto {
@@ -210,6 +228,10 @@ export class ListingQueryDto extends PaginationQueryDto {
     return undefined;
   })
   isVerified?: boolean;
+  @ApiPropertyOptional({ enum: VerificationStatus })
+  @IsOptional()
+  @IsEnum(VerificationStatus)
+  verificationStatus?: VerificationStatus;
   @ApiPropertyOptional({ enum: ListingPackageTier })
   @IsOptional()
   @IsEnum(ListingPackageTier)

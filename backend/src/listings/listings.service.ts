@@ -15,6 +15,7 @@ import {
   TransactionStatus,
   TransactionType,
   UserRole,
+  VerificationStatus,
   VoucherStatus,
   WalletStatus,
 } from '@prisma/client';
@@ -25,6 +26,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import {
   CreateListingDto,
   ListingQueryDto,
+  RequestVerificationDto,
   UpdateListingDto,
 } from './dto/listing.dto';
 import { QueryParserService } from './search/query-parser.service';
@@ -662,6 +664,7 @@ export class ListingsService {
     const where: Prisma.ListingWhereInput = {
       ...(query.status && { status: query.status }),
       ...(isVerifiedBool !== undefined && { isVerified: isVerifiedBool }),
+      ...(query.verificationStatus && { verificationStatus: query.verificationStatus }),
       ...(query.vipTier && { vipTier: query.vipTier }),
       ...(query.province && { room: { property: { province: query.province } } }),
       ...(query.district && { room: { property: { district: query.district } } }),
@@ -936,6 +939,29 @@ export class ListingsService {
       if (dto.isVerified !== undefined) {
         (data as any).isVerified = dto.isVerified;
         (data as any).verifiedAt = dto.isVerified ? new Date() : null;
+        (data as any).verificationStatus = dto.isVerified ? VerificationStatus.VERIFIED : VerificationStatus.NONE;
+        if (dto.isVerified) {
+          (data as any).verificationRejectionReason = null;
+        }
+      }
+      if (dto.verificationStatus !== undefined) {
+        (data as any).verificationStatus = dto.verificationStatus;
+        if (dto.verificationStatus === VerificationStatus.VERIFIED) {
+          (data as any).isVerified = true;
+          (data as any).verifiedAt = new Date();
+          (data as any).verificationRejectionReason = null;
+        } else if (dto.verificationStatus === VerificationStatus.REJECTED) {
+          (data as any).isVerified = false;
+          (data as any).verifiedAt = null;
+          (data as any).verificationRejectionReason = dto.verificationRejectionReason || 'Hồ sơ chưa đáp ứng tiêu chuẩn xác thực';
+        } else if (dto.verificationStatus === VerificationStatus.NONE) {
+          (data as any).isVerified = false;
+          (data as any).verifiedAt = null;
+          (data as any).verificationRejectionReason = null;
+        }
+      }
+      if (dto.verificationRejectionReason !== undefined) {
+        (data as any).verificationRejectionReason = dto.verificationRejectionReason;
       }
       if (dto.rejectionReason !== undefined) {
         (data as any).rejectionReason = dto.rejectionReason;
@@ -1295,6 +1321,33 @@ export class ListingsService {
     });
 
     return { currentTier: listing.vipTier, options };
+  }
+
+  async requestVerification(id: string, userId: string, dto: RequestVerificationDto) {
+    const listing = await this.prisma.listing.findUnique({
+      where: { id },
+      include: { poster: true },
+    });
+    if (!listing) {
+      throw new NotFoundException('Tin đăng không tồn tại');
+    }
+    if (listing.posterId !== userId) {
+      throw new ForbiddenException('Bạn không có quyền gửi hồ sơ xác minh cho tin đăng này');
+    }
+    if (listing.isVerified || listing.verificationStatus === VerificationStatus.VERIFIED) {
+      throw new BadRequestException('Tin đăng này đã được cấp tích xanh xác thực chính chủ');
+    }
+
+    return this.prisma.listing.update({
+      where: { id },
+      data: {
+        verificationStatus: VerificationStatus.PENDING,
+        verificationNote: dto.note.trim(),
+        verificationSubmittedAt: new Date(),
+        verificationRejectionReason: null,
+      },
+      include: listingInclude,
+    });
   }
 
   private validateCoverImages(images?: { isCover?: boolean; imageUrl?: string }[]) {

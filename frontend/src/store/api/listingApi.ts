@@ -77,6 +77,10 @@ export interface ApiListing {
   isFeatured?: boolean;
   isVerified?: boolean;
   verifiedAt?: string | null;
+  verificationStatus?: 'NONE' | 'PENDING' | 'VERIFIED' | 'REJECTED';
+  verificationNote?: string | null;
+  verificationSubmittedAt?: string | null;
+  verificationRejectionReason?: string | null;
   viewCount?: number;
   publishedAt: string | null;
   expiredAt?: string | null;
@@ -320,6 +324,10 @@ export function transformApiListing(api: ApiListing): RoomListing {
       return 'NORMAL';
     })(),
     isVerified: Boolean(api.isVerified),
+    verificationStatus: (api.verificationStatus as any) || (api.isVerified ? 'VERIFIED' : 'NONE'),
+    verificationNote: api.verificationNote,
+    verificationSubmittedAt: api.verificationSubmittedAt,
+    verificationRejectionReason: api.verificationRejectionReason,
     isDirectOwner: true,
 
     status: mapApiStatusToListingStatus(
@@ -604,6 +612,26 @@ export const listingApi = baseApi.injectEndpoints({
       transformResponse: (response: any) => response?.data || response,
       invalidatesTags: (_result, _error, id) => [{ type: 'Listing', id }],
     }),
+
+    /**
+     * Nộp hồ sơ xin cấp tích xanh xác thực chính chủ
+     * POST /listings/:id/request-verification
+     */
+    requestListingVerification: builder.mutation<
+      any,
+      { id: string; note: string }
+    >({
+      query: ({ id, note }) => ({
+        url: `/listings/${id}/request-verification`,
+        method: 'POST',
+        body: { note },
+      }),
+      transformResponse: (response: any) => response?.data || response,
+      invalidatesTags: (_result, _error, { id }) => [
+        { type: 'Listing', id },
+        'Listing',
+      ],
+    }),
   }),
 });
 
@@ -622,5 +650,6 @@ export const {
   useGetBoostQuotaQuery,
   useBoostListingMutation,
   useTrackListingViewMutation,
+  useRequestListingVerificationMutation,
 } = listingApi;
 

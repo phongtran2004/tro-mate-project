@@ -26,6 +26,8 @@ import {
   RefreshCw,
   Zap,
   BarChart2,
+  Clock,
+  AlertCircle,
 } from "lucide-react";
 import { useListings } from "@/context/ListingContext";
 import { useAuth } from "@/context/AuthContext";
@@ -80,7 +82,7 @@ export function ListingManager() {
   // Modal targets (Clean separation of concerns)
   const [pushModalTarget, setPushModalTarget] = useState<{ id: string; title: string } | null>(null);
   const [upgradeModalTarget, setUpgradeModalTarget] = useState<{ id: string; title: string; currentTier: string } | null>(null);
-  const [verifyModalTarget, setVerifyModalTarget] = useState<{ id: string; title: string } | null>(null);
+  const [verifyModalTarget, setVerifyModalTarget] = useState<{ id: string; title: string; note?: string | null } | null>(null);
   const [autoRepostTarget, setAutoRepostTarget] = useState<{
     id: string;
     title: string;
@@ -612,14 +614,38 @@ export function ListingManager() {
 
                   {/* Verify listing button - HIDE IF ALREADY VERIFIED */}
                   {!item.isVerified && (
-                    <button
-                      onClick={() => setVerifyModalTarget({ id: item.id, title: item.title })}
-                      className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 hover:border-emerald-500 hover:bg-emerald-50 text-xs font-semibold text-slate-800 transition-colors cursor-pointer"
-                    >
-                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                      <span>Gửi hồ sơ xác minh</span>
-                      <span className="text-[10px] text-emerald-700 bg-emerald-100 px-1 rounded font-bold">Tăng uy tín</span>
-                    </button>
+                    <>
+                      {item.verificationStatus === "PENDING" ? (
+                        <button
+                          onClick={() => setVerifyModalTarget({ id: item.id, title: item.title, note: item.verificationNote })}
+                          className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100/80 text-xs font-semibold text-amber-800 transition-colors cursor-pointer"
+                          title="Hồ sơ đang chờ Admin thẩm định. Nhấp để xem hoặc cập nhật thông tin"
+                        >
+                          <Clock className="w-3.5 h-3.5 text-amber-600" />
+                          <span>Hồ sơ đang chờ duyệt</span>
+                          <span className="text-[10px] text-amber-700 bg-amber-200/80 px-1 rounded font-bold">Đang xử lý</span>
+                        </button>
+                      ) : item.verificationStatus === "REJECTED" ? (
+                        <button
+                          onClick={() => setVerifyModalTarget({ id: item.id, title: item.title, note: item.verificationNote })}
+                          className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-rose-300 bg-rose-50 hover:bg-rose-100 text-xs font-semibold text-rose-800 transition-colors cursor-pointer"
+                          title={item.verificationRejectionReason ? `Lý do từ chối: ${item.verificationRejectionReason}` : "Nhấp để nộp lại hồ sơ"}
+                        >
+                          <AlertCircle className="w-3.5 h-3.5 text-rose-600" />
+                          <span>Gửi lại hồ sơ</span>
+                          <span className="text-[10px] text-rose-700 bg-rose-200/80 px-1 rounded font-bold">Bị từ chối</span>
+                        </button>
+                      ) : (
+                        <button
+                          onClick={() => setVerifyModalTarget({ id: item.id, title: item.title, note: item.verificationNote })}
+                          className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 hover:border-emerald-500 hover:bg-emerald-50 text-xs font-semibold text-slate-800 transition-colors cursor-pointer"
+                        >
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                          <span>Gửi hồ sơ xác minh</span>
+                          <span className="text-[10px] text-emerald-700 bg-emerald-100 px-1 rounded font-bold">Tăng uy tín</span>
+                        </button>
+                      )}
+                    </>
                   )}
 
                   {/* Auto renew toggle */}
@@ -743,6 +769,7 @@ export function ListingManager() {
           onClose={() => setVerifyModalTarget(null)}
           listingId={verifyModalTarget.id}
           listingTitle={verifyModalTarget.title}
+          initialNote={verifyModalTarget.note}
           onSuccess={() => {
             refetch();
           }}

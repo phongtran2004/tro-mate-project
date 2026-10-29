@@ -22,12 +22,15 @@ import {
   Crown,
   Gem,
   MoreHorizontal,
+  Clock,
+  FileText,
 } from "lucide-react";
 import { formatCurrency, cn } from "@/lib/utils";
 import {
   useGetAdminListingsQuery,
   useGetAdminStatsQuery,
   useUpdateListingModerationMutation,
+  type AdminListing,
 } from "@/store/api/adminApi";
 import { toast } from "sonner";
 import { Modal } from "@/components/ui/Modal";
@@ -90,13 +93,25 @@ function AdminListingsContent() {
     status: activeTab === "ALL" ? undefined : activeTab,
     vipTier: vipFilter === "ALL" ? undefined : vipFilter,
     isVerified:
-      verifiedFilter === "ALL"
+      verifiedFilter === "ALL" || verifiedFilter === "PENDING" || verifiedFilter === "REJECTED"
         ? undefined
         : verifiedFilter === "VERIFIED"
         ? true
         : false,
+    verificationStatus:
+      verifiedFilter === "PENDING"
+        ? "PENDING"
+        : verifiedFilter === "REJECTED"
+        ? "REJECTED"
+        : verifiedFilter === "VERIFIED"
+        ? "VERIFIED"
+        : undefined,
     search: searchTerm || undefined,
   });
+
+  const [dossierTarget, setDossierTarget] = useState<AdminListing | null>(null);
+  const [dossierRejectReason, setDossierRejectReason] = useState<string>("");
+  const [isRejectingDossier, setIsRejectingDossier] = useState<boolean>(false);
 
   const [updateListing, { isLoading: isUpdating }] = useUpdateListingModerationMutation();
 
@@ -121,6 +136,38 @@ function AdminListingsContent() {
       );
     } catch (err: any) {
       toast.error(err?.data?.message || "Không thể cập nhật xác thực");
+    }
+  };
+
+  const handleApproveDossier = async (id: string, title: string) => {
+    try {
+      await updateListing({
+        id,
+        isVerified: true,
+        verificationStatus: "VERIFIED",
+      }).unwrap();
+      await Promise.all([refetchStats(), refetchListings()]);
+      toast.success(`Đã phê duyệt tích xanh xác minh chính chủ cho tin: ${title}`);
+      setDossierTarget(null);
+    } catch (err: any) {
+      toast.error(err?.data?.message || "Không thể cấp tích xanh");
+    }
+  };
+
+  const handleRejectDossier = async (id: string, title: string) => {
+    try {
+      await updateListing({
+        id,
+        verificationStatus: "REJECTED",
+        verificationRejectionReason: dossierRejectReason.trim() || "Hồ sơ giấy tờ chưa đáp ứng tiêu chuẩn xác minh",
+      }).unwrap();
+      await Promise.all([refetchStats(), refetchListings()]);
+      toast.success(`Đã từ chối hồ sơ xác minh cho tin: ${title}`);
+      setDossierTarget(null);
+      setIsRejectingDossier(false);
+      setDossierRejectReason("");
+    } catch (err: any) {
+      toast.error(err?.data?.message || "Không thể từ chối hồ sơ");
     }
   };
 
@@ -262,11 +309,36 @@ function AdminListingsContent() {
             className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs sm:text-sm text-slate-700 outline-none focus:border-[#e03c31] focus:ring-1 focus:ring-red-200 cursor-pointer"
           >
             <option value="ALL">Mọi trạng thái xác thực</option>
+            <option value="PENDING">
+              ⏳ Hồ sơ chờ thẩm định {stats?.pendingVerificationsCount ? `(${stats.pendingVerificationsCount})` : ""}
+            </option>
             <option value="VERIFIED">Đã xác thực (Tích xanh)</option>
+            <option value="REJECTED">Bị từ chối xác thực</option>
             <option value="UNVERIFIED">Chưa có tích xanh</option>
           </select>
         </div>
       </div>
+
+      {/* Banner thông báo hồ sơ chờ duyệt nếu có */}
+      {(stats?.pendingVerificationsCount || 0) > 0 && verifiedFilter !== "PENDING" && (
+        <div className="flex items-center justify-between p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-800">
+          <div className="flex items-center gap-2 font-medium">
+            <Clock className="w-4 h-4 text-amber-600 shrink-0" />
+            <span>
+              Hệ thống hiện có <strong>{stats?.pendingVerificationsCount}</strong> hồ sơ xin cấp tích xanh chính chủ đang chờ bạn thẩm định.
+            </span>
+          </div>
+          <button
+            onClick={() => {
+              setVerifiedFilter("PENDING");
+              setPage(1);
+            }}
+            className="px-2.5 py-1 bg-amber-600 hover:bg-amber-700 text-white rounded-lg font-bold text-[11px] transition-colors cursor-pointer"
+          >
+            Lọc hồ sơ chờ duyệt
+          </button>
+        </div>
+      )}
 
       {/* Listings Table - Chống rớt dòng 100% với whitespace-nowrap */}
       <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
@@ -382,10 +454,27 @@ function AdminListingsContent() {
 
                     {/* Cột 5: Xác thực */}
                     <td className="py-4 px-3 whitespace-nowrap">
-                      {item.isVerified ? (
+                      {item.verificationStatus === "PENDING" ? (
+                        <button
+                          onClick={() => setDossierTarget(item)}
+                          className="inline-flex items-center justify-center w-[110px] gap-1 whitespace-nowrap rounded-md border border-amber-300 bg-amber-50 hover:bg-amber-100 py-0.5 text-[11px] font-bold text-amber-800 text-center shadow-2xs cursor-pointer transition-colors"
+                          title="Hồ sơ đang chờ duyệt. Bấm để xem chi tiết & thẩm định"
+                        >
+                          <Clock className="size-3 text-amber-600 shrink-0" />
+                          <span>Chờ duyệt</span>
+                        </button>
+                      ) : item.isVerified || item.verificationStatus === "VERIFIED" ? (
                         <span className="inline-flex items-center justify-center w-[100px] gap-1 whitespace-nowrap rounded-md border border-slate-200/90 bg-slate-50 py-0.5 text-[11px] font-medium text-slate-700 text-center shadow-2xs">
                           <CheckCircle2 className="size-3 text-emerald-600 shrink-0" />
                           <span>Xác thực</span>
+                        </span>
+                      ) : item.verificationStatus === "REJECTED" ? (
+                        <span
+                          className="inline-flex items-center justify-center w-[100px] gap-1 whitespace-nowrap rounded-md border border-rose-200 bg-rose-50 py-0.5 text-[11px] font-medium text-rose-700 text-center shadow-2xs"
+                          title={item.verificationRejectionReason ? `Lý do: ${item.verificationRejectionReason}` : undefined}
+                        >
+                          <XCircle className="size-3 text-rose-500 shrink-0" />
+                          <span>Từ chối</span>
                         </span>
                       ) : (
                         <span className="text-slate-400 text-xs pl-8">-</span>
@@ -474,6 +563,20 @@ function AdminListingsContent() {
                                 )}
                               >
                                 <div className="space-y-0.5 pb-1">
+                                  {/* Xem hồ sơ xác minh nếu có */}
+                                  {(item.verificationStatus === "PENDING" || item.verificationNote) && (
+                                    <button
+                                      onClick={() => {
+                                        setOpenMenuId(null);
+                                        setDossierTarget(item);
+                                      }}
+                                      className="group flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 font-bold text-amber-800 bg-amber-50/50 hover:bg-amber-100/80 transition-colors cursor-pointer"
+                                    >
+                                      <FileText className="size-3.5 text-amber-600 shrink-0" />
+                                      <span>Xem hồ sơ xác minh</span>
+                                    </button>
+                                  )}
+
                                   {/* Phê duyệt nhanh nếu chưa hiển thị */}
                                   {item.status !== "PUBLISHED" && (
                                     <button
@@ -702,6 +805,142 @@ function AdminListingsContent() {
               >
                 Xác nhận tạm ẩn
               </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {/* Dossier Verification Modal */}
+      {dossierTarget && (
+        <Modal
+          isOpen={true}
+          onClose={() => {
+            setDossierTarget(null);
+            setIsRejectingDossier(false);
+            setDossierRejectReason("");
+          }}
+          title="Thẩm định hồ sơ xác minh chính chủ"
+          description={`Tin đăng: ${dossierTarget.title}`}
+        >
+          <div className="space-y-4 text-xs">
+            {/* Thông tin chủ trọ & tin đăng */}
+            <div className="grid grid-cols-2 gap-3 p-3 bg-slate-50 border border-slate-200 rounded-xl">
+              <div>
+                <p className="text-slate-400 font-medium">Chủ trọ / Người gửi:</p>
+                <p className="font-bold text-slate-900 mt-0.5">{dossierTarget.poster.fullName}</p>
+                <p className="text-[11px] font-mono text-slate-500">{dossierTarget.poster.phoneNumber?.number || "Chưa có SĐT"}</p>
+              </div>
+              <div>
+                <p className="text-slate-400 font-medium">Thời gian nộp:</p>
+                <p className="font-semibold text-slate-800 mt-0.5">
+                  {dossierTarget.verificationSubmittedAt
+                    ? new Date(dossierTarget.verificationSubmittedAt).toLocaleString("vi-VN")
+                    : "Chưa ghi nhận"}
+                </p>
+                <p className="text-[11px] text-slate-500">Mã tin: #{dossierTarget.id.slice(-8)}</p>
+              </div>
+            </div>
+
+            {/* Nội dung hồ sơ / Ghi chú / Link đính kèm */}
+            <div className="p-3 bg-white border border-slate-200 rounded-xl space-y-2">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
+                <FileText className="w-4 h-4 text-emerald-600" />
+                <span>Ghi chú / Link tài liệu do chủ trọ cung cấp:</span>
+              </div>
+              {dossierTarget.verificationNote ? (
+                <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-700 whitespace-pre-wrap break-words">
+                  {dossierTarget.verificationNote.split(/(\s+)/).map((part: string, idx: number) => {
+                    if (part.startsWith("http://") || part.startsWith("https://")) {
+                      return (
+                        <a
+                          key={idx}
+                          href={part}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-blue-600 underline font-semibold hover:text-blue-800 inline-flex items-center gap-0.5"
+                        >
+                          {part} <ExternalLink className="inline size-3" />
+                        </a>
+                      );
+                    }
+                    return part;
+                  })}
+                </div>
+              ) : (
+                <p className="text-slate-400 italic">Chủ trọ không để lại ghi chú văn bản.</p>
+              )}
+            </div>
+
+            {/* Form từ chối nếu bấm Từ chối */}
+            {isRejectingDossier && (
+              <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl space-y-2">
+                <label className="block text-xs font-bold text-rose-800">
+                  Lý do từ chối hồ sơ xác minh:
+                </label>
+                <textarea
+                  rows={2}
+                  value={dossierRejectReason}
+                  onChange={(e) => setDossierRejectReason(e.target.value)}
+                  placeholder="Ví dụ: Giấy tờ mờ, thiếu CCCD hoặc link Google Drive chưa cấp quyền xem..."
+                  className="w-full p-2 bg-white border border-rose-300 rounded-lg text-xs outline-none focus:ring-1 focus:ring-rose-400"
+                />
+              </div>
+            )}
+
+            {/* Modal Actions */}
+            <div className="flex items-center justify-between pt-3 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => {
+                  setDossierTarget(null);
+                  setIsRejectingDossier(false);
+                  setDossierRejectReason("");
+                }}
+                className="px-3 py-1.5 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs transition-colors cursor-pointer"
+              >
+                Đóng
+              </button>
+
+              <div className="flex items-center gap-2">
+                {!isRejectingDossier ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setIsRejectingDossier(true)}
+                      className="px-3 py-1.5 rounded-md border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-xs transition-colors cursor-pointer"
+                    >
+                      Từ chối hồ sơ
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleApproveDossier(dossierTarget.id, dossierTarget.title)}
+                      disabled={isUpdating}
+                      className="px-3.5 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-colors shadow-xs cursor-pointer flex items-center gap-1.5"
+                    >
+                      <ShieldCheck className="w-3.5 h-3.5" />
+                      <span>Cấp tích xanh xác thực</span>
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setIsRejectingDossier(false)}
+                      className="px-3 py-1.5 rounded-md border border-slate-200 bg-white text-slate-600 text-xs font-semibold cursor-pointer"
+                    >
+                      Quay lại
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleRejectDossier(dossierTarget.id, dossierTarget.title)}
+                      disabled={isUpdating}
+                      className="px-3.5 py-1.5 rounded-md bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs transition-colors shadow-xs cursor-pointer"
+                    >
+                      Xác nhận từ chối
+                    </button>
+                  </>
+                )}
+              </div>
             </div>
           </div>
         </Modal>

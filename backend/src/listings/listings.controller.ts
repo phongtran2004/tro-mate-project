@@ -20,6 +20,7 @@ import { IdParamDto } from '../common/dto/id-param.dto';
 import {
   CreateListingDto,
   ListingQueryDto,
+  RequestVerificationDto,
   UpdateListingDto,
 } from './dto/listing.dto';
 import { UpgradeListingDto } from './dto/upgrade-listing.dto';
@@ -109,6 +110,17 @@ export class ListingsController {
     @Body() dto: UpgradeListingDto,
   ) {
     return this.service.upgradeListing(params.id, userId, dto);
+  }
+
+  @RequirePhoneVerification()
+  @Post(':id/request-verification')
+  @ApiOperation({ summary: 'Chủ trọ nộp hồ sơ xin cấp tích xanh xác thực chính chủ' })
+  requestVerification(
+    @Param() params: IdParamDto,
+    @CurrentUser('id') userId: string,
+    @Body() dto: RequestVerificationDto,
+  ) {
+    return this.service.requestVerification(params.id, userId, dto);
   }
 
   @Get(':id/upgrade-options')
