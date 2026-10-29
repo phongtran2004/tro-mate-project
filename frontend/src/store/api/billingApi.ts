@@ -79,7 +79,7 @@ export interface SubscriptionItem {
     price: number;
     durationDays: number;
     priorityLevel: number;
-    benefits: Array<{ id: string; type: string; value: number; description: string }>;
+    benefits: Array<{ id: string; type: string; value: number; description: string; allowedTier?: string | null }>;
   };
 }
 
@@ -113,6 +113,7 @@ export interface MembershipVoucher {
   amount: number;
   status: 'ACTIVE' | 'USED' | 'EXPIRED';
   expiresAt: string;
+  usedAt?: string | null;
   createdAt: string;
   subscriptionId: string;
 }
@@ -234,10 +235,32 @@ export const billingApi = baseApi.injectEndpoints({
       providesTags: ['Subscription'],
     }),
 
-    getMyVouchers: builder.query<MembershipVoucher[], void>({
-      query: () => '/entitlements/vouchers',
+    getMyVouchers: builder.query<MembershipVoucher[], { status?: string } | void>({
+      query: (params) => ({
+        url: '/entitlements/vouchers',
+        params: params?.status ? { status: params.status } : undefined,
+      }),
       transformResponse: (response: any) => response?.data || response || [],
       providesTags: ['Voucher'],
+    }),
+
+    getMyEntitlement: builder.query<{
+      subscriptionId: string;
+      packageName?: string;
+      freeActivationsUsed: number;
+      freeQuotaLimit: number;
+      freeActivationsRemaining: number;
+      allowedTier: 'NORMAL' | 'VIP_SILVER' | 'VIP_GOLD' | 'VIP_DIAMOND' | null;
+      discountPercent: number;
+      voucherBenefitAmount: number;
+      subscriptionEndAt: string;
+      spotlightBoostsLimit: number;
+      spotlightBoostsUsed: number;
+      spotlightBoostsRemaining: number;
+    } | null, void>({
+      query: () => '/entitlements/me',
+      transformResponse: (response: any) => response?.data || response || null,
+      providesTags: ['Subscription'],
     }),
   }),
 });
@@ -254,4 +277,5 @@ export const {
   useUpgradeMembershipMutation,
   useGetMySubscriptionsQuery,
   useGetMyVouchersQuery,
+  useGetMyEntitlementQuery,
 } = billingApi;

@@ -14,6 +14,7 @@ export interface UserProfile {
   phoneVerified?: boolean;
   isPhoneVerified?: boolean;
   hasVerifiedPhone?: boolean;
+  hasPassword?: boolean;
   isAccountActive?: boolean;
   status?: string;
   wallet?: {
@@ -22,6 +23,11 @@ export interface UserProfile {
     status: string;
   } | null;
   createdAt?: string;
+  bankCode?: string | null;
+  bankName?: string | null;
+  bankAccountNumber?: string | null;
+  bankAccountHolder?: string | null;
+  bankAutoQr?: boolean | null;
   isLandlord?: boolean;
   hasActiveListing?: boolean;
   listingCount?: number;

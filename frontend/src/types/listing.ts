@@ -88,6 +88,7 @@ export interface RoomListing {
   
   images: string[];
   videoUrl?: string;
+  videoThumbnail?: string;
   
   location: ListingLocation;
   amenities: string[]; // List of amenity IDs
@@ -103,6 +104,37 @@ export interface RoomListing {
   autoRenew?: boolean;
   autoRepostEnabled?: boolean;
   
+  // Spotlight Boost (Cơ chế 1)
+  isSpotlight?: boolean;
+  spotlightExpiresAt?: string | null;
+  spotlightRemainingSeconds?: number;
+  boostCount?: number;
+  lastRepostedAt?: string | null;
+
   landlord: LandlordContact;
   performance: ListingPerformance;
 }
+
+export interface BoostQuotaResponse {
+  freeBoostsLimit: number;
+  freeBoostsUsedToday: number;
+  freeBoostsUsed?: number;
+  freeBoostsRemaining: number;
+  walletBalance: number;
+  standardPrice: number;
+  durationMinutes: number;
+  quotaPeriod?: 'day' | 'month';
+  isMember?: boolean;
+}
+
+export interface BoostListingResponse {
+  success: boolean;
+  message: string;
+  listingId: string;
+  spotlightExpiresAt: string;
+  remainingSeconds: number;
+  boostCount: number;
+  isFree: boolean;
+  cost: number;
+}
+

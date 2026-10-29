@@ -13,9 +13,14 @@ import {
   ResolveReportDto,
 } from '../dto/engagement.dto';
 
+import { RealtimeGateway } from '../../realtime/realtime.gateway';
+
 @Injectable()
 export class ReportsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly realtimeGateway?: RealtimeGateway,
+  ) {}
 
   async create(userId: string, dto: CreateReportDto) {
     const listing = await this.prisma.listing.findUnique({
@@ -45,15 +50,48 @@ export class ReportsService {
       );
     }
 
-    return this.prisma.report
+    const report = await this.prisma.report
       .create({
         data: {
           ...dto,
           description: dto.description?.trim() || '',
           reporterId: userId,
         },
+        include: {
+          listing: {
+            select: {
+              id: true,
+              title: true,
+            },
+          },
+          reporter: {
+            select: {
+              id: true,
+              fullName: true,
+              phoneNumber: { select: { number: true } },
+            },
+          },
+        },
       })
       .catch((e) => rethrowPrismaError(e, 'Report'));
+
+    // Phát sự kiện realtime thông báo khiếu nại mới tới Ban Quản Trị (Admin)
+    try {
+      this.realtimeGateway?.notifyNewReport({
+        id: report.id,
+        reason: report.reason,
+        description: report.description,
+        listingId: report.listingId,
+        listingTitle: report.listing?.title || 'Phòng trọ',
+        reporterName: report.reporter?.fullName || 'Khách thuê',
+        reporterPhone: report.reporter?.phoneNumber?.number || '',
+        createdAt: report.createdAt,
+      });
+    } catch {
+      // ignore
+    }
+
+    return report;
   }
   async findAll(userId: string, role: UserRole, query: ReportQueryDto) {
     const where: Prisma.ReportWhereInput =
@@ -100,8 +138,43 @@ export class ReportsService {
   resolve(id: string, dto: ResolveReportDto) {
     if (dto.status === ReportStatus.PENDING)
       throw new BadRequestException('Trạng thái xử lý không thể là Đang chờ');
-    return this.prisma.report
-      .update({ where: { id }, data: { ...dto, resolvedAt: new Date() } })
-      .catch((e) => rethrowPrismaError(e, 'Report'));
+
+    return (async () => {
+      let listingId: string | undefined;
+      if (this.prisma.report.findUnique) {
+        const existing = await this.prisma.report.findUnique({
+          where: { id },
+          select: { id: true, listingId: true },
+        });
+        listingId = existing?.listingId;
+      }
+
+      const updated = await this.prisma.report
+        .update({
+          where: { id },
+          data: {
+            status: dto.status,
+            resolutionNote: dto.resolutionNote?.trim() || null,
+            resolvedAt: new Date(),
+          },
+        })
+        .catch((e) => rethrowPrismaError(e, 'Report'));
+
+      // Nếu chấp thuận khiếu nại (RESOLVED), tự động tạm ẩn bài đăng bị tố cáo
+      if (dto.status === ReportStatus.RESOLVED && listingId && this.prisma.listing?.update) {
+        await this.prisma.listing
+          .update({
+            where: { id: listingId },
+            data: {
+              status: 'HIDDEN',
+              rejectionReason:
+                dto.resolutionNote?.trim() || 'Bị tạm ẩn do khiếu nại vi phạm',
+            },
+          })
+          .catch(() => {});
+      }
+
+      return updated;
+    })();
   }
 }

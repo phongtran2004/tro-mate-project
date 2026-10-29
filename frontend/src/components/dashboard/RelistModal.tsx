@@ -1,12 +1,12 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
-import { ArrowRight, Ticket } from "lucide-react";
+import { ArrowRight, Ticket, Crown } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { VIPTier } from "@/types/listing";
 import { useGetListingPackagesQuery } from "@/store/api/catalogApi";
-import { useGetWalletMeQuery } from "@/store/api/billingApi";
+import { useGetWalletMeQuery, useGetMyEntitlementQuery } from "@/store/api/billingApi";
 import { useUpdateListingMutation, useUpgradeListingVipMutation } from "@/store/api/listingApi";
 import { DEFAULT_TIER_CONFIG, DURATION_DAY_PRESETS } from "@/constants/package.constants";
 import { VoucherModal, VoucherItem } from "@/components/common/VoucherModal";
@@ -30,8 +30,15 @@ export function RelistModal({
   listingTitle,
   onSuccess,
 }: RelistModalProps) {
-  const { data: apiPackages } = useGetListingPackagesQuery();
+  const { data: apiPackages, refetch: refetchPackages } = useGetListingPackagesQuery(undefined, {
+    skip: !isOpen,
+    refetchOnMountOrArgChange: true,
+  });
   const { data: walletData, refetch: refetchWallet } = useGetWalletMeQuery(undefined, {
+    skip: !isOpen,
+    refetchOnMountOrArgChange: true,
+  });
+  const { data: entitlement, refetch: refetchEntitlement } = useGetMyEntitlementQuery(undefined, {
     skip: !isOpen,
     refetchOnMountOrArgChange: true,
   });
@@ -50,11 +57,13 @@ export function RelistModal({
   React.useEffect(() => {
     if (isOpen) {
       refetchWallet();
+      refetchPackages();
+      refetchEntitlement();
       setSelectedTier("NORMAL");
       setSelectedDays(7);
       setAppliedVoucher(null);
     }
-  }, [isOpen, refetchWallet]);
+  }, [isOpen, refetchWallet, refetchPackages, refetchEntitlement]);
 
   const tierConfigs = useMemo(() => {
     const tiers: VIPTier[] = ["VIP_DIAMOND", "VIP_GOLD", "VIP_SILVER", "NORMAL"];
@@ -75,20 +84,35 @@ export function RelistModal({
     const days = selectedDays || 1;
     const baseTotal = dailyPrice * days;
 
+    const membershipDiscountPercent = entitlement?.discountPercent || 0;
+    const membershipDiscountAmount = selectedTier !== "NORMAL"
+      ? Math.round((baseTotal * membershipDiscountPercent) / 100)
+      : 0;
+    const afterMembershipDiscount = Math.max(0, baseTotal - membershipDiscountAmount);
+
     let voucherDiscountAmount = 0;
     if (appliedVoucher) {
       if (appliedVoucher.discountAmount) {
         voucherDiscountAmount = appliedVoucher.discountAmount;
       } else if (appliedVoucher.discountPercent) {
-        voucherDiscountAmount = Math.round((baseTotal * appliedVoucher.discountPercent) / 100);
+        voucherDiscountAmount = Math.round((afterMembershipDiscount * appliedVoucher.discountPercent) / 100);
       }
     }
 
-    const finalTotal = Math.max(0, baseTotal - voucherDiscountAmount);
+    const finalTotal = Math.max(0, afterMembershipDiscount - voucherDiscountAmount);
     const isWalletSufficient = currentWalletBalance >= finalTotal;
 
-    return { dailyPrice, days, baseTotal, voucherDiscountAmount, finalTotal, isWalletSufficient };
-  }, [selectedTierMeta, selectedDays, appliedVoucher, currentWalletBalance]);
+    return {
+      dailyPrice,
+      days,
+      baseTotal,
+      membershipDiscountPercent,
+      membershipDiscountAmount,
+      voucherDiscountAmount,
+      finalTotal,
+      isWalletSufficient,
+    };
+  }, [selectedTierMeta, selectedDays, appliedVoucher, currentWalletBalance, selectedTier, entitlement]);
 
   const handleSubmit = async () => {
     try {
@@ -215,24 +239,29 @@ export function RelistModal({
               </div>
             </div>
 
-            {/* Mã giảm giá */}
+            {/* Chọn voucher giảm giá */}
             {calculation.baseTotal > 0 && (
               <div>
                 <label className="block text-xs font-semibold text-slate-800 mb-2">
-                  Mã giảm giá
+                  Chọn voucher giảm giá
                 </label>
                 {appliedVoucher ? (
                   <div className="flex items-center gap-2 p-2 border border-emerald-200 bg-emerald-50 rounded-lg text-xs">
                     <Ticket className="w-4 h-4 text-emerald-600 flex-shrink-0" />
                     <div className="flex-1 min-w-0">
                       <span className="font-bold text-emerald-700 block truncate">
-                        {appliedVoucher.code}
+                        {appliedVoucher.code === "FREE_VIP_QUOTA"
+                          ? "Vé VIP Hội viên (Miễn phí 100%)"
+                          : appliedVoucher.code}
                       </span>
                       <span className="text-emerald-600 text-[11px]">
-                        Giảm{" "}
-                        {appliedVoucher.discountPercent
-                          ? `${appliedVoucher.discountPercent}%`
-                          : formatCurrency(appliedVoucher.discountAmount || 0)}
+                        {appliedVoucher.code === "FREE_VIP_QUOTA"
+                          ? "Miễn phí 100% gói tin"
+                          : `Giảm ${
+                              appliedVoucher.discountPercent
+                                ? `${appliedVoucher.discountPercent}%`
+                                : formatCurrency(appliedVoucher.discountAmount || 0)
+                            }`}
                       </span>
                     </div>
                     <button
@@ -248,7 +277,7 @@ export function RelistModal({
                     onClick={() => setIsVoucherModalOpen(true)}
                     className="p-2 border border-dashed border-slate-200 rounded-lg text-xs text-slate-400 text-center cursor-pointer hover:bg-slate-50"
                   >
-                    Bấm để chọn mã giảm giá (nếu có)
+                    Bấm để chọn voucher giảm giá (nếu có)
                   </div>
                 )}
               </div>
@@ -264,6 +293,15 @@ export function RelistModal({
                 </span>
                 <span className="font-bold text-slate-900">{formatCurrency(calculation.baseTotal)}</span>
               </div>
+              {calculation.membershipDiscountAmount > 0 && (
+                <div className="flex justify-between items-center text-amber-800 font-bold bg-amber-50/90 px-2.5 py-1.5 rounded-lg border border-amber-200">
+                  <span className="flex items-center gap-1.5">
+                    <Crown className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                    Ưu đãi Hội viên {entitlement?.packageName ? `(${entitlement.packageName})` : ""} (-{calculation.membershipDiscountPercent}%):
+                  </span>
+                  <span className="text-amber-700">- {formatCurrency(calculation.membershipDiscountAmount)}</span>
+                </div>
+              )}
               {calculation.voucherDiscountAmount > 0 && (
                 <div className="flex justify-between text-emerald-600 font-medium">
                   <span>Giảm giá voucher:</span>
@@ -340,6 +378,7 @@ export function RelistModal({
           setAppliedVoucher(v);
           setIsVoucherModalOpen(false);
         }}
+        filterType="VIP"
       />
     </>
   );

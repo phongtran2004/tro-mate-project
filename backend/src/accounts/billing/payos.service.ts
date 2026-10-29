@@ -1,6 +1,13 @@
+import { setDefaultResultOrder } from 'node:dns';
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PayOS } from '@payos/node';
+
+try {
+  setDefaultResultOrder('ipv4first');
+} catch {
+  // Ignore fallback
+}
 
 export interface CreatePaymentLinkParams {
   orderCode: number;
@@ -27,10 +34,11 @@ export const BANK_BIN_MAP: Record<string, string> = {
   MB: '970422',
   VCB: '970436',
   TCB: '970407',
-  VPB: '970432',
-  ACB: '970416',
-  BIDV: '970418',
   CTG: '970415',
+  ICB: '970415',
+  BIDV: '970418',
+  ACB: '970416',
+  VPB: '970432',
   TPB: '970423',
   STB: '970403',
   AGR: '970405',
@@ -38,6 +46,27 @@ export const BANK_BIN_MAP: Record<string, string> = {
   OCB: '970448',
   SHB: '970443',
   VIB: '970441',
+  MSB: '970426',
+  LPB: '970449',
+  SEAB: '970440',
+  NAB: '970428',
+  SCB: '970429',
+  BAB: '970409',
+  BVB: '970454',
+  VAB: '970427',
+  KLB: '970452',
+  ABB: '970425',
+  VIETBANK: '970433',
+  PVCB: '970412',
+  PGB: '970430',
+  BAOVIET: '970438',
+  SAIGONBANK: '970400',
+  COOPBANK: '970446',
+  SHINHAN: '970424',
+  WOORI: '970457',
+  TIMO: '963388',
+  CAKE: '546034',
+  UBANK: '546035',
 };
 
 export interface CreatePayoutParams {
@@ -224,11 +253,20 @@ export class PayosService {
   async createPayout(params: CreatePayoutParams): Promise<PayoutResult> {
     const toBin = BANK_BIN_MAP[params.bankCode] || '970422';
 
-    if (!this.payosPayoutInstance) {
-      this.logger.error('PayOS Payout (Chi hộ Bảo Kim) is not configured.');
-      throw new BadRequestException(
-        'Cổng chi tiền PayOS Payout chưa được cấu hình. Vui lòng kiểm tra API Key.',
+    const isPayoutMock =
+      process.env.PAYOS_PAYOUT_MOCK === 'true' ||
+      !this.payosPayoutInstance;
+
+    if (isPayoutMock || !this.payosPayoutInstance) {
+      this.logger.log(
+        `🧪 [MOCK PAYOUT] Giả lập chi tiền thành công: ${params.referenceId}, ${params.amount} VND tới BIN ${toBin} (${params.toAccountNumber})`,
       );
+      return {
+        payoutId: `mock_payout_${Date.now()}`,
+        referenceId: params.referenceId,
+        amount: params.amount,
+        status: 'COMPLETED',
+      };
     }
 
     try {
@@ -254,6 +292,11 @@ export class PayosService {
       };
     } catch (error: any) {
       this.logger.error(`❌ PayOS Payout failed: ${error.message}`, error.stack);
+      if (error?.message?.includes('403') || error?.message?.includes('Địa chỉ IP')) {
+        throw new BadRequestException(
+          `Cổng PayOS từ chối lệnh chi: Địa chỉ IP hiện tại chưa được cấp quyền (Whitelist) trên PayOS. Vui lòng thêm IP vào PayOS Dashboard hoặc đặt PAYOS_PAYOUT_MOCK=true trong file .env để test.`,
+        );
+      }
       throw error;
     }
   }

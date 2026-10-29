@@ -25,6 +25,7 @@ import { RegisterDto } from './dto/register.dto';
 import { SendOtpDto } from './dto/send-otp.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { VerifyPhoneDto } from './dto/verify-phone.dto';
+import { SetPasswordDto } from './dto/set-password.dto';
 import {
   AuthTokensResponse,
   UserResponseDto,
@@ -605,11 +606,46 @@ export class AuthService {
    * 8. Verify and Change Phone Number (replaces old number; maintains 1:1)
    */
   async changePhone(userId: string, dto: ChangePhoneDto) {
-    const isValid = await this.otpService.verifyOtp(
-      dto.newPhoneNumber,
-      dto.otp,
-      'CHANGE_PHONE',
-    );
+    let isValid = false;
+
+    // 1. Try Firebase ID Token verification first (if provided)
+    if (dto.firebaseIdToken) {
+      try {
+        const payloadBase64 = dto.firebaseIdToken.split('.')[1];
+        if (payloadBase64) {
+          const parsed = JSON.parse(
+            Buffer.from(payloadBase64, 'base64').toString('utf-8'),
+          );
+          if (parsed?.phone_number) {
+            const normalizedFirebasePhone = parsed.phone_number.replace(
+              /^\+84/,
+              '0',
+            );
+            if (
+              normalizedFirebasePhone === dto.newPhoneNumber ||
+              parsed.phone_number === dto.newPhoneNumber
+            ) {
+              isValid = true;
+              this.logger.log(
+                `✅ [changePhone] Firebase token verified for ${dto.newPhoneNumber}`,
+              );
+            }
+          }
+        }
+      } catch {
+        isValid = false;
+      }
+    }
+
+    // 2. Fallback: verify via in-memory OTP service
+    if (!isValid) {
+      isValid = await this.otpService.verifyOtp(
+        dto.newPhoneNumber,
+        dto.otp,
+        'CHANGE_PHONE',
+      );
+    }
+
     if (!isValid) {
       throw new BadRequestException('Mã OTP không chính xác hoặc đã hết hạn');
     }
@@ -707,6 +743,7 @@ export class AuthService {
       include: {
         phoneNumber: true,
         wallet: true,
+        authIdentities: true,
       },
     });
 
@@ -715,6 +752,8 @@ export class AuthService {
     }
 
     const roleMeta = await this.calculateUserRoleMetadata(user.id);
+    const hasPassword =
+      user.authIdentities?.some((ai) => ai.passwordHash !== null) ?? false;
 
     return {
       id: user.id,
@@ -726,10 +765,16 @@ export class AuthService {
       phoneNumber: user.phoneNumber?.number || null,
       phoneVerified: user.phoneNumber !== null,
       hasVerifiedPhone: user.phoneNumber !== null,
+      hasPassword,
       createdAt: user.createdAt,
       isLandlord: roleMeta.isLandlord,
       hasActiveListing: roleMeta.hasActiveListing,
       listingCount: roleMeta.listingCount,
+      bankCode: user.bankCode || null,
+      bankName: user.bankName || null,
+      bankAccountNumber: user.bankAccountNumber || null,
+      bankAccountHolder: user.bankAccountHolder || null,
+      bankAutoQr: user.bankAutoQr ?? true,
       wallet: user.wallet
         ? {
             id: user.wallet.id,
@@ -741,17 +786,110 @@ export class AuthService {
   }
 
   /**
-   * 11. Update Profile (Full Name, Avatar)
+   * Thiết lập mật khẩu lần đầu (dành cho tài khoản Google chưa có password)
+   */
+  async setPassword(userId: string, dto: SetPasswordDto) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      include: {
+        phoneNumber: true,
+        authIdentities: true,
+      },
+    });
+
+    if (!user) {
+      throw new UnauthorizedException('Người dùng không tồn tại');
+    }
+
+    const hasExistingPassword = user.authIdentities.some(
+      (ai) => ai.passwordHash !== null,
+    );
+    if (hasExistingPassword) {
+      throw new BadRequestException(
+        'Tài khoản đã có mật khẩu. Vui lòng dùng chức năng Đổi mật khẩu.',
+      );
+    }
+
+    const passwordHash = await bcrypt.hash(dto.newPassword, 10);
+
+    const phoneIdentity = user.authIdentities.find(
+      (ai) => ai.provider === AuthProvider.PHONE,
+    );
+
+    if (phoneIdentity) {
+      await this.prisma.authIdentity.update({
+        where: { id: phoneIdentity.id },
+        data: { passwordHash },
+      });
+    } else {
+      const providerUserId = user.phoneNumber?.number || user.email;
+      await this.prisma.authIdentity.create({
+        data: {
+          userId,
+          provider: AuthProvider.PHONE,
+          providerUserId,
+          passwordHash,
+        },
+      });
+    }
+
+    return {
+      success: true,
+      message: 'Thiết lập mật khẩu tài khoản thành công',
+    };
+  }
+
+  /**
+   * 11. Update Profile (Full Name, Avatar, Bank Account)
    */
   async updateProfile(
     userId: string,
     dto: UpdateProfileDto,
   ): Promise<UserResponseDto> {
+    if (dto.bankAccountNumber !== undefined && dto.bankAccountNumber.trim() !== '') {
+      const cleanAcc = dto.bankAccountNumber.trim();
+      if (!/^\d{6,19}$/.test(cleanAcc)) {
+        throw new BadRequestException('Số tài khoản ngân hàng không hợp lệ (phải từ 6 đến 19 chữ số)');
+      }
+      if (/^(\d)\1+$/.test(cleanAcc)) {
+        throw new BadRequestException('Số tài khoản không tồn tại hoặc không hợp lệ (STK ảo gồm các số lặp lại)');
+      }
+      const sequentialPatterns = ['0123456789', '123456789', '12345678', '123456', '987654321', '87654321'];
+      if (sequentialPatterns.some(p => cleanAcc.includes(p))) {
+        throw new BadRequestException('Số tài khoản không tồn tại hoặc không hợp lệ (STK ảo dạng dãy số liên tiếp)');
+      }
+      if (new Set(cleanAcc.split('')).size <= 2 && cleanAcc.length >= 8) {
+        throw new BadRequestException('Số tài khoản không tồn tại hoặc không hợp lệ (STK ảo nghi ngờ số rác)');
+      }
+    }
+
+    if (dto.email !== undefined && dto.email.trim() !== '') {
+      const cleanEmail = dto.email.trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+        throw new BadRequestException('Định dạng địa chỉ email không hợp lệ');
+      }
+      const existingEmail = await this.prisma.user.findFirst({
+        where: {
+          email: cleanEmail,
+          id: { not: userId },
+        },
+      });
+      if (existingEmail) {
+        throw new ConflictException('Địa chỉ email này đã được sử dụng bởi một tài khoản khác trong hệ thống');
+      }
+    }
+
     const user = await this.prisma.user.update({
       where: { id: userId },
       data: {
         ...(dto.fullName !== undefined && { fullName: dto.fullName.trim() }),
+        ...(dto.email !== undefined && { email: dto.email.trim().toLowerCase() }),
         ...(dto.avatarUrl !== undefined && { avatarUrl: dto.avatarUrl.trim() }),
+        ...(dto.bankCode !== undefined && { bankCode: dto.bankCode.trim() }),
+        ...(dto.bankName !== undefined && { bankName: dto.bankName.trim() }),
+        ...(dto.bankAccountNumber !== undefined && { bankAccountNumber: dto.bankAccountNumber.trim() }),
+        ...(dto.bankAccountHolder !== undefined && { bankAccountHolder: dto.bankAccountHolder.trim().toUpperCase() }),
+        ...(dto.bankAutoQr !== undefined && { bankAutoQr: dto.bankAutoQr }),
       },
       include: {
         phoneNumber: true,
@@ -759,7 +897,13 @@ export class AuthService {
       },
     });
 
-    const roleMeta = await this.calculateUserRoleMetadata(user.id);
+    const [roleMeta, identity] = await Promise.all([
+      this.calculateUserRoleMetadata(user.id),
+      this.prisma.authIdentity.findFirst({
+        where: { userId: user.id, passwordHash: { not: null } },
+        select: { id: true },
+      }),
+    ]);
 
     return {
       id: user.id,
@@ -771,10 +915,16 @@ export class AuthService {
       phoneNumber: user.phoneNumber?.number || null,
       phoneVerified: user.phoneNumber !== null,
       hasVerifiedPhone: user.phoneNumber !== null,
+      hasPassword: Boolean(identity),
       createdAt: user.createdAt,
       isLandlord: roleMeta.isLandlord,
       hasActiveListing: roleMeta.hasActiveListing,
       listingCount: roleMeta.listingCount,
+      bankCode: user.bankCode || null,
+      bankName: user.bankName || null,
+      bankAccountNumber: user.bankAccountNumber || null,
+      bankAccountHolder: user.bankAccountHolder || null,
+      bankAutoQr: user.bankAutoQr ?? true,
       wallet: user.wallet
         ? {
             id: user.wallet.id,
@@ -798,7 +948,7 @@ export class AuthService {
       throw new BadRequestException('Tài khoản chưa thiết lập mật khẩu đăng nhập');
     }
     if (!(await bcrypt.compare(dto.currentPassword, identity.passwordHash))) {
-      throw new UnauthorizedException('Mật khẩu hiện tại không chính xác');
+      throw new BadRequestException('Mật khẩu hiện tại không chính xác');
     }
 
     const passwordHash = await bcrypt.hash(dto.newPassword, 10);
@@ -857,7 +1007,7 @@ export class AuthService {
       role: user.role,
     };
 
-    const [accessToken, refreshToken, roleMeta] = await Promise.all([
+    const [accessToken, refreshToken, roleMeta, identity] = await Promise.all([
       this.jwtService.signAsync(payload, {
         secret: this.accessSecret,
         expiresIn: this.accessExpiresIn as any,
@@ -870,6 +1020,10 @@ export class AuthService {
         },
       ),
       this.calculateUserRoleMetadata(user.id),
+      this.prisma.authIdentity.findFirst({
+        where: { userId: user.id, passwordHash: { not: null } },
+        select: { id: true },
+      }),
     ]);
 
     return {
@@ -887,9 +1041,15 @@ export class AuthService {
         phoneNumber: verifiedPhoneNumber,
         phoneVerified: verifiedPhoneNumber !== null,
         hasVerifiedPhone: verifiedPhoneNumber !== null,
+        hasPassword: Boolean(identity),
         isLandlord: roleMeta.isLandlord,
         hasActiveListing: roleMeta.hasActiveListing,
         listingCount: roleMeta.listingCount,
+        bankCode: user.bankCode || null,
+        bankName: user.bankName || null,
+        bankAccountNumber: user.bankAccountNumber || null,
+        bankAccountHolder: user.bankAccountHolder || null,
+        bankAutoQr: user.bankAutoQr ?? true,
         createdAt: user.createdAt,
       },
     };

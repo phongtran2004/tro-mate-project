@@ -15,7 +15,7 @@ import {
   Copy,
   Gift,
   ArrowUpRight,
-  ShieldCheck,
+  ShieldAlert,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { formatCurrency } from "@/lib/utils";
@@ -72,34 +72,36 @@ export function DashboardSidebar() {
       <div className="space-y-4">
         {/* User Card */}
         <div className="flex items-center gap-3 p-3 bg-slate-50 rounded-xl border border-slate-200">
-          <div className="w-10 h-10 rounded-full bg-[#fde8e8] text-[#e03c31] font-semibold text-sm flex items-center justify-center overflow-hidden shrink-0 shadow-none border-0">
+          <div className="relative w-10 h-10 rounded-full bg-slate-100 text-[#e03c31] font-semibold text-sm flex items-center justify-center overflow-hidden shrink-0 border border-slate-200">
             {user?.avatarUrl ? (
-              <Image src={user.avatarUrl} alt={user.fullName} width={40} height={40} className="object-cover" />
+              <Image
+                src={user.avatarUrl}
+                alt={user?.fullName || "Avatar"}
+                fill
+                sizes="40px"
+                className="object-cover"
+              />
             ) : (
-              user?.fullName.charAt(0) || "P"
+              user?.fullName?.charAt(0)?.toUpperCase() || "P"
             )}
           </div>
           <div className="flex-1 min-w-0">
             <h4 className="font-bold text-xs sm:text-sm text-slate-900 truncate">{user?.fullName || "Trần Phong"}</h4>
             <div className="mt-0.5">
-              <VerifiedBadge size="xs" label="Đã xác thực" />
+              {user?.phoneVerified || user?.isPhoneVerified || user?.hasVerifiedPhone ? (
+                <VerifiedBadge size="xs" label="Đã xác thực" />
+              ) : (
+                <Link
+                  href="/quan-ly/tai-khoan"
+                  className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-700 bg-amber-50 border border-amber-200/80 px-2 py-0.5 rounded-full hover:bg-amber-100 transition-colors"
+                  title="Bấm để xác thực số điện thoại và nâng mức tín nhiệm tài khoản"
+                >
+                  <ShieldAlert className="w-2.5 h-2.5 text-amber-600" /> Chưa xác thực SĐT
+                </Link>
+              )}
             </div>
           </div>
         </div>
-
-        {/* Admin Portal Banner (Only for ADMIN role) */}
-        {user?.role === "ADMIN" && (
-          <Link
-            href="/admin"
-            className="flex items-center justify-between p-2.5 bg-gradient-to-r from-rose-600 to-rose-700 text-white rounded-xl shadow-xs text-xs font-bold hover:brightness-105 transition-all"
-          >
-            <div className="flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-amber-300" />
-              <span>Cổng Quản trị Admin</span>
-            </div>
-            <ArrowUpRight className="w-3.5 h-3.5 opacity-80" />
-          </Link>
-        )}
 
         {/* Balance Card */}
         <div className="p-3.5 bg-slate-50/80 rounded-xl border border-slate-200 text-xs space-y-2">

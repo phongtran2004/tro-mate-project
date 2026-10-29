@@ -6,6 +6,24 @@ export interface AIChatMessage {
   text: string;
   timestamp: string;
   suggestedListings?: string[]; // IDs of room listings
+  suggestedListingItems?: Array<{
+    id: string;
+    title: string;
+    rentalPrice: number;
+    area?: number;
+    address: string;
+    imageUrl?: string | null;
+    vipTier: string;
+  }>;
+  totalMatches?: number;
+  viewAllUrl?: string;
+  actions?: Array<{
+    label: string;
+    actionType: 'NAVIGATE' | 'OPEN_GPS' | 'LOGIN' | 'REGISTER' | 'DEPOSIT' | 'BOOK_APPOINTMENT' | 'CALL' | 'ZALO' | 'OPEN_MODAL';
+    url?: string;
+    icon?: string;
+    metadata?: Record<string, any>;
+  }>;
   quickReplies?: string[];
 }
 
@@ -16,10 +34,10 @@ export const AI_INITIAL_MESSAGES: AIChatMessage[] = [
     text: "Xin chào bạn! Mình là Trợ lý AI Trọ Mate 🤖. Bạn đang cần tìm phòng trọ tại khu vực nào, tầm giá bao nhiêu hoặc cần hỏi kinh nghiệm thuê trọ, mình sẵn sàng hỗ trợ ngay!",
     timestamp: new Date().toISOString(),
     quickReplies: [
-      "Tìm phòng gần ĐH Công Nghiệp TP.HCM dưới 2 triệu",
-      "Tìm Studio Quận 1 có ban công full nội thất",
-      "Kinh nghiệm thuê trọ an toàn tránh bị mất cọc",
-      "Chi phí tiền điện nước tính như thế nào là hợp lý?"
+      "Mở Bản đồ số tìm phòng quanh tôi",
+      "Tìm phòng trọ sinh viên giá rẻ có gác lửng",
+      "Kinh nghiệm thuê trọ an toàn tránh mất cọc",
+      "Hướng dẫn sử dụng các tính năng Trọ Mate"
     ]
   }
 ];
@@ -82,16 +100,10 @@ export function matchRealListings(query: string, listings: RoomListing[], limit 
     if ((q.includes("ktx") || q.includes("sleepbox")) && l.category === "KTX_SLEEPBOX") return true;
     if (q.includes("ở ghép") && l.category === "O_GHEP") return true;
 
-    // Khớp từ khóa chung trong văn bản
-    return q.split(/\s+/).some((word) => word.length > 2 && fullText.includes(word));
+    return false;
   });
 
-  if (matched.length > 0) {
-    return matched.slice(0, limit);
-  }
-
-  // Nếu không khớp từ khóa cụ thể, lấy top phòng thực tế từ hệ thống
-  return listings.slice(0, limit);
+  return matched.slice(0, limit);
 }
 
 export const AI_SAMPLE_TEMPLATES = {
@@ -114,9 +126,5 @@ Liên hệ ngay để xem phòng trực tiếp và nhận ưu đãi tốt nhất
 🌿 Không chung chủ, giờ giấc tự do 24/7, bạn bè đến chơi thoải mái.
 🌿 Gần nhiều trường ĐH và siêu thị, di chuyển 5 phút là tới.
 💰 Giá cực yêu: ${roomData.price}. Inbox hoặc alo mình để chốt phòng ngay nha!`
-  }),
-  short: (roomData: { address: string; area: number; bedrooms: number; bathrooms: number; price: string }) => ({
-    title: `Cho thuê phòng ${roomData.area}m2 giá ${roomData.price} tại ${roomData.address}`,
-    description: `Cho thuê phòng trọ ${roomData.area}m2 tại ${roomData.address}. Phòng khép kín, có điều hòa, nóng lạnh, gác xép, chỗ để xe miễn phí, an ninh đảm bảo, giờ tự do. Giá ${roomData.price}. Liên hệ trực tiếp chủ nhà.`
   })
 };

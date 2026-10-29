@@ -12,14 +12,37 @@ export class AdminUsersService {
     const where: Prisma.UserWhereInput = {
       role: query.role,
       status: query.status,
-      OR: query.search
-        ? [
-            { fullName: { contains: query.search, mode: 'insensitive' } },
-            { email: { contains: query.search, mode: 'insensitive' } },
-            { phoneNumber: { number: { contains: query.search } } },
-          ]
-        : undefined,
     };
+
+    if (query.userType === 'LANDLORD') {
+      where.role = 'USER';
+      where.OR = [
+        { properties: { some: {} } },
+        { listings: { some: {} } },
+      ];
+    } else if (query.userType === 'TENANT') {
+      where.role = 'USER';
+      where.properties = { none: {} };
+      where.listings = { none: {} };
+    } else if (query.userType === 'ADMIN') {
+      where.role = 'ADMIN';
+    } else if (query.userType === 'LOCKED') {
+      where.status = 'BANNED';
+    }
+
+    if (query.search) {
+      const searchCondition = [
+        { fullName: { contains: query.search, mode: 'insensitive' as const } },
+        { email: { contains: query.search, mode: 'insensitive' as const } },
+        { phoneNumber: { number: { contains: query.search } } },
+      ];
+      if (where.OR) {
+        where.AND = [{ OR: searchCondition }];
+      } else {
+        where.OR = searchCondition;
+      }
+    }
+
     const [items, total] = await this.prisma.$transaction([
       this.prisma.user.findMany({
         where,
@@ -50,6 +73,7 @@ export class AdminUsersService {
         phoneVerified: user.phoneNumber !== null,
         walletBalance: user.wallet?.balance ? Number(user.wallet.balance) : 0,
         listingsCount: user._count?.listings || 0,
+        propertiesCount: user._count?.properties || 0,
       })),
       total,
       query.page,
@@ -60,11 +84,21 @@ export class AdminUsersService {
   async getStats() {
     const [
       totalUsers,
+      adminsCount,
+      landlordsCount,
+      tenantsCount,
+      lockedUsersCount,
       totalListings,
       pendingListings,
       publishedListings,
+      hiddenListings,
+      rejectedListings,
+      expiredListings,
+      draftListings,
       totalReports,
       pendingReports,
+      resolvedReports,
+      rejectedReports,
       revenueResult,
       totalDepositResult,
       vipDiamondCount,
@@ -72,14 +106,34 @@ export class AdminUsersService {
       vipSilverCount,
       normalCount,
       verifiedListings,
-      landlordsCount,
     ] = await this.prisma.$transaction([
       this.prisma.user.count(),
+      this.prisma.user.count({ where: { role: 'ADMIN' } }),
+      this.prisma.user.count({
+        where: {
+          role: 'USER',
+          OR: [{ properties: { some: {} } }, { listings: { some: {} } }],
+        },
+      }),
+      this.prisma.user.count({
+        where: {
+          role: 'USER',
+          properties: { none: {} },
+          listings: { none: {} },
+        },
+      }),
+      this.prisma.user.count({ where: { status: 'BANNED' } }),
       this.prisma.listing.count(),
       this.prisma.listing.count({ where: { status: 'PENDING' } }),
       this.prisma.listing.count({ where: { status: 'PUBLISHED' } }),
+      this.prisma.listing.count({ where: { status: 'HIDDEN' } }),
+      this.prisma.listing.count({ where: { status: 'REJECTED' } }),
+      this.prisma.listing.count({ where: { status: 'EXPIRED' } }),
+      this.prisma.listing.count({ where: { status: 'DRAFT' } }),
       this.prisma.report.count(),
       this.prisma.report.count({ where: { status: 'PENDING' } }),
+      this.prisma.report.count({ where: { status: 'RESOLVED' } }),
+      this.prisma.report.count({ where: { status: 'REJECTED' } }),
       this.prisma.transaction.aggregate({
         where: {
           status: 'COMPLETED',
@@ -99,27 +153,25 @@ export class AdminUsersService {
       this.prisma.listing.count({ where: { vipTier: 'VIP_SILVER' } }),
       this.prisma.listing.count({ where: { vipTier: 'NORMAL' } }),
       this.prisma.listing.count({ where: { isVerified: true } }),
-      this.prisma.user.count({
-        where: {
-          role: { not: 'ADMIN' },
-          OR: [
-            { properties: { some: {} } },
-            { listings: { some: {} } },
-            { wallet: { balance: { gte: 500000 } } },
-          ],
-        },
-      }),
     ]);
 
     return {
       totalUsers,
+      adminsCount,
       landlordsCount,
-      tenantsCount: totalUsers - landlordsCount,
+      tenantsCount,
+      lockedUsersCount,
       totalListings,
       pendingListings,
       publishedListings,
+      hiddenListings,
+      rejectedListings,
+      expiredListings,
+      draftListings,
       totalReports,
       pendingReports,
+      resolvedReports,
+      rejectedReports,
       totalRevenue: Number(revenueResult._sum.amount || 0),
       totalDeposited: Number(totalDepositResult._sum.amount || 0),
       vipDiamondCount,

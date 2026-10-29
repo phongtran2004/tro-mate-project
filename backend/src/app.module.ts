@@ -19,6 +19,7 @@ import { AccountsModule } from './accounts/accounts.module';
 import { DiscoveryModule } from './discovery/discovery.module';
 import { UploadModule } from './upload/upload.module';
 import { RealtimeModule } from './realtime/realtime.module';
+import { AiModule } from './ai/ai.module';
 
 @Module({
   imports: [
@@ -45,6 +46,7 @@ import { RealtimeModule } from './realtime/realtime.module';
     EngagementModule,
     AccountsModule,
     DiscoveryModule,
+    AiModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },

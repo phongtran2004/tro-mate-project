@@ -109,6 +109,16 @@ export default function PricingPage() {
       const features: string[] = [
         "Đăng tin thuê phòng không giới hạn (NORMAL)",
       ];
+
+      // Spotlight boost quota theo cấp hội viên
+      if (pkg.priorityLevel >= 10) {
+        features.push("5 lượt đẩy tin Spotlight 60p miễn phí");
+      } else if (pkg.priorityLevel >= 5) {
+        features.push("2 lượt đẩy tin Spotlight 60p miễn phí");
+      } else {
+        features.push("1 lượt đẩy tin Spotlight 60p miễn phí");
+      }
+
       if (freeListing) {
         const tierLabel =
           freeListing.allowedTier === "VIP_DIAMOND"

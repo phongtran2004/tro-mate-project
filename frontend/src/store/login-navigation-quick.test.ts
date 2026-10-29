@@ -10,19 +10,18 @@ function computeLoginRedirect(
     listingCount: number;
   }
 ): { redirectTo: string | null; actionMessage: string; menuCardType: "RED_LANDLORD" | "YELLOW_SUBLEASE" | "NONE" } {
-  const isFromHomepage = currentPath === "/";
-
-  // Context Preservation Guard: Chỉ xét auto-redirect khi xuất phát từ Trang chủ '/'
-  let redirectTo: string | null = null;
-  let actionMessage = "";
-
-  if (isFromHomepage && user.isLandlord) {
-    redirectTo = "/quan-ly";
-    actionMessage = "Chào mừng bạn quay lại! Đang chuyển đến trang Quản lý cho chủ trọ...";
-  } else {
-    redirectTo = null; // Ở lại trang hiện tại (Context Preserved)
-    actionMessage = "Chào mừng bạn quay trở lại Trọ Mate!";
+  // Quản trị viên (Admin) luôn được tách biệt và chuyển hướng thẳng sang Cổng Quản trị (/admin)
+  if (user.role === "ADMIN") {
+    return {
+      redirectTo: "/admin",
+      actionMessage: "Xác thực Quản trị viên thành công! Đang chuyển đến Cổng Quản trị...",
+      menuCardType: "NONE",
+    };
   }
+
+  // Tất cả người dùng thông thường (Chủ trọ, Khách thuê) -> Ở lại trang hiện tại (Trang chủ)
+  const redirectTo = currentPath.startsWith("/admin") ? "/" : null;
+  const actionMessage = "Chào mừng bạn quay trở lại Trọ Mate!";
 
   // Header Avatar Card Type
   let menuCardType: "RED_LANDLORD" | "YELLOW_SUBLEASE" | "NONE" = "NONE";
@@ -39,33 +38,33 @@ function computeLoginRedirect(
 
 describe("⚡ Quick Test: Cơ Chế Đăng Nhập & Điều Hướng Thông Minh", () => {
   // Case 1: Quản trị viên (Admin)
-  it("Case 1: Admin đăng nhập từ trang chủ -> Chuyển đến /quan-ly", () => {
+  it("Case 1: Admin đăng nhập -> Tự động chuyển hướng sang /admin (Cổng Quản trị riêng biệt)", () => {
     const adminUser = {
       role: "ADMIN",
-      isLandlord: true,
+      isLandlord: false,
       hasActiveListing: false,
       listingCount: 0,
     };
 
     const result = computeLoginRedirect("/", adminUser);
-    expect(result.redirectTo).toBe("/quan-ly");
-    expect(result.menuCardType).toBe("RED_LANDLORD");
+    expect(result.redirectTo).toBe("/admin");
+    expect(result.actionMessage).toContain("Cổng Quản trị");
   });
 
-  it("Case 1b: Admin đăng nhập khi đang xem phòng chi tiết -> Ở lại trang xem phòng (Context Preserved)", () => {
+  it("Case 1b: Admin dù có thuộc tính landlord cũng được ưu tiên điều hướng về /admin", () => {
     const adminUser = {
       role: "ADMIN",
       isLandlord: true,
-      hasActiveListing: false,
-      listingCount: 0,
+      hasActiveListing: true,
+      listingCount: 5,
     };
 
-    const result = computeLoginRedirect("/phong-tro/can-ho-studio-q1", adminUser);
-    expect(result.redirectTo).toBeNull(); // Không bị cướp màn hình
+    const result = computeLoginRedirect("/", adminUser);
+    expect(result.redirectTo).toBe("/admin");
   });
 
   // Case 2: Chủ trọ lớn (Sở hữu dãy trọ / nhiều tin đăng)
-  it("Case 2: Chủ trọ đăng nhập từ trang chủ -> Tự động chuyển vào /quan-ly", () => {
+  it("Case 2: Chủ trọ đăng nhập từ trang chủ -> Ở LẠI Trang chủ '/', menu có thẻ Chủ trọ", () => {
     const landlordUser = {
       role: "USER",
       isLandlord: true,
@@ -74,11 +73,11 @@ describe("⚡ Quick Test: Cơ Chế Đăng Nhập & Điều Hướng Thông Minh
     };
 
     const result = computeLoginRedirect("/", landlordUser);
-    expect(result.redirectTo).toBe("/quan-ly");
+    expect(result.redirectTo).toBeNull(); // Ở lại trang chủ
     expect(result.menuCardType).toBe("RED_LANDLORD");
   });
 
-  it("Case 2b: Chủ trọ đăng nhập khi đang xem bản đồ /ban-do -> Ở lại /ban-do", () => {
+  it("Case 2b: Chủ trọ nếu đang ở link /admin -> Bị đá về Trang chủ '/'", () => {
     const landlordUser = {
       role: "USER",
       isLandlord: true,
@@ -86,8 +85,8 @@ describe("⚡ Quick Test: Cơ Chế Đăng Nhập & Điều Hướng Thông Minh
       listingCount: 5,
     };
 
-    const result = computeLoginRedirect("/ban-do", landlordUser);
-    expect(result.redirectTo).toBeNull();
+    const result = computeLoginRedirect("/admin", landlordUser);
+    expect(result.redirectTo).toBe("/");
   });
 
   // Case 3: Người thuê thuần túy (0 bài đăng)

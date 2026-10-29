@@ -106,4 +106,16 @@
 
 - Nguyễn Hải Yến:
   + SĐT:      0967890124 | Mật khẩu: User@123456 | Email: nguyen.yen@tromate.vn
+
+--------------------------------------------------------------------------------
+9. TÀI KHOẢN CHƯA XÁC THỰC SỐ ĐIỆN THOẠI (DÙNG ĐỂ TEST OTP / AUTH GATE)
+--------------------------------------------------------------------------------
+- Tên đăng nhập / Email: chuaxacthuc@tromate.vn
+- Mật khẩu:             User@123456
+- Họ tên:               Nguyễn Văn Test (Chưa xác thực SĐT)
+- Số điện thoại:        (Chưa liên kết / Chưa xác thực)
+- Mục đích test:
+  + Test màn hình chặn đăng tin: Bấm "Đăng tin" -> Hệ thống yêu cầu xác thực SĐT chính chủ.
+  + Test luồng nhận mã OTP và liên kết số điện thoại mới vào tài khoản.
+  + Test huy hiệu cảnh báo "Chưa xác thực SĐT" trong Dashboard & Trang cá nhân.
 ================================================================================

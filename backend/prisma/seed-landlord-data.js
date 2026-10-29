@@ -29,8 +29,8 @@ async function seedLandlordData() {
   const amenities = await prisma.amenity.findMany({ take: 6 });
   const amenityConnect = amenities.map((a) => ({ id: a.id }));
 
-  // 3. Xử lý cho cả admin@tromate.vn VÀ chutro.nguyen@tromate.vn
-  const targetAccounts = ['admin@tromate.vn', 'chutro.nguyen@tromate.vn'];
+  // 3. Xử lý CHỈ cho tài khoản chủ trọ mẫu chutro.nguyen@tromate.vn (Tuyệt đối không gán cho Admin)
+  const targetAccounts = ['chutro.nguyen@tromate.vn'];
 
   for (const email of targetAccounts) {
     const user = await prisma.user.findFirst({

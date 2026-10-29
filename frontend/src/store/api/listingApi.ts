@@ -7,7 +7,14 @@
  * - GET /catalog/amenities → Danh sách tiện ích
  */
 import { baseApi } from './baseApi';
-import type { RoomListing, RoomCategory, VIPTier, ListingStatus } from '@/types/listing';
+import type {
+  RoomListing,
+  RoomCategory,
+  VIPTier,
+  ListingStatus,
+  BoostQuotaResponse,
+  BoostListingResponse,
+} from '@/types/listing';
 import { resolveCoordinates } from '@/lib/geo';
 
 // ===== Backend API Response Types =====
@@ -103,6 +110,11 @@ export interface ApiListing {
   contactName?: string | null;
   contactPhone?: string | null;
   contactEmail?: string | null;
+  videoUrl?: string | null;
+  videoThumbnail?: string | null;
+  // Spotlight Boost (Cơ chế 1)
+  spotlightExpiresAt?: string | null;
+  boostCount?: number;
   _count: {
     favorites: number;
     leads: number;
@@ -141,6 +153,7 @@ export interface ListingSearchParams {
   amenityIds?: string[];
   sortBy?: string;
   isVerified?: boolean;
+  vipTier?: VIPTier;
   page?: number;
   limit?: number;
 }
@@ -335,6 +348,17 @@ export function transformApiListing(api: ApiListing): RoomListing {
 
     // Auto-repost settings
     autoRepostEnabled: Boolean(api.autoRepostEnabled),
+    videoUrl: api.videoUrl || undefined,
+    videoThumbnail: api.videoThumbnail || undefined,
+
+    // Spotlight Boost (Cơ chế 1)
+    isSpotlight: api.spotlightExpiresAt ? new Date(api.spotlightExpiresAt).getTime() > Date.now() : false,
+    spotlightExpiresAt: api.spotlightExpiresAt || null,
+    spotlightRemainingSeconds: api.spotlightExpiresAt
+      ? Math.max(0, Math.floor((new Date(api.spotlightExpiresAt).getTime() - Date.now()) / 1000))
+      : 0,
+    boostCount: api.boostCount || 0,
+    lastRepostedAt: (api as any).lastRepostedAt || null,
   };
 }
 
@@ -363,6 +387,7 @@ export const listingApi = baseApi.injectEndpoints({
         if (params.rentalType) queryParams.set('rentalType', params.rentalType);
         if (params.sortBy) queryParams.set('sortBy', params.sortBy);
         if (params.isVerified !== undefined) queryParams.set('isVerified', String(params.isVerified));
+        if (params.vipTier) queryParams.set('vipTier', params.vipTier);
         if (params.page) queryParams.set('page', String(params.page));
         if (params.limit) queryParams.set('limit', String(params.limit));
         // amenityIds as repeated params
@@ -424,8 +449,8 @@ export const listingApi = baseApi.injectEndpoints({
     >({
       query: (params) => {
         const queryParams = new URLSearchParams();
+        queryParams.set('limit', String(params?.limit || 500));
         if (params?.page) queryParams.set('page', String(params.page));
-        if (params?.limit) queryParams.set('limit', String(params.limit));
         return `/listings/mine?${queryParams.toString()}`;
       },
       transformResponse: (response: BackendResponse<PaginatedResponse<ApiListing>>) => ({
@@ -442,7 +467,7 @@ export const listingApi = baseApi.injectEndpoints({
         body,
       }),
       transformResponse: (response: any) => response?.data || response,
-      invalidatesTags: ['Listing'],
+      invalidatesTags: ['Listing', 'Wallet', 'Voucher', 'Subscription'],
     }),
 
     updateListing: builder.mutation<ApiListing, { id: string; body: any }>({
@@ -493,6 +518,8 @@ export const listingApi = baseApi.injectEndpoints({
         { type: 'Listing', id: 'SEARCH' },
         'Listing',
         'Wallet',
+        'Voucher',
+        'Subscription',
       ],
     }),
 
@@ -533,7 +560,49 @@ export const listingApi = baseApi.injectEndpoints({
         body,
       }),
       transformResponse: (response: any) => response?.data || response,
-      invalidatesTags: (_result, _error, { id }) => [{ type: 'Listing', id }, 'Listing'],
+    }),
+
+    /**
+     * Lấy thông tin lượt đẩy tin (Spotlight 60 phút) của người dùng
+     * GET /listings/boost/quota
+     */
+    getBoostQuota: builder.query<BoostQuotaResponse, void>({
+      query: () => '/listings/boost/quota',
+      transformResponse: (response: any) => response?.data || response,
+      providesTags: ['Listing', 'Wallet'],
+    }),
+
+    /**
+     * Kích hoạt Cơ chế 1: "Spotlight Boost 60 Phút"
+     * POST /listings/:id/boost
+     */
+    boostListing: builder.mutation<BoostListingResponse, { id: string; voucherCode?: string }>({
+      query: ({ id, voucherCode }) => ({
+        url: `/listings/${id}/boost`,
+        method: 'POST',
+        body: { voucherCode },
+      }),
+      transformResponse: (response: any) => response?.data || response,
+      invalidatesTags: (_result, _error, { id }) => [
+        { type: 'Listing', id },
+        'Listing',
+        'Wallet',
+        'Voucher',
+        'Subscription',
+      ],
+    }),
+
+    /**
+     * Ghi nhận 1 lượt xem khi click hợp lệ từ danh sách bên ngoài
+     * POST /listings/:id/view
+     */
+    trackListingView: builder.mutation<{ success: boolean; viewCount?: number }, string>({
+      query: (id) => ({
+        url: `/listings/${id}/view`,
+        method: 'POST',
+      }),
+      transformResponse: (response: any) => response?.data || response,
+      invalidatesTags: (_result, _error, id) => [{ type: 'Listing', id }],
     }),
   }),
 });
@@ -550,5 +619,8 @@ export const {
   useUpgradeListingVipMutation,
   useGetUpgradeOptionsQuery,
   useUpdateAutoRepostMutation,
+  useGetBoostQuotaQuery,
+  useBoostListingMutation,
+  useTrackListingViewMutation,
 } = listingApi;
 

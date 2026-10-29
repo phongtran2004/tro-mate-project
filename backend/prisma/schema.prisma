@@ -196,6 +196,13 @@ model User {
   createdAt        DateTime             @default(now())
   updatedAt        DateTime             @updatedAt
 
+  // Bank Account Information (Registered account for withdrawals & VietQR)
+  bankCode          String?
+  bankName          String?
+  bankAccountNumber String?
+  bankAccountHolder String?
+  bankAutoQr        Boolean?             @default(true)
+
   // Compositions & Direct Associations
   authIdentities   AuthIdentity[]
   phoneNumber      PhoneNumber?
@@ -214,6 +221,7 @@ model User {
   subscriptions       Subscription[]
   submittedReports    Report[]
   membershipVouchers  MembershipVoucher[]
+  boostHistories      ListingBoostHistory[]
 
   @@index([email])
   @@index([role])
@@ -336,6 +344,14 @@ model Listing {
   contactPhone      String?
   contactEmail      String?
 
+  // Video Tour media (Cloudinary)
+  videoUrl          String?
+  videoThumbnail    String?
+
+  // Spotlight Boost (Cơ chế Đẩy tin 60 phút)
+  spotlightExpiresAt DateTime?
+  boostCount         Int       @default(0)
+
   createdAt       DateTime             @default(now())
   updatedAt       DateTime             @updatedAt
 
@@ -352,6 +368,7 @@ model Listing {
   recommendations  Recommendation[]
   reports          Report[]
   packagePurchases ListingPackagePurchase[]
+  boostHistories   ListingBoostHistory[]
 
   @@index([roomId])
   @@index([posterId])
@@ -362,6 +379,7 @@ model Listing {
   @@index([isVerified])
   @@index([rentalPrice])
   @@index([publishedAt])
+  @@index([spotlightExpiresAt])
 }
 
 model ListingImage {
@@ -738,4 +756,20 @@ model Report {
   @@index([reporterId])
   @@index([listingId])
   @@index([status])
+}
+
+model ListingBoostHistory {
+  id              String   @id @default(uuid())
+  listingId       String
+  listing         Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  userId          String
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  durationMinutes Int      @default(60)
+  cost            Decimal  @default(0) @db.Decimal(14, 2)
+  isFree          Boolean  @default(false)
+  createdAt       DateTime @default(now())
+
+  @@index([listingId])
+  @@index([userId])
+  @@index([createdAt])
 }

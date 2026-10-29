@@ -18,7 +18,6 @@ import {
   Bookmark,
   Users,
   Home,
-  ShieldCheck,
   Compass,
   ArrowRight,
   FileText,
@@ -35,6 +34,7 @@ import { NotificationDropdown } from "./NotificationDropdown";
 import { SavedDropdown } from "./SavedDropdown";
 import { AppointmentsDropdown } from "./AppointmentsDropdown";
 import { formatCurrency } from "@/lib/utils";
+import { toast } from "sonner";
 
 export function Header() {
   const pathname = usePathname();
@@ -57,6 +57,14 @@ export function Header() {
 
   React.useEffect(() => {
     setIsMounted(true);
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("unauthorized") === "1") {
+        toast.error("Tài khoản không có quyền!", { id: "admin-access-denied" });
+        const cleanUrl = window.location.pathname;
+        window.history.replaceState({}, "", cleanUrl);
+      }
+    }
   }, []);
 
   const openLogin = () => {
@@ -185,9 +193,15 @@ export function Header() {
                       {/* User Info Header - Chuẩn Batdongsan với điểm nhấn đỏ thương hiệu */}
                       <div className="p-4 border-b border-slate-100 bg-gradient-to-b from-red-50/30 via-white to-white">
                         <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-full bg-red-50 text-[#e03c31] font-bold text-sm flex items-center justify-center overflow-hidden shrink-0 border border-red-100 shadow-2xs">
+                          <div className="relative w-10 h-10 rounded-full bg-red-50 text-[#e03c31] font-bold text-sm flex items-center justify-center overflow-hidden shrink-0 border border-red-100 shadow-2xs">
                             {user.avatarUrl ? (
-                              <Image src={user.avatarUrl} alt={user.fullName} width={40} height={40} className="object-cover" />
+                              <Image
+                                src={user.avatarUrl}
+                                alt={user.fullName || "Avatar"}
+                                fill
+                                sizes="40px"
+                                className="object-cover"
+                              />
                             ) : (
                               user.fullName.charAt(0).toUpperCase()
                             )}
@@ -230,19 +244,6 @@ export function Header() {
                           </div>
                         </div>
                       </div>
-
-                      {/* Cổng Quản trị Admin (Chỉ hiển thị cho ADMIN) */}
-                      {user?.role === "ADMIN" && (
-                        <div className="p-2 border-b border-slate-100">
-                          <Link
-                            href="/admin"
-                            onClick={() => setIsUserMenuOpen(false)}
-                            className="flex items-center gap-2.5 px-3 py-2 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 font-bold text-xs"
-                          >
-                            <ShieldCheck className="w-4 h-4 text-rose-600" /> Cổng Quản trị Admin
-                          </Link>
-                        </div>
-                      )}
 
                       {/* 1. Switcher Row (Chuẩn Batdongsan: "Chuyển sang đăng tin" / "Chuyển sang trang quản lý") */}
                       <div className="py-1 border-b border-slate-100">

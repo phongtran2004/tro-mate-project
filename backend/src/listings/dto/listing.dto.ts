@@ -13,6 +13,7 @@ import {
   IsUUID,
   MaxLength,
   Min,
+  Max,
   ValidateNested,
 } from 'class-validator';
 import { PaginationQueryDto } from '../../common/dto/pagination-query.dto';
@@ -118,14 +119,28 @@ export class CreateListingDto {
   @ApiPropertyOptional({ description: 'GPS latitude of the room (overrides property default)' })
   @IsOptional()
   @Type(() => Number)
-  @IsNumber({ maxDecimalPlaces: 7 })
+  @IsNumber()
+  @Min(-90)
+  @Max(90)
   coordinateLat?: number;
 
   @ApiPropertyOptional({ description: 'GPS longitude of the room (overrides property default)' })
   @IsOptional()
   @Type(() => Number)
-  @IsNumber({ maxDecimalPlaces: 7 })
+  @IsNumber()
+  @Min(-180)
+  @Max(180)
   coordinateLng?: number;
+
+  @ApiPropertyOptional({ description: 'URL Video thực tế phòng trọ (Cloudinary)' })
+  @IsOptional()
+  @IsString()
+  videoUrl?: string;
+
+  @ApiPropertyOptional({ description: 'URL ảnh thumbnail trích xuất từ Video' })
+  @IsOptional()
+  @IsString()
+  videoThumbnail?: string;
 }
 
 export class UpdateListingDto extends PartialType(CreateListingDto) {

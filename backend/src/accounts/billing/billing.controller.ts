@@ -107,7 +107,13 @@ export class BillingController {
 
   @Get('entitlements/vouchers')
   @ApiOperation({ summary: 'Get my active membership vouchers (usable for listing/VIP services)' })
-  myVouchers(@CurrentUser('id') id: string) {
-    return this.entitlementService.getActiveVouchers(id);
+  myVouchers(@CurrentUser('id') id: string, @Query('status') status?: string) {
+    return this.entitlementService.getUserVouchers(id, status);
+  }
+
+  @Get('entitlements/me')
+  @ApiOperation({ summary: 'Get my current active entitlement and membership discount' })
+  myEntitlement(@CurrentUser('id') id: string) {
+    return this.entitlementService.getActiveEntitlement(id);
   }
 }

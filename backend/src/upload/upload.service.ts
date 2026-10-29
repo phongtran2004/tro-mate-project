@@ -8,7 +8,10 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { v2 as cloudinary, UploadApiResponse } from 'cloudinary';
 import { AppConfig } from '../config/app.config';
-import { UploadResponseDto } from './dto/upload-response.dto';
+import {
+  UploadResponseDto,
+  UploadVideoResponseDto,
+} from './dto/upload-response.dto';
 
 /** Allowed MIME types for image upload */
 const ALLOWED_MIME_TYPES = [
@@ -20,6 +23,17 @@ const ALLOWED_MIME_TYPES = [
 
 /** Maximum file size: 5 MB */
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
+
+/** Allowed MIME types for video upload (Single Video Tour) */
+const ALLOWED_VIDEO_MIME_TYPES = [
+  'video/mp4',
+  'video/quicktime', // .mov
+  'video/webm',
+  'video/x-matroska', // .mkv
+];
+
+/** Maximum video file size: 50 MB */
+const MAX_VIDEO_FILE_SIZE = 50 * 1024 * 1024;
 
 /**
  * UploadService xử lý upload/xóa ảnh qua Cloudinary SDK.
@@ -151,12 +165,61 @@ export class UploadService implements OnModuleInit {
     await cloudinary.api.delete_resources(publicIds);
   }
 
+  /**
+   * Upload một video thực tế phòng trọ lên Cloudinary (Single Video Tour).
+   * Tối đa 50MB, tự động tối ưu hóa codec & nén chất lượng, tự trích xuất thumbnail.
+   *
+   * @param file - File video từ Multer
+   * @param folder - Folder trên Cloudinary (mặc định: 'tro-mate/videos')
+   * @returns { url, publicId, thumbnailUrl, duration }
+   */
+  async uploadVideo(
+    file: Express.Multer.File,
+    folder = 'tro-mate/videos',
+  ): Promise<UploadVideoResponseDto> {
+    this.ensureConfigured();
+    this.validateVideoFile(file);
+
+    const result = await this.uploadVideoToCloudinary(file.buffer, folder);
+
+    // Sinh thumbnail URL từ frame đầu tiên của video trên Cloudinary CDN
+    const thumbnailUrl =
+      result.secure_url.replace(/\.[^/.]+$/, '.jpg') ||
+      cloudinary.url(result.public_id, {
+        resource_type: 'video',
+        format: 'jpg',
+        secure: true,
+      });
+
+    return {
+      url: result.secure_url,
+      publicId: result.public_id,
+      thumbnailUrl,
+      duration: result.duration,
+    };
+  }
+
+  /**
+   * Xóa video khỏi Cloudinary bằng publicId.
+   *
+   * @param publicId - Cloudinary public ID
+   */
+  async deleteVideo(publicId: string): Promise<void> {
+    this.ensureConfigured();
+    const result = await cloudinary.uploader.destroy(publicId, {
+      resource_type: 'video',
+    });
+    if (result.result !== 'ok' && result.result !== 'not found') {
+      this.logger.warn(`Failed to delete video ${publicId}: ${result.result}`);
+    }
+  }
+
   // ===== Private helpers =====
 
   private ensureConfigured(): void {
     if (!this.isConfigured) {
       throw new BadRequestException(
-        'Image upload service is not configured. Please contact administrator.',
+        'Upload service is not configured. Please contact administrator.',
       );
     }
   }
@@ -170,6 +233,19 @@ export class UploadService implements OnModuleInit {
     if (file.size > MAX_FILE_SIZE) {
       throw new BadRequestException(
         `File too large: ${(file.size / 1024 / 1024).toFixed(1)}MB. Maximum: 5MB`,
+      );
+    }
+  }
+
+  private validateVideoFile(file: Express.Multer.File): void {
+    if (!ALLOWED_VIDEO_MIME_TYPES.includes(file.mimetype)) {
+      throw new BadRequestException(
+        `Định dạng video không được hỗ trợ: ${file.mimetype}. Chỉ chấp nhận: MP4, MOV, WebM, MKV`,
+      );
+    }
+    if (file.size > MAX_VIDEO_FILE_SIZE) {
+      throw new BadRequestException(
+        `Dung lượng video quá lớn: ${(file.size / 1024 / 1024).toFixed(1)}MB. Tối đa cho phép: 50MB`,
       );
     }
   }
@@ -193,6 +269,35 @@ export class UploadService implements OnModuleInit {
             reject(
               new BadRequestException(
                 'Image upload failed. Please try again.',
+              ),
+            );
+          } else {
+            resolve(result);
+          }
+        },
+      );
+      stream.end(buffer);
+    });
+  }
+
+  private uploadVideoToCloudinary(
+    buffer: Buffer,
+    folder: string,
+  ): Promise<UploadApiResponse> {
+    return new Promise((resolve, reject) => {
+      const stream = cloudinary.uploader.upload_stream(
+        {
+          folder,
+          resource_type: 'video',
+          quality: 'auto',
+          chunk_size: 6000000,
+        },
+        (error: any, result: UploadApiResponse | undefined) => {
+          if (error || !result) {
+            this.logger.error('Cloudinary video upload failed', error);
+            reject(
+              new BadRequestException(
+                'Tải video lên Cloudinary thất bại. Vui lòng thử lại.',
               ),
             );
           } else {

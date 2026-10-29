@@ -2,11 +2,10 @@
 
 import React, { useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import Link from "next/link";
-import { ShieldAlert, ArrowLeft } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { AdminSidebar } from "@/components/admin/AdminSidebar";
 import { AdminTopbar } from "@/components/admin/AdminTopbar";
+import { toast } from "sonner";
 
 export default function AdminLayout({
   children,
@@ -18,60 +17,66 @@ export default function AdminLayout({
   const { user, isAuthenticated, isAuthHydrated } = useAuth();
 
   useEffect(() => {
-    if (isAuthHydrated && !isAuthenticated) {
-      router.replace(`/?redirect=${encodeURIComponent(pathname)}`);
+    // 1. Kiểm tra nhanh trực tiếp từ localStorage ngay khi mount
+    let storedRole: string | null = null;
+    try {
+      const rawUser = localStorage.getItem("tromate_user");
+      if (rawUser) {
+        storedRole = JSON.parse(rawUser)?.role;
+      }
+    } catch {
+      // ignore
     }
-  }, [isAuthHydrated, isAuthenticated, pathname, router]);
 
-  if (!isAuthHydrated) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-[#f8fafc]">
-        <div className="flex items-center gap-2 text-slate-500 text-sm">
-          <div className="w-5 h-5 border-2 border-rose-600 border-t-transparent rounded-full animate-spin" />
-          <span>Đang xác thực quyền quản trị...</span>
-        </div>
-      </div>
-    );
+    if (storedRole !== "ADMIN") {
+      toast.error("Tài khoản không có quyền!", { id: "admin-access-denied" });
+      router.replace("/");
+    }
+  }, [router]);
+
+  useEffect(() => {
+    if (!isAuthHydrated) return;
+
+    if (!isAuthenticated || user?.role !== "ADMIN") {
+      toast.error("Tài khoản không có quyền!", { id: "admin-access-denied" });
+      router.replace("/");
+    }
+  }, [isAuthHydrated, isAuthenticated, user, router]);
+
+  // Nếu không phải ADMIN hoặc chưa xác thực: Return null ngay lập tức!
+  // Tuyệt đối không hiển thị màn hình chờ hay loading spinner trung gian.
+  if (!isAuthHydrated || !isAuthenticated || user?.role !== "ADMIN") {
+    return null;
   }
 
-  if (!isAuthenticated) return null;
-
-  // Authorization check for ADMIN role
-  if (user?.role !== "ADMIN") {
-    return (
-      <div className="min-h-screen bg-[#f8fafc] flex items-center justify-center p-4">
-        <div className="max-w-md w-full bg-white rounded-2xl p-6 shadow-sm border border-slate-200 text-center">
-          <div className="w-14 h-14 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto mb-4">
-            <ShieldAlert className="w-7 h-7" />
-          </div>
-          <h2 className="text-lg font-bold text-slate-900 mb-2">Quyền truy cập bị từ chối</h2>
-          <p className="text-xs text-slate-600 mb-6 leading-relaxed">
-            Khu vực này chỉ dành cho Quản trị viên hệ thống (Admin). Tài khoản của bạn hiện là{" "}
-            <strong>{user?.role}</strong> và không có quyền truy cập vào phân hệ này.
-          </p>
-          <div className="flex gap-2 justify-center">
-            <Link
-              href="/quan-ly"
-              className="inline-flex items-center gap-1.5 px-4 py-2 bg-slate-900 text-white rounded-xl text-xs font-semibold hover:bg-slate-800 transition-colors"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              <span>Về Trung tâm Quản lý</span>
-            </Link>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
+  // Đã xác thực đúng quyền ADMIN: Cho phép vào Bảng điều hành Quản trị
   return (
-    <div className="min-h-screen bg-[#f8fafc] flex flex-col">
-      <AdminTopbar />
-      <div className="flex-1 flex flex-col lg:flex-row min-w-0">
-        <AdminSidebar />
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto w-full min-w-0">
-          {children}
-        </main>
+    <div className="min-h-screen relative flex flex-col">
+      {/* Background nền mờ bất động sản cao cấp */}
+      <div
+        className="fixed inset-0 pointer-events-none z-0 overflow-hidden"
+        aria-hidden="true"
+      >
+        <div
+          className="absolute inset-0 bg-cover bg-center bg-no-repeat scale-105 filter blur-[6px] brightness-[1.02]"
+          style={{ backgroundImage: `url('/images/admin-bg.jpg')` }}
+        />
+        {/* Lớp phủ sáng sang trọng: loại bỏ sương tối, giữ cho không gian kiến trúc trong trẻo và tôn bật tuyệt đối độ tương phản của chữ và thẻ */}
+        <div className="absolute inset-0 bg-white/40" />
+        <div className="absolute inset-0 bg-gradient-to-b from-white/50 via-slate-50/20 to-slate-100/40" />
+      </div>
+
+      <div className="relative z-10 flex flex-col min-h-screen">
+        <AdminTopbar />
+        <div className="flex-1 flex flex-col lg:flex-row min-w-0">
+          <AdminSidebar />
+          <main className="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto w-full min-w-0">
+            {children}
+          </main>
+        </div>
       </div>
     </div>
   );
 }
+
+

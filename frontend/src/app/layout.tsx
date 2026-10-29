@@ -55,7 +55,7 @@ export default function RootLayout({
                         <main className="flex-1">{children}</main>
                         <Footer />
                         <AIChatPopup />
-                        <Toaster richColors position="top-right" />
+                        <Toaster richColors position="top-right" closeButton expand={false} />
                       </InvoiceProvider>
                     </LeadProvider>
                   </PropertyProvider>

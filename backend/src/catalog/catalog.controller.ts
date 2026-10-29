@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { UserRole } from '@prisma/client';
 import { Public } from '../auth/decorators/public.decorator';
@@ -19,8 +19,8 @@ import {
 @Controller('catalog')
 export class CatalogController {
   constructor(private readonly service: CatalogService) {}
-  @Public() @Get('amenities') amenities() {
-    return this.service.amenities();
+  @Public() @Get('amenities') amenities(@Query('all') all?: string) {
+    return this.service.amenities(all === 'true');
   }
   @Roles(UserRole.ADMIN) @Post('amenities') createAmenity(
     @Body() dto: CreateAmenityDto,

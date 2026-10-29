@@ -32,6 +32,9 @@ function makePrisma() {
       create: vi.fn(),
       updateMany: vi.fn(),
     },
+    listingBoostHistory: {
+      count: vi.fn().mockResolvedValue(0),
+    },
   };
 }
 
@@ -137,6 +140,7 @@ describe('EntitlementService', () => {
           expiresAt: new Date(now.getTime() + 86400000),
           createdAt: now,
           subscriptionId: 'sub-1',
+          usedAt: null,
         },
       ]);
 
@@ -149,6 +153,7 @@ describe('EntitlementService', () => {
         expiresAt: expect.any(Date),
         createdAt: expect.any(Date),
         subscriptionId: 'sub-1',
+        usedAt: null,
       });
       expect(prisma.membershipVoucher.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({

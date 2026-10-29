@@ -104,11 +104,75 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
       dispatch(baseApi.util.invalidateTags([{ type: "Wallet" }]));
     });
 
+    // Thông báo khiếu nại mới realtime tới Admin
+    const handleNewReport = (report: any) => {
+      // Invalidate tags để tự động nhảy số khiếu nại chờ xử lý và cập nhật bảng
+      dispatch(baseApi.util.invalidateTags([{ type: "Report" }, { type: "Listing" }]));
+
+      // Chỉ hiển thị toast nếu là Admin hoặc đang ở trong trang Admin
+      const isAdmin =
+        user?.role === "ADMIN" ||
+        (typeof window !== "undefined" && window.location.pathname.startsWith("/admin"));
+
+      if (!isAdmin) return;
+
+      const reasonLabels: Record<string, string> = {
+        WRONG_ADDRESS: "Sai địa chỉ / Bản đồ",
+        WRONG_INFO: "Sai thông tin phòng",
+        FAKE_PHOTOS: "Hình ảnh giả mạo",
+        DUPLICATED: "Tin đăng trùng lặp",
+        UNREACHABLE: "Không liên lạc được",
+        FAKE_LISTING: "Lừa đảo / Phòng ảo",
+        ALREADY_RENTED: "Phòng đã cho thuê",
+        MAP_ERROR: "Lỗi định vị bản đồ",
+        OTHER: "Vi phạm bài đăng",
+      };
+
+      const reasonName = reasonLabels[report?.reason] || report?.reason || "Khiếu nại bài đăng mới";
+      const reporter = report?.reporterName || "Khách thuê";
+      const listing = report?.listingTitle ? `tin "${report.listingTitle}"` : "bài đăng";
+
+      toast.error(`⚠️ Khiếu nại mới: ${reasonName}`, {
+        id: `report-${report?.id || Date.now()}`,
+        description: `${reporter} vừa gửi phản ánh vi phạm ${listing}. Nhấn để xử lý ngay.`,
+        duration: 9000,
+        dismissible: true,
+        action: {
+          label: "Xử lý",
+          onClick: () => {
+            window.location.href = `/admin/khieu-nai?reportId=${report?.id || ""}`;
+          },
+        },
+      });
+    };
+
+    const handlePackagesUpdated = (_packages: any) => {
+      dispatch(baseApi.util.invalidateTags(["Package"]));
+    };
+
+    const handleLeaderboardUpdated = () => {
+      dispatch(baseApi.util.invalidateTags([{ type: "Listing" }]));
+    };
+
+    newSocket.on("admin:report_created", handleNewReport);
+    newSocket.on("catalog:listing_packages_updated", handlePackagesUpdated);
+    newSocket.on("listings:boost_leaderboard_updated", handleLeaderboardUpdated);
+
+    if (
+      user?.role === "ADMIN" ||
+      (typeof window !== "undefined" && window.location.pathname.startsWith("/admin"))
+    ) {
+      newSocket.emit("join_admin");
+    }
+
     return () => {
+      newSocket.off("admin:report_created", handleNewReport);
+      newSocket.off("catalog:listing_packages_updated", handlePackagesUpdated);
+      newSocket.off("listings:boost_leaderboard_updated", handleLeaderboardUpdated);
       newSocket.disconnect();
       socketRef.current = null;
     };
-  }, [dispatch, user?.id, accessToken]);
+  }, [dispatch, user?.id, user?.role, accessToken]);
 
   return (
     <SocketContext.Provider value={{ socket, isConnected }}>

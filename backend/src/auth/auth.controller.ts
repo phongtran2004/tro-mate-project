@@ -19,6 +19,7 @@ import { CurrentUser } from './decorators/current-user.decorator';
 import { Public } from './decorators/public.decorator';
 import { ChangePhoneDto } from './dto/change-phone.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
+import { SetPasswordDto } from './dto/set-password.dto';
 import { GoogleLoginDto } from './dto/google-login.dto';
 import { LoginDto } from './dto/login.dto';
 import { RefreshTokenDto } from './dto/refresh-token.dto';
@@ -268,5 +269,19 @@ export class AuthController {
     @Body() dto: ChangePasswordDto,
   ) {
     return this.authService.changePassword(user.id, dto);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth('JWT-auth')
+  @Post('password/set')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: '14. Thiết lập mật khẩu lần đầu (cho tài khoản Google)',
+  })
+  async setPassword(
+    @CurrentUser() user: RequestUser,
+    @Body() dto: SetPasswordDto,
+  ) {
+    return this.authService.setPassword(user.id, dto);
   }
 }

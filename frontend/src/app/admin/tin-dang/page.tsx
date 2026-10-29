@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect, Suspense } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   Layers,
   Search,
@@ -10,6 +11,7 @@ import {
   CheckCircle2,
   XCircle,
   ShieldCheck,
+  ShieldOff,
   Eye,
   EyeOff,
   AlertCircle,
@@ -19,6 +21,7 @@ import {
   Sparkles,
   Crown,
   Gem,
+  MoreHorizontal,
 } from "lucide-react";
 import { formatCurrency, cn } from "@/lib/utils";
 import {
@@ -38,21 +41,50 @@ const REJECTION_REASONS = [
   "Số điện thoại liên hệ không chính xác hoặc không liên lạc được",
 ];
 
-export default function AdminListingsPage() {
-  const [activeTab, setActiveTab] = useState<string>("ALL");
-  const [vipFilter, setVipFilter] = useState<string>("ALL");
-  const [verifiedFilter, setVerifiedFilter] = useState<string>("ALL");
-  const [searchTerm, setSearchTerm] = useState<string>("");
+function AdminListingsContent() {
+  const searchParams = useSearchParams();
+  const initialVerified = searchParams.get("verified") || "ALL";
+  const initialStatus = searchParams.get("status") || "ALL";
+  const initialVip = searchParams.get("vip") || "ALL";
+  const initialSearch = searchParams.get("search") || "";
+
+  const [activeTab, setActiveTab] = useState<string>(initialStatus);
+  const [vipFilter, setVipFilter] = useState<string>(initialVip);
+  const [verifiedFilter, setVerifiedFilter] = useState<string>(initialVerified);
+  const [searchTerm, setSearchTerm] = useState<string>(initialSearch);
   const [page, setPage] = useState<number>(1);
+
+  // Sync state if URL search parameters change dynamically
+  useEffect(() => {
+    const verifiedParam = searchParams.get("verified");
+    if (verifiedParam) {
+      setVerifiedFilter(verifiedParam);
+    }
+    const statusParam = searchParams.get("status");
+    if (statusParam) {
+      setActiveTab(statusParam);
+    }
+    const vipParam = searchParams.get("vip");
+    if (vipParam) {
+      setVipFilter(vipParam);
+    }
+    const searchParam = searchParams.get("search");
+    if (searchParam !== null) {
+      setSearchTerm(searchParam);
+      setPage(1);
+    }
+  }, [searchParams]);
 
   // Reject Modal State
   const [rejectTarget, setRejectTarget] = useState<{ id: string; title: string } | null>(null);
+  const [hideTarget, setHideTarget] = useState<{ id: string; title: string } | null>(null);
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [customReason, setCustomReason] = useState<string>("");
   const [selectedPresetReason, setSelectedPresetReason] = useState<string>(REJECTION_REASONS[0]);
 
-  const { data: stats } = useGetAdminStatsQuery();
+  const { data: stats, refetch: refetchStats } = useGetAdminStatsQuery();
 
-  const { data, isLoading } = useGetAdminListingsQuery({
+  const { data, isLoading, refetch: refetchListings } = useGetAdminListingsQuery({
     page,
     limit: 12,
     status: activeTab === "ALL" ? undefined : activeTab,
@@ -71,6 +103,7 @@ export default function AdminListingsPage() {
   const handleApprove = async (id: string, title: string) => {
     try {
       await updateListing({ id, status: "PUBLISHED" }).unwrap();
+      await Promise.all([refetchStats(), refetchListings()]);
       toast.success(`Đã duyệt tin: ${title}`);
     } catch (err: any) {
       toast.error(err?.data?.message || "Không thể phê duyệt tin");
@@ -80,6 +113,7 @@ export default function AdminListingsPage() {
   const handleToggleVerify = async (id: string, currentStatus: boolean, title: string) => {
     try {
       await updateListing({ id, isVerified: !currentStatus }).unwrap();
+      await Promise.all([refetchStats(), refetchListings()]);
       toast.success(
         !currentStatus
           ? `Đã cấp tích xanh xác thực cho tin: ${title}`
@@ -90,11 +124,13 @@ export default function AdminListingsPage() {
     }
   };
 
-  const handleHide = async (id: string, title: string) => {
-    if (!confirm(`Bạn có chắc chắn muốn hạ tin "${title}" khỏi hệ thống?`)) return;
+  const handleConfirmHide = async () => {
+    if (!hideTarget) return;
     try {
-      await updateListing({ id, status: "HIDDEN" }).unwrap();
-      toast.success(`Đã tạm ẩn tin: ${title}`);
+      await updateListing({ id: hideTarget.id, status: "HIDDEN" }).unwrap();
+      await Promise.all([refetchStats(), refetchListings()]);
+      toast.success(`Đã tạm ẩn tin: ${hideTarget.title}`);
+      setHideTarget(null);
     } catch (err: any) {
       toast.error(err?.data?.message || "Không thể hạ tin");
     }
@@ -110,6 +146,7 @@ export default function AdminListingsPage() {
         status: "REJECTED",
         rejectionReason: finalReason,
       }).unwrap();
+      await Promise.all([refetchStats(), refetchListings()]);
       toast.success(`Đã từ chối bài đăng: ${rejectTarget.title}`);
       setRejectTarget(null);
       setCustomReason("");
@@ -119,12 +156,13 @@ export default function AdminListingsPage() {
   };
 
   const postTabs = [
-    { id: "ALL", label: "Tất cả", count: stats?.totalListings || data?.total || 0 },
-    { id: "PENDING", label: "Chờ duyệt", count: stats?.pendingListings || 0, alert: true },
+    { id: "ALL", label: "Tất cả tin đăng", count: stats?.totalListings || data?.total || 0 },
     { id: "PUBLISHED", label: "Đang hiển thị", count: stats?.publishedListings || 0 },
-    { id: "REJECTED", label: "Bị từ chối", count: 45 },
-    { id: "HIDDEN", label: "Đã tạm ẩn", count: 120 },
-    { id: "EXPIRED", label: "Đã hết hạn", count: 190 },
+    { id: "DRAFT", label: "Bản nháp", count: stats?.draftListings || 0 },
+    { id: "PENDING", label: "Chờ duyệt", count: stats?.pendingListings || 0, alert: (stats?.pendingListings || 0) > 0 },
+    { id: "HIDDEN", label: "Đã tạm ẩn", count: stats?.hiddenListings || 0 },
+    { id: "EXPIRED", label: "Đã hết hạn", count: stats?.expiredListings || 0 },
+    { id: "REJECTED", label: "Bị từ chối", count: stats?.rejectedListings || 0 },
   ];
 
   return (
@@ -232,7 +270,7 @@ export default function AdminListingsPage() {
 
       {/* Listings Table - Chống rớt dòng 100% với whitespace-nowrap */}
       <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto min-h-[360px]">
           <table className="w-full text-left text-xs border-collapse">
             <thead className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-semibold text-xs">
               <tr>
@@ -259,10 +297,10 @@ export default function AdminListingsPage() {
                   </td>
                 </tr>
               ) : (
-                data?.items?.map((item) => (
+                data?.items?.map((item, index) => (
                   <tr key={item.id} className="group hover:bg-[#f8fafc] transition-colors">
                     {/* Cột 1: Bài đăng (Giới hạn max-w để nhường chỗ cho các cột badge) */}
-                    <td className="py-3.5 pl-4 pr-3 max-w-[300px]">
+                    <td className="py-4 pl-4 pr-3 max-w-[300px]">
                       <div className="flex items-center gap-3">
                         <div className="size-11 shrink-0 rounded-lg bg-slate-100 overflow-hidden relative border border-slate-200">
                           {item.images?.[0]?.imageUrl ? (
@@ -303,150 +341,212 @@ export default function AdminListingsPage() {
                     </td>
 
                     {/* Cột 2: Chủ trọ / Liên hệ */}
-                    <td className="py-3.5 px-3 whitespace-nowrap">
+                    <td className="py-4 px-3 whitespace-nowrap">
                       <div className="text-xs font-bold text-slate-900">{item.poster.fullName}</div>
                       <div className="mt-0.5 font-mono text-[11px] text-slate-500">
                         {item.poster.phoneNumber?.number || "Chưa có SĐT"}
                       </div>
                     </td>
 
-                    {/* Cột 3: Giá thuê (Bắt buộc whitespace-nowrap chống rớt chữ đ) */}
-                    <td className="py-3.5 px-3 whitespace-nowrap">
+                    {/* Cột 3: Giá thuê (Đơn giản, sạch sẽ, bỏ dòng cọc thừa) */}
+                    <td className="py-4 px-3 whitespace-nowrap">
                       <div className="text-xs font-bold text-slate-900">{formatCurrency(item.rentalPrice)}</div>
-                      <div className="mt-0.5 text-[11px] text-slate-400">Cọc: {formatCurrency(item.deposit)}</div>
                     </td>
 
                     {/* Cột 4: Hạng VIP */}
-                    <td className="py-3.5 px-3 whitespace-nowrap">
+                    <td className="py-4 px-3 whitespace-nowrap">
                       {item.vipTier === "VIP_DIAMOND" && (
-                        <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-rose-200 bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-700">
-                          <Gem className="size-3 shrink-0" />
+                        <span className="inline-flex items-center justify-center w-[115px] gap-1 whitespace-nowrap rounded-md border border-rose-200/70 bg-rose-50/60 py-0.5 text-[11px] font-medium text-rose-800 text-center shadow-2xs">
+                          <Gem className="size-3 shrink-0 text-rose-600" />
                           <span>VIP Kim Cương</span>
                         </span>
                       )}
                       {item.vipTier === "VIP_GOLD" && (
-                        <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700">
-                          <Crown className="size-3 shrink-0" />
+                        <span className="inline-flex items-center justify-center w-[115px] gap-1 whitespace-nowrap rounded-md border border-amber-200/70 bg-amber-50/60 py-0.5 text-[11px] font-medium text-amber-800 text-center shadow-2xs">
+                          <Crown className="size-3 shrink-0 text-amber-600" />
                           <span>VIP Vàng</span>
                         </span>
                       )}
                       {item.vipTier === "VIP_SILVER" && (
-                        <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-blue-200 bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700">
-                          <ShieldCheck className="size-3 shrink-0" />
+                        <span className="inline-flex items-center justify-center w-[115px] gap-1 whitespace-nowrap rounded-md border border-slate-200 bg-slate-100 py-0.5 text-[11px] font-medium text-slate-700 text-center shadow-2xs">
+                          <ShieldCheck className="size-3 shrink-0 text-slate-500" />
                           <span>VIP Bạc</span>
                         </span>
                       )}
                       {(!item.vipTier || item.vipTier === "NORMAL") && (
-                        <span className="inline-flex items-center whitespace-nowrap rounded-md border border-slate-200 bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+                        <span className="inline-flex items-center justify-center w-[115px] whitespace-nowrap rounded-md border border-slate-200/70 bg-slate-50 py-0.5 text-[11px] font-normal text-slate-500 text-center shadow-2xs">
                           Tin Thường
                         </span>
                       )}
                     </td>
 
-                    {/* Cột 5: Xác thực (Tích xanh dùng màu Blue chuẩn Design System) */}
-                    <td className="py-3.5 px-3 whitespace-nowrap">
+                    {/* Cột 5: Xác thực */}
+                    <td className="py-4 px-3 whitespace-nowrap">
                       {item.isVerified ? (
-                        <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-blue-200 bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700">
-                          <ShieldCheck className="size-3 shrink-0" />
-                          <span>Đã xác thực</span>
+                        <span className="inline-flex items-center justify-center w-[100px] gap-1 whitespace-nowrap rounded-md border border-slate-200/90 bg-slate-50 py-0.5 text-[11px] font-medium text-slate-700 text-center shadow-2xs">
+                          <CheckCircle2 className="size-3 text-emerald-600 shrink-0" />
+                          <span>Xác thực</span>
                         </span>
                       ) : (
-                        <span className="text-slate-400 text-xs">-</span>
+                        <span className="text-slate-400 text-xs pl-8">-</span>
                       )}
                     </td>
 
                     {/* Cột 6: Trạng thái */}
-                    <td className="py-3.5 px-3 whitespace-nowrap">
+                    <td className="py-4 px-3 whitespace-nowrap">
                       {item.status === "PUBLISHED" && (
-                        <span className="inline-flex items-center whitespace-nowrap rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
-                          Đang hiển thị
+                        <span className="inline-flex items-center justify-center w-[95px] gap-1.5 whitespace-nowrap rounded-md border border-slate-200/90 bg-slate-50 py-0.5 text-[11px] font-medium text-slate-700 text-center shadow-2xs">
+                          <span className="size-1.5 rounded-full bg-emerald-500 shrink-0"></span>
+                          <span>Đang hiển thị</span>
                         </span>
                       )}
                       {item.status === "PENDING" && (
-                        <span className="inline-flex items-center whitespace-nowrap rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700">
-                          Chờ duyệt
+                        <span className="inline-flex items-center justify-center w-[95px] gap-1.5 whitespace-nowrap rounded-md border border-amber-200/80 bg-amber-50/70 py-0.5 text-[11px] font-medium text-amber-700 text-center shadow-2xs">
+                          <span className="size-1.5 rounded-full bg-amber-500 shrink-0"></span>
+                          <span>Chờ duyệt</span>
                         </span>
                       )}
                       {item.status === "REJECTED" && (
-                        <span className="inline-flex items-center whitespace-nowrap rounded-md border border-rose-200 bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-700">
+                        <span className="inline-flex items-center justify-center w-[95px] whitespace-nowrap rounded-md border border-rose-200/80 bg-rose-50/70 py-0.5 text-[11px] font-medium text-rose-700 text-center shadow-2xs">
                           Bị từ chối
                         </span>
                       )}
                       {item.status === "HIDDEN" && (
-                        <span className="inline-flex items-center whitespace-nowrap rounded-md border border-slate-200 bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+                        <span className="inline-flex items-center justify-center w-[95px] whitespace-nowrap rounded-md border border-slate-200 bg-slate-100 py-0.5 text-[11px] font-medium text-slate-600 text-center shadow-2xs">
                           Đã tạm ẩn
                         </span>
                       )}
                       {item.status === "EXPIRED" && (
-                        <span className="inline-flex items-center whitespace-nowrap rounded-md border border-slate-200 bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-500">
+                        <span className="inline-flex items-center justify-center w-[95px] whitespace-nowrap rounded-md border border-slate-200 bg-slate-100 py-0.5 text-[11px] font-medium text-slate-500 text-center shadow-2xs">
                           Đã hết hạn
                         </span>
                       )}
                       {item.status === "DRAFT" && (
-                        <span className="inline-flex items-center whitespace-nowrap rounded-md border border-slate-200 bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+                        <span className="inline-flex items-center justify-center w-[95px] whitespace-nowrap rounded-md border border-slate-200 bg-slate-100 py-0.5 text-[11px] font-medium text-slate-600 text-center shadow-2xs">
                           Bản nháp
                         </span>
                       )}
                     </td>
 
-                    {/* Cột 7: Hành động - Nút kích thước size-7, tooltip rõ ràng, nút nguy hiểm tách an toàn */}
-                    <td className="py-3.5 pl-3 pr-4 text-right whitespace-nowrap">
+                    {/* Cột 7: Hành động - Tối giản, gọn gàng với Xem bài & Menu thao tác 3 chấm */}
+                    <td className="py-4 pl-3 pr-4 text-right whitespace-nowrap">
                       <div className="inline-flex items-center justify-end gap-1.5">
-                        {/* Duyệt nhanh nếu bài đang pending hoặc rejected */}
-                        {item.status !== "PUBLISHED" && (
-                          <button
-                            onClick={() => handleApprove(item.id, item.title)}
-                            disabled={isUpdating}
-                            className="flex size-7 items-center justify-center rounded-md border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition-colors cursor-pointer"
-                            title="Phê duyệt bài đăng này"
-                          >
-                            <CheckCircle2 className="size-3.5" />
-                          </button>
-                        )}
-
-                        {/* Cấp / Hủy tích xanh xác thực */}
-                        <button
-                          onClick={() => handleToggleVerify(item.id, item.isVerified, item.title)}
-                          disabled={isUpdating}
-                          className="flex size-7 items-center justify-center rounded-md border border-slate-200 bg-white text-blue-600 hover:bg-blue-50 hover:border-blue-200 transition-colors cursor-pointer"
-                          title={item.isVerified ? "Hủy tích xanh xác thực" : "Cấp tích xanh xác thực"}
-                        >
-                          <ShieldCheck className="size-3.5" />
-                        </button>
-
-                        {/* Tạm ẩn bài đăng */}
-                        {item.status === "PUBLISHED" && (
-                          <button
-                            onClick={() => handleHide(item.id, item.title)}
-                            disabled={isUpdating}
-                            className="flex size-7 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
-                            title="Tạm ẩn bài đăng khỏi sàn"
-                          >
-                            <EyeOff className="size-3.5" />
-                          </button>
-                        )}
-
                         {/* Xem bài đăng trên sàn */}
                         <a
                           href={`/phong-tro/${item.id}`}
                           target="_blank"
                           title="Xem bài đăng trên sàn tìm phòng"
-                          className="flex size-7 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 transition-colors"
+                          className="flex size-7 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-500 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-800 transition-colors shadow-2xs"
                         >
                           <ExternalLink className="size-3.5" />
                         </a>
 
-                        {/* Nút Từ chối / Hạ bài vi phạm - tách nhẹ bằng ml-1 để tránh bấm nhầm */}
-                        {item.status !== "REJECTED" && (
+                        {/* Menu thao tác mở rộng */}
+                        <div className="relative">
                           <button
-                            onClick={() => setRejectTarget({ id: item.id, title: item.title })}
-                            disabled={isUpdating}
-                            className="ml-1 flex size-7 items-center justify-center rounded-md border border-rose-200 bg-rose-50/50 text-rose-600 hover:bg-rose-100 transition-colors cursor-pointer"
-                            title="Từ chối / Hạ bài vi phạm"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setOpenMenuId(openMenuId === item.id ? null : item.id);
+                            }}
+                            className={cn(
+                              "flex size-7 items-center justify-center rounded-md border transition-colors shadow-2xs cursor-pointer",
+                              openMenuId === item.id
+                                ? "border-slate-400 bg-slate-100 text-slate-900"
+                                : "border-slate-200 bg-white text-slate-500 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-800"
+                            )}
+                            title="Thao tác khác"
                           >
-                            <XCircle className="size-3.5" />
+                            <MoreHorizontal className="size-3.5" />
                           </button>
-                        )}
+
+                          {openMenuId === item.id && (
+                            <>
+                              <div
+                                className="fixed inset-0 z-20 cursor-default"
+                                onClick={() => setOpenMenuId(null)}
+                              />
+                              <div
+                                className={cn(
+                                  "absolute right-0 z-30 w-52 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl text-left text-xs divide-y divide-slate-100",
+                                  index >= (data?.items?.length ?? 0) - 3
+                                    ? "bottom-full mb-1.5"
+                                    : "top-full mt-1.5"
+                                )}
+                              >
+                                <div className="space-y-0.5 pb-1">
+                                  {/* Phê duyệt nhanh nếu chưa hiển thị */}
+                                  {item.status !== "PUBLISHED" && (
+                                    <button
+                                      onClick={() => {
+                                        setOpenMenuId(null);
+                                        handleApprove(item.id, item.title);
+                                      }}
+                                      disabled={isUpdating}
+                                      className="group flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-colors cursor-pointer"
+                                    >
+                                      <CheckCircle2 className="size-3.5 text-slate-400 group-hover:text-slate-600 shrink-0 transition-colors" />
+                                      <span>Phê duyệt tin đăng</span>
+                                    </button>
+                                  )}
+
+                                  {/* Cấp / Hủy xác thực */}
+                                  <button
+                                    onClick={() => {
+                                      setOpenMenuId(null);
+                                      handleToggleVerify(item.id, item.isVerified, item.title);
+                                    }}
+                                    disabled={isUpdating}
+                                    className="group flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-colors cursor-pointer"
+                                  >
+                                    {item.isVerified ? (
+                                      <>
+                                        <ShieldOff className="size-3.5 text-slate-400 group-hover:text-slate-600 shrink-0 transition-colors" />
+                                        <span>Bỏ tích xanh xác thực</span>
+                                      </>
+                                    ) : (
+                                      <>
+                                        <ShieldCheck className="size-3.5 text-slate-400 group-hover:text-slate-600 shrink-0 transition-colors" />
+                                        <span>Cấp tích xanh xác thực</span>
+                                      </>
+                                    )}
+                                  </button>
+
+                                  {/* Tạm ẩn bài */}
+                                  {item.status === "PUBLISHED" && (
+                                    <button
+                                      onClick={() => {
+                                        setOpenMenuId(null);
+                                        setHideTarget({ id: item.id, title: item.title });
+                                      }}
+                                      disabled={isUpdating}
+                                      className="group flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-colors cursor-pointer"
+                                    >
+                                      <EyeOff className="size-3.5 text-slate-400 group-hover:text-slate-600 shrink-0 transition-colors" />
+                                      <span>Tạm ẩn bài đăng</span>
+                                    </button>
+                                  )}
+                                </div>
+
+                                {/* Nút hạ bài / từ chối vi phạm */}
+                                {item.status !== "REJECTED" && (
+                                  <div className="pt-1">
+                                    <button
+                                      onClick={() => {
+                                        setOpenMenuId(null);
+                                        setRejectTarget({ id: item.id, title: item.title });
+                                      }}
+                                      disabled={isUpdating}
+                                      className="group flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 font-medium text-rose-600 hover:bg-rose-50 hover:text-rose-700 transition-colors cursor-pointer"
+                                    >
+                                      <XCircle className="size-3.5 text-rose-500 group-hover:text-rose-600 shrink-0 transition-colors" />
+                                      <span>Từ chối / Hạ bài vi phạm</span>
+                                    </button>
+                                  </div>
+                                )}
+                              </div>
+                            </>
+                          )}
+                        </div>
                       </div>
                     </td>
                   </tr>
@@ -456,30 +556,45 @@ export default function AdminListingsPage() {
           </table>
         </div>
 
-        {/* Pagination */}
-        {data && data.totalPages > 1 && (
-          <div className="p-4 border-t border-slate-200 flex items-center justify-between gap-3 text-xs">
-            <span className="text-slate-500">
-              Trang {data.page} / {data.totalPages} ({data.total} tin)
-            </span>
-            <div className="flex items-center gap-1.5">
+        {/* Professional Pagination Footer */}
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-t border-slate-200 bg-slate-50/50 px-4 py-3 text-xs text-slate-500">
+          <div>
+            Hiển thị{" "}
+            <span className="font-semibold text-slate-700">
+              {data && data.total > 0 ? (data.page - 1) * data.limit + 1 : 0}
+            </span>{" "}
+            -{" "}
+            <span className="font-semibold text-slate-700">
+              {data ? Math.min(data.page * data.limit, data.total) : 0}
+            </span>{" "}
+            trên tổng số{" "}
+            <span className="font-semibold text-slate-700">{data?.total || 0}</span> tin đăng
+          </div>
+
+          {data && data.totalPages > 1 && (
+            <div className="inline-flex items-center gap-1">
               <button
                 disabled={!data.hasPrev}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="px-2.5 py-1.5 rounded-md border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed text-slate-700 font-medium flex items-center gap-1"
+                className="inline-flex size-7 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                title="Trang trước"
               >
-                <ChevronLeft className="w-3.5 h-3.5" /> Trước
+                <ChevronLeft className="size-3.5" />
               </button>
+              <span className="px-2 font-medium text-slate-700">
+                {data.page} / {data.totalPages}
+              </span>
               <button
                 disabled={!data.hasNext}
                 onClick={() => setPage((p) => p + 1)}
-                className="px-2.5 py-1.5 rounded-md border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed text-slate-700 font-medium flex items-center gap-1"
+                className="inline-flex size-7 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                title="Trang kế tiếp"
               >
-                Sau <ChevronRight className="w-3.5 h-3.5" />
+                <ChevronRight className="size-3.5" />
               </button>
             </div>
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
       {/* Reject Modal */}
@@ -555,6 +670,50 @@ export default function AdminListingsPage() {
           </div>
         </Modal>
       )}
+
+      {/* Hide Modal */}
+      {hideTarget && (
+        <Modal
+          isOpen={true}
+          onClose={() => setHideTarget(null)}
+          title="Tạm ẩn bài đăng khỏi sàn"
+        >
+          <div className="space-y-4 text-xs">
+            <p className="text-slate-600 leading-relaxed">
+              Bạn có chắc chắn muốn tạm ẩn bài đăng <strong className="text-slate-900">{hideTarget.title}</strong>?
+            </p>
+            <p className="text-[11px] text-slate-500 bg-amber-50 border border-amber-200/80 p-2.5 rounded-lg">
+              Bài đăng sẽ chuyển sang trạng thái <strong>Đã tạm ẩn</strong> và không còn xuất hiện trên sàn tìm kiếm.
+            </p>
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setHideTarget(null)}
+                className="px-3 py-1.5 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs transition-colors cursor-pointer"
+              >
+                Hủy bỏ
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmHide}
+                disabled={isUpdating}
+                className="px-3.5 py-1.5 rounded-md bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs transition-colors shadow-xs cursor-pointer"
+              >
+                Xác nhận tạm ẩn
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
     </div>
+  );
+}
+
+export default function AdminListingsPage() {
+  return (
+    <Suspense fallback={<div className="py-12 text-center text-xs text-slate-400">Đang tải dữ liệu tin đăng...</div>}>
+      <AdminListingsContent />
+    </Suspense>
   );
 }
