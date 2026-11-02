@@ -24,6 +24,7 @@ export interface AppConfig {
     payoutClientId?: string;
     payoutApiKey?: string;
     payoutChecksumKey?: string;
+    fixieUrl?: string;
   };
   ai: {
     geminiApiKey: string;
@@ -59,6 +60,7 @@ export default registerAs('app', (): AppConfig => ({
     payoutClientId: process.env.PAYOS_PAYOUT_CLIENT_ID || '',
     payoutApiKey: process.env.PAYOS_PAYOUT_API_KEY || '',
     payoutChecksumKey: process.env.PAYOS_PAYOUT_CHECKSUM_KEY || '',
+    fixieUrl: process.env.FIXIE_URL || process.env.PAYOS_PAYOUT_PROXY_URL || '',
     mockMode:
       process.env.PAYOS_MOCK_MODE === 'true' ||
       !process.env.PAYOS_CLIENT_ID ||

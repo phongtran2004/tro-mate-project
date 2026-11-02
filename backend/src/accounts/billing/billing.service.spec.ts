@@ -25,6 +25,9 @@ describe('BillingService - Deposit & Payment Flow', () => {
         findMany: vi.fn(),
         count: vi.fn(),
       },
+      user: {
+        findUnique: vi.fn(),
+      },
       $transaction: vi.fn(async (cb) => {
         if (typeof cb === 'function') {
           return cb(mockPrisma);
@@ -331,6 +334,14 @@ describe('BillingService - Deposit & Payment Flow', () => {
     };
 
     it('should successfully withdraw funds and decrement wallet balance when balance is sufficient', async () => {
+      mockPrisma.user.findUnique.mockResolvedValue({
+        id: 'user-1',
+        bankCode: 'MB',
+        bankName: 'MBBank',
+        bankAccountNumber: '0987654321',
+        bankAccountHolder: 'NGUYEN VAN A',
+      });
+
       mockPrisma.wallet.findUnique.mockResolvedValue({
         id: 'wallet-1',
         userId: 'user-1',
@@ -386,6 +397,14 @@ describe('BillingService - Deposit & Payment Flow', () => {
     });
 
     it('should reject withdrawal if wallet balance is insufficient', async () => {
+      mockPrisma.user.findUnique.mockResolvedValue({
+        id: 'user-1',
+        bankCode: 'MB',
+        bankName: 'MBBank',
+        bankAccountNumber: '0987654321',
+        bankAccountHolder: 'NGUYEN VAN A',
+      });
+
       mockPrisma.wallet.findUnique.mockResolvedValue({
         id: 'wallet-1',
         userId: 'user-1',
@@ -399,12 +418,17 @@ describe('BillingService - Deposit & Payment Flow', () => {
     });
 
     it('should reject withdrawal if required bank info is missing', async () => {
+      mockPrisma.user.findUnique.mockResolvedValue({
+        id: 'user-1',
+        bankAccountNumber: null,
+      });
+
       await expect(
         billingService.createWithdrawal('user-1', {
           ...validDto,
           accountNumber: '',
         }),
-      ).rejects.toThrow('Vui lòng cung cấp đầy đủ thông tin tài khoản ngân hàng thụ hưởng');
+      ).rejects.toThrow('Bạn chưa đăng ký tài khoản ngân hàng thụ hưởng');
     });
   });
 });

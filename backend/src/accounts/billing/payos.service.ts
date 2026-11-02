@@ -2,6 +2,7 @@ import { setDefaultResultOrder } from 'node:dns';
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PayOS } from '@payos/node';
+import { ProxyAgent, fetch as undiciFetch } from 'undici';
 
 try {
   setDefaultResultOrder('ipv4first');
@@ -130,11 +131,41 @@ export class PayosService {
       process.env.PAYOS_PAYOUT_CHECKSUM_KEY ||
       '';
 
+    const fixieUrl =
+      this.configService.get<string>('app.payos.fixieUrl') ||
+      process.env.FIXIE_URL ||
+      process.env.PAYOS_PAYOUT_PROXY_URL ||
+      '';
+
+    let payoutFetch:
+      | ((input: any, init?: any) => Promise<Response>)
+      | undefined = undefined;
+
+    if (fixieUrl) {
+      try {
+        const proxyAgent = new ProxyAgent(fixieUrl);
+        payoutFetch = (input: any, init?: any) => {
+          return undiciFetch(input, {
+            ...init,
+            dispatcher: proxyAgent,
+          }) as unknown as Promise<Response>;
+        };
+        this.logger.log(
+          '🌐 PayOS Payout outbound proxy (Fixie) enabled with static egress IP.',
+        );
+      } catch (proxyError: any) {
+        this.logger.error(
+          `❌ Failed to initialize Fixie ProxyAgent: ${proxyError.message}`,
+        );
+      }
+    }
+
     if (payoutClientId && payoutApiKey && payoutChecksumKey) {
       this.payosPayoutInstance = new PayOS({
         clientId: payoutClientId,
         apiKey: payoutApiKey,
         checksumKey: payoutChecksumKey,
+        ...(payoutFetch ? { fetch: payoutFetch } : {}),
       });
       this.logger.log(
         '💸 PayOS Payout (Chi hộ Bảo Kim) initialized with dedicated credentials.',
@@ -294,10 +325,11 @@ export class PayosService {
       this.logger.error(`❌ PayOS Payout failed: ${error.message}`, error.stack);
       if (error?.message?.includes('403') || error?.message?.includes('Địa chỉ IP')) {
         throw new BadRequestException(
-          `Cổng PayOS từ chối lệnh chi: Địa chỉ IP hiện tại chưa được cấp quyền (Whitelist) trên PayOS. Vui lòng thêm IP vào PayOS Dashboard hoặc đặt PAYOS_PAYOUT_MOCK=true trong file .env để test.`,
+          `Cổng PayOS từ chối lệnh chi: Địa chỉ IP hiện tại chưa được cấp quyền (Whitelist) trên PayOS. Vui lòng thêm IP vào PayOS Dashboard.`,
         );
       }
       throw error;
     }
   }
 }
+
