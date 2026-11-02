@@ -1906,5 +1906,10 @@ cd frontend && npm run lint && npm run type-check && npm run test
       - Cột "Xác thực": Hiển thị nút *"Chờ duyệt"* màu hổ phách, nhấp vào mở ngay Modal Thẩm định Hồ sơ chi tiết.
       - **Modal Thẩm định Hồ sơ chuyên biệt**: Xem thông tin chủ trọ, ngày nộp, link Google Drive/Zalo (tự động nhận diện URL thành liên kết ngoài bấm 1 chạm) cùng 2 hành động: **[Cấp tích xanh xác thực]** hoặc **[Từ chối hồ sơ kèm lý do]**.
 
-
-
+- **2026-11-02 (PayOS Payout & Withdrawal Modal UX Optimization - Đồng bộ Biên lai Rút tiền & Khắc phục Lỗi Reset State)**:
+  - ✅ **Khắc phục Triệt để Lỗi Reset Modal khi Rút tiền Thành công (`WithdrawModal.tsx`)**:
+    - Loại bỏ biến `walletBalance` khỏi dependency array của `useEffect` khởi tạo form. Khắc phục triệt để tình trạng sau khi gọi API rút tiền thành công, `refreshWallet()` cập nhật số dư làm thay đổi `walletBalance` dẫn đến `useEffect` chạy lại và reset văng giao diện về bước nhập tiền ban đầu.
+  - ✅ **Đồng bộ Hóa Giao diện Biên lai Điện tử Chuẩn Fintech (Tái sử dụng Kiến trúc từ Luồng Nạp tiền VietQR)**:
+    - Tích hợp hiệu ứng SVG Checkmark động (vẽ vòng tròn và nét tích xanh mượt mà) khi lệnh rút tiền hoàn tất qua cổng liên ngân hàng Napas 24/7 (PayOS Payout).
+    - Hiển thị biên lai điện tử chi tiết: Số tiền trừ `-[Số tiền] đ` nổi bật, Mã giao dịch (kèm nút sao chép nhanh vào clipboard), Ngân hàng nhận, Số tài khoản, Tên chủ tài khoản, Phương thức (*Chuyển nhanh Napas 24/7 - PayOS Payout*), Thời gian thực hiện và Số dư ví còn lại sau giao dịch.
+    - Kích hoạt hiệu ứng pháo hoa Confetti rực rỡ và cung cấp nút "Hoàn tất" đồng bộ trạng thái tài khoản.

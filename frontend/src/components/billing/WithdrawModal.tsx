@@ -110,12 +110,12 @@ export function WithdrawModal({ isOpen, onClose }: WithdrawModalProps) {
   const [step, setStep] = useState<"FORM" | "SUCCESS">("FORM");
   const [receiptData, setReceiptData] = useState<WithdrawalResponse | null>(null);
 
-  // Sync registered bank account from user/context on open
+  // Sync registered bank account from user/context strictly when modal opens
   useEffect(() => {
     if (isOpen) {
-      refetchWallet();
       setStep("FORM");
       setReceiptData(null);
+      refetchWallet();
 
       if (hasRegisteredBank) {
         setBankCode(registeredBankCode);
@@ -129,10 +129,11 @@ export function WithdrawModal({ isOpen, onClose }: WithdrawModalProps) {
       }
 
       // Auto suggest 50k or available balance
-      if (walletBalance >= 50000) {
+      const currentBal = walletData?.balance ?? 0;
+      if (currentBal >= 50000) {
         setAmount(50000);
         setCustomAmountStr("50000");
-      } else if (walletBalance >= 10000) {
+      } else if (currentBal >= 10000) {
         setAmount(10000);
         setCustomAmountStr("10000");
       } else {
@@ -140,15 +141,8 @@ export function WithdrawModal({ isOpen, onClose }: WithdrawModalProps) {
         setCustomAmountStr("");
       }
     }
-  }, [
-    isOpen,
-    refetchWallet,
-    walletBalance,
-    hasRegisteredBank,
-    registeredBankCode,
-    registeredAccountNumber,
-    registeredAccountHolder,
-  ]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen]);
 
   const selectedBank = POPULAR_BANKS.find((b) => b.code === bankCode) || POPULAR_BANKS[0];
 
@@ -207,9 +201,9 @@ export function WithdrawModal({ isOpen, onClose }: WithdrawModalProps) {
         localStorage.setItem(
           "tromate_saved_bank_account",
           JSON.stringify({
-            bankCode: selectedBank.code,
-            accountNumber: accountNumber.trim(),
-            accountHolderName: accountHolderName.trim().toUpperCase(),
+            bankCode: registeredBankCode,
+            accountNumber: registeredAccountNumber,
+            accountHolderName: registeredAccountHolder,
           })
         );
       } catch {
@@ -217,21 +211,24 @@ export function WithdrawModal({ isOpen, onClose }: WithdrawModalProps) {
       }
 
       setReceiptData(res);
-      await refreshWallet();
       setStep("SUCCESS");
 
       try {
         confetti({
           particleCount: 60,
           spread: 70,
-          origin: { y: 0.6 },
+          origin: { y: 0.65 },
           colors: ["#10b981", "#3b82f6", "#f59e0b", "#e03c31"],
         });
       } catch {
         // ignore
       }
 
-      toast.success(`Đã rút ${formatCurrency(amount)} về tài khoản ${selectedBank.name} thành công!`);
+      toast.success(`Đã rút ${formatCurrency(amount)} về tài khoản ${registeredBankName} thành công!`);
+
+      // Cập nhật số dư ví ngầm sau khi đã chuyển sang màn hình SUCCESS
+      refreshWallet();
+      refetchWallet();
     } catch (err: any) {
       const errMsg = err?.data?.message || err?.message || "Có lỗi xảy ra khi thực hiện rút tiền";
       toast.error(errMsg);
@@ -249,7 +246,7 @@ export function WithdrawModal({ isOpen, onClose }: WithdrawModalProps) {
           <span>
             {step === "FORM"
               ? "Rút tiền về tài khoản ngân hàng"
-              : "Chi tiết giao dịch rút tiền"}
+              : "Chi tiết giao dịch"}
           </span>
         </div>
       }
@@ -509,21 +506,28 @@ export function WithdrawModal({ isOpen, onClose }: WithdrawModalProps) {
 
             <div className="flex justify-between items-center">
               <span className="text-slate-500 font-medium">Ngân hàng nhận</span>
-              <span className="font-semibold text-slate-800">{receiptData?.bankName}</span>
+              <span className="font-semibold text-slate-800">
+                {receiptData?.bankName || registeredBankName}
+              </span>
             </div>
 
             <div className="flex justify-between items-center">
               <span className="text-slate-500 font-medium">Số tài khoản</span>
               <span className="font-mono font-bold text-slate-900">
-                {receiptData?.accountNumber}
+                {receiptData?.accountNumber || registeredAccountNumber}
               </span>
             </div>
 
             <div className="flex justify-between items-center">
               <span className="text-slate-500 font-medium">Chủ tài khoản</span>
               <span className="font-bold text-slate-900 uppercase">
-                {receiptData?.accountHolderName}
+                {receiptData?.accountHolderName || registeredAccountHolder}
               </span>
+            </div>
+
+            <div className="flex justify-between items-center">
+              <span className="text-slate-500 font-medium">Phương thức</span>
+              <span className="font-semibold text-slate-800">Chuyển nhanh Napas 24/7 (PayOS Payout)</span>
             </div>
 
             <div className="flex justify-between items-center">
@@ -543,13 +547,15 @@ export function WithdrawModal({ isOpen, onClose }: WithdrawModalProps) {
             <div className="flex justify-between items-center pt-2 border-t border-slate-200/80">
               <span className="text-slate-500 font-medium">Số dư ví sau giao dịch</span>
               <span className="font-bold text-sm text-[#e03c31]">
-                {formatCurrency(receiptData?.newBalance ?? (walletBalance - amount))}
+                {formatCurrency(
+                  receiptData?.newBalance ?? Math.max(0, walletBalance - (receiptData?.amount || amount))
+                )}
               </span>
             </div>
           </div>
 
-          {/* Nút hoàn tất */}
-          <div className="w-full pt-1">
+          {/* Nút hành động */}
+          <div className="w-full pt-1 space-y-2">
             <Button
               type="button"
               variant="primary"
@@ -559,6 +565,9 @@ export function WithdrawModal({ isOpen, onClose }: WithdrawModalProps) {
             >
               Hoàn tất
             </Button>
+            <p className="text-[11px] text-slate-400">
+              Tiền đã được chuyển vào tài khoản ngân hàng thụ hưởng qua cổng Napas 24/7.
+            </p>
           </div>
         </div>
       )}
