@@ -121,6 +121,9 @@ export default function AccountSettingsPage() {
   const [isSavingBank, setIsSavingBank] = useState(false);
   const [isLookupVerified, setIsLookupVerified] = useState(Boolean(user?.bankAccountNumber));
   const [lookupError, setLookupError] = useState<string | null>(null);
+  const [isDebouncing, setIsDebouncing] = useState(false);
+
+  const isCheckingAccount = isDebouncing || isLookingUp;
 
   // Password Form State
   const [currentPassword, setCurrentPassword] = useState("");
@@ -133,9 +136,17 @@ export default function AccountSettingsPage() {
   // 2FA Security State
   const [twoFactorAuth, setTwoFactorAuth] = useState(true);
 
-  // Sync state when authenticated user data is fetched
+  const verifiedAccountRef = React.useRef<{
+    bankId: string;
+    accountNumber: string;
+    holderName: string;
+  } | null>(null);
+  const initialSyncedUserId = React.useRef<string | null>(null);
+
+  // Sync state when authenticated user data is fetched (chỉ sync 1 lần ban đầu theo userId)
   React.useEffect(() => {
-    if (user) {
+    if (user && initialSyncedUserId.current !== user.id) {
+      initialSyncedUserId.current = user.id;
       setFullName(user.fullName || "");
       setTaxCode(user.taxCode || "");
       setPhone(user.phoneNumber || "");
@@ -145,18 +156,29 @@ export default function AccountSettingsPage() {
       setCompanyName(user.companyName || "");
       setAvatar(user.avatarUrl || "");
 
-      setBankId(user.bankCode || "MB");
+      const initialBankCode = user.bankCode || "MB";
+      setBankId(initialBankCode);
       const hasValidDbBank = Boolean(
         user.bankAccountNumber &&
         user.bankAccountNumber.trim().length >= 6 &&
         user.bankAccountHolder &&
         user.bankAccountHolder.trim().length >= 2
       );
-      setAccountNumber(hasValidDbBank ? user.bankAccountNumber || "" : "");
-      setAccountHolderName(hasValidDbBank ? user.bankAccountHolder || "" : "");
+      const initialAcc = hasValidDbBank ? user.bankAccountNumber || "" : "";
+      const initialHolder = hasValidDbBank ? user.bankAccountHolder || "" : "";
+      setAccountNumber(initialAcc);
+      setAccountHolderName(initialHolder);
       setIsLookupVerified(hasValidDbBank);
       setLookupError(null);
       setAutoQrEnabled(user.bankAutoQr ?? true);
+
+      if (hasValidDbBank) {
+        verifiedAccountRef.current = {
+          bankId: initialBankCode,
+          accountNumber: initialAcc,
+          holderName: initialHolder,
+        };
+      }
     }
   }, [user]);
 
@@ -342,18 +364,56 @@ export default function AccountSettingsPage() {
 
   const handleBankChange = (newBankId: string) => {
     setBankId(newBankId);
+    if (
+      verifiedAccountRef.current?.bankId !== newBankId ||
+      verifiedAccountRef.current?.accountNumber !== accountNumber.trim()
+    ) {
+      setIsLookupVerified(false);
+      setAccountHolderName("");
+    } else {
+      setIsLookupVerified(true);
+      setAccountHolderName(verifiedAccountRef.current.holderName);
+      setLookupError(null);
+    }
   };
 
   const handleAccountNumberChange = (val: string) => {
     const clean = val.replace(/[^0-9]/g, "");
     setAccountNumber(clean);
+    if (
+      verifiedAccountRef.current?.accountNumber !== clean ||
+      verifiedAccountRef.current?.bankId !== bankId
+    ) {
+      setIsLookupVerified(false);
+      if (clean.length < 6) {
+        setAccountHolderName("");
+      }
+    } else {
+      setIsLookupVerified(true);
+      setAccountHolderName(verifiedAccountRef.current.holderName);
+      setLookupError(null);
+    }
   };
 
   // Tự động kiểm tra và nhận diện STK thật/ảo liên tục khi người dùng nhập
   React.useEffect(() => {
     const cleanAccNo = accountNumber.trim();
 
-    // Nếu trùng khớp với tài khoản hợp lệ (từ 6 số trở lên) đã lưu trong hồ sơ DB
+    // 1. Nếu cặp (bankId, cleanAccNo) này ĐÃ ĐƯỢC XÁC THỰC THÀNH CÔNG -> giữ nguyên, không xóa, không gọi lại API
+    if (
+      verifiedAccountRef.current &&
+      verifiedAccountRef.current.bankId === bankId &&
+      verifiedAccountRef.current.accountNumber === cleanAccNo &&
+      cleanAccNo.length >= 6
+    ) {
+      setIsLookupVerified(true);
+      setAccountHolderName(verifiedAccountRef.current.holderName);
+      setLookupError(null);
+      setIsDebouncing(false);
+      return;
+    }
+
+    // 2. Nếu trùng khớp với tài khoản DB của user
     if (
       cleanAccNo.length >= 6 &&
       user?.bankAccountNumber &&
@@ -362,9 +422,15 @@ export default function AccountSettingsPage() {
       cleanAccNo === user.bankAccountNumber &&
       bankId === (user.bankCode || "MB")
     ) {
+      verifiedAccountRef.current = {
+        bankId,
+        accountNumber: cleanAccNo,
+        holderName: user.bankAccountHolder || "",
+      };
       setIsLookupVerified(true);
       setLookupError(null);
       setAccountHolderName(user.bankAccountHolder || "");
+      setIsDebouncing(false);
       return;
     }
 
@@ -372,6 +438,7 @@ export default function AccountSettingsPage() {
       setIsLookupVerified(false);
       setLookupError(null);
       setAccountHolderName("");
+      setIsDebouncing(false);
       return;
     }
 
@@ -379,6 +446,7 @@ export default function AccountSettingsPage() {
       setIsLookupVerified(false);
       setLookupError("Số tài khoản ngân hàng phải có tối thiểu 6 chữ số");
       setAccountHolderName("");
+      setIsDebouncing(false);
       return;
     }
 
@@ -387,6 +455,7 @@ export default function AccountSettingsPage() {
       setIsLookupVerified(false);
       setLookupError("Số tài khoản không hợp lệ (STK ảo gồm các số lặp lại)");
       setAccountHolderName("");
+      setIsDebouncing(false);
       return;
     }
 
@@ -403,6 +472,7 @@ export default function AccountSettingsPage() {
       setIsLookupVerified(false);
       setLookupError("Số tài khoản không hợp lệ (STK ảo dạng dãy số liên tiếp)");
       setAccountHolderName("");
+      setIsDebouncing(false);
       return;
     }
 
@@ -411,10 +481,13 @@ export default function AccountSettingsPage() {
       setIsLookupVerified(false);
       setLookupError("Số tài khoản không hợp lệ (STK ảo nghi ngờ số rác)");
       setAccountHolderName("");
+      setIsDebouncing(false);
       return;
     }
 
     // Thoả mãn các điều kiện định dạng ban đầu -> Tự động gọi API tra cứu (Debounce 450ms)
+    setIsLookupVerified(false);
+    setIsDebouncing(true);
     setLookupError(null);
     const timer = setTimeout(async () => {
       try {
@@ -424,9 +497,19 @@ export default function AccountSettingsPage() {
         }).unwrap();
 
         if (res?.accountName) {
-          setAccountHolderName(res.accountName);
+          const verifiedName = res.accountName.toUpperCase().trim();
+          verifiedAccountRef.current = {
+            bankId,
+            accountNumber: cleanAccNo,
+            holderName: verifiedName,
+          };
+          setAccountHolderName(verifiedName);
           setIsLookupVerified(true);
           setLookupError(null);
+        } else {
+          setIsLookupVerified(false);
+          setAccountHolderName("");
+          setLookupError("Không tìm thấy thông tin chủ tài khoản từ ngân hàng!");
         }
       } catch (err: any) {
         setIsLookupVerified(false);
@@ -435,14 +518,21 @@ export default function AccountSettingsPage() {
           err?.data?.message ||
           "Số tài khoản không tồn tại hoặc không hợp lệ tại ngân hàng này!";
         setLookupError(errMsg);
+      } finally {
+        setIsDebouncing(false);
       }
     }, 450);
 
-    return () => clearTimeout(timer);
-  }, [accountNumber, bankId, lookupBankAccount, user]);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [accountNumber, bankId, lookupBankAccount]);
 
   const handleSaveBankConfig = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSavingBank || isCheckingAccount) {
+      return;
+    }
     if (!accountNumber.trim()) {
       toast.error("Vui lòng nhập số tài khoản ngân hàng!");
       return;
@@ -1147,7 +1237,7 @@ export default function AccountSettingsPage() {
                         }`}
                       />
                       <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none">
-                        {isLookingUp ? (
+                        {isCheckingAccount ? (
                           <Loader2 className="w-4 h-4 text-slate-400 animate-spin" />
                         ) : isLookupVerified && accountNumber ? (
                           <CheckCircle2 className="w-4 h-4 text-emerald-600" />
@@ -1166,9 +1256,9 @@ export default function AccountSettingsPage() {
                       type="text"
                       value={accountHolderName}
                       readOnly
-                      placeholder={isLookingUp ? "Đang tra cứu từ ngân hàng..." : "Tự động hiển thị khi nhập đúng STK"}
+                      placeholder={isCheckingAccount ? "Đang tra cứu từ ngân hàng..." : "Tự động hiển thị khi nhập đúng STK"}
                       className={`w-full text-xs font-bold uppercase px-3 py-2.5 rounded-lg border outline-none transition-colors ${
-                        isLookupVerified && accountHolderName
+                        isLookupVerified && accountHolderName && !isCheckingAccount
                           ? "bg-slate-50 border-emerald-300 text-emerald-950 font-mono tracking-wider cursor-not-allowed"
                           : "bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed"
                       }`}
@@ -1176,51 +1266,64 @@ export default function AccountSettingsPage() {
                   </div>
                 </div>
 
-                {isLookingUp && (
+                {isCheckingAccount && (
                   <p className="text-[11px] text-slate-500 font-medium flex items-center gap-1.5 bg-slate-100/80 px-3 py-1.5 rounded-lg border border-slate-200">
                     <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0 text-slate-400" />
                     Đang tra cứu tên chủ tài khoản qua Napas 24/7...
                   </p>
                 )}
 
-                {isLookupVerified && !lookupError && accountNumber && accountHolderName && (
+                {isLookupVerified && !lookupError && !isCheckingAccount && accountNumber && accountHolderName && (
                   <p className="text-[11px] text-emerald-700 font-semibold flex items-center gap-1.5 bg-emerald-50/80 px-3 py-1.5 rounded-lg border border-emerald-200">
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                     Đã xác thực Napas 24/7: <strong className="font-bold text-emerald-950">{accountHolderName}</strong>
                   </p>
                 )}
 
-                {lookupError && (
+                {lookupError && !isCheckingAccount && (
                   <p className="text-[11px] text-rose-600 font-medium flex items-center gap-1.5 bg-rose-50/80 px-3 py-1.5 rounded-lg border border-rose-200">
                     <XCircle className="w-3.5 h-3.5 text-rose-500 shrink-0" />
                     {lookupError}
                   </p>
                 )}
 
-                <Button
-                  type="submit"
-                  disabled={isSavingBank || !isLookupVerified || isLookingUp}
-                  variant="primary"
-                  size="md"
-                  className={`w-full font-bold text-xs mt-2 transition-all shadow-xs cursor-pointer ${
-                    isLookupVerified && !isLookingUp
-                      ? "bg-emerald-600 hover:bg-emerald-700 text-white"
-                      : "bg-slate-200 text-slate-400 cursor-not-allowed"
-                  }`}
-                >
-                  {isSavingBank ? (
-                    <>
-                      <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" /> Đang lưu vào hệ thống...
-                    </>
-                  ) : (
-                    <>
-                      <CreditCard className="w-3.5 h-3.5 mr-1.5" /> Lưu tài khoản ngân hàng nhận tiền
-                    </>
-                  )}
-                </Button>
-                {!isLookupVerified && !lookupError && !isLookingUp && (
-                  <p className="text-[11px] text-slate-500 text-center font-normal pt-0.5">
-                    * Nhập số tài khoản ngân hàng hợp lệ để hệ thống tự động xác thực trước khi lưu.
+                {/* Khi đang tra cứu/load: Cho button chìm đi hoàn toàn, vô hiệu hóa để tránh bấm nhầm gây lỗi */}
+                {isCheckingAccount && (
+                  <button
+                    type="button"
+                    disabled
+                    aria-disabled="true"
+                    className="w-full font-bold text-xs mt-2 py-2.5 px-4 rounded-lg bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed opacity-75 pointer-events-none select-none flex items-center justify-center gap-1.5 transition-all shadow-none"
+                  >
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-slate-400" />
+                    Đang kiểm tra tài khoản ngân hàng...
+                  </button>
+                )}
+
+                {/* Nút chỉ hiện ra khi đã load và xác thực Napas 24/7 thành công */}
+                {isLookupVerified && !isCheckingAccount && (
+                  <Button
+                    type="submit"
+                    disabled={isSavingBank}
+                    variant="primary"
+                    size="md"
+                    className="w-full font-bold text-xs mt-2 bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition-all cursor-pointer select-none flex items-center justify-center gap-1.5"
+                  >
+                    {isSavingBank ? (
+                      <>
+                        <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" /> Đang lưu vào hệ thống...
+                      </>
+                    ) : (
+                      <>
+                        <CreditCard className="w-3.5 h-3.5 mr-1.5" /> Lưu tài khoản ngân hàng nhận tiền
+                      </>
+                    )}
+                  </Button>
+                )}
+
+                {!isLookupVerified && !lookupError && !isCheckingAccount && (
+                  <p className="text-[11px] text-slate-500 text-center font-normal pt-1">
+                    * Nhập số tài khoản ngân hàng hợp lệ để hệ thống tự động xác thực Napas 24/7 trước khi lưu.
                   </p>
                 )}
               </form>
