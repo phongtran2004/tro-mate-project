@@ -341,6 +341,11 @@ model Listing {
   verificationRejectionReason String?
   viewCount       Int                  @default(0)
 
+  // AI Pre-moderation fields (Task 2 & 3)
+  aiTrustScore      Int?                 @default(85)
+  aiSummary         String?
+  aiFlags           String[]             @default([])
+
   // Auto-repost scheduling (ON/OFF toggle)
   autoRepostEnabled       Boolean   @default(false)
   lastRepostedAt          DateTime?

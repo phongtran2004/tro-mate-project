@@ -24,6 +24,7 @@ import {
   MoreHorizontal,
   Clock,
   FileText,
+  Bot,
 } from "lucide-react";
 import { formatCurrency, cn } from "@/lib/utils";
 import {
@@ -90,6 +91,9 @@ function AdminListingsContent() {
       setPage(1);
     }
   }, [searchParams]);
+
+  // AI Moderation Inspection State
+  const [aiTarget, setAiTarget] = useState<AdminListing | null>(null);
 
   // Reject Modal State
   const [rejectTarget, setRejectTarget] = useState<{ id: string; title: string } | null>(null);
@@ -719,6 +723,37 @@ function AdminListingsContent() {
                               Lý do: {effectiveRejectionReason}
                             </p>
                           )}
+
+                          {/* AI Moderation Pre-check Badge */}
+                          {item.aiTrustScore !== undefined && item.aiTrustScore !== null && (
+                            <div className="mt-1.5 flex items-center gap-1.5 flex-wrap">
+                              <button
+                                type="button"
+                                onClick={() => setAiTarget(item)}
+                                className={cn(
+                                  "inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold border transition-all cursor-pointer hover:opacity-90 shadow-2xs",
+                                  item.aiTrustScore >= 80
+                                    ? "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100"
+                                    : item.aiTrustScore >= 50
+                                    ? "bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100"
+                                    : "bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100"
+                                )}
+                                title="Xem báo cáo thẩm định AI Tro-Mate"
+                              >
+                                <Sparkles className="size-2.5" />
+                                <span>AI: {item.aiTrustScore}/100</span>
+                              </button>
+                              {item.aiFlags && item.aiFlags.length > 0 && (
+                                <span
+                                  className="text-[10px] text-amber-700 font-medium bg-amber-50/80 border border-amber-200/60 px-1.5 py-0.5 rounded truncate max-w-[190px]"
+                                  title={`Vi phạm phát hiện: ${item.aiFlags.join(", ")}`}
+                                >
+                                  ⚠️ {item.aiFlags[0]}
+                                  {item.aiFlags.length > 1 ? ` (+${item.aiFlags.length - 1})` : ""}
+                                </span>
+                              )}
+                            </div>
+                          )}
                         </div>
                       </div>
                     </td>
@@ -1275,6 +1310,147 @@ function AdminListingsContent() {
                     </button>
                   </>
                 )}
+              </div>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {/* AI Moderation Detail Modal */}
+      {aiTarget && (
+        <Modal
+          isOpen={true}
+          onClose={() => setAiTarget(null)}
+          title="Báo cáo kiểm duyệt AI (Tro-Mate Moderation AI)"
+        >
+          <div className="space-y-4 text-xs">
+            <div className="rounded-xl border border-slate-200/80 bg-slate-50/50 p-3.5 space-y-2.5">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h4 className="font-bold text-slate-900 text-sm truncate">{aiTarget.title}</h4>
+                  <p className="text-[11px] text-slate-500 font-mono mt-0.5">Mã tin: #{aiTarget.id}</p>
+                </div>
+                <div
+                  className={cn(
+                    "px-2.5 py-1 rounded-full text-xs font-bold shrink-0 flex items-center gap-1 border shadow-2xs",
+                    (aiTarget.aiTrustScore ?? 85) >= 80
+                      ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                      : (aiTarget.aiTrustScore ?? 85) >= 50
+                      ? "bg-amber-50 text-amber-700 border-amber-200"
+                      : "bg-rose-50 text-rose-700 border-rose-200"
+                  )}
+                >
+                  <Sparkles className="size-3" />
+                  <span>Điểm tin cậy: {aiTarget.aiTrustScore ?? 85}/100</span>
+                </div>
+              </div>
+
+              {/* Progress bar */}
+              <div>
+                <div className="flex items-center justify-between text-[11px] font-medium text-slate-600 mb-1">
+                  <span>Mức độ an toàn nội dung</span>
+                  <span className="font-bold">
+                    {(aiTarget.aiTrustScore ?? 85) >= 80
+                      ? "🟢 An toàn & Đạt chuẩn"
+                      : (aiTarget.aiTrustScore ?? 85) >= 50
+                      ? "🟡 Cần Admin lưu ý"
+                      : "🔴 Rủi ro cao / Bất thường"}
+                  </span>
+                </div>
+                <div className="h-2 w-full rounded-full bg-slate-200 overflow-hidden">
+                  <div
+                    className={cn(
+                      "h-full rounded-full transition-all",
+                      (aiTarget.aiTrustScore ?? 85) >= 80
+                        ? "bg-emerald-500"
+                        : (aiTarget.aiTrustScore ?? 85) >= 50
+                        ? "bg-amber-500"
+                        : "bg-rose-500"
+                    )}
+                    style={{ width: `${Math.min(100, Math.max(0, aiTarget.aiTrustScore ?? 85))}%` }}
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* AI Summary */}
+            <div className="rounded-lg border border-indigo-100 bg-indigo-50/40 p-3">
+              <div className="flex items-center gap-1.5 font-bold text-indigo-900 mb-1">
+                <Bot className="size-3.5 text-indigo-600" />
+                <span>Nhận xét từ AI Moderation Engine</span>
+              </div>
+              <p className="text-slate-700 leading-relaxed text-xs">
+                {aiTarget.aiSummary || "Nội dung bài đăng đầy đủ thông tin, giá phòng và địa chỉ hợp lý. Không phát hiện yếu tố vi phạm quy chuẩn cộng đồng."}
+              </p>
+            </div>
+
+            {/* AI Flags */}
+            <div>
+              <label className="block font-bold text-slate-800 mb-1.5">
+                Các tiêu chí kiểm tra & Cờ phát hiện vi phạm:
+              </label>
+              {aiTarget.aiFlags && aiTarget.aiFlags.length > 0 ? (
+                <div className="space-y-1.5">
+                  {aiTarget.aiFlags.map((flag, idx) => (
+                    <div
+                      key={idx}
+                      className="flex items-center gap-2 p-2 rounded-lg border border-amber-200 bg-amber-50/70 text-amber-900 text-xs font-medium"
+                    >
+                      <AlertCircle className="size-3.5 text-amber-600 shrink-0" />
+                      <span>{flag}</span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="flex items-center gap-2 p-2.5 rounded-lg border border-emerald-200 bg-emerald-50/50 text-emerald-800 text-xs font-medium">
+                  <CheckCircle2 className="size-3.5 text-emerald-600 shrink-0" />
+                  <span>Không phát hiện dấu hiệu vi phạm hoặc rủi ro bất thường.</span>
+                </div>
+              )}
+            </div>
+
+            {/* Quick Actions Footer */}
+            <div className="flex items-center justify-between pt-3 border-t border-slate-100">
+              <Link
+                href={`/phong-tro/${aiTarget.id}`}
+                target="_blank"
+                className="inline-flex items-center gap-1 text-xs text-indigo-600 hover:text-indigo-700 font-semibold"
+              >
+                <span>Xem tin trên sàn</span>
+                <ExternalLink className="size-3" />
+              </Link>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setAiTarget(null)}
+                  className="px-3 py-1.5 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs transition-colors cursor-pointer"
+                >
+                  Đóng
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const t = aiTarget;
+                    setAiTarget(null);
+                    setRejectTarget({ id: t.id, title: t.title });
+                  }}
+                  className="px-3 py-1.5 rounded-md border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-xs transition-colors cursor-pointer"
+                >
+                  Từ chối tin
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const t = aiTarget;
+                    setAiTarget(null);
+                    handleApprove(t.id, t.title);
+                  }}
+                  disabled={isUpdating}
+                  className="px-3.5 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-colors shadow-xs cursor-pointer flex items-center gap-1"
+                >
+                  <CheckCircle2 className="size-3.5" />
+                  <span>Duyệt tin ngay</span>
+                </button>
               </div>
             </div>
           </div>

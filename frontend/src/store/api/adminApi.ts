@@ -48,6 +48,9 @@ export interface AdminListing {
   vipTier: 'NORMAL' | 'VIP_SILVER' | 'VIP_GOLD' | 'VIP_DIAMOND';
   priorityLevel: number;
   rejectionReason?: string | null;
+  aiTrustScore?: number | null;
+  aiSummary?: string | null;
+  aiFlags?: string[];
   viewCount: number;
   createdAt: string;
   publishedAt?: string | null;

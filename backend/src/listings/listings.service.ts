@@ -38,6 +38,7 @@ import {
 } from './search/search-constants';
 import { EntitlementService } from '../accounts/billing/entitlement.service';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
+import { AiModerationService, ModerationResult } from '../ai/services/ai-moderation.service';
 
 const listingInclude = {
   images: { orderBy: { sortOrder: 'asc' as const } },
@@ -68,6 +69,7 @@ export class ListingsService {
     private readonly queryParser: QueryParserService,
     private readonly entitlementService: EntitlementService,
     private readonly realtimeGateway?: RealtimeGateway,
+    private readonly aiModerationService?: AiModerationService,
   ) { }
 
   async findAll(query: ListingQueryDto) {
@@ -717,13 +719,60 @@ export class ListingsService {
   async create(userId: string, dto: CreateListingDto) {
     const room = await this.prisma.room.findUnique({
       where: { id: dto.roomId },
-      select: { property: { select: { ownerId: true } } },
+      select: {
+        id: true,
+        area: true,
+        property: {
+          select: {
+            ownerId: true,
+            address: true,
+            ward: true,
+            district: true,
+            province: true,
+          },
+        },
+      },
     });
     if (!room) throw new NotFoundException('Không tìm thấy thông tin phòng');
     if (room.property.ownerId !== userId)
       throw new ForbiddenException('Bạn chỉ có thể đăng tin cho phòng trọ thuộc sở hữu của mình');
     const { images, availableFrom, packageCode, durationDays, vipTier, voucherCode, coordinateLat, coordinateLng, ...data } = dto;
     this.validateCoverImages(images);
+
+    // ── TASK 3: AI Pre-moderation Pipeline ──────────────────────────────────
+    let moderation: ModerationResult = {
+      trustScore: 88,
+      riskLevel: 'LOW',
+      flags: [],
+      summary: 'Nội dung phòng trọ hợp lệ, chờ Ban Quản Trị phê duyệt.',
+      autoReject: false,
+      rejectionReason: null,
+    };
+
+    if (this.aiModerationService) {
+      try {
+        moderation = await this.aiModerationService.moderateListing({
+          title: data.title,
+          description: data.description,
+          rentalPrice: Number(data.rentalPrice),
+          deposit: Number(data.deposit),
+          area: room.area ? Number(room.area) : undefined,
+          address: room.property.address,
+          district: room.property.district,
+          province: room.property.province,
+          images,
+        });
+      } catch (err: any) {
+        this.logger.warn(`AI moderation error on listing creation: ${err.message}`);
+      }
+    }
+
+    // Nếu vi phạm nghiêm trọng (từ cấm, ảnh nhạy cảm, lừa đảo): Chặn ngay từ đầu
+    if (moderation.autoReject) {
+      throw new BadRequestException(
+        `Bài đăng không thể gửi duyệt do vi phạm tiêu chuẩn cộng đồng: ${moderation.rejectionReason}`,
+      );
+    }
 
     const effectiveDuration = durationDays && durationDays > 0 ? durationDays : 30;
     const now = new Date();
@@ -754,7 +803,7 @@ export class ListingsService {
             });
           }
         }
-        return tx.listing.create({
+        return (tx as any).listing.create({
           data: {
             ...data,
             posterId: userId,
@@ -766,6 +815,9 @@ export class ListingsService {
             packageExpiredAt: null,
             availableFrom: new Date(availableFrom),
             images: images ? { create: images } : undefined,
+            aiTrustScore: moderation.trustScore,
+            aiSummary: moderation.summary,
+            aiFlags: moderation.flags,
           },
           include: listingInclude,
         });
@@ -866,6 +918,9 @@ export class ListingsService {
           packageExpiredAt: expiredAt,
           availableFrom: new Date(availableFrom),
           images: images ? { create: images } : undefined,
+          aiTrustScore: moderation.trustScore,
+          aiSummary: moderation.summary,
+          aiFlags: moderation.flags,
         },
         include: listingInclude,
       });

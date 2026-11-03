@@ -8,6 +8,8 @@ import { AiListingGeneratorService } from './services/ai-listing-generator.servi
 import { AiCopilotService } from './services/ai-copilot.service';
 import { SemanticQueryParser } from './parsers/semantic-query.parser';
 
+import { AiModerationService } from './services/ai-moderation.service';
+
 @Module({
   imports: [ConfigModule],
   controllers: [AiController],
@@ -18,12 +20,14 @@ import { SemanticQueryParser } from './parsers/semantic-query.parser';
     SemanticQueryParser,
     AiListingGeneratorService,
     AiCopilotService,
+    AiModerationService,
   ],
   exports: [
     CircuitBreakerService,
     SemanticQueryParser,
     AiListingGeneratorService,
     AiCopilotService,
+    AiModerationService,
     GeminiProvider,
   ],
 })
