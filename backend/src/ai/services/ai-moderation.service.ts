@@ -29,9 +29,10 @@ export interface ModerationResult {
 
 // Từ ngữ khiêu dâm, 18+, mại dâm trá hình
 const SENSITIVE_KEYWORDS = [
-  'gái gọi', 'bán dâm', 'massage a-z', 'matxa kích dục', 'tình một đêm',
-  'sugar baby', 'sugar daddy', 'bao nuôi kín đáo', 'tìm bạn tình', 'chat sex',
-  'khiêu dâm', 'lộ clip', 'phim sex', 'sex tour',
+  'gái gọi', 'gái bao', 'gái dịch vụ', 'gái xinh phục vụ', 'gái tươi mát', 'bao gái',
+  'tuyển gái', 'bán dâm', 'massage a-z', 'matxa kích dục', 'tình một đêm',
+  'sugar baby', 'sugar daddy', 'bao nuôi kín đáo', 'bao nuôi', 'tìm bạn tình', 'chat sex',
+  'khiêu dâm', 'lộ clip', 'phim sex', 'sex tour', 'kích dục', 'dâm đãng',
 ];
 
 // Lừa đảo cọc, đa cấp, tín dụng đen, cờ bạc
