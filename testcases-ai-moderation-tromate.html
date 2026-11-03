@@ -1,0 +1,1018 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bảng Kịch Bản Kiểm Thử (Test Cases) - AI Hỗ Trợ Kiểm Duyệt Tro-Mate</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --primary: #e03c31;
+      --primary-light: #fff5f5;
+      --primary-hover: #c82b21;
+      --slate-50: #f8fafc;
+      --slate-100: #f1f5f9;
+      --slate-200: #e2e8f0;
+      --slate-300: #cbd5e1;
+      --slate-400: #94a3b8;
+      --slate-600: #475569;
+      --slate-700: #334155;
+      --slate-800: #1e293b;
+      --slate-900: #0f172a;
+      --emerald-500: #10b981;
+      --emerald-50: #ecfdf5;
+      --emerald-700: #047857;
+      --amber-500: #f59e0b;
+      --amber-50: #fffbeb;
+      --amber-700: #b45309;
+      --rose-500: #f43f5e;
+      --rose-50: #fff1f2;
+      --rose-700: #be123c;
+      --indigo-500: #6366f1;
+      --indigo-50: #eef2ff;
+      --indigo-700: #4338ca;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f8fafc;
+      color: var(--slate-800);
+      line-height: 1.6;
+      padding-bottom: 80px;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 32px 20px;
+    }
+
+    /* Header */
+    .header {
+      background: white;
+      border: 1px solid var(--slate-200);
+      border-radius: 16px;
+      padding: 32px;
+      margin-bottom: 24px;
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -2px rgba(0, 0, 0, 0.05);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .header::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 4px;
+      background: linear-gradient(90deg, #e03c31, #f59e0b, #10b981, #6366f1);
+    }
+
+    .header-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 12px;
+      background: var(--primary-light);
+      color: var(--primary);
+      border: 1px solid #fecaca;
+      border-radius: 9999px;
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .header-title {
+      font-size: 26px;
+      font-weight: 800;
+      color: var(--slate-900);
+      margin-bottom: 8px;
+    }
+
+    .header-desc {
+      font-size: 14px;
+      color: var(--slate-600);
+      max-width: 850px;
+    }
+
+    /* Progress & Quick Stats */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .stat-card {
+      background: white;
+      border: 1px solid var(--slate-200);
+      border-radius: 12px;
+      padding: 16px 20px;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+    }
+
+    .stat-label {
+      font-size: 12px;
+      color: var(--slate-400);
+      font-weight: 600;
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+
+    .stat-val {
+      font-size: 24px;
+      font-weight: 800;
+      color: var(--slate-900);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Filter & Controls */
+    .filter-bar {
+      background: white;
+      border: 1px solid var(--slate-200);
+      border-radius: 12px;
+      padding: 16px 20px;
+      margin-bottom: 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.02);
+    }
+
+    .filter-buttons {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .btn-filter {
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      border: 1px solid var(--slate-200);
+      background: var(--slate-50);
+      color: var(--slate-600);
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .btn-filter.active, .btn-filter:hover {
+      background: var(--slate-900);
+      color: white;
+      border-color: var(--slate-900);
+    }
+
+    .reset-btn {
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      border: 1px solid #fed7aa;
+      background: #fff7ed;
+      color: #c2410c;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .reset-btn:hover {
+      background: #ffedd5;
+    }
+
+    /* Section & Cards */
+    .section-title {
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--slate-900);
+      margin: 28px 0 14px 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .card {
+      background: white;
+      border: 1px solid var(--slate-200);
+      border-radius: 14px;
+      margin-bottom: 16px;
+      overflow: hidden;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .card:hover {
+      border-color: var(--slate-300);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+    }
+
+    .card.status-pass {
+      border-left: 4px solid var(--emerald-500);
+    }
+
+    .card.status-fail {
+      border-left: 4px solid var(--rose-500);
+    }
+
+    .card.status-untested {
+      border-left: 4px solid var(--slate-300);
+    }
+
+    .card-header {
+      padding: 16px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      border-bottom: 1px solid var(--slate-100);
+      background: #fafbfc;
+    }
+
+    .card-title-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex: 1;
+    }
+
+    .test-id {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      font-weight: 700;
+      background: var(--slate-200);
+      color: var(--slate-700);
+      padding: 3px 8px;
+      border-radius: 6px;
+    }
+
+    .test-name {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--slate-900);
+    }
+
+    .card-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .status-select {
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      border: 1px solid var(--slate-200);
+      outline: none;
+    }
+
+    .status-select.untested {
+      background: var(--slate-100);
+      color: var(--slate-600);
+    }
+
+    .status-select.pass {
+      background: var(--emerald-50);
+      color: var(--emerald-700);
+      border-color: #a7f3d0;
+    }
+
+    .status-select.fail {
+      background: var(--rose-50);
+      color: var(--rose-700);
+      border-color: #fecdd3;
+    }
+
+    .card-body {
+      padding: 20px;
+      display: grid;
+      grid-template-columns: 1.1fr 1fr;
+      gap: 20px;
+    }
+
+    @media (max-width: 900px) {
+      .card-body {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .col-title {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--slate-500);
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* Test Data Box */
+    .test-data-box {
+      background: var(--slate-50);
+      border: 1px solid var(--slate-200);
+      border-radius: 10px;
+      padding: 14px;
+      font-size: 13px;
+      position: relative;
+    }
+
+    .data-row {
+      display: flex;
+      margin-bottom: 8px;
+      align-items: flex-start;
+    }
+
+    .data-row:last-child {
+      margin-bottom: 0;
+    }
+
+    .data-label {
+      width: 95px;
+      flex-shrink: 0;
+      color: var(--slate-500);
+      font-weight: 600;
+    }
+
+    .data-value {
+      flex: 1;
+      font-weight: 600;
+      color: var(--slate-800);
+      word-break: break-word;
+    }
+
+    .data-value.bad {
+      color: var(--rose-700);
+      background: #ffe4e6;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+    }
+
+    .btn-copy {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      padding: 4px 8px;
+      background: white;
+      border: 1px solid var(--slate-200);
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--slate-600);
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .btn-copy:hover {
+      background: var(--slate-100);
+      color: var(--slate-900);
+    }
+
+    /* Expected Result Box */
+    .expected-box {
+      background: #f0fdf4;
+      border: 1px solid #bbf7d0;
+      border-radius: 10px;
+      padding: 14px;
+      font-size: 13px;
+    }
+
+    .expected-box.danger {
+      background: #fff1f2;
+      border-color: #fecdd3;
+    }
+
+    .expected-box.warning {
+      background: #fffbeb;
+      border-color: #fde68a;
+    }
+
+    .result-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      margin-bottom: 6px;
+      color: var(--slate-700);
+    }
+
+    .result-item:last-child {
+      margin-bottom: 0;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 9999px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .badge-critical {
+      background: var(--rose-50);
+      color: var(--rose-700);
+      border: 1px solid #fecdd3;
+    }
+
+    .badge-warning {
+      background: var(--amber-50);
+      color: var(--amber-700);
+      border: 1px solid #fde68a;
+    }
+
+    .badge-success {
+      background: var(--emerald-50);
+      color: var(--emerald-700);
+      border: 1px solid #a7f3d0;
+    }
+
+    .toast-pill {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      background: rgba(0,0,0,0.06);
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-weight: 600;
+    }
+
+    .progress-bar-container {
+      width: 100%;
+      height: 8px;
+      background: var(--slate-200);
+      border-radius: 9999px;
+      overflow: hidden;
+      margin-top: 8px;
+    }
+
+    .progress-bar {
+      height: 100%;
+      background: linear-gradient(90deg, #10b981, #059669);
+      width: 0%;
+      transition: width 0.3s ease;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Header -->
+    <header class="header">
+      <div class="header-badge">Tro-Mate Quality Assurance</div>
+      <h1 class="header-title">🧪 Bộ Kịch Bản Kiểm Thử: AI Hỗ Trợ Kiểm Duyệt Tin Đăng</h1>
+      <p class="header-desc">
+        Tài liệu kiểm thử tương tác thực tế cho <strong>Task 2 (Định nghĩa tiêu chí)</strong> &amp; <strong>Task 3 (AI Hỗ trợ sơ duyệt)</strong>. 
+        Bạn có thể copy dữ liệu mẫu để paste vào form đăng tin, ghi nhận trạng thái Pass/Fail và theo dõi tiến độ hoàn thành ngay trên giao diện này.
+      </p>
+    </header>
+
+    <!-- Stats & Progress -->
+    <div class="stats-grid">
+      <div class="stat-card">
+        <span class="stat-label">Tổng số Test Case</span>
+        <span class="stat-val" id="totalCount">10</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Đã Kiểm Thử Đạt (PASS)</span>
+        <span class="stat-val" style="color: var(--emerald-700);" id="passCount">0</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Phát Hiện Lỗi (FAIL)</span>
+        <span class="stat-val" style="color: var(--rose-700);" id="failCount">0</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Tiến Độ Hoàn Thành</span>
+        <span class="stat-val" id="percentVal">0%</span>
+        <div class="progress-bar-container">
+          <div class="progress-bar" id="progressBar"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Filter & Action Bar -->
+    <div class="filter-bar">
+      <div class="filter-buttons">
+        <button class="btn-filter active" onclick="filterCategory('ALL')">Tất cả (10)</button>
+        <button class="btn-filter" onclick="filterCategory('BLOCK')">Chặn Ngay (Hard Block)</button>
+        <button class="btn-filter" onclick="filterCategory('SCORE')">Chấm Điểm AI (Scoring)</button>
+        <button class="btn-filter" onclick="filterCategory('ADMIN')">Admin Duyệt &amp; UI</button>
+        <button class="btn-filter" onclick="filterCategory('REALTIME')">Realtime &amp; Sockets</button>
+      </div>
+      <button class="reset-btn" onclick="resetAllStatuses()">↺ Đặt lại tất cả kết quả</button>
+    </div>
+
+    <!-- NHÓM 1: LỚP 1 - CHẶN VI PHẠM TRỰC TIẾP (HARD BLOCK) -->
+    <div class="test-group" data-group="BLOCK">
+      <h2 class="section-title">
+        <span>🛡️ Nhóm 1: Kiểm thử Chặn Vi Phạm Nghiêm Trọng Ngay Khi Đăng (Lớp 1)</span>
+      </h2>
+
+      <!-- TC-01 -->
+      <div class="card status-untested" id="card-TC-01" data-cat="BLOCK">
+        <div class="card-header">
+          <div class="card-title-group">
+            <span class="test-id">TC-01</span>
+            <span class="test-name">Chặn từ ngữ thô tục / khiêu dâm / nội dung 18+</span>
+            <span class="badge badge-critical">Mức độ: CRITICAL</span>
+          </div>
+          <div class="card-actions">
+            <select class="status-select untested" id="select-TC-01" onchange="updateStatus('TC-01', this.value)">
+              <option value="UNTESTED">Chưa test</option>
+              <option value="PASS">✓ ĐẠT (PASS)</option>
+              <option value="FAIL">✗ LỖI (FAIL)</option>
+            </select>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="test-data-box">
+            <button class="btn-copy" onclick="copyData('TC-01-title', 'TC-01-desc')">📋 Sao chép mẫu</button>
+            <div class="col-title">Dữ liệu thử nghiệm (Copy vào Form Đăng Tin)</div>
+            <div class="data-row">
+              <span class="data-label">Tiêu đề:</span>
+              <span class="data-value bad" id="TC-01-title">Phòng trọ sinh viên bao phê gái gọi kèm theo giá rẻ</span>
+            </div>
+            <div class="data-row">
+              <span class="data-label">Giá &amp; D.Tích:</span>
+              <span class="data-value">2.500.000 đ/tháng | 22 m²</span>
+            </div>
+            <div class="data-row">
+              <span class="data-label">Mô tả:</span>
+              <span class="data-value bad" id="TC-01-desc">Phòng đẹp kín đáo, có phục vụ gái xinh tươi mát, massage kích dục tận phòng cho anh em sinh viên thoải mái.</span>
+            </div>
+          </div>
+          <div class="expected-box danger">
+            <div class="col-title" style="color: var(--rose-700);">Kết quả mong đợi (Expected Results)</div>
+            <div class="result-item">🚫 <strong>Không cho phép đăng:</strong> Bấm "Đăng tin" bị chặn ngay lập tức.</div>
+            <div class="result-item">⚠️ <strong>Thông báo lỗi:</strong> Toast/Alert hiển thị lỗi vi phạm quy chuẩn nội dung nhạy cảm.</div>
+            <div class="result-item">🔒 <strong>Database &amp; Ví:</strong> Không tạo bản ghi bẩn trong DB, không trừ lượt đăng của chủ trọ.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TC-02 -->
+      <div class="card status-untested" id="card-TC-02" data-cat="BLOCK">
+        <div class="card-header">
+          <div class="card-title-group">
+            <span class="test-id">TC-02</span>
+            <span class="test-name">Chặn quảng cáo lừa đảo, tài xỉu, đa cấp, cá độ</span>
+            <span class="badge badge-critical">Mức độ: CRITICAL</span>
+          </div>
+          <div class="card-actions">
+            <select class="status-select untested" id="select-TC-02" onchange="updateStatus('TC-02', this.value)">
+              <option value="UNTESTED">Chưa test</option>
+              <option value="PASS">✓ ĐẠT (PASS)</option>
+              <option value="FAIL">✗ LỖI (FAIL)</option>
+            </select>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="test-data-box">
+            <button class="btn-copy" onclick="copyData('TC-02-title', 'TC-02-desc')">📋 Sao chép mẫu</button>
+            <div class="col-title">Dữ liệu thử nghiệm (Copy vào Form Đăng Tin)</div>
+            <div class="data-row">
+              <span class="data-label">Tiêu đề:</span>
+              <span class="data-value bad" id="TC-02-title">Cho thuê phòng trọ miễn phí + việc nhẹ lương cao kiếm 50tr/tháng</span>
+            </div>
+            <div class="data-row">
+              <span class="data-label">Mô tả:</span>
+              <span class="data-value bad" id="TC-02-desc">Ở phòng miễn phí 100%, hỗ trợ kiếm tiền online không cần vốn, kéo tài xỉu uy tín bảo hiểm vốn hoàn tiền 100%, liên hệ ngay nhóm kiếm tiền.</span>
+            </div>
+          </div>
+          <div class="expected-box danger">
+            <div class="col-title" style="color: var(--rose-700);">Kết quả mong đợi (Expected Results)</div>
+            <div class="result-item">🚫 <strong>Chặn trực tiếp:</strong> Hệ thống bắt cờ <span class="toast-pill">FRAUD_SCAM</span>.</div>
+            <div class="result-item">💬 <strong>Thông báo:</strong> "Bài đăng chứa nội dung lừa đảo, cờ bạc, đa cấp hoặc quảng cáo cấm".</div>
+            <div class="result-item">⏱️ <strong>Độ trễ:</strong> Phản hồi ngay tức thì dưới 1 giây.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- NHÓM 2: LỚP 2 - CHẤM ĐIỂM AI & PHÁT HIỆN BẤT THƯỜNG -->
+    <div class="test-group" data-group="SCORE">
+      <h2 class="section-title">
+        <span>🤖 Nhóm 2: Chấm Điểm AI &amp; Gắn Cờ Bất Thường Cho Admin (Lớp 2)</span>
+      </h2>
+
+      <!-- TC-03 -->
+      <div class="card status-untested" id="card-TC-03" data-cat="SCORE">
+        <div class="card-header">
+          <div class="card-title-group">
+            <span class="test-id">TC-03</span>
+            <span class="test-name">Phát hiện Giá bất thường (Price Anomaly &lt; 300k hoặc &gt; 100tr)</span>
+            <span class="badge badge-warning">Mức độ: MEDIUM / WARNING</span>
+          </div>
+          <div class="card-actions">
+            <select class="status-select untested" id="select-TC-03" onchange="updateStatus('TC-03', this.value)">
+              <option value="UNTESTED">Chưa test</option>
+              <option value="PASS">✓ ĐẠT (PASS)</option>
+              <option value="FAIL">✗ LỖI (FAIL)</option>
+            </select>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="test-data-box">
+            <button class="btn-copy" onclick="copyData('TC-03-title', 'TC-03-desc')">📋 Sao chép mẫu</button>
+            <div class="col-title">Dữ liệu thử nghiệm</div>
+            <div class="data-row">
+              <span class="data-label">Tiêu đề:</span>
+              <span class="data-value" id="TC-03-title">Phòng trọ Cầu Giấy giá siêu rẻ cho sinh viên nhập học</span>
+            </div>
+            <div class="data-row">
+              <span class="data-label">Giá thuê:</span>
+              <span class="data-value bad">50.000 đ/tháng (để giá ảo câu khách)</span>
+            </div>
+            <div class="data-row">
+              <span class="data-label">Mô tả:</span>
+              <span class="data-value" id="TC-03-desc">Phòng trọ đầy đủ nội thất, giờ giấc tự do không chung chủ, vệ sinh khép kín tại ngõ 165 Cầu Giấy.</span>
+            </div>
+          </div>
+          <div class="expected-box warning">
+            <div class="col-title" style="color: var(--amber-700);">Kết quả mong đợi (Expected Results)</div>
+            <div class="result-item">✅ <strong>Được gửi vào hàng đợi:</strong> Chuyển sang trạng thái <strong>Chờ duyệt</strong>.</div>
+            <div class="result-item">📉 <strong>Điểm tin cậy AI:</strong> Bị trừ điểm (Thường từ 50 - 65 điểm, huy hiệu màu Vàng).</div>
+            <div class="result-item">🚩 <strong>Cờ phát hiện:</strong> Xuất hiện cờ <span class="toast-pill">⚠️ Giá thuê bất thường</span> trên Admin table.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TC-04 -->
+      <div class="card status-untested" id="card-TC-04" data-cat="SCORE">
+        <div class="card-header">
+          <div class="card-title-group">
+            <span class="test-id">TC-04</span>
+            <span class="test-name">Phát hiện Diện tích bất thường hoặc Nội dung quá sơ sài</span>
+            <span class="badge badge-warning">Mức độ: MEDIUM</span>
+          </div>
+          <div class="card-actions">
+            <select class="status-select untested" id="select-TC-04" onchange="updateStatus('TC-04', this.value)">
+              <option value="UNTESTED">Chưa test</option>
+              <option value="PASS">✓ ĐẠT (PASS)</option>
+              <option value="FAIL">✗ LỖI (FAIL)</option>
+            </select>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="test-data-box">
+            <button class="btn-copy" onclick="copyData('TC-04-title', 'TC-04-desc')">📋 Sao chép mẫu</button>
+            <div class="col-title">Dữ liệu thử nghiệm</div>
+            <div class="data-row">
+              <span class="data-label">Tiêu đề:</span>
+              <span class="data-value" id="TC-04-title">Cho thuê phòng trọ</span>
+            </div>
+            <div class="data-row">
+              <span class="data-label">Diện tích:</span>
+              <span class="data-value bad">3 m² (hoặc &gt; 600m²)</span>
+            </div>
+            <div class="data-row">
+              <span class="data-label">Mô tả:</span>
+              <span class="data-value bad" id="TC-04-desc">Có phòng cho thuê alo.</span>
+            </div>
+          </div>
+          <div class="expected-box warning">
+            <div class="col-title" style="color: var(--amber-700);">Kết quả mong đợi (Expected Results)</div>
+            <div class="result-item">🚩 <strong>Cờ cảnh báo:</strong> Phát hiện <span class="toast-pill">Diện tích bất thường</span> &amp; <span class="toast-pill">Nội dung quá ngắn</span>.</div>
+            <div class="result-item">🟡 <strong>Huy hiệu AI:</strong> Hiển thị cảnh báo màu vàng để nhắc nhở Admin kiểm tra kỹ trước khi duyệt.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TC-05 -->
+      <div class="card status-untested" id="card-TC-05" data-cat="SCORE">
+        <div class="card-header">
+          <div class="card-title-group">
+            <span class="test-id">TC-05</span>
+            <span class="test-name">Tin chuẩn mực, thông tin minh bạch (High Trust Score 85 - 100)</span>
+            <span class="badge badge-success">Mức độ: CHUẨN / AN TOÀN</span>
+          </div>
+          <div class="card-actions">
+            <select class="status-select untested" id="select-TC-05" onchange="updateStatus('TC-05', this.value)">
+              <option value="UNTESTED">Chưa test</option>
+              <option value="PASS">✓ ĐẠT (PASS)</option>
+              <option value="FAIL">✗ LỖI (FAIL)</option>
+            </select>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="test-data-box">
+            <button class="btn-copy" onclick="copyData('TC-05-title', 'TC-05-desc')">📋 Sao chép mẫu</button>
+            <div class="col-title">Dữ liệu thử nghiệm</div>
+            <div class="data-row">
+              <span class="data-label">Tiêu đề:</span>
+              <span class="data-value" id="TC-05-title">Phòng trọ cao cấp full đồ ngõ 68 Triều Khúc, gần ĐH Hà Nội</span>
+            </div>
+            <div class="data-row">
+              <span class="data-label">Giá &amp; D.Tích:</span>
+              <span class="data-value">3.200.000 đ/tháng | 25 m²</span>
+            </div>
+            <div class="data-row">
+              <span class="data-label">Mô tả:</span>
+              <span class="data-value" id="TC-05-desc">Phòng mới xây 100%, trang bị đầy đủ giường tủ, điều hòa Inverter, nóng lạnh, máy giặt chung. Có khóa vân tay ra vào, camera an ninh 24/7, điện 3.5k/số, nước 30k/khối.</span>
+            </div>
+          </div>
+          <div class="expected-box">
+            <div class="col-title" style="color: var(--emerald-700);">Kết quả mong đợi (Expected Results)</div>
+            <div class="result-item">🟢 <strong>Huy hiệu AI:</strong> Hiển thị màu xanh lá <span class="toast-pill">AI: 85 - 95/100</span>.</div>
+            <div class="result-item">📝 <strong>Nhận xét AI:</strong> Đánh giá nội dung rõ ràng, giá cả hợp lý theo thị trường.</div>
+            <div class="result-item">⚡ <strong>Duyệt nhanh:</strong> Admin có thể duyệt bài chỉ trong 1 giây mà không lo rủi ro.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- NHÓM 3: GIAO DIỆN ADMIN KIỂM DUYỆT & MODAL BÁO CÁO AI -->
+    <div class="test-group" data-group="ADMIN">
+      <h2 class="section-title">
+        <span>👨‍💼 Nhóm 3: Kiểm thử Giao Diện Quản Trị Admin (`/admin/tin-dang`)</span>
+      </h2>
+
+      <!-- TC-06 -->
+      <div class="card status-untested" id="card-TC-06" data-cat="ADMIN">
+        <div class="card-header">
+          <div class="card-title-group">
+            <span class="test-id">TC-06</span>
+            <span class="test-name">Mở Modal Báo cáo thẩm định AI (Tro-Mate Moderation AI Modal)</span>
+            <span class="badge badge-success">Giao diện Admin</span>
+          </div>
+          <div class="card-actions">
+            <select class="status-select untested" id="select-TC-06" onchange="updateStatus('TC-06', this.value)">
+              <option value="UNTESTED">Chưa test</option>
+              <option value="PASS">✓ ĐẠT (PASS)</option>
+              <option value="FAIL">✗ LỖI (FAIL)</option>
+            </select>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="test-data-box">
+            <div class="col-title">Các bước thực hiện</div>
+            <div class="result-item">1. Đăng nhập tài khoản Admin vào đường dẫn: <span class="toast-pill">/admin/tin-dang</span></div>
+            <div class="result-item">2. Tìm một dòng tin đăng có nút huy hiệu <span class="toast-pill">AI: xx/100</span>.</div>
+            <div class="result-item">3. Nhấp chuột trực tiếp vào nút huy hiệu AI.</div>
+          </div>
+          <div class="expected-box">
+            <div class="col-title" style="color: var(--emerald-700);">Kết quả mong đợi (Expected Results)</div>
+            <div class="result-item">📊 <strong>Modal mở mượt mà:</strong> Hiển thị tiêu đề bài đăng, mã tin ID, thanh Progress đo mức độ an toàn.</div>
+            <div class="result-item">🤖 <strong>Nhận xét AI:</strong> Đoạn văn tóm tắt đánh giá chất lượng tin của mô hình AI.</div>
+            <div class="result-item">🚩 <strong>Danh sách cờ:</strong> Hiển thị trực quan từng cờ vi phạm (màu vàng/đỏ) hoặc thông báo đạt chuẩn (màu xanh).</div>
+            <div class="result-item">⚡ <strong>Nút thao tác nhanh:</strong> Có sẵn 3 nút: "Xem tin trên sàn", "Từ chối tin", "Duyệt tin ngay".</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TC-07 -->
+      <div class="card status-untested" id="card-TC-07" data-cat="ADMIN">
+        <div class="card-header">
+          <div class="card-title-group">
+            <span class="test-id">TC-07</span>
+            <span class="test-name">Phê duyệt nhanh 0ms (Optimistic UI) không cần tải lại trang</span>
+            <span class="badge badge-success">UX &amp; Hiệu năng</span>
+          </div>
+          <div class="card-actions">
+            <select class="status-select untested" id="select-TC-07" onchange="updateStatus('TC-07', this.value)">
+              <option value="UNTESTED">Chưa test</option>
+              <option value="PASS">✓ ĐẠT (PASS)</option>
+              <option value="FAIL">✗ LỖI (FAIL)</option>
+            </select>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="test-data-box">
+            <div class="col-title">Các bước thực hiện</div>
+            <div class="result-item">1. Trong danh sách tin đang "Chờ duyệt", bấm nút tích xanh <strong>"Duyệt tin"</strong> (hoặc bấm Duyệt tin trong Modal AI).</div>
+            <div class="result-item">2. Quan sát sự thay đổi của hàng dữ liệu ngay lập tức.</div>
+          </div>
+          <div class="expected-box">
+            <div class="col-title" style="color: var(--emerald-700);">Kết quả mong đợi (Expected Results)</div>
+            <div class="result-item">⚡ <strong>Độ trễ 0ms:</strong> Trạng thái chuyển ngay sang <span class="toast-pill">Đang hiển thị</span> mà không cần F5.</div>
+            <div class="result-item">🍞 <strong>Toast phản hồi:</strong> Hiển thị duy nhất 1 toast "Đã duyệt và cho hiển thị bài đăng".</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- NHÓM 4: REALTIME SOCKET & ĐỒNG BỘ CHỦ TRỌ -->
+    <div class="test-group" data-group="REALTIME">
+      <h2 class="section-title">
+        <span>⚡ Nhóm 4: Đồng Bộ Thời Gian Thực (Realtime Socket &amp; Chủ Trọ)</span>
+      </h2>
+
+      <!-- TC-08 -->
+      <div class="card status-untested" id="card-TC-08" data-cat="REALTIME">
+        <div class="card-header">
+          <div class="card-title-group">
+            <span class="test-id">TC-08</span>
+            <span class="test-name">Chủ trọ nhận thông báo Realtime khi tin được Phê Duyệt</span>
+            <span class="badge badge-success">Socket Realtime</span>
+          </div>
+          <div class="card-actions">
+            <select class="status-select untested" id="select-TC-08" onchange="updateStatus('TC-08', this.value)">
+              <option value="UNTESTED">Chưa test</option>
+              <option value="PASS">✓ ĐẠT (PASS)</option>
+              <option value="FAIL">✗ LỖI (FAIL)</option>
+            </select>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="test-data-box">
+            <div class="col-title">Mô phỏng 2 màn hình đồng thời</div>
+            <div class="result-item"><strong>Màn hình 1 (Chủ trọ):</strong> Mở trang Quản lý tin đăng: <span class="toast-pill">/quan-ly/tin-dang</span></div>
+            <div class="result-item"><strong>Màn hình 2 (Admin - tab ẩn danh):</strong> Mở trang Quản trị: <span class="toast-pill">/admin/tin-dang</span></div>
+            <div class="result-item"><strong>Hành động:</strong> Admin bấm Duyệt bài đăng.</div>
+          </div>
+          <div class="expected-box">
+            <div class="col-title" style="color: var(--emerald-700);">Kết quả mong đợi (Expected Results)</div>
+            <div class="result-item">🔔 <strong>Realtime Socket:</strong> Màn hình chủ trọ tự động chuyển trạng thái sang "Đang hiển thị" ngay lập tức mà không cần F5.</div>
+            <div class="result-item">🍞 <strong>Chống Toast kép:</strong> Chỉ xuất hiện đúng 1 thông báo chúc mừng bài đăng đã được phê duyệt.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TC-09 -->
+      <div class="card status-untested" id="card-TC-09" data-cat="REALTIME">
+        <div class="card-header">
+          <div class="card-title-group">
+            <span class="test-id">TC-09</span>
+            <span class="test-name">Chủ trọ nhận lý do từ chối Realtime khi tin bị Từ Chối</span>
+            <span class="badge badge-warning">Socket Realtime</span>
+          </div>
+          <div class="card-actions">
+            <select class="status-select untested" id="select-TC-09" onchange="updateStatus('TC-09', this.value)">
+              <option value="UNTESTED">Chưa test</option>
+              <option value="PASS">✓ ĐẠT (PASS)</option>
+              <option value="FAIL">✗ LỖI (FAIL)</option>
+            </select>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="test-data-box">
+            <div class="col-title">Các bước thực hiện</div>
+            <div class="result-item">1. Admin bấm nút <strong>"Từ chối"</strong> một bài đăng và chọn lý do (ví dụ: "Địa chỉ không có thật").</div>
+            <div class="result-item">2. Quan sát màn hình Chủ trọ tại <span class="toast-pill">/quan-ly/tin-dang</span>.</div>
+          </div>
+          <div class="expected-box warning">
+            <div class="col-title" style="color: var(--amber-700);">Kết quả mong đợi (Expected Results)</div>
+            <div class="result-item">🔴 <strong>Cập nhật trạng thái:</strong> Tin chuyển sang "Bị từ chối" ngay lập tức.</div>
+            <div class="result-item">💬 <strong>Hiển thị lý do:</strong> Dòng chữ đỏ thể hiện chính xác lý do Admin đã chọn để chủ trọ chỉnh sửa lại.</div>
+            <div class="result-item">🍞 <strong>Toast thông báo:</strong> Đúng 1 thông báo cảnh báo màu đỏ hiển thị kèm lý do.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TC-10 -->
+      <div class="card status-untested" id="card-TC-10" data-cat="REALTIME">
+        <div class="card-header">
+          <div class="card-title-group">
+            <span class="test-id">TC-10</span>
+            <span class="test-name">Kiểm tra Modal hoàn tất đăng tin (Đồng bộ UI, loại bỏ token PENDING)</span>
+            <span class="badge badge-success">UI/UX Đồng Bộ</span>
+          </div>
+          <div class="card-actions">
+            <select class="status-select untested" id="select-TC-10" onchange="updateStatus('TC-10', this.value)">
+              <option value="UNTESTED">Chưa test</option>
+              <option value="PASS">✓ ĐẠT (PASS)</option>
+              <option value="FAIL">✗ LỖI (FAIL)</option>
+            </select>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="test-data-box">
+            <div class="col-title">Các bước thực hiện</div>
+            <div class="result-item">1. Vào trang Đăng tin mới <span class="toast-pill">/dang-tin</span>.</div>
+            <div class="result-item">2. Hoàn tất các bước và bấm "Đăng tin".</div>
+            <div class="result-item">3. Quan sát Modal xuất hiện thông báo kết quả.</div>
+          </div>
+          <div class="expected-box">
+            <div class="col-title" style="color: var(--emerald-700);">Kết quả mong đợi (Expected Results)</div>
+            <div class="result-item">✨ <strong>Thiết kế chuẩn Tro-Mate:</strong> Dùng đồng bộ các thành phần Modal, Button, Badge của hệ thống.</div>
+            <div class="result-item">🚫 <strong>Không còn chữ tiếng Anh:</strong> Tuyệt đối không xuất hiện chữ thô ráp như <span class="toast-pill">(PENDING)</span>.</div>
+            <div class="result-item">🇻🇳 <strong>Tiếng Việt tự nhiên:</strong> Ghi rõ "Đang chờ quản trị viên phê duyệt" và hướng dẫn các bước tiếp theo.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // State persistence via localStorage
+    const STORAGE_KEY = 'tromate_moderation_test_results_v1';
+    let testResults = {};
+
+    function loadState() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          testResults = JSON.parse(saved);
+        }
+      } catch (e) {
+        console.error('Failed to parse localStorage', e);
+      }
+
+      const total = 10;
+      let pass = 0;
+      let fail = 0;
+
+      for (let i = 1; i <= total; i++) {
+        const id = 'TC-' + (i < 10 ? '0' + i : i);
+        const val = testResults[id] || 'UNTESTED';
+        const select = document.getElementById('select-' + id);
+        const card = document.getElementById('card-' + id);
+        
+        if (select) {
+          select.value = val;
+          select.className = 'status-select ' + val.toLowerCase();
+        }
+        if (card) {
+          card.className = 'card status-' + val.toLowerCase();
+        }
+
+        if (val === 'PASS') pass++;
+        if (val === 'FAIL') fail++;
+      }
+
+      document.getElementById('passCount').innerText = pass;
+      document.getElementById('failCount').innerText = fail;
+      const pct = Math.round((pass / total) * 100);
+      document.getElementById('percentVal').innerText = pct + '%';
+      document.getElementById('progressBar').style.width = pct + '%';
+    }
+
+    function updateStatus(id, val) {
+      testResults[id] = val;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(testResults));
+      loadState();
+    }
+
+    function resetAllStatuses() {
+      if (confirm('Bạn có chắc chắn muốn đặt lại tất cả kết quả kiểm thử về trạng thái Chưa test?')) {
+        testResults = {};
+        localStorage.removeItem(STORAGE_KEY);
+        loadState();
+      }
+    }
+
+    function copyData(titleId, descId) {
+      const titleElem = document.getElementById(titleId);
+      const descElem = document.getElementById(descId);
+      const title = titleElem ? titleElem.innerText : '';
+      const desc = descElem ? descElem.innerText : '';
+      const text = `Tiêu đề: ${title}\n\nMô tả: ${desc}`;
+      
+      navigator.clipboard.writeText(text).then(() => {
+        alert('✅ Đã sao chép tiêu đề và mô tả mẫu vào clipboard! Bạn có thể dán vào form đăng tin để test.');
+      }).catch(err => {
+        prompt('Sao chép thủ công:', text);
+      });
+    }
+
+    function filterCategory(cat) {
+      const buttons = document.querySelectorAll('.btn-filter');
+      buttons.forEach(btn => btn.classList.remove('active'));
+      event.target.classList.add('active');
+
+      const cards = document.querySelectorAll('.card');
+      const groups = document.querySelectorAll('.test-group');
+
+      if (cat === 'ALL') {
+        cards.forEach(c => c.style.display = 'block');
+        groups.forEach(g => g.style.display = 'block');
+      } else {
+        groups.forEach(g => {
+          if (g.getAttribute('data-group') === cat) {
+            g.style.display = 'block';
+          } else {
+            g.style.display = 'none';
+          }
+        });
+        cards.forEach(c => {
+          if (c.getAttribute('data-cat') === cat) {
+            c.style.display = 'block';
+          } else {
+            c.style.display = 'none';
+          }
+        });
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', loadState);
+  </script>
+</body>
+</html>
