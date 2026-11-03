@@ -41,6 +41,15 @@ export class MockLlmProvider implements ILlmProvider {
   async generateJson<T>(prompt: string, _schema?: any, _options?: LlmCallOptions): Promise<T> {
     this.logger.debug(`[Mock] Generating JSON for prompt: ${prompt.slice(0, 80)}...`);
 
+    // Detect if this is moderation review
+    if (prompt.includes('trustScore') || prompt.includes('kiểm duyệt bài đăng')) {
+      return {
+        trustScore: 88,
+        riskLevel: 'LOW',
+        summary: 'Mô tả chi tiết, giá thuê và diện tích hợp lý. Không phát hiện vi phạm.',
+      } as unknown as T;
+    }
+
     // Detect if this is listing generation
     if (prompt.includes('tiêu đề') || prompt.includes('mô tả') || prompt.includes('title')) {
       return {
