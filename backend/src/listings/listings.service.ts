@@ -803,7 +803,7 @@ export class ListingsService {
             });
           }
         }
-        return (tx as any).listing.create({
+        const createdListing = await (tx as any).listing.create({
           data: {
             ...data,
             posterId: userId,
@@ -815,12 +815,28 @@ export class ListingsService {
             packageExpiredAt: null,
             availableFrom: new Date(availableFrom),
             images: images ? { create: images } : undefined,
-            aiTrustScore: moderation.trustScore,
-            aiSummary: moderation.summary,
-            aiFlags: moderation.flags,
           },
           include: listingInclude,
         });
+
+        if (moderation) {
+          try {
+            await (tx as any).$executeRawUnsafe(
+              `UPDATE "Listing" SET "aiTrustScore" = $1, "aiSummary" = $2, "aiFlags" = $3 WHERE "id" = $4`,
+              moderation.trustScore ?? 85,
+              moderation.summary ?? '',
+              moderation.flags ?? [],
+              createdListing.id,
+            );
+            createdListing.aiTrustScore = moderation.trustScore;
+            createdListing.aiSummary = moderation.summary;
+            createdListing.aiFlags = moderation.flags;
+          } catch (e: any) {
+            this.logger.warn(`Failed to update AI fields for listing ${createdListing.id}: ${e.message}`);
+          }
+        }
+
+        return createdListing;
       });
     }
 
@@ -918,12 +934,26 @@ export class ListingsService {
           packageExpiredAt: expiredAt,
           availableFrom: new Date(availableFrom),
           images: images ? { create: images } : undefined,
-          aiTrustScore: moderation.trustScore,
-          aiSummary: moderation.summary,
-          aiFlags: moderation.flags,
         },
         include: listingInclude,
       });
+
+      if (moderation) {
+        try {
+          await (tx as any).$executeRawUnsafe(
+            `UPDATE "Listing" SET "aiTrustScore" = $1, "aiSummary" = $2, "aiFlags" = $3 WHERE "id" = $4`,
+            moderation.trustScore ?? 85,
+            moderation.summary ?? '',
+            moderation.flags ?? [],
+            listing.id,
+          );
+          listing.aiTrustScore = moderation.trustScore;
+          listing.aiSummary = moderation.summary;
+          listing.aiFlags = moderation.flags;
+        } catch (e: any) {
+          this.logger.warn(`Failed to update AI fields for listing ${listing.id}: ${e.message}`);
+        }
+      }
 
       // Create ListingPackagePurchase
       const purchase = await (tx as any).listingPackagePurchase.create({
