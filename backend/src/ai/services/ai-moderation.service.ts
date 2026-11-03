@@ -181,13 +181,20 @@ BẮT BUỘC chỉ trả về JSON có cấu trúc sau:
       const riskLevel = aiResult.riskLevel || (trustScore >= 80 ? 'LOW' : trustScore >= 50 ? 'MEDIUM' : 'HIGH');
       const summary = aiResult.summary || 'Thông tin phòng trọ hợp lệ, sẵn sàng duyệt.';
 
+      // AI quyết định chặn tự động nếu phân tích ngữ nghĩa phát hiện vi phạm nghiêm trọng (TrustScore < 35 và Risk HIGH)
+      const isAiHighRisk = trustScore < 35 && riskLevel === 'HIGH';
+      const autoReject = isAiHighRisk;
+      const rejectionReason = autoReject
+        ? `Mô hình AI phát hiện nội dung tiềm ẩn rủi ro lừa đảo hoặc vi phạm tiêu chuẩn: ${summary}`
+        : null;
+
       return {
         trustScore,
         riskLevel,
         flags,
         summary,
-        autoReject: false,
-        rejectionReason: null,
+        autoReject,
+        rejectionReason,
       };
     } catch (err: any) {
       this.logger.warn(`AI moderation failed fallback to rules: ${err.message}`);
