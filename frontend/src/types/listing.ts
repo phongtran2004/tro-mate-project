@@ -102,6 +102,7 @@ export interface RoomListing {
   isDirectOwner: boolean; // Chính chủ
   
   status: ListingStatus;
+  rejectionReason?: string | null;
   createdAt: string;
   updatedAt: string;
   expiresAt: string;

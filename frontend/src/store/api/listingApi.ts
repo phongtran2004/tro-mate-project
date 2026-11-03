@@ -116,6 +116,7 @@ export interface ApiListing {
   contactEmail?: string | null;
   videoUrl?: string | null;
   videoThumbnail?: string | null;
+  rejectionReason?: string | null;
   // Spotlight Boost (Cơ chế 1)
   spotlightExpiresAt?: string | null;
   boostCount?: number;
@@ -367,6 +368,7 @@ export function transformApiListing(api: ApiListing): RoomListing {
       : 0,
     boostCount: api.boostCount || 0,
     lastRepostedAt: (api as any).lastRepostedAt || null,
+    rejectionReason: api.rejectionReason || null,
   };
 }
 

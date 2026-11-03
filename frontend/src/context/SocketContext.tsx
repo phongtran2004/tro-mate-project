@@ -110,40 +110,78 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
       dispatch(baseApi.util.invalidateTags([{ type: "Wallet" }]));
     });
 
-    // Lắng nghe cập nhật tin đăng hoặc tích xanh realtime từ Admin
+    // Helper invalidate toàn diện cache listing (cả admin portal, landlord dashboard, search và stats)
+    const invalidateAllListingTags = () => {
+      dispatch(
+        baseApi.util.invalidateTags([
+          "Listing",
+          { type: "Listing", id: "ADMIN_LIST" },
+          { type: "Listing", id: "LIST" },
+          { type: "Listing", id: "SEARCH" },
+          { type: "Listing", id: "STATS" },
+        ])
+      );
+    };
+
+    // Lắng nghe cập nhật tin đăng hoặc tích xanh realtime dành riêng cho chủ trọ
     const handleListingUpdated = (data: any) => {
       // Tự động làm mới cache Listing trên toàn hệ thống (không cần F5)
-      dispatch(baseApi.util.invalidateTags([{ type: "Listing" }]));
+      invalidateAllListingTags();
+
+      // Nếu đang thao tác ở trang Quản trị Admin, không phát toast chủ trọ để tránh bị trùng lặp toast thao tác
+      const isAdminPath =
+        typeof window !== "undefined" && window.location.pathname.startsWith("/admin");
+      if (isAdminPath) return;
+
+      // Nếu có thông tin posterId thì chỉ hiển thị toast nếu là chính chủ tin đăng
+      if (data?.posterId && user?.id && String(data.posterId) !== String(user.id)) {
+        return;
+      }
+
+      const listingId = data?.id || data?.listingId || "item";
 
       if (data?.verificationStatus === "VERIFIED") {
-        toast.success(`🎉 Tin đăng "${data?.title || ""}" của bạn đã được Admin cấp Tích xanh chính chủ!`, {
+        toast.success(`Tin đăng "${data?.title || ""}" đã được cấp Tích xanh chính chủ!`, {
+          id: `verify-success-${listingId}`,
           duration: 7000,
         });
       } else if (data?.verificationStatus === "REJECTED") {
         toast.error(
-          `❌ Hồ sơ xác minh tin "${data?.title || ""}" bị từ chối: ${
+          `Hồ sơ xác minh tin "${data?.title || ""}" bị từ chối: ${
             data?.verificationRejectionReason || "Vui lòng kiểm tra lại giấy tờ."
           }`,
-          { duration: 8000 }
+          {
+            id: `verify-reject-${listingId}`,
+            duration: 8000,
+          }
         );
       } else if (data?.status === "REJECTED") {
         toast.error(
-          `❌ Tin đăng "${data?.title || ""}" đã bị từ chối duyệt: ${
+          `Tin đăng "${data?.title || ""}" đã bị từ chối: ${
             data?.rejectionReason || "Không đạt tiêu chuẩn kiểm duyệt."
           }`,
-          { duration: 8000 }
+          {
+            id: `reject-${listingId}`,
+            duration: 8000,
+          }
         );
       } else if (data?.status === "PUBLISHED" && data?.previousStatus === "PENDING") {
-        toast.success(`✅ Tin đăng "${data?.title || ""}" đã được phê duyệt và hiển thị trên sàn!`, {
+        toast.success(`Tin đăng "${data?.title || ""}" đã được phê duyệt và hiển thị trên sàn!`, {
+          id: `approve-${listingId}`,
           duration: 6000,
         });
       }
     };
 
+    // Sự kiện toàn sàn thay đổi trạng thái: Chỉ làm mới ngầm cache dữ liệu (không phát toast cá nhân)
+    const handleListingStatusChanged = (_data: any) => {
+      invalidateAllListingTags();
+    };
+
     // Lắng nghe có hồ sơ xác minh mới từ chủ trọ gửi lên (dành cho Admin)
     const handleVerificationRequested = (data: any) => {
       // Invalidate cache Listing để tự động nhảy số hồ sơ chờ duyệt và cập nhật bảng
-      dispatch(baseApi.util.invalidateTags([{ type: "Listing" }]));
+      invalidateAllListingTags();
 
       const isAdmin =
         user?.role === "ADMIN" ||
@@ -166,7 +204,7 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
     };
 
     const handleAdminListingUpdated = (_data: any) => {
-      dispatch(baseApi.util.invalidateTags([{ type: "Listing" }]));
+      invalidateAllListingTags();
     };
 
     // Thông báo khiếu nại mới realtime tới Admin
@@ -216,6 +254,7 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
     };
 
     newSocket.on("listing:updated", handleListingUpdated);
+    newSocket.on("listing:status_changed", handleListingStatusChanged);
     newSocket.on("admin:verification_requested", handleVerificationRequested);
     newSocket.on("admin:listing_updated", handleAdminListingUpdated);
     newSocket.on("admin:report_created", handleNewReport);
@@ -230,6 +269,7 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
 
     return () => {
       newSocket.off("listing:updated", handleListingUpdated);
+      newSocket.off("listing:status_changed", handleListingStatusChanged);
       newSocket.off("admin:verification_requested", handleVerificationRequested);
       newSocket.off("admin:listing_updated", handleAdminListingUpdated);
       newSocket.off("admin:report_created", handleNewReport);

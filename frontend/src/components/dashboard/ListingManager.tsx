@@ -504,6 +504,30 @@ export function ListingManager() {
                       <span>Ngày đăng: <strong className="text-slate-700">{new Date(item.createdAt).toLocaleDateString('vi-VN')}</strong></span>
                       <span>Hết hạn: <strong className="text-slate-700">{new Date(item.expiresAt).toLocaleDateString('vi-VN')}</strong></span>
                     </div>
+
+                    {/* Banner hiển thị trạng thái kiểm duyệt */}
+                    {item.status === "PENDING" && (
+                      <div className="mt-2.5 p-2 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-800 flex items-center gap-2">
+                        <Clock className="w-3.5 h-3.5 text-amber-600 shrink-0 animate-pulse" />
+                        <span><strong>Chờ duyệt:</strong> Ban quản trị đang kiểm duyệt bài đăng trước khi hiển thị công khai.</span>
+                      </div>
+                    )}
+                    {item.status === "REJECTED" && (
+                      <div className="mt-2.5 p-2.5 bg-rose-50 border border-rose-200 rounded-lg text-xs text-rose-800 space-y-1">
+                        <div className="flex items-start gap-1.5 font-semibold text-rose-900">
+                          <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                          <span>Tin bị từ chối: {item.rejectionReason || "Nội dung hoặc hình ảnh vi phạm tiêu chuẩn kiểm duyệt sàn."}</span>
+                        </div>
+                        <div className="pl-5 pt-0.5">
+                          <Link
+                            href={`/dang-tin?editId=${item.id}`}
+                            className="text-[11px] font-bold text-rose-700 hover:text-rose-900 hover:underline inline-flex items-center gap-1"
+                          >
+                            <Edit3 className="w-3 h-3" /> Chỉnh sửa thông tin & Gửi duyệt lại
+                          </Link>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </div>
 

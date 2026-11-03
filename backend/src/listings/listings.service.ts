@@ -758,8 +758,8 @@ export class ListingsService {
           data: {
             ...data,
             posterId: userId,
-            status: ListingStatus.PUBLISHED,
-            publishedAt: now,
+            status: ListingStatus.PENDING,
+            publishedAt: null,
             expiredAt,
             priorityLevel: 0,
             vipTier: ListingPackageTier.NORMAL,
@@ -853,13 +853,13 @@ export class ListingsService {
         }
       }
 
-      // Create listing
+      // Create listing (PENDING review)
       const listing = await (tx as any).listing.create({
         data: {
           ...data,
           posterId: userId,
-          status: ListingStatus.PUBLISHED,
-          publishedAt: now,
+          status: ListingStatus.PENDING,
+          publishedAt: null,
           expiredAt,
           priorityLevel: resolvedPriority,
           vipTier: resolvedTier,
@@ -989,21 +989,51 @@ export class ListingsService {
 
     this.validateCoverImages(images);
 
-    // Khi đăng lại (HIDDEN/EXPIRED → PUBLISHED): reset thời hạn
-    const isRepublishing = data.status === ListingStatus.PUBLISHED;
+    // Lấy thông tin bài đăng hiện tại để xác định trạng thái cũ & poster
+    const currentListing = await this.prisma.listing.findUnique({
+      where: { id },
+      select: { id: true, status: true, posterId: true, title: true },
+    });
+
+    // Xử lý chuyển đổi trạng thái (Admin duyệt/từ chối hoặc Chủ trọ đăng lại)
+    const isPublishing = data.status === ListingStatus.PUBLISHED;
     const now = new Date();
-    let republishData: any = {};
-    if (isRepublishing) {
+    let statusTransitionData: any = {};
+    if (isPublishing) {
       const effectiveDuration = durationDays && durationDays > 0 ? durationDays : 30;
       const expiredAt = new Date(now.getTime() + effectiveDuration * 24 * 60 * 60 * 1000);
-      republishData = {
+      statusTransitionData = {
+        status: ListingStatus.PUBLISHED,
         publishedAt: now,
         expiredAt,
-        // Reset VIP về NORMAL khi đăng lại (nâng cấp VIP sẽ qua endpoint riêng)
-        vipTier: 'NORMAL',
-        priorityLevel: 0,
-        packageExpiredAt: null,
+        rejectionReason: null, // Xóa lý do từ chối nếu có trước đó
       };
+      // Nếu là chủ trọ tự đăng lại tin đã ẩn hoặc hết hạn -> reset VIP về NORMAL
+      if (role !== UserRole.ADMIN) {
+        statusTransitionData.vipTier = 'NORMAL';
+        statusTransitionData.priorityLevel = 0;
+        statusTransitionData.packageExpiredAt = null;
+      }
+    } else if (data.status === ListingStatus.REJECTED) {
+      statusTransitionData = {
+        status: ListingStatus.REJECTED,
+        publishedAt: null,
+        rejectionReason: dto.rejectionReason || (data as any).rejectionReason || 'Tin đăng chưa đáp ứng tiêu chuẩn kiểm duyệt',
+      };
+    } else if (data.status === ListingStatus.PENDING) {
+      statusTransitionData = {
+        status: ListingStatus.PENDING,
+        publishedAt: null,
+        rejectionReason: null,
+      };
+    }
+
+    // Nếu chủ nhà chỉnh sửa bài đăng đang bị REJECTED -> tự động chuyển về PENDING để gửi duyệt lại
+    if (role !== UserRole.ADMIN && !data.status) {
+      if (currentListing?.status === ListingStatus.REJECTED) {
+        statusTransitionData.status = ListingStatus.PENDING;
+        statusTransitionData.rejectionReason = null;
+      }
     }
 
     if (data.videoUrl === '') (data as any).videoUrl = null;
@@ -1034,7 +1064,7 @@ export class ListingsService {
           where: { id },
           data: {
             ...data,
-            ...republishData,
+            ...statusTransitionData,
             availableFrom: availableFrom ? new Date(availableFrom) : undefined,
           },
           include: listingInclude,
@@ -1044,8 +1074,11 @@ export class ListingsService {
       try {
         this.realtimeGateway?.notifyListingUpdated(updated.posterId, {
           id: updated.id,
+          listingId: updated.id,
           title: updated.title,
           status: updated.status,
+          previousStatus: currentListing?.status,
+          posterId: updated.posterId,
           isVerified: updated.isVerified,
           verificationStatus: updated.verificationStatus,
           verificationRejectionReason: updated.verificationRejectionReason,

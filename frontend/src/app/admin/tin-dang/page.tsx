@@ -127,12 +127,28 @@ function AdminListingsContent() {
 
   const [updateListing, { isLoading: isUpdating }] = useUpdateListingModerationMutation();
 
+  // Optimistic UI state cho phản hồi tức thì 0ms khi Admin bấm Duyệt / Từ chối / Ẩn
+  const [optimisticListingStatus, setOptimisticListingStatus] = useState<
+    Record<string, { status: string; rejectionReason?: string }>
+  >({});
+
   const handleApprove = async (id: string, title: string) => {
+    // Phản hồi tức thì 0ms trên UI Admin
+    setOptimisticListingStatus((prev) => ({
+      ...prev,
+      [id]: { status: "PUBLISHED" },
+    }));
+
     try {
       await updateListing({ id, status: "PUBLISHED" }).unwrap();
       await Promise.all([refetchStats(), refetchListings()]);
       toast.success(`Đã duyệt tin: ${title}`);
     } catch (err: any) {
+      setOptimisticListingStatus((prev) => {
+        const next = { ...prev };
+        delete next[id];
+        return next;
+      });
       toast.error(err?.data?.message || "Không thể phê duyệt tin");
     }
   };
@@ -185,12 +201,25 @@ function AdminListingsContent() {
 
   const handleConfirmHide = async () => {
     if (!hideTarget) return;
+    const targetId = hideTarget.id;
+    const targetTitle = hideTarget.title;
+
+    setOptimisticListingStatus((prev) => ({
+      ...prev,
+      [targetId]: { status: "HIDDEN" },
+    }));
+    setHideTarget(null);
+
     try {
-      await updateListing({ id: hideTarget.id, status: "HIDDEN" }).unwrap();
+      await updateListing({ id: targetId, status: "HIDDEN" }).unwrap();
       await Promise.all([refetchStats(), refetchListings()]);
-      toast.success(`Đã tạm ẩn tin: ${hideTarget.title}`);
-      setHideTarget(null);
+      toast.success(`Đã tạm ẩn tin: ${targetTitle}`);
     } catch (err: any) {
+      setOptimisticListingStatus((prev) => {
+        const next = { ...prev };
+        delete next[targetId];
+        return next;
+      });
       toast.error(err?.data?.message || "Không thể hạ tin");
     }
   };
@@ -198,18 +227,31 @@ function AdminListingsContent() {
   const handleConfirmReject = async () => {
     if (!rejectTarget) return;
     const finalReason = customReason.trim() || selectedPresetReason;
+    const targetId = rejectTarget.id;
+    const targetTitle = rejectTarget.title;
+
+    // Phản hồi tức thì 0ms trên UI Admin
+    setOptimisticListingStatus((prev) => ({
+      ...prev,
+      [targetId]: { status: "REJECTED", rejectionReason: finalReason },
+    }));
+    setRejectTarget(null);
+    setCustomReason("");
 
     try {
       await updateListing({
-        id: rejectTarget.id,
+        id: targetId,
         status: "REJECTED",
         rejectionReason: finalReason,
       }).unwrap();
       await Promise.all([refetchStats(), refetchListings()]);
-      toast.success(`Đã từ chối bài đăng: ${rejectTarget.title}`);
-      setRejectTarget(null);
-      setCustomReason("");
+      toast.success(`Đã từ chối bài đăng: ${targetTitle}`);
     } catch (err: any) {
+      setOptimisticListingStatus((prev) => {
+        const next = { ...prev };
+        delete next[targetId];
+        return next;
+      });
       toast.error(err?.data?.message || "Không thể từ chối tin");
     }
   };
@@ -483,9 +525,10 @@ function AdminListingsContent() {
                   </td>
                 </tr>
               ) : (
-                data?.items?.map((item, index) =>
-                  mainMode === "VERIFICATIONS" ? (
-                    <tr key={item.id} className="group hover:bg-[#f8fafc] transition-colors">
+                data?.items?.map((item, index) => {
+                  if (mainMode === "VERIFICATIONS") {
+                    return (
+                      <tr key={item.id} className="group hover:bg-[#f8fafc] transition-colors">
                       {/* Cột 1: Bài đăng */}
                       <td className="py-4 pl-4 pr-3 max-w-[280px]">
                         <div className="flex items-center gap-3">
@@ -631,7 +674,13 @@ function AdminListingsContent() {
                         </div>
                       </td>
                     </tr>
-                  ) : (
+                    );
+                  }
+
+                  const effectiveStatus = optimisticListingStatus[item.id]?.status || item.status;
+                  const effectiveRejectionReason = optimisticListingStatus[item.id]?.rejectionReason ?? item.rejectionReason;
+
+                  return (
                     <tr key={item.id} className="group hover:bg-[#f8fafc] transition-colors">
                     {/* Cột 1: Bài đăng (Giới hạn max-w để nhường chỗ cho các cột badge) */}
                     <td className="py-4 pl-4 pr-3 max-w-[300px]">
@@ -665,9 +714,9 @@ function AdminListingsContent() {
                             <span>•</span>
                             <span>{new Date(item.createdAt).toLocaleDateString("vi-VN")}</span>
                           </div>
-                          {item.rejectionReason && item.status === "REJECTED" && (
-                            <p className="mt-0.5 truncate text-[11px] font-medium text-rose-600" title={`Lý do từ chối tin: ${item.rejectionReason}`}>
-                              Lý do: {item.rejectionReason}
+                          {effectiveRejectionReason && effectiveStatus === "REJECTED" && (
+                            <p className="mt-0.5 truncate text-[11px] font-medium text-rose-600" title={`Lý do từ chối tin: ${effectiveRejectionReason}`}>
+                              Lý do: {effectiveRejectionReason}
                             </p>
                           )}
                         </div>
@@ -744,34 +793,34 @@ function AdminListingsContent() {
 
                     {/* Cột 6: Trạng thái */}
                     <td className="py-4 px-3 whitespace-nowrap">
-                      {item.status === "PUBLISHED" && (
+                      {effectiveStatus === "PUBLISHED" && (
                         <span className="inline-flex items-center justify-center w-[95px] gap-1.5 whitespace-nowrap rounded-md border border-slate-200/90 bg-slate-50 py-0.5 text-[11px] font-medium text-slate-700 text-center shadow-2xs">
                           <span className="size-1.5 rounded-full bg-emerald-500 shrink-0"></span>
                           <span>Đang hiển thị</span>
                         </span>
                       )}
-                      {item.status === "PENDING" && (
+                      {effectiveStatus === "PENDING" && (
                         <span className="inline-flex items-center justify-center w-[95px] gap-1.5 whitespace-nowrap rounded-md border border-amber-200/80 bg-amber-50/70 py-0.5 text-[11px] font-medium text-amber-700 text-center shadow-2xs">
                           <span className="size-1.5 rounded-full bg-amber-500 shrink-0"></span>
                           <span>Chờ duyệt</span>
                         </span>
                       )}
-                      {item.status === "REJECTED" && (
+                      {effectiveStatus === "REJECTED" && (
                         <span className="inline-flex items-center justify-center w-[95px] whitespace-nowrap rounded-md border border-rose-200/80 bg-rose-50/70 py-0.5 text-[11px] font-medium text-rose-700 text-center shadow-2xs">
                           Bị từ chối
                         </span>
                       )}
-                      {item.status === "HIDDEN" && (
+                      {effectiveStatus === "HIDDEN" && (
                         <span className="inline-flex items-center justify-center w-[95px] whitespace-nowrap rounded-md border border-slate-200 bg-slate-100 py-0.5 text-[11px] font-medium text-slate-600 text-center shadow-2xs">
                           Đã tạm ẩn
                         </span>
                       )}
-                      {item.status === "EXPIRED" && (
+                      {effectiveStatus === "EXPIRED" && (
                         <span className="inline-flex items-center justify-center w-[95px] whitespace-nowrap rounded-md border border-slate-200 bg-slate-100 py-0.5 text-[11px] font-medium text-slate-500 text-center shadow-2xs">
                           Đã hết hạn
                         </span>
                       )}
-                      {item.status === "DRAFT" && (
+                      {effectiveStatus === "DRAFT" && (
                         <span className="inline-flex items-center justify-center w-[95px] whitespace-nowrap rounded-md border border-slate-200 bg-slate-100 py-0.5 text-[11px] font-medium text-slate-600 text-center shadow-2xs">
                           Bản nháp
                         </span>
@@ -781,6 +830,30 @@ function AdminListingsContent() {
                     {/* Cột 7: Hành động - Tối giản, gọn gàng với Xem bài & Menu thao tác 3 chấm */}
                     <td className="py-4 pl-3 pr-4 text-right whitespace-nowrap">
                       <div className="inline-flex items-center justify-end gap-1.5">
+                        {/* Nút duyệt nhanh cho tin PENDING (Ẩn ngay khi effectiveStatus đã chuyển sang PUBLISHED/REJECTED) */}
+                        {effectiveStatus === "PENDING" && (
+                          <div className="inline-flex items-center gap-1 mr-1">
+                            <button
+                              onClick={() => handleApprove(item.id, item.title)}
+                              disabled={isUpdating}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-colors shadow-2xs cursor-pointer"
+                              title="Duyệt xuất bản bài đăng này ngay"
+                            >
+                              <CheckCircle2 className="size-3.5" />
+                              <span>Duyệt</span>
+                            </button>
+                            <button
+                              onClick={() => setRejectTarget(item)}
+                              disabled={isUpdating}
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-xs transition-colors shadow-2xs cursor-pointer"
+                              title="Từ chối bài đăng kèm lý do"
+                            >
+                              <XCircle className="size-3.5" />
+                              <span>Từ chối</span>
+                            </button>
+                          </div>
+                        )}
+
                         {/* Xem bài đăng trên sàn */}
                         <a
                           href={`/phong-tro/${item.id}`}
@@ -839,7 +912,7 @@ function AdminListingsContent() {
                                   )}
 
                                   {/* Phê duyệt nhanh nếu chưa hiển thị */}
-                                  {item.status !== "PUBLISHED" && (
+                                  {effectiveStatus !== "PUBLISHED" && (
                                     <button
                                       onClick={() => {
                                         setOpenMenuId(null);
@@ -914,7 +987,8 @@ function AdminListingsContent() {
                       </div>
                     </td>
                   </tr>
-                ))
+                  );
+                })
               )}
             </tbody>
           </table>
