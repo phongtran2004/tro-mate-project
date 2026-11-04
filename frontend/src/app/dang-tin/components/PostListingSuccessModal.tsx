@@ -1,12 +1,22 @@
 "use client";
 
 import React, { useEffect } from "react";
-import { CheckCircle2, ListFilter, PlusCircle, ShieldCheck, Clock, MapPin } from "lucide-react";
+import {
+  CheckCircle2,
+  ListFilter,
+  PlusCircle,
+  ShieldCheck,
+  Clock,
+  MapPin,
+  XCircle,
+  AlertTriangle,
+  Edit3,
+} from "lucide-react";
 import confetti from "canvas-confetti";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
-import { DEFAULT_TIER_CONFIG } from "@/constants/package.constants";
-import { VIPTier } from "@/types/listing";
+import { ListingStatusBadge, VipBadge } from "@/components/common/Badge";
+import { VIPTier, ListingStatus } from "@/types/listing";
 
 interface PostListingSuccessModalProps {
   isOpen: boolean;
@@ -15,6 +25,9 @@ interface PostListingSuccessModalProps {
   title: string;
   tier: VIPTier;
   address: string;
+  status?: string;
+  rejectionReason?: string | null;
+  aiTrustScore?: number | null;
   onReset: () => void;
   isEditMode?: boolean;
 }
@@ -26,11 +39,15 @@ export const PostListingSuccessModal: React.FC<PostListingSuccessModalProps> = (
   title,
   tier,
   address,
+  status = "PENDING",
+  rejectionReason = null,
   onReset,
   isEditMode = false,
 }) => {
+  const isRejected = status === "REJECTED";
+
   useEffect(() => {
-    if (isOpen) {
+    if (isOpen && !isRejected) {
       try {
         confetti({
           particleCount: 70,
@@ -41,9 +58,7 @@ export const PostListingSuccessModal: React.FC<PostListingSuccessModalProps> = (
         // Safe fallback
       }
     }
-  }, [isOpen]);
-
-  const tierMeta = DEFAULT_TIER_CONFIG[tier] || DEFAULT_TIER_CONFIG.NORMAL;
+  }, [isOpen, isRejected]);
 
   return (
     <Modal
@@ -51,33 +66,61 @@ export const PostListingSuccessModal: React.FC<PostListingSuccessModalProps> = (
       onClose={onClose}
       maxWidth="md"
       title={
-        <div className="flex items-center gap-2 text-slate-900">
-          <CheckCircle2 className="w-5 h-5 text-emerald-600" />
-          <span className="font-bold text-base">
-            {isEditMode ? "Cập nhật bài đăng thành công" : "Đăng bài thành công"}
-          </span>
-        </div>
+        isRejected ? (
+          <div className="flex items-center gap-2 text-rose-600">
+            <XCircle className="w-5 h-5 text-rose-600 shrink-0" />
+            <span className="font-bold text-base">
+              {isEditMode ? "Cập nhật bài đăng bị từ chối" : "Bài đăng bị từ chối"}
+            </span>
+          </div>
+        ) : (
+          <div className="flex items-center gap-2 text-slate-900">
+            <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+            <span className="font-bold text-base">
+              {isEditMode ? "Cập nhật bài đăng thành công" : "Đăng bài thành công"}
+            </span>
+          </div>
+        )
       }
     >
       <div className="space-y-4 pt-1 pb-2">
-        {/* Banner thông báo tiếp nhận kiểm duyệt — Nhẹ nhàng, trang nhã chuẩn Tro-Mate */}
-        <div className="flex items-start gap-3 p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200/80">
-          <div className="size-9 rounded-lg bg-emerald-100 flex items-center justify-center shrink-0 text-emerald-700 mt-0.5">
-            <ShieldCheck className="size-5" />
+        {/* Banner thông báo trạng thái kiểm duyệt — Đồng bộ với chuẩn hệ thống */}
+        {isRejected ? (
+          <div className="flex items-start gap-3 p-3.5 rounded-xl bg-rose-50 border border-rose-200">
+            <div className="size-8 rounded-lg bg-rose-100 flex items-center justify-center shrink-0 text-rose-600 mt-0.5">
+              <AlertTriangle className="size-4" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <h4 className="text-xs font-bold text-rose-900">
+                Tin đăng chưa đủ điều kiện kiểm duyệt
+              </h4>
+              <p className="text-[12px] text-rose-800 mt-1 leading-relaxed">
+                <strong>Lý do:</strong> {rejectionReason || "Nội dung bài đăng chứa từ ngữ hoặc thông tin không phù hợp với quy chế đăng tin của sàn."}
+              </p>
+              <p className="text-[11px] text-rose-600 mt-1">
+                Bài đăng đã được lưu vào hệ thống ở trạng thái từ chối. Bạn vui lòng chỉnh sửa lại nội dung để được xét duyệt lại.
+              </p>
+            </div>
           </div>
-          <div className="min-w-0 flex-1">
-            <h4 className="text-xs font-bold text-emerald-950">
-              {isEditMode ? "Thông tin bài đăng đã được lưu lại" : "Bài đăng đang chờ Ban Quản Trị phê duyệt"}
-            </h4>
-            <p className="text-[11.5px] text-emerald-800/90 mt-0.5 leading-relaxed">
-              {isEditMode
-                ? "Nội dung chỉnh sửa đã được tiếp nhận và cập nhật vào hệ thống."
-                : "Hệ thống đã tiếp nhận bài đăng. Ban Quản Trị sẽ kiểm duyệt nội dung trước khi xuất bản công khai trên toàn sàn."}
-            </p>
+        ) : (
+          <div className="flex items-start gap-3 p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200/80">
+            <div className="size-8 rounded-lg bg-emerald-100 flex items-center justify-center shrink-0 text-emerald-700 mt-0.5">
+              <ShieldCheck className="size-4" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <h4 className="text-xs font-bold text-emerald-950">
+                {isEditMode ? "Thông tin bài đăng đã được lưu lại" : "Bài đăng đang chờ Ban Quản Trị phê duyệt"}
+              </h4>
+              <p className="text-[11.5px] text-emerald-800/90 mt-0.5 leading-relaxed">
+                {isEditMode
+                  ? "Nội dung chỉnh sửa đã được tiếp nhận và cập nhật vào hệ thống."
+                  : "Hệ thống đã tiếp nhận bài đăng. Ban Quản Trị sẽ kiểm duyệt nội dung trước khi xuất bản công khai trên toàn sàn."}
+              </p>
+            </div>
           </div>
-        </div>
+        )}
 
-        {/* Tóm tắt thông tin bài đăng */}
+        {/* Tóm tắt thông tin bài đăng dùng các component chuẩn hệ thống */}
         <div className="rounded-xl border border-slate-200/90 bg-slate-50/70 p-4 space-y-2.5 text-xs">
           <div className="flex items-center justify-between pb-2 border-b border-slate-200/80">
             <span className="text-slate-500 font-medium">Mã tin đăng:</span>
@@ -88,10 +131,7 @@ export const PostListingSuccessModal: React.FC<PostListingSuccessModalProps> = (
 
           <div className="flex items-center justify-between">
             <span className="text-slate-500 font-medium">Trạng thái:</span>
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200/90">
-              <span className="size-1.5 rounded-full bg-amber-500"></span>
-              <span>Chờ duyệt</span>
-            </span>
+            <ListingStatusBadge status={status as ListingStatus} />
           </div>
 
           <div className="flex items-start justify-between gap-3">
@@ -103,11 +143,7 @@ export const PostListingSuccessModal: React.FC<PostListingSuccessModalProps> = (
 
           <div className="flex items-center justify-between">
             <span className="text-slate-500 font-medium">Gói hiển thị:</span>
-            <span
-              className={`text-[11px] font-bold px-2.5 py-0.5 rounded-md uppercase tracking-wider ${tierMeta.badgeColor}`}
-            >
-              {tierMeta.name}
-            </span>
+            <VipBadge tier={tier} />
           </div>
 
           {address && (
@@ -124,42 +160,78 @@ export const PostListingSuccessModal: React.FC<PostListingSuccessModalProps> = (
         </div>
 
         {/* Thời gian dự kiến kiểm duyệt */}
-        <div className="flex items-center gap-2 p-2.5 rounded-lg bg-slate-100/80 border border-slate-200/60 text-[11.5px] text-slate-600">
-          <Clock className="size-4 text-slate-400 shrink-0" />
-          <span>
-            Thời gian kiểm duyệt trung bình từ <strong>5 – 15 phút</strong>. Bạn có thể theo dõi trạng thái tại trang Quản lý tin.
-          </span>
-        </div>
+        {!isRejected && (
+          <div className="flex items-center gap-2 p-2.5 rounded-lg bg-slate-100/80 border border-slate-200/60 text-[11.5px] text-slate-600">
+            <Clock className="size-4 text-slate-400 shrink-0" />
+            <span>
+              Thời gian kiểm duyệt trung bình từ <strong>5 – 15 phút</strong>. Bạn có thể theo dõi trạng thái tại trang Quản lý tin.
+            </span>
+          </div>
+        )}
 
-        {/* Nút hành động chuẩn component Button của Tro-Mate */}
+        {/* Nút hành động */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
-          <Button
-            type="button"
-            variant="primary"
-            size="md"
-            onClick={() => {
-              onClose();
-              window.location.href = "/quan-ly/tin-dang";
-            }}
-            className="w-full gap-2 text-xs font-bold"
-          >
-            <ListFilter className="w-4 h-4" />
-            <span>Đến Quản lý tin đăng</span>
-          </Button>
+          {isRejected ? (
+            <>
+              <Button
+                type="button"
+                variant="primary"
+                size="md"
+                onClick={() => {
+                  onClose();
+                  window.location.href = `/dang-tin?edit=${listingId}`;
+                }}
+                className="w-full gap-2 text-xs font-bold"
+              >
+                <Edit3 className="w-4 h-4" />
+                <span>Chỉnh sửa lại nội dung tin</span>
+              </Button>
 
-          <Button
-            type="button"
-            variant="outline"
-            size="md"
-            onClick={() => {
-              onReset();
-              onClose();
-            }}
-            className="w-full gap-2 text-xs font-semibold text-slate-700 hover:text-slate-900"
-          >
-            <PlusCircle className="w-4 h-4 text-emerald-600" />
-            <span>Đăng tin phòng khác</span>
-          </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="md"
+                onClick={() => {
+                  onClose();
+                  window.location.href = "/quan-ly/tin-dang";
+                }}
+                className="w-full gap-2 text-xs font-semibold text-slate-700 hover:text-slate-900"
+              >
+                <ListFilter className="w-4 h-4" />
+                <span>Đến Quản lý tin đăng</span>
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button
+                type="button"
+                variant="primary"
+                size="md"
+                onClick={() => {
+                  onClose();
+                  window.location.href = "/quan-ly/tin-dang";
+                }}
+                className="w-full gap-2 text-xs font-bold"
+              >
+                <ListFilter className="w-4 h-4" />
+                <span>Đến Quản lý tin đăng</span>
+              </Button>
+
+              <Button
+                type="button"
+                variant="outline"
+                size="md"
+                onClick={() => {
+                  onReset();
+                  onClose();
+                }}
+                className="w-full gap-2 text-xs font-semibold text-slate-700 hover:text-slate-900"
+              >
+                <PlusCircle className="w-4 h-4 text-emerald-600" />
+                <span>Đăng tin phòng khác</span>
+              </Button>
+            </>
+          )}
         </div>
       </div>
     </Modal>

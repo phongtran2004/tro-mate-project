@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ILlmProvider, LlmCallOptions } from '../interfaces/llm-provider.interface';
+import { RESTRICTED_PHRASES } from '../../constants/moderation-rules.data';
 
 @Injectable()
 export class MockLlmProvider implements ILlmProvider {
@@ -43,6 +44,16 @@ export class MockLlmProvider implements ILlmProvider {
 
     // Detect if this is moderation review
     if (prompt.includes('trustScore') || prompt.includes('kiểm duyệt bài đăng')) {
+      const listingSectionMatch = prompt.match(/Thông tin bài đăng:([\s\S]*?)TIÊU CHUẨN KIỂM DUYỆT/i);
+      const contentToScan = (listingSectionMatch ? listingSectionMatch[1] : prompt).toLowerCase();
+      const hasViolation = RESTRICTED_PHRASES.some(term => contentToScan.includes(term.toLowerCase()));
+      if (hasViolation) {
+        return {
+          trustScore: 10,
+          riskLevel: 'HIGH',
+          summary: 'Phát hiện nội dung chứa từ ngữ nhạy cảm / khiêu dâm hoặc lừa đảo cọc tiền.',
+        } as unknown as T;
+      }
       return {
         trustScore: 88,
         riskLevel: 'LOW',
@@ -61,6 +72,20 @@ export class MockLlmProvider implements ILlmProvider {
     return {
       success: true,
       message: 'Mock response generated successfully',
+    } as unknown as T;
+  }
+
+  async generateVisionJson<T>(
+    prompt: string,
+    _images: { data: string; mimeType: string }[],
+    _options?: LlmCallOptions,
+  ): Promise<T> {
+    this.logger.debug(`[Mock] Generating Vision JSON for prompt: ${prompt.slice(0, 80)}...`);
+    return {
+      isViolation: false,
+      violationType: 'NONE',
+      reason: '',
+      confidence: 1.0,
     } as unknown as T;
   }
 

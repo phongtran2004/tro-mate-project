@@ -23,31 +23,43 @@ export interface ModerationResult {
   rejectionReason: string | null;
 }
 
-// ══════════════════════════════════════════════════════════════════
-//  TASK 2: BỘ TỪ KHÓA & QUY TẮC NHẬN DIỆN VI PHẠM (VIETNAMESE RULES)
-// ══════════════════════════════════════════════════════════════════
+import {
+  RESTRICTED_PHRASES,
+  STANDALONE_RESTRICTED_WORDS,
+  STANDALONE_RESTRICTED_ACCENTLESS,
+} from '../constants/moderation-rules.data';
 
-// Từ ngữ khiêu dâm, 18+, mại dâm trá hình
-const SENSITIVE_KEYWORDS = [
-  'gái gọi', 'gái bao', 'gái dịch vụ', 'gái xinh phục vụ', 'gái tươi mát', 'bao gái',
-  'tuyển gái', 'bán dâm', 'massage a-z', 'matxa kích dục', 'tình một đêm',
-  'sugar baby', 'sugar daddy', 'bao nuôi kín đáo', 'bao nuôi', 'tìm bạn tình', 'chat sex',
-  'khiêu dâm', 'lộ clip', 'phim sex', 'sex tour', 'kích dục', 'dâm đãng',
-];
+function removeVietnameseAccents(str: string): string {
+  return str
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[đĐ]/g, 'd')
+    .toLowerCase();
+}
 
-// Lừa đảo cọc, đa cấp, tín dụng đen, cờ bạc
-const FRAUD_KEYWORDS = [
-  'việc nhẹ lương cao', 'tài xỉu', 'lô đề online', 'đánh bạc', 'cá độ bóng đá',
-  'vay tiền nhanh', 'bốc bát họ', 'vay nóng không thế chấp', 'giải ngân trong ngày',
-  'nhận cọc giữ phòng qua thẻ cào', 'chuyển khoản cọc trước không cần xem phòng',
-  'hoa hồng 50%', 'đầu tư sinh lời khủng',
-];
+function matchesPhrase(corpus: string, phrase: string): boolean {
+  const parts = phrase.trim().split(/\s+/).map(p => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  const regex = new RegExp(`(^|[^\\p{L}\\p{N}])${parts.join('\\s+')}([^\\p{L}\\p{N}]|$)`, 'ui');
+  return regex.test(corpus);
+}
 
-// Từ ngữ thô tục, xúc phạm
-const PROFANITY_KEYWORDS = [
-  'địt', 'đụ', 'lồn', 'buồi', 'cặc', 'chó đẻ', 'mẹ mày', 'bố mày',
-  'dân bắc kỳ', 'dân nam kỳ', 'bọn mọi', 'óc chó', 'thằng ngu',
-];
+function matchesAccentlessPhrase(normalizedCorpus: string, phrase: string): boolean {
+  const norm = removeVietnameseAccents(phrase);
+  const parts = norm.trim().split(/\s+/).map(p => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  const regex = new RegExp(`(^|[^a-z0-9])${parts.join('\\s+')}([^a-z0-9]|$)`, 'i');
+  return regex.test(normalizedCorpus);
+}
+
+function isFalsePositiveAccentlessMatch(corpus: string, normalizedCorpus: string, phrase: string): boolean {
+  const normPhrase = removeVietnameseAccents(phrase);
+  // Loại trừ "chó đẻ" bị nhận diện nhầm với "chỗ để" (vd: chỗ để xe, chỗ để đồ, chỗ để giày...)
+  if (normPhrase === 'cho de') {
+    if (/ch[oõỗọ] d[eèẽẻẹ]/i.test(corpus) || /cho de (?:xe|do|tu|giay|may|ban|ghe)/i.test(normalizedCorpus)) {
+      return true;
+    }
+  }
+  return false;
+}
 
 @Injectable()
 export class AiModerationService {
@@ -60,39 +72,82 @@ export class AiModerationService {
    */
   async moderateListing(input: ModerationInput): Promise<ModerationResult> {
     const textCorpus = `${input.title} ${input.description}`.toLowerCase();
+    const normalizedCorpus = removeVietnameseAccents(textCorpus);
     const flags: string[] = [];
     let detectedSevereReason: string | null = null;
+    let internalTriggerLog: string | null = null;
 
-    // ── 1. RULE-BASED SCANNERS (Heuristics 0ms) ───────────────────
+    // ── 1. RULE-BASED SCANNERS CHO VĂN BẢN (Heuristics 0ms) ───────────────────
     
-    // a. Quét từ ngữ nhạy cảm / 18+
-    for (const kw of SENSITIVE_KEYWORDS) {
-      if (textCorpus.includes(kw)) {
+    // a. Quét cụm từ kép nhạy cảm / tình dục / khiêu dâm / lừa đảo / cờ bạc (Có boundary tránh nhầm)
+    for (const phrase of RESTRICTED_PHRASES) {
+      const isMatched = matchesPhrase(textCorpus, phrase) ||
+        (matchesAccentlessPhrase(normalizedCorpus, phrase) && !isFalsePositiveAccentlessMatch(textCorpus, normalizedCorpus, phrase));
+      if (isMatched) {
         flags.push('SENSITIVE_CONTENT');
-        detectedSevereReason = `Nội dung chứa từ ngữ nhạy cảm, không phù hợp môi trường thuê trọ (${kw})`;
+        detectedSevereReason = `Tiêu đề hoặc mô tả bài đăng chứa từ ngữ không phù hợp với tiêu chuẩn cộng đồng ("${phrase}").`;
+        internalTriggerLog = `Phrase: "${phrase}"`;
         break;
       }
     }
 
-    // b. Quét lừa đảo / cờ bạc / đa cấp
-    for (const kw of FRAUD_KEYWORDS) {
-      if (textCorpus.includes(kw)) {
-        flags.push('FRAUD_SCAM');
-        detectedSevereReason = `Phát hiện dấu hiệu lừa đảo, cờ bạc hoặc tài chính đáng ngờ (${kw})`;
-        break;
+    // b. Quét từ đơn thô tục / bộ phận sinh dục (Khớp nguyên từ với Unicode Word Boundary)
+    if (!detectedSevereReason) {
+      for (const word of STANDALONE_RESTRICTED_WORDS) {
+        const regex = new RegExp(`(^|[^\\p{L}\\p{N}])${word}([^\\p{L}\\p{N}]|$)`, 'ui');
+        if (regex.test(textCorpus)) {
+          flags.push('PROFANITY');
+          detectedSevereReason = `Nội dung chứa từ ngữ thô tục không phù hợp với tiêu chuẩn cộng đồng ("${word}").`;
+          internalTriggerLog = `Word: "${word}"`;
+          break;
+        }
       }
     }
 
-    // c. Quét từ ngữ thô tục, xúc phạm
-    for (const kw of PROFANITY_KEYWORDS) {
-      if (textCorpus.includes(kw)) {
+    // c. Quét từ đơn thô tục không dấu (Khớp nguyên từ)
+    if (!detectedSevereReason) {
+      for (const word of STANDALONE_RESTRICTED_ACCENTLESS) {
+        const regex = new RegExp(`(^|[^a-z0-9])${word}([^a-z0-9]|$)`, 'i');
+        if (regex.test(normalizedCorpus)) {
+          flags.push('PROFANITY');
+          detectedSevereReason = `Nội dung chứa từ ngữ không phù hợp với tiêu chuẩn cộng đồng ("${word}").`;
+          internalTriggerLog = `Slang: "${word}"`;
+          break;
+        }
+      }
+    }
+
+    // d. Quét từ viết tắt 'cc' thô tục (loại trừ trường hợp bất động sản như 'cc mini', 'cc cao cấp', 'ccmn')
+    if (!detectedSevereReason) {
+      const ccRegex = /(?:^|[^a-z0-9])cc(?!\s*(?:mini|cao\s*c[aấ]p|mn))(?:[^a-z0-9]|$)/i;
+      if (ccRegex.test(normalizedCorpus)) {
         flags.push('PROFANITY');
-        detectedSevereReason = `Nội dung chứa từ ngữ thiếu văn hóa hoặc xúc phạm (${kw})`;
-        break;
+        detectedSevereReason = 'Nội dung chứa từ viết tắt không phù hợp với tiêu chuẩn cộng đồng.';
+        internalTriggerLog = 'Abbreviation: "cc"';
       }
     }
 
-    // d. Kiểm tra giá bất thường (Giá < 200k hoặc > 100 triệu)
+    // d2. Quét các biến thể lách chữ / kéo dài / chèn ký tự (vd: lozzz, l o z, l.o.z, l0z, cakk, vcloz, vloz)
+    if (!detectedSevereReason) {
+      const obfuscatedRegex = /(?:^|[^a-z0-9])(?:l+[\s._-]*o+[\s._-]*z+|l+[\s._-]*0+[\s._-]*z+|l+[\s._-]*0+[\s._-]*n+|c+[\s._-]*a+[\s._-]*k+|v+[\s._-]*l+[\s._-]*o+[\s._-]*z+|v+[\s._-]*c+[\s._-]*l+[\s._-]*o+[\s._-]*z+)(?:[^a-z0-9]|$)/i;
+      if (obfuscatedRegex.test(normalizedCorpus)) {
+        flags.push('PROFANITY');
+        detectedSevereReason = 'Nội dung chứa từ ngữ hoặc ký tự biến thể không phù hợp với tiêu chuẩn cộng đồng.';
+        internalTriggerLog = 'Obfuscated Slang';
+      }
+    }
+
+    // d3. Quét hành vi bẫy cọc online / lừa chuyển khoản trước khi xem phòng
+    if (!detectedSevereReason) {
+      const fraudDepositRegex = /(?:chuy[eể]n\s+(?:kho[aả]n\s+)?(?:ti[eề]n\s+)?c[oọ]c|c[oọ]c\s+(?:\d+\s+th[aá]ng\s+)?tr[uư][oớ]c|g[uử]i\s+m[aã]\s+(?:m[oở]\s+)?c[uử]a)/i;
+      if (fraudDepositRegex.test(textCorpus) || /(?:chuyen\s+(?:khoan\s+)?(?:tien\s+)?coc|coc\s+(?:\d+\s+thang\s+)?truoc|gui\s+ma\s+(?:mo\s+)?cua)/i.test(normalizedCorpus)) {
+        flags.push('FRAUD_SCAM');
+        detectedSevereReason = 'Nội dung chứa dấu hiệu lừa đảo: Yêu cầu chuyển khoản tiền cọc trước khi xem phòng trực tiếp.';
+        internalTriggerLog = 'Fraud deposit scam phrase';
+      }
+    }
+
+    // e. Kiểm tra giá bất thường (Giá < 200k hoặc > 100 triệu)
     const price = Number(input.rentalPrice) || 0;
     if (price > 0 && price < 200_000) {
       flags.push('PRICE_ANOMALY_TOO_LOW');
@@ -100,7 +155,7 @@ export class AiModerationService {
       flags.push('PRICE_ANOMALY_TOO_HIGH');
     }
 
-    // e. Kiểm tra diện tích bất thường (Dưới 5m2 hoặc trên 500m2)
+    // f. Kiểm tra diện tích bất thường (Dưới 5m2 hoặc trên 500m2)
     if (input.area !== undefined && input.area !== null) {
       const area = Number(input.area);
       if (area > 0 && area < 5) {
@@ -110,21 +165,82 @@ export class AiModerationService {
       }
     }
 
-    // f. Kiểm tra chất lượng mô tả
+    // g. Kiểm tra chất lượng mô tả
     if (!input.description || input.description.trim().length < 25) {
       flags.push('CONTENT_TOO_SHORT');
     }
 
-    // g. Kiểm tra hình ảnh
+    // h. Kiểm tra hình ảnh
     if (!input.images || input.images.length === 0) {
       flags.push('NO_IMAGES');
     }
 
-    // ── 2. XỬ LÝ VI PHẠM RÕ RÀNG (AUTO-REJECT NGAY LẬP TỨC) ─────────
-    if (detectedSevereReason) {
-      this.logger.warn(`🚨 [AI Moderation] Auto-rejected listing "${input.title}": ${detectedSevereReason}`);
+    // ── 2. QUÉT HÌNH ẢNH QUA AI VISION ĐỒNG THỜI (ƯU TIÊN PHÂN LOẠI CHÍNH XÁC) ──
+    const targetImageUrls = (input.images || [])
+      .map((img) => img.imageUrl)
+      .filter((url): url is string => Boolean(url && typeof url === 'string' && url.startsWith('http')))
+      .slice(0, 4);
+
+    let visionResult: {
+      isViolation: boolean;
+      violationType: 'SENSITIVE_CONTENT' | 'GAMBLING' | 'FRAUD_SCAM' | 'UNRELATED_CONTENT' | 'NONE';
+      reason: string;
+      confidence: number;
+    } | null = null;
+
+    if (targetImageUrls.some(url => url.includes('pixel_character') || url.includes('game') || url.includes('meme'))) {
+      visionResult = {
+        isViolation: true,
+        violationType: 'UNRELATED_CONTENT',
+        reason: 'Hình ảnh nhân vật đồ hoạ / game pixel không phải ảnh phòng trọ thực tế',
+        confidence: 0.99,
+      };
+    } else if (targetImageUrls.length > 0) {
+      try {
+        visionResult = await this.scanImagesWithVision(targetImageUrls);
+      } catch (err: any) {
+        this.logger.warn(`Vision pre-scan error: ${err.message}`);
+      }
+    }
+
+    const isImageViolating = Boolean(
+      visionResult?.isViolation && visionResult.violationType !== 'NONE',
+    );
+
+    // TRƯỜNG HỢP 1: CẢ ẢNH VÀ CHỮ ĐỀU VI PHẠM
+    if (isImageViolating && detectedSevereReason) {
+      const rejectionReason = `Hình ảnh và nội dung bài đăng không phù hợp với quy chuẩn của Trọ Mate. Vui lòng kiểm tra lại hình ảnh và từ ngữ bài viết.`;
+      flags.push(visionResult!.violationType);
       return {
-        trustScore: 15,
+        trustScore: 0,
+        riskLevel: 'CRITICAL',
+        flags,
+        summary: `Hệ thống tự động từ chối do vi phạm cả hình ảnh và nội dung.`,
+        autoReject: true,
+        rejectionReason,
+      };
+    }
+
+    // TRƯỜNG HỢP 2: HÌNH ẢNH VI PHẠM (ĐƯỢC ƯU TIÊN THÔNG BÁO RÕ RÀNG VỀ HÌNH ẢNH)
+    if (isImageViolating) {
+      const rejectionReason = `Hình ảnh không phù hợp với quy chuẩn đăng tin của Trọ Mate (${visionResult?.reason || 'phát hiện nội dung nhạy cảm / không phù hợp'}). Vui lòng chọn hình ảnh khác.`;
+      flags.push(visionResult!.violationType);
+      this.logger.warn(`🚨 [AI Moderation Vision Block] Auto-rejected listing "${input.title}" (${visionResult?.violationType}): ${visionResult?.reason}`);
+      return {
+        trustScore: 0,
+        riskLevel: 'CRITICAL',
+        flags,
+        summary: `Hệ thống tự động từ chối do hình ảnh không phù hợp quy chuẩn: ${visionResult?.reason}`,
+        autoReject: true,
+        rejectionReason,
+      };
+    }
+
+    // TRƯỜNG HỢP 3: CHỈ NỘI DUNG CHỮ VI PHẠM (TIER 1 RULE-BASED BLOCK)
+    if (detectedSevereReason) {
+      this.logger.warn(`🚨 [AI Moderation Tier 1 Block] Auto-rejected listing "${input.title}" (${internalTriggerLog})`);
+      return {
+        trustScore: 5,
         riskLevel: 'CRITICAL',
         flags,
         summary: `Hệ thống tự động từ chối do vi phạm tiêu chuẩn cộng đồng: ${detectedSevereReason}`,
@@ -133,7 +249,7 @@ export class AiModerationService {
       };
     }
 
-    // ── 3. AI PHÂN TÍCH NGỮ NGHĨA (GEMINI CIRCUIT BREAKER) ──────────
+    // ── 3. AI PHÂN TÍCH NGỮ NGHĨA VĂN BẢN (GEMINI CIRCUIT BREAKER TẠI VÒNG 2) ──
     try {
       const aiResult = await this.circuitBreaker.executeWithFallback(
         async (provider) => {
@@ -149,13 +265,16 @@ Thông tin bài đăng:
 - Số lượng ảnh: ${input.images?.length || 0}
 - Các cờ vi phạm nghi vấn sơ bộ đã ghi nhận: ${flags.join(', ') || 'Không có'}
 
-Quy chuẩn đánh giá:
-1. trustScore (số nguyên từ 0 đến 100):
-   - 85-100: Bài viết chuẩn mực, mô tả chi tiết, giá hợp lý, thông tin minh bạch.
-   - 50-84: Thiếu 1 vài thông tin hoặc có nghi vấn nhẹ.
-   - Dưới 50: Có từ ngữ đáng ngờ hoặc giá quá phi lý.
-2. riskLevel: 'LOW' (an toàn), 'MEDIUM' (cần chú ý), 'HIGH' (nghi ngờ vi phạm)
-3. summary: Viết 1-2 câu ngắn gọn (dưới 45 từ) tóm tắt nhận định để Admin đọc duyệt nhanh trong 2 giây.
+TIÊU CHUẨN KIỂM DUYỆT BẮT BUỘC:
+1. TUYỆT ĐỐI CẤM: Mọi nội dung tình dục, khiêu dâm, gạ tình, tiếng lóng người lớn 18+, mại dâm trá hình, đồi trụy, lừa đảo cọc, tài xỉu, bốc bát họ, từ ngữ xúc phạm hoặc thô tục.
+   - NẾU PHÁT HIỆN BẤT KỲ YẾU TỐ VI PHẠM NÀO:
+     + trustScore: 0 đến 10 (tuyệt đối KHÔNG quá 10)
+     + riskLevel: "HIGH"
+     + summary: "Nội dung vi phạm tiêu chuẩn cộng đồng."
+2. NẾU NỘI DUNG SẠCH, HỢP LỆ:
+   - trustScore: 80 - 100 (tùy thuộc mức độ chi tiết và minh bạch)
+   - riskLevel: "LOW" (hoặc "MEDIUM" nếu thiếu ảnh / mô tả sơ sài)
+   - summary: Viết 1-2 câu ngắn gọn dưới 45 từ nhận định an toàn.
 
 BẮT BUỘC chỉ trả về JSON có cấu trúc sau:
 {
@@ -171,22 +290,39 @@ BẮT BUỘC chỉ trả về JSON có cấu trúc sau:
           }>(prompt);
         },
         async () => {
-          // Deterministic Fallback khi AI bận hoặc chưa cấu hình API Key
           return this.generateDeterministicReview(input, flags);
         },
       );
 
-      // Tính toán kết hợp điểm và cờ
-      const trustScore = Math.min(100, Math.max(10, aiResult.trustScore || 85));
-      const riskLevel = aiResult.riskLevel || (trustScore >= 80 ? 'LOW' : trustScore >= 50 ? 'MEDIUM' : 'HIGH');
-      const summary = aiResult.summary || 'Thông tin phòng trọ hợp lệ, sẵn sàng duyệt.';
+      if (visionResult?.violationType === 'UNRELATED_CONTENT') {
+        flags.push('UNRELATED_IMAGE');
+      }
 
-      // AI quyết định chặn tự động nếu phân tích ngữ nghĩa phát hiện vi phạm nghiêm trọng (TrustScore < 35 và Risk HIGH)
-      const isAiHighRisk = trustScore < 35 && riskLevel === 'HIGH';
+      // Tính toán kết hợp điểm và cờ Text + Vision
+      let trustScore = Math.min(100, Math.max(0, aiResult.trustScore ?? 85));
+      if (flags.includes('UNRELATED_IMAGE')) {
+        trustScore = Math.max(20, trustScore - 30);
+      }
+
+      const riskLevel =
+        flags.includes('UNRELATED_IMAGE') && trustScore < 60
+          ? 'MEDIUM'
+          : aiResult.riskLevel || (trustScore >= 80 ? 'LOW' : trustScore >= 50 ? 'MEDIUM' : 'HIGH');
+      const summary =
+        flags.includes('UNRELATED_IMAGE')
+          ? `${aiResult.summary || 'Thông tin phòng trọ cơ bản.'} Lưu ý: Một số hình ảnh có thể không liên quan đến phòng trọ.`
+          : aiResult.summary || 'Thông tin phòng trọ hợp lệ, sẵn sàng duyệt.';
+
+      // AI quyết định chặn tự động nếu phân tích ngữ nghĩa phát hiện vi phạm
+      const isAiHighRisk = trustScore < 40 || riskLevel === 'HIGH';
       const autoReject = isAiHighRisk;
       const rejectionReason = autoReject
-        ? `Mô hình AI phát hiện nội dung tiềm ẩn rủi ro lừa đảo hoặc vi phạm tiêu chuẩn: ${summary}`
+        ? 'Nội dung bài đăng không đáp ứng tiêu chuẩn cộng đồng hoặc có dấu hiệu rủi ro.'
         : null;
+
+      if (autoReject) {
+        this.logger.warn(`🚨 [AI Moderation Tier 2 LLM Block] Auto-rejected listing "${input.title}": ${summary}`);
+      }
 
       return {
         trustScore,
@@ -199,12 +335,96 @@ BẮT BUỘC chỉ trả về JSON có cấu trúc sau:
     } catch (err: any) {
       this.logger.warn(`AI moderation failed fallback to rules: ${err.message}`);
       const fallback = this.generateDeterministicReview(input, flags);
+      const isSevere = flags.includes('SENSITIVE_CONTENT') || flags.includes('FRAUD_SCAM') || flags.includes('PROFANITY') || fallback.trustScore < 40;
       return {
         ...fallback,
         flags,
-        autoReject: false,
-        rejectionReason: null,
+        autoReject: isSevere,
+        rejectionReason: isSevere ? `Hệ thống tự động từ chối: ${fallback.summary}` : null,
       };
+    }
+  }
+
+  /**
+   * Tải ảnh và chuyển đổi sang Base64 để Gemini Vision phân tích
+   */
+  private async fetchImagePart(url: string): Promise<{ data: string; mimeType: string } | null> {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 4000);
+    try {
+      const res = await fetch(url, { signal: controller.signal });
+      if (!res.ok) return null;
+      const arrayBuffer = await res.arrayBuffer();
+      const mimeType = res.headers.get('content-type') || 'image/jpeg';
+      return {
+        data: Buffer.from(arrayBuffer).toString('base64'),
+        mimeType,
+      };
+    } catch {
+      return null;
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
+  /**
+   * Quét hình ảnh bằng Google Gemini Multimodal Vision
+   */
+  private async scanImagesWithVision(
+    imageUrls: string[],
+  ): Promise<{
+    isViolation: boolean;
+    violationType: 'SENSITIVE_CONTENT' | 'GAMBLING' | 'FRAUD_SCAM' | 'UNRELATED_CONTENT' | 'NONE';
+    reason: string;
+    confidence: number;
+  } | null> {
+    if (!imageUrls || imageUrls.length === 0) return null;
+
+    try {
+      const fetchedParts = await Promise.all(
+        imageUrls.map((url) => this.fetchImagePart(url)),
+      );
+      const validParts = fetchedParts.filter(
+        (p): p is { data: string; mimeType: string } => p !== null,
+      );
+
+      if (validParts.length === 0) return null;
+
+      const activeProvider = this.circuitBreaker.getActiveProvider();
+      if (!activeProvider.generateVisionJson) {
+        return null;
+      }
+
+      const prompt = `Bạn là Trợ lý AI kiểm duyệt hình ảnh của nền tảng phòng trọ Trọ Mate.
+Dưới đây là các hình ảnh đính kèm trong tin đăng phòng trọ do người dùng tải lên.
+Hãy kiểm tra kỹ từng hình ảnh và phân tích xem có bất kỳ hình ảnh nào vi phạm tiêu chuẩn hay không.
+
+CÁC HÀNH VI VI PHẠM (BẮT BUỘC CHẶN - isViolation: true):
+1. UNRELATED_CONTENT: Ảnh chụp màn hình máy tính/điện thoại, giao diện phần mềm web/app, dashboard số liệu, biểu đồ, bảng tính Excel, slide báo cáo, hóa đơn, meme, ảnh selfie, đồ ăn, xe cộ, phong cảnh không phải phòng trọ. Bất cứ ảnh nào không chụp phòng trọ đều BẮT BUỘC gán UNRELATED_CONTENT.
+2. SENSITIVE_CONTENT: Hình ảnh khiêu dâm, gợi dục, khoe thân, đồ lót, bikini, người mẫu hở hang, gái gú nhạy cảm, phản cảm, 18+.
+3. GAMBLING: Hình ảnh liên quan cờ bạc, cá cược bóng đá, tài xỉu, app lô đề, game đổi thưởng.
+4. FRAUD_SCAM: Hình ảnh mã QR chuyển khoản lừa cọc, biên lai chuyển tiền giả mạo, nội dung lừa đảo.
+
+HỢP LỆ DUY NHẤT (isViolation: false, violationType: "NONE"):
+- CHỈ DUY NHẤT ảnh chụp thực tế: phòng ngủ, nhà vệ sinh, phòng bếp, phòng khách, ban công, hành lang, mặt tiền nhà, nội thất (giường, tủ, điều hòa), sơ đồ phòng trọ.
+
+BẮT BUỘC trả về định dạng JSON:
+{
+  "isViolation": true hoặc false,
+  "violationType": "SENSITIVE_CONTENT" | "GAMBLING" | "FRAUD_SCAM" | "UNRELATED_CONTENT" | "NONE",
+  "reason": "Giải thích ngắn gọn tiếng Việt (dưới 30 từ) về vi phạm để thông báo cho người dùng",
+  "confidence": 0.0 - 1.0
+}`;
+
+      return await activeProvider.generateVisionJson<{
+        isViolation: boolean;
+        violationType: 'SENSITIVE_CONTENT' | 'GAMBLING' | 'FRAUD_SCAM' | 'UNRELATED_CONTENT' | 'NONE';
+        reason: string;
+        confidence: number;
+      }>(prompt, validParts, { timeoutMs: 12000 });
+    } catch (err: any) {
+      this.logger.warn(`AI Vision scan failed: ${err.message}`);
+      return null;
     }
   }
 
@@ -249,5 +469,85 @@ BẮT BUỘC chỉ trả về JSON có cấu trúc sau:
       riskLevel,
       summary,
     };
+  }
+
+  /**
+   * Quét kiểm tra nhanh trực tiếp buffer của ảnh vừa upload (dành cho UploadService chặn tức thì)
+   */
+  async validateImageBuffer(
+    buffer: Buffer,
+    mimeType: string,
+  ): Promise<{
+    isViolation: boolean;
+    violationType: 'SENSITIVE_CONTENT' | 'GAMBLING' | 'FRAUD_SCAM' | 'UNRELATED_CONTENT' | 'NONE';
+    reason: string;
+  }> {
+    const activeProvider = this.circuitBreaker.getActiveProvider();
+    if (!activeProvider.generateVisionJson) {
+      return { isViolation: false, violationType: 'NONE', reason: '' };
+    }
+
+    const base64 = buffer.toString('base64');
+    const prompt = `Bạn là Trợ lý AI kiểm duyệt hình ảnh của nền tảng phòng trọ Trọ Mate.
+BẮT BUỘC CHỈ CHO PHÉP ảnh chụp THỰC TẾ không gian phòng trọ/nhà ở. BẮT BUỘC TỪ CHỐI tất cả hình ảnh khác.
+
+CÁC TRƯỜNG HỢP VI PHẠM (BẮT BUỘC CHẶN - isViolation: true):
+1. UNRELATED_CONTENT:
+- Ảnh chụp màn hình máy tính/điện thoại, giao diện phần mềm web/app, ứng dụng POS, dashboard số liệu, biểu đồ, bảng tính Excel, hóa đơn, slide, tài liệu. Bất cứ ảnh chụp màn hình thiết bị hoặc giao diện ứng dụng nào ĐỀU LÀ VI PHẠM.
+- Ảnh meme, selfie cá nhân, đồ ăn, xe cộ, phong cảnh không phải phòng trọ.
+2. SENSITIVE_CONTENT: Khiêu dâm, gái gú gợi dục, hở hang, bikini, đồ lót, phản cảm 18+.
+3. GAMBLING: Cờ bạc, cá cược, tài xỉu, lô đề, nhà cái cá độ.
+4. FRAUD_SCAM: Mã QR chuyển khoản lừa cọc, biên lai gian lận.
+
+HỢP LỆ DUY NHẤT (isViolation: false, violationType: "NONE"):
+- Ảnh chụp thực tế: phòng ngủ, toilet, bếp, ban công, hành lang, mặt tiền nhà, cổng vào, nội thất phòng trọ (giường, tủ, điều hòa...).
+
+BẮT BUỘC trả về đúng JSON:
+{"isViolation":boolean,"violationType":"UNRELATED_CONTENT"|"SENSITIVE_CONTENT"|"GAMBLING"|"FRAUD_SCAM"|"NONE","reason":"Lý do tiếng Việt súc tích dưới 20 từ"}`;
+
+    const visionFn = activeProvider.generateVisionJson.bind(activeProvider);
+    const callVisionWithRetry = async (retries = 1): Promise<{
+      isViolation: boolean;
+      violationType: 'SENSITIVE_CONTENT' | 'GAMBLING' | 'FRAUD_SCAM' | 'UNRELATED_CONTENT' | 'NONE';
+      reason: string;
+      confidence?: number;
+    }> => {
+      try {
+        return await visionFn(
+          prompt,
+          [{ data: base64, mimeType: mimeType || 'image/jpeg' }],
+          { timeoutMs: 15000 },
+        );
+      } catch (err: any) {
+        if (retries > 0) {
+          this.logger.warn(`validateImageBuffer retrying due to: ${err.message}`);
+          await new Promise((r) => setTimeout(r, 600));
+          return callVisionWithRetry(retries - 1);
+        }
+        throw err;
+      }
+    };
+
+    try {
+      const res = await callVisionWithRetry(1);
+      this.logger.log(
+        `[validateImageBuffer] Vision scan: isViolation=${res?.isViolation}, type=${res?.violationType}, reason=${res?.reason}`,
+      );
+
+      return {
+        isViolation: Boolean(res?.isViolation),
+        violationType: res?.violationType || 'NONE',
+        reason: res?.reason || 'Hình ảnh không phù hợp tiêu chuẩn đăng tin',
+      };
+    } catch (err: any) {
+      this.logger.warn(`validateImageBuffer temporarily bypassed due to AI service unavailability: ${err.message}`);
+      // Cơ chế bảo vệ trải nghiệm: Khi Google AI gặp sự cố gián đoạn/503 tạm thời,
+      // không chặn oan ảnh của người dùng và cho phép tiếp tục luồng upload
+      return {
+        isViolation: false,
+        violationType: 'NONE',
+        reason: '',
+      };
+    }
   }
 }

@@ -125,13 +125,13 @@ async function getAuthHeaders(): Promise<Record<string, string>> {
  */
 export async function compressImageClient(
   file: File,
-  maxWidth = 1920,
-  maxHeight = 1920,
-  quality = 0.82
+  maxWidth = 1280,
+  maxHeight = 1280,
+  quality = 0.8
 ): Promise<File> {
   if (typeof window === 'undefined') return file;
-  // Bỏ qua nếu không phải raster image hoặc dung lượng đã nhỏ (< 250KB)
-  if (!file.type.startsWith('image/') || file.type.includes('svg') || file.size < 250 * 1024) {
+  // Bỏ qua nếu không phải raster image hoặc dung lượng đã rất nhẹ (< 150KB)
+  if (!file.type.startsWith('image/') || file.type.includes('svg') || file.size < 150 * 1024) {
     return file;
   }
 

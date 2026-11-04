@@ -4,6 +4,7 @@ import {
   Injectable,
   Logger,
   OnModuleInit,
+  Optional,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { v2 as cloudinary, UploadApiResponse } from 'cloudinary';
@@ -12,6 +13,7 @@ import {
   UploadResponseDto,
   UploadVideoResponseDto,
 } from './dto/upload-response.dto';
+import { AiModerationService } from '../ai/services/ai-moderation.service';
 
 /** Allowed MIME types for image upload */
 const ALLOWED_MIME_TYPES = [
@@ -55,7 +57,10 @@ export class UploadService implements OnModuleInit {
   private readonly logger = new Logger(UploadService.name);
   private isConfigured = false;
 
-  constructor(private readonly configService: ConfigService) {}
+  constructor(
+    private readonly configService: ConfigService,
+    @Optional() private readonly aiModerationService?: AiModerationService,
+  ) {}
 
   onModuleInit() {
     const appConfig = this.configService.get<AppConfig>('app');
@@ -83,17 +88,7 @@ export class UploadService implements OnModuleInit {
   }
 
   /**
-   * Upload một ảnh lên Cloudinary.
-   *
-   * @param file - File từ Multer (Express.Multer.File)
-   * @param folder - Folder trên Cloudinary (mặc định: 'tro-mate/listings')
-   * @returns { url, publicId }
-   *
-   * @example
-   * ```typescript
-   * const result = await uploadService.uploadImage(file, 'tro-mate/avatars');
-   * // result = { url: 'https://res.cloudinary.com/...', publicId: 'tro-mate/avatars/abc123' }
-   * ```
+   * Upload một ảnh lên Cloudinary (có tích hợp AI Vision quét vi phạm tức thì).
    */
   async uploadImage(
     file: Express.Multer.File,
@@ -101,6 +96,19 @@ export class UploadService implements OnModuleInit {
   ): Promise<UploadResponseDto> {
     this.ensureConfigured();
     this.validateFile(file);
+
+    // AI Vision Moderation: Chặn ngay lập tức nếu ảnh vi phạm tiêu chuẩn
+    if (folder.includes('listings') && this.aiModerationService) {
+      const check = await this.aiModerationService.validateImageBuffer(
+        file.buffer,
+        file.mimetype,
+      );
+      if (check.isViolation && check.violationType !== 'NONE') {
+        throw new BadRequestException(
+          `Hình ảnh không phù hợp với quy chuẩn đăng tin của Trọ Mate (${check.reason}). Vui lòng chọn hình ảnh khác.`,
+        );
+      }
+    }
 
     const result = await this.uploadToCloudinary(file.buffer, folder);
 
@@ -111,11 +119,7 @@ export class UploadService implements OnModuleInit {
   }
 
   /**
-   * Upload nhiều ảnh song song.
-   *
-   * @param files - Mảng files từ Multer
-   * @param folder - Folder trên Cloudinary
-   * @returns Mảng { url, publicId }
+   * Upload nhiều ảnh song song (có tích hợp AI Vision quét vi phạm tức thì).
    */
   async uploadImages(
     files: Express.Multer.File[],
@@ -123,6 +127,24 @@ export class UploadService implements OnModuleInit {
   ): Promise<UploadResponseDto[]> {
     this.ensureConfigured();
     files.forEach((file) => this.validateFile(file));
+
+    // AI Vision Moderation: Chặn ngay lập tức nếu có ảnh vi phạm
+    const moderation = this.aiModerationService;
+    if (folder.includes('listings') && moderation) {
+      await Promise.all(
+        files.map(async (file) => {
+          const check = await moderation.validateImageBuffer(
+            file.buffer,
+            file.mimetype,
+          );
+          if (check.isViolation && check.violationType !== 'NONE') {
+            throw new BadRequestException(
+              `Hình ảnh không phù hợp với quy chuẩn đăng tin của Trọ Mate (${check.reason}). Vui lòng chọn hình ảnh khác.`,
+            );
+          }
+        }),
+      );
+    }
 
     const results = await Promise.all(
       files.map((file) => this.uploadToCloudinary(file.buffer, folder)),

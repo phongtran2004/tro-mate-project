@@ -79,6 +79,40 @@ export interface AdminListing {
   reports?: { id: string; reason: string; status: string; description: string }[];
 }
 
+export interface ListingModerationHistoryItem {
+  id: string;
+  listingId: string;
+  moderatorId?: string | null;
+  moderator?: {
+    id: string;
+    fullName: string;
+    email: string;
+    role: string;
+  } | null;
+  action: string;
+  oldStatus?: string | null;
+  newStatus?: string | null;
+  reason?: string | null;
+  aiTrustScore?: number | null;
+  aiFlags?: string[];
+  createdAt: string;
+}
+
+export interface ListingModerationHistoryResponse {
+  listing: {
+    id: string;
+    title: string;
+    status: string;
+    aiTrustScore?: number | null;
+    aiSummary?: string | null;
+    aiFlags?: string[];
+    rejectionReason?: string | null;
+    createdAt: string;
+    publishedAt?: string | null;
+  };
+  histories: ListingModerationHistoryItem[];
+}
+
 export interface AdminUser {
   id: string;
   fullName: string;
@@ -256,6 +290,29 @@ export const adminApi = baseApi.injectEndpoints({
       }),
       transformResponse: (res: BackendResponse<AdminListing>) => res.data,
       invalidatesTags: (_result, _error, { id }) => [
+        { type: 'Listing', id },
+        { type: 'Listing', id: 'ADMIN_LIST' },
+        { type: 'Listing', id: 'LIST' },
+        { type: 'Listing', id: 'STATS' },
+        { type: 'Listing', id: `HISTORY_${id}` },
+        'Listing',
+        'Report',
+      ],
+    }),
+
+    getListingModerationHistory: builder.query<ListingModerationHistoryResponse, string>({
+      query: (id) => `/listings/${id}/moderation-history`,
+      transformResponse: (res: BackendResponse<ListingModerationHistoryResponse>) => res.data,
+      providesTags: (_res, _err, id) => [{ type: 'Listing', id: `HISTORY_${id}` }],
+    }),
+
+    deleteAdminListing: builder.mutation<{ id: string; message?: string }, string>({
+      query: (id) => ({
+        url: `/listings/${id}`,
+        method: 'DELETE',
+      }),
+      transformResponse: (res: BackendResponse<{ id: string; message?: string }>) => res.data,
+      invalidatesTags: (_result, _error, id) => [
         { type: 'Listing', id },
         { type: 'Listing', id: 'ADMIN_LIST' },
         { type: 'Listing', id: 'LIST' },
@@ -440,4 +497,6 @@ export const {
   useGetAdminAmenitiesQuery,
   useCreateAdminAmenityMutation,
   useUpdateAdminAmenityMutation,
+  useGetListingModerationHistoryQuery,
+  useDeleteAdminListingMutation,
 } = adminApi;

@@ -137,6 +137,7 @@ export const Step2PricingAmenities: React.FC<Step2Props> = ({
                 onChange("deposit", Math.max(0, Number(e.target.value) || 0))
               }
               placeholder="VD: 3500000"
+              error={errors.deposit}
               rightIcon={<span className="text-xs text-slate-400 font-medium select-none">đ</span>}
             />
           </div>
@@ -180,6 +181,7 @@ export const Step2PricingAmenities: React.FC<Step2Props> = ({
             value={formData.electricity || ""}
             onChange={(e) => onChange("electricity", Number(e.target.value) || 0)}
             placeholder="VD: 3500"
+            error={errors.electricity}
             rightIcon={<span className="text-[11px] text-slate-400 select-none">đ/kWh</span>}
           />
 
@@ -191,6 +193,7 @@ export const Step2PricingAmenities: React.FC<Step2Props> = ({
             value={formData.water || ""}
             onChange={(e) => onChange("water", Number(e.target.value) || 0)}
             placeholder="VD: 80000"
+            error={errors.water}
             rightIcon={<span className="text-[11px] text-slate-400 select-none">đ/tháng</span>}
           />
 
@@ -202,6 +205,7 @@ export const Step2PricingAmenities: React.FC<Step2Props> = ({
             value={formData.internet || ""}
             onChange={(e) => onChange("internet", Number(e.target.value) || 0)}
             placeholder="VD: 80000"
+            error={errors.internet}
             rightIcon={<span className="text-[11px] text-slate-400 select-none">đ/tháng</span>}
           />
         </div>

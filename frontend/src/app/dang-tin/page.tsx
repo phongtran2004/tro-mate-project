@@ -21,12 +21,13 @@ import { usePostListingForm } from "./components/usePostListingForm";
 import { useAuth } from "@/context/AuthContext";
 import { useGetListingByIdForOwnerQuery } from "@/store/api/listingApi";
 import { Button } from "@/components/ui/Button";
+import { cn } from "@/lib/utils";
 
 function PostListingContent() {
   const [isMounted, setIsMounted] = useState(false);
   const { user, isAuthenticated, isPhoneVerified } = useAuth();
   const searchParams = useSearchParams();
-  const editId = searchParams.get("edit");
+  const editId = searchParams.get("edit") || searchParams.get("editId");
 
   // Fetch existing listing if in edit mode (owner endpoint — works for any status)
   const { data: existingListing, isLoading: isLoadingListing } =
@@ -53,6 +54,11 @@ function PostListingContent() {
     editListingId: editId || undefined,
     existingListing: existingListing || null,
   });
+
+  // Khi đang ở bước 3 và có ảnh hoặc video đang quét AI / tải lên, chìm nút Tiếp tục đi
+  const isMediaUploading =
+    currentStep === 3 &&
+    (formData.images.some((img) => img.isUploading) || formData.isVideoUploading);
 
   useEffect(() => {
     setIsMounted(true);
@@ -179,10 +185,24 @@ function PostListingContent() {
                 variant="primary"
                 size="sm"
                 onClick={nextStep}
-                className="gap-1.5 text-xs font-semibold px-5"
+                disabled={isMediaUploading}
+                className={cn(
+                  "gap-1.5 text-xs font-semibold px-5 transition-all duration-200",
+                  isMediaUploading &&
+                    "opacity-50 cursor-not-allowed bg-slate-300 hover:bg-slate-300 text-slate-500 border-slate-300 pointer-events-none shadow-none"
+                )}
               >
-                <span>Tiếp tục</span>
-                <ArrowRight className="w-3.5 h-3.5" />
+                {isMediaUploading ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-slate-500" />
+                    <span>Đang quét ảnh AI...</span>
+                  </>
+                ) : (
+                  <>
+                    <span>Tiếp tục</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </>
+                )}
               </Button>
             ) : (
               <Button
@@ -211,7 +231,7 @@ function PostListingContent() {
         </div>
       </div>
 
-      {/* Success Modal */}
+      {/* Success / Status Modal */}
       {successListing && (
         <PostListingSuccessModal
           isOpen={!!successListing}
@@ -220,6 +240,9 @@ function PostListingContent() {
           title={successListing.title}
           tier={successListing.tier}
           address={successListing.address}
+          status={successListing.status}
+          rejectionReason={successListing.rejectionReason}
+          aiTrustScore={successListing.aiTrustScore}
           onReset={resetForm}
           isEditMode={isEditMode}
         />

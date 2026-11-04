@@ -6,6 +6,11 @@ export interface LlmCallOptions {
   timeoutMs?: number;
 }
 
+export interface InlineImagePart {
+  data: string; // base64 string
+  mimeType: string;
+}
+
 export interface ILlmProvider {
   readonly name: string;
   isAvailable(): boolean;
@@ -13,6 +18,12 @@ export interface ILlmProvider {
   generateText(prompt: string, options?: LlmCallOptions): Promise<string>;
 
   generateJson<T>(prompt: string, schema?: any, options?: LlmCallOptions): Promise<T>;
+
+  generateVisionJson?<T>(
+    prompt: string,
+    images: InlineImagePart[],
+    options?: LlmCallOptions,
+  ): Promise<T>;
 
   streamText(
     prompt: string,

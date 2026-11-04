@@ -37,6 +37,11 @@ export class PhoneVerificationGuard implements CanActivate {
       );
     }
 
+    // Admin role bypasses phone requirement for administrative and moderation operations
+    if (user.role === 'ADMIN') {
+      return true;
+    }
+
     // Dynamic database check: existence of PhoneNumber is the single source of truth
     const phoneRecord = await this.prisma.phoneNumber.findUnique({
       where: { userId: user.id },

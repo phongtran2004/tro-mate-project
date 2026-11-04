@@ -8,6 +8,7 @@ import {
   Patch,
   Post,
   Query,
+  Req,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { UserRole } from '@prisma/client';
@@ -39,6 +40,13 @@ export class ListingsController {
     return this.service.findAdminAll(query);
   }
 
+  @Roles(UserRole.ADMIN)
+  @Get(':id/moderation-history')
+  @ApiOperation({ summary: 'Lấy lịch sử kiểm duyệt (Audit log) của tin đăng dành cho Admin' })
+  getModerationHistory(@Param() params: IdParamDto) {
+    return this.service.getModerationHistory(params.id);
+  }
+
   @Public()
   @Get()
   @ApiOperation({ summary: 'Search published listings' })
@@ -59,9 +67,9 @@ export class ListingsController {
 
   @Public()
   @Get(':id')
-  @ApiOperation({ summary: 'Get published listing details' })
-  findOne(@Param() params: IdParamDto) {
-    return this.service.findOne(params.id);
+  @ApiOperation({ summary: 'Get published listing details or preview for admin/owner' })
+  findOne(@Param() params: IdParamDto, @Req() req: any) {
+    return this.service.findOne(params.id, req);
   }
 
   @Public()

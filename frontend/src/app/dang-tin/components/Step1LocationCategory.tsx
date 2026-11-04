@@ -566,10 +566,11 @@ export const Step1LocationCategory: React.FC<Step1Props> = ({
           <Input
             label="Tầng"
             type="number"
-            min={0}
-            max={50}
+            min={-3}
+            max={100}
             value={formData.floor}
-            onChange={(e) => onChange("floor", Number(e.target.value) || 0)}
+            onChange={(e) => onChange("floor", Number(e.target.value))}
+            error={errors.floor}
           />
         </div>
       </div>

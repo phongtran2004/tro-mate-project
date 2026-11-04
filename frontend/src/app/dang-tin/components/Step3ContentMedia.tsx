@@ -23,13 +23,13 @@ import { AITitleDescModal } from "@/components/ai/AITitleDescModal";
 import { formatPrice, cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/Input";
-import { uploadVideo, deleteVideo } from "@/lib/cloudinary";
+import { uploadImage, uploadVideo, deleteVideo } from "@/lib/cloudinary";
 
 interface Step3Props {
   formData: PostListingFormData;
   onChange: <K extends keyof PostListingFormData>(
     field: K,
-    value: PostListingFormData[K]
+    value: PostListingFormData[K] | ((prev: PostListingFormData[K]) => PostListingFormData[K])
   ) => void;
   errors: FormErrors;
 }
@@ -120,7 +120,7 @@ export const Step3ContentMedia: React.FC<Step3Props> = ({
       }
     }
 
-    // 2. Xử lý Ảnh (tối đa 10 ảnh)
+    // 2. Xử lý Ảnh (tối đa 10 ảnh) - Quét AI Vision & Upload tức thì
     if (imageFiles.length > 0) {
       const currentCount = formData.images.length;
       if (currentCount >= 10) {
@@ -136,22 +136,42 @@ export const Step3ContentMedia: React.FC<Step3Props> = ({
           file,
           previewUrl: URL.createObjectURL(file),
           isCover: currentCount === 0 && idx === 0,
-          isUploading: false,
+          isUploading: true,
           isUploaded: false,
         }));
 
         onChange("images", [...formData.images, ...newItems]);
         imagesAdded = newItems.length;
-      }
-    }
 
-    // Toast tổng hợp kết quả
-    if (videoProcessed && imagesAdded > 0) {
-      toast.success(`Đã thêm ${imagesAdded} ảnh và 1 video phòng trọ!`);
-    } else if (videoProcessed) {
-      toast.success("Đã chọn video phòng trọ thành công!");
-    } else if (imagesAdded > 0) {
-      toast.success(`Đã thêm ${imagesAdded} ảnh phòng trọ!`);
+        // Quét AI và tải lên ngay lập tức từng ảnh
+        newItems.forEach(async (item) => {
+          try {
+            const res = await uploadImage(item.file!, "tro-mate/listings");
+            onChange("images", (prevList: UploadedImageItem[]) =>
+              prevList.map((img) =>
+                img.id === item.id
+                  ? {
+                      ...img,
+                      isUploading: false,
+                      isUploaded: true,
+                      cloudinaryUrl: res.url,
+                      publicId: res.publicId,
+                    }
+                  : img
+              )
+            );
+          } catch (err: any) {
+            const errMsg =
+              err?.message ||
+              "Hình ảnh không phù hợp với quy chuẩn đăng tin của Trọ Mate. Vui lòng chọn hình ảnh khác.";
+            toast.error(errMsg);
+            // Gỡ bỏ ngay ảnh vi phạm khỏi giao diện
+            onChange("images", (prevList: UploadedImageItem[]) =>
+              prevList.filter((img) => img.id !== item.id)
+            );
+          }
+        });
+      }
     }
 
     if (unifiedInputRef.current) {
@@ -409,32 +429,41 @@ export const Step3ContentMedia: React.FC<Step3Props> = ({
                       className="w-full h-full object-cover"
                     />
 
+                    {img.isUploading && (
+                      <div className="absolute inset-0 bg-slate-950/80 backdrop-blur-[2px] flex flex-col items-center justify-center gap-1.5 z-10 px-2 text-center pointer-events-none">
+                        <Loader2 className="w-5 h-5 text-indigo-400 animate-spin" />
+                        <span className="text-[10px] font-bold text-white tracking-tight leading-tight">AI đang quét ảnh...</span>
+                      </div>
+                    )}
+
                     {img.isCover && (
                       <div className="absolute top-1 left-1 bg-[#e03c31] text-white text-[9px] font-bold px-1.5 py-0.5 rounded shadow-xs">
                         Ảnh bìa
                       </div>
                     )}
 
-                    <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5">
-                      {!img.isCover && (
+                    {!img.isUploading && (
+                      <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5">
+                        {!img.isCover && (
+                          <button
+                            type="button"
+                            onClick={() => handleSetCover(img.id)}
+                            title="Đặt làm ảnh bìa"
+                            className="p-1.5 rounded-full bg-white text-slate-700 hover:text-amber-600 text-xs transition-colors cursor-pointer"
+                          >
+                            <Star className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                         <button
                           type="button"
-                          onClick={() => handleSetCover(img.id)}
-                          title="Đặt làm ảnh bìa"
-                          className="p-1.5 rounded-full bg-white text-slate-700 hover:text-amber-600 text-xs transition-colors cursor-pointer"
+                          onClick={() => handleRemoveImage(img.id)}
+                          title="Xóa ảnh"
+                          className="p-1.5 rounded-full bg-white text-slate-700 hover:text-rose-600 text-xs transition-colors cursor-pointer"
                         >
-                          <Star className="w-3.5 h-3.5" />
+                          <Trash2 className="w-3.5 h-3.5" />
                         </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveImage(img.id)}
-                        title="Xóa ảnh"
-                        className="p-1.5 rounded-full bg-white text-slate-700 hover:text-rose-600 text-xs transition-colors cursor-pointer"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>

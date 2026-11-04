@@ -43,7 +43,7 @@ import { formatArea, formatCurrency, formatDeposit, formatPrice, timeAgo } from 
 import { ContactLandlordModal } from "@/components/listing/ContactLandlordModal";
 import { ReportModal } from "@/components/listing/ReportModal";
 import { ListingCard } from "@/components/listing/ListingCard";
-import { VerifiedBadge, VipBadge } from "@/components/common/Badge";
+import { ListingStatusBadge, VerifiedBadge, VipBadge } from "@/components/common/Badge";
 import { ZaloIcon } from "@/components/common/ZaloIcon";
 import { VerifyPhoneModal } from "@/components/auth/VerifyPhoneModal";
 import { Button } from "@/components/ui/Button";
@@ -246,7 +246,11 @@ export default function ListingDetailPage() {
     );
   }
 
-  if (!listing) {
+  // Chỉ Quản trị viên (ADMIN) mới có quyền xem trước tin chưa xuất bản (PENDING, HIDDEN, REJECTED, v.v.)
+  // Người dùng thường hoặc Chủ trọ khi truy cập tin chưa PUBLISHED đều nhận thông báo "Không tìm thấy tin đăng"
+  const canViewUnpublished = user?.role === "ADMIN";
+
+  if (!listing || (!canViewUnpublished && listing.status !== "PUBLISHED")) {
     return (
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20">
         <div className="flex flex-col items-center justify-center text-center">
@@ -301,6 +305,50 @@ export default function ListingDetailPage() {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+      {/* Admin Preview Banner - Hiển thị cho Quản trị viên đối với mọi trạng thái tin với nội dung phù hợp */}
+      {user?.role === "ADMIN" && (
+        <div className="mb-5 rounded-xl border border-slate-200/90 bg-slate-50/80 p-3.5 sm:p-4 text-slate-800 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start sm:items-center gap-3">
+            <span className="p-2 rounded-lg bg-white border border-slate-200 text-slate-600 shrink-0 shadow-2xs">
+              <Eye className="size-4" />
+            </span>
+            <div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="font-semibold text-xs text-slate-900">Chế độ xem trước bài đăng</span>
+                <ListingStatusBadge status={listing.status} size="xs" />
+              </div>
+              <p className="text-[11px] text-slate-500 mt-0.5">
+                {listing.status === "PENDING" &&
+                  "Bài đăng đang trong quá trình chờ Ban Quản Trị phê duyệt và chưa được công khai trên sàn tìm phòng."}
+                {listing.status === "REJECTED" &&
+                  (listing.rejectionReason
+                    ? `Bài đăng này đã bị từ chối phê duyệt. Lý do: ${listing.rejectionReason}`
+                    : "Bài đăng này đã bị từ chối phê duyệt và không được công khai trên sàn tìm phòng.")}
+                {listing.status === "HIDDEN" &&
+                  "Bài đăng này hiện đang bị tạm ẩn khỏi sàn tìm phòng (chủ trọ chủ động ẩn hoặc Quản trị viên tạm hạ bài)."}
+                {listing.status === "EXPIRED" &&
+                  "Bài đăng này đã hết thời hạn hiển thị và không còn xuất hiện công khai trên sàn tìm phòng."}
+                {listing.status === "DRAFT" &&
+                  "Bài đăng đang ở trạng thái bản nháp của chủ trọ và chưa được gửi lên hệ thống kiểm duyệt."}
+                {listing.status === "PUBLISHED" &&
+                  "Bài đăng đang hoạt động và hiển thị công khai trên toàn hệ thống sàn tìm phòng Tro-Mate."}
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <Link href="/admin/tin-dang">
+              <Button
+                variant="outline"
+                size="sm"
+                className="bg-white text-slate-700 border-slate-300 hover:bg-slate-50 text-xs shadow-2xs cursor-pointer"
+              >
+                Về Bảng Quản trị
+              </Button>
+            </Link>
+          </div>
+        </div>
+      )}
+
       {/* Breadcrumbs */}
       <div className="flex items-center gap-2 text-xs text-slate-500 mb-4 overflow-x-auto pb-1">
         <Link href="/" className="hover:text-[#e03c31]">Trang chủ</Link>

@@ -65,7 +65,8 @@ Hãy viết đầy đủ cả 2 phong cách 'professional' và 'youthful' theo �
           }>(prompt, null, {
             systemInstruction,
             temperature: 0.7,
-            timeoutMs: 5000,
+            maxOutputTokens: 600,
+            timeoutMs: 12000,
           });
 
           const prof = jsonResult.professional || this.generateDeterministicFallback(dto, 'professional');
