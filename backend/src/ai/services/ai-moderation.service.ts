@@ -421,7 +421,7 @@ BẮT BUỘC trả về định dạng JSON:
         violationType: 'SENSITIVE_CONTENT' | 'GAMBLING' | 'FRAUD_SCAM' | 'UNRELATED_CONTENT' | 'NONE';
         reason: string;
         confidence: number;
-      }>(prompt, validParts, { timeoutMs: 12000 });
+      }>(prompt, validParts, { timeoutMs: 30000 });
     } catch (err: any) {
       this.logger.warn(`AI Vision scan failed: ${err.message}`);
       return null;
@@ -516,7 +516,7 @@ BẮT BUỘC trả về đúng JSON:
         return await visionFn(
           prompt,
           [{ data: base64, mimeType: mimeType || 'image/jpeg' }],
-          { timeoutMs: 15000 },
+          { timeoutMs: 30000 },
         );
       } catch (err: any) {
         if (retries > 0) {

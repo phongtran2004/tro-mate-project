@@ -11,7 +11,7 @@ export class GeminiProvider implements ILlmProvider {
   private defaultModel: string;
 
   constructor(private readonly configService: ConfigService) {
-    this.defaultModel = this.configService.get<string>('app.ai.model') || process.env.GEMINI_MODEL || 'gemini-1.5-flash';
+    this.defaultModel = this.configService.get<string>('app.ai.model') || process.env.GEMINI_MODEL || 'gemini-flash-lite-latest';
     this.ensureClient();
   }
 
@@ -31,7 +31,7 @@ export class GeminiProvider implements ILlmProvider {
     if (apiKey && apiKey.trim().length > 0) {
       try {
         this.client = new GoogleGenerativeAI(apiKey.trim());
-        this.defaultModel = this.configService.get<string>('app.ai.model') || process.env.GEMINI_MODEL || 'gemini-1.5-flash';
+        this.defaultModel = this.configService.get<string>('app.ai.model') || process.env.GEMINI_MODEL || 'gemini-flash-lite-latest';
         this.logger.log(`🤖 GeminiProvider dynamically initialized with model [${this.defaultModel}]`);
       } catch (err: any) {
         this.logger.error(`Failed to initialize Gemini client: ${err.message}`);
@@ -47,7 +47,7 @@ export class GeminiProvider implements ILlmProvider {
     return this.ensureClient() !== null;
   }
   private getCandidateModels(): string[] {
-    const list = [this.defaultModel, 'gemini-1.5-flash', 'gemini-flash-lite-latest'];
+    const list = [this.defaultModel, 'gemini-flash-latest', 'gemini-3-flash-preview'];
     return Array.from(new Set(list));
   }
 
@@ -75,7 +75,7 @@ export class GeminiProvider implements ILlmProvider {
           },
         });
 
-        const timeoutMs = options?.timeoutMs || 12000;
+        const timeoutMs = options?.timeoutMs || 30000;
         let timerId: NodeJS.Timeout;
         const timeoutPromise = new Promise<never>((_, reject) => {
           timerId = setTimeout(() => reject(new Error(`Gemini API call [${modelName}] timed out after ${timeoutMs}ms`)), timeoutMs);
@@ -120,7 +120,7 @@ export class GeminiProvider implements ILlmProvider {
           },
         });
 
-        const timeoutMs = options?.timeoutMs || 12000;
+        const timeoutMs = options?.timeoutMs || 30000;
         let timerId: NodeJS.Timeout;
         const timeoutPromise = new Promise<never>((_, reject) => {
           timerId = setTimeout(() => reject(new Error(`Gemini API call [${modelName}] timed out after ${timeoutMs}ms`)), timeoutMs);
@@ -187,7 +187,7 @@ export class GeminiProvider implements ILlmProvider {
           },
         });
 
-        const timeoutMs = options?.timeoutMs || 15000;
+        const timeoutMs = options?.timeoutMs || 30000;
         let timerId: NodeJS.Timeout;
         const timeoutPromise = new Promise<never>((_, reject) => {
           timerId = setTimeout(
