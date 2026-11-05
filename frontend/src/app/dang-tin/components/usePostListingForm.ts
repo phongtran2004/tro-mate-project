@@ -513,6 +513,19 @@ export function usePostListingForm(options?: UsePostListingFormOptions) {
       return;
     }
 
+    // Kiểm tra trực tiếp các quy chuẩn AI nghiêm ngặt trước khi gửi lên máy chủ
+    if (formData.monthlyPrice < 200_000 || formData.monthlyPrice > 100_000_000) {
+      setCurrentStep(2);
+      toast.error("Giá thuê phòng phải từ 200.000 đ đến 100.000.000 đ/tháng. Vui lòng kiểm tra lại số liệu.");
+      return;
+    }
+
+    if (formData.area < 5 || formData.area > 500) {
+      setCurrentStep(2);
+      toast.error("Diện tích phòng phải từ 5 m² đến 500 m². Vui lòng kiểm tra lại.");
+      return;
+    }
+
     // Kiểm tra trực tiếp từ cấm trước khi gửi lên máy chủ
     const bannedTitle = detectBannedWords(formData.title);
     if (bannedTitle) {
@@ -651,7 +664,7 @@ export function usePostListingForm(options?: UsePostListingFormOptions) {
         }
 
         const returnedEdit = (updatedListing as any)?.data || updatedListing;
-        const effectiveEditStatus = returnedEdit?.status || existingListing?.status || "PENDING";
+        const effectiveEditStatus = returnedEdit?.status || existingListing?.status || "PUBLISHED";
         const effectiveEditRejectionReason = returnedEdit?.rejectionReason || (existingListing as any)?.rejectionReason || null;
         const effectiveEditAiScore = returnedEdit?.aiTrustScore ?? (existingListing as any)?.aiTrustScore ?? null;
 
@@ -668,7 +681,7 @@ export function usePostListingForm(options?: UsePostListingFormOptions) {
         if (effectiveEditStatus === "REJECTED") {
           toast.error(`Bài đăng bị AI từ chối: ${effectiveEditRejectionReason || "Nội dung vi phạm tiêu chuẩn cộng đồng"}`);
         } else {
-          toast.success("Cập nhật tin đăng thành công!");
+          toast.success("Cập nhật tin đăng và xuất bản thành công!");
         }
       } catch (err: any) {
         console.error("Edit listing error:", err);
@@ -864,7 +877,7 @@ export function usePostListingForm(options?: UsePostListingFormOptions) {
       }
 
       const returnedItem = createdListing?.data || createdListing;
-      const effectiveStatus = returnedItem?.status || "PENDING";
+      const effectiveStatus = returnedItem?.status || "PUBLISHED";
       const effectiveRejectionReason = returnedItem?.rejectionReason || null;
       const effectiveAiScore = returnedItem?.aiTrustScore ?? null;
 
@@ -892,7 +905,7 @@ export function usePostListingForm(options?: UsePostListingFormOptions) {
       if (effectiveStatus === "REJECTED") {
         toast.error(`Bài đăng bị AI từ chối: ${effectiveRejectionReason || "Nội dung bài đăng không đáp ứng tiêu chuẩn kiểm duyệt."}`);
       } else {
-        toast.success("Đăng tin phòng trọ thành công lên hệ thống!");
+        toast.success("Đăng tin phòng trọ thành công và đã xuất bản trực tiếp!");
       }
     } catch (err: any) {
       console.error("Submit listing error:", err);

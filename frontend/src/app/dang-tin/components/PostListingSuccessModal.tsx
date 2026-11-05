@@ -6,11 +6,12 @@ import {
   ListFilter,
   PlusCircle,
   ShieldCheck,
-  Clock,
+  Sparkles,
   MapPin,
   XCircle,
   AlertTriangle,
   Edit3,
+  ExternalLink,
 } from "lucide-react";
 import confetti from "canvas-confetti";
 import { Modal } from "@/components/ui/Modal";
@@ -39,7 +40,7 @@ export const PostListingSuccessModal: React.FC<PostListingSuccessModalProps> = (
   title,
   tier,
   address,
-  status = "PENDING",
+  status = "PUBLISHED",
   rejectionReason = null,
   onReset,
   isEditMode = false,
@@ -77,7 +78,7 @@ export const PostListingSuccessModal: React.FC<PostListingSuccessModalProps> = (
           <div className="flex items-center gap-2 text-slate-900">
             <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
             <span className="font-bold text-base">
-              {isEditMode ? "Cập nhật bài đăng thành công" : "Đăng bài thành công"}
+              {isEditMode ? "Cập nhật bài đăng thành công" : "Đăng bài & Xuất bản thành công"}
             </span>
           </div>
         )
@@ -109,12 +110,14 @@ export const PostListingSuccessModal: React.FC<PostListingSuccessModalProps> = (
             </div>
             <div className="min-w-0 flex-1">
               <h4 className="text-xs font-bold text-emerald-950">
-                {isEditMode ? "Thông tin bài đăng đã được lưu lại" : "Bài đăng đang chờ Ban Quản Trị phê duyệt"}
+                {isEditMode
+                  ? "Thông tin bài đăng đã được cập nhật trực tiếp"
+                  : "Bài đăng đã được AI duyệt & xuất bản thành công!"}
               </h4>
               <p className="text-[11.5px] text-emerald-800/90 mt-0.5 leading-relaxed">
                 {isEditMode
-                  ? "Nội dung chỉnh sửa đã được tiếp nhận và cập nhật vào hệ thống."
-                  : "Hệ thống đã tiếp nhận bài đăng. Ban Quản Trị sẽ kiểm duyệt nội dung trước khi xuất bản công khai trên toàn sàn."}
+                  ? "Nội dung chỉnh sửa đã vượt qua kiểm duyệt AI an toàn và cập nhật hiển thị công khai trên hệ thống."
+                  : "Hệ thống AI đã tự động kiểm duyệt nội dung đạt tiêu chuẩn. Tin đăng của bạn hiện đã được xuất bản công khai trên toàn sàn Trọ Mate."}
               </p>
             </div>
           </div>
@@ -131,7 +134,7 @@ export const PostListingSuccessModal: React.FC<PostListingSuccessModalProps> = (
 
           <div className="flex items-center justify-between">
             <span className="text-slate-500 font-medium">Trạng thái:</span>
-            <ListingStatusBadge status={status as ListingStatus} />
+            <ListingStatusBadge status={(isRejected ? "REJECTED" : (status || "PUBLISHED")) as ListingStatus} />
           </div>
 
           <div className="flex items-start justify-between gap-3">
@@ -159,12 +162,12 @@ export const PostListingSuccessModal: React.FC<PostListingSuccessModalProps> = (
           )}
         </div>
 
-        {/* Thời gian dự kiến kiểm duyệt */}
+        {/* Thông báo tin đã trực tuyến */}
         {!isRejected && (
-          <div className="flex items-center gap-2 p-2.5 rounded-lg bg-slate-100/80 border border-slate-200/60 text-[11.5px] text-slate-600">
-            <Clock className="size-4 text-slate-400 shrink-0" />
+          <div className="flex items-center gap-2 p-2.5 rounded-lg bg-emerald-50/70 border border-emerald-200/60 text-[11.5px] text-emerald-900">
+            <Sparkles className="size-4 text-emerald-600 shrink-0" />
             <span>
-              Thời gian kiểm duyệt trung bình từ <strong>5 – 15 phút</strong>. Bạn có thể theo dõi trạng thái tại trang Quản lý tin.
+              Tin đăng của bạn hiện <strong>đang trực tuyến</strong>. Khách thuê có thể tìm kiếm, xem phòng và liên hệ ngay từ bây giờ.
             </span>
           </div>
         )}
@@ -237,3 +240,4 @@ export const PostListingSuccessModal: React.FC<PostListingSuccessModalProps> = (
     </Modal>
   );
 };
+

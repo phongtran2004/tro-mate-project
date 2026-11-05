@@ -228,10 +228,10 @@ export class ListingQueryDto extends PaginationQueryDto {
     return undefined;
   })
   isVerified?: boolean;
-  @ApiPropertyOptional({ enum: VerificationStatus })
+  @ApiPropertyOptional({ description: 'Filter verification status or ALL_DOSSIERS' })
   @IsOptional()
-  @IsEnum(VerificationStatus)
-  verificationStatus?: VerificationStatus;
+  @IsString()
+  verificationStatus?: string;
   @ApiPropertyOptional({ enum: ListingPackageTier })
   @IsOptional()
   @IsEnum(ListingPackageTier)

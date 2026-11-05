@@ -691,27 +691,43 @@ export class ListingsService {
         ? undefined
         : query.isVerified === true || String(query.isVerified) === 'true';
 
-    let verificationStatusFilter: any = undefined;
-    if ((query.verificationStatus as any) === 'ALL_DOSSIERS') {
-      verificationStatusFilter = { in: [VerificationStatus.PENDING, VerificationStatus.VERIFIED, VerificationStatus.REJECTED] };
-    } else if (query.verificationStatus && (query.verificationStatus as any) !== 'ALL') {
-      verificationStatusFilter = query.verificationStatus;
-    }
-
-    const where: Prisma.ListingWhereInput = {
-      ...(isVerifiedBool !== undefined && { isVerified: isVerifiedBool }),
-      ...(verificationStatusFilter && { verificationStatus: verificationStatusFilter }),
-      ...(query.vipTier && { vipTier: query.vipTier }),
-      ...(query.province && { room: { property: { province: query.province } } }),
-      ...(query.district && { room: { property: { district: query.district } } }),
-    };
-
     const andConditions: Prisma.ListingWhereInput[] = [];
 
+    if (isVerifiedBool !== undefined) {
+      andConditions.push({ isVerified: isVerifiedBool });
+    }
+
+    if ((query.verificationStatus as any) === 'ALL_DOSSIERS') {
+      andConditions.push({
+        OR: [
+          { isVerified: true },
+          { verificationStatus: { in: [VerificationStatus.PENDING, VerificationStatus.VERIFIED, VerificationStatus.REJECTED] } },
+          { verificationNote: { not: null } },
+        ],
+      });
+    } else if (query.verificationStatus === 'VERIFIED') {
+      andConditions.push({
+        OR: [
+          { isVerified: true },
+          { verificationStatus: VerificationStatus.VERIFIED },
+        ],
+      });
+    } else if (query.verificationStatus && (query.verificationStatus as any) !== 'ALL') {
+      andConditions.push({ verificationStatus: query.verificationStatus as any });
+    }
+
+    if (query.vipTier) {
+      andConditions.push({ vipTier: query.vipTier });
+    }
+    if (query.province) {
+      andConditions.push({ room: { property: { province: query.province } } });
+    }
+    if (query.district) {
+      andConditions.push({ room: { property: { district: query.district } } });
+    }
     if (query.status && (query.status as any) !== 'ALL') {
       andConditions.push({ status: query.status });
     }
-
     if (query.search) {
       andConditions.push({
         OR: [
@@ -723,9 +739,7 @@ export class ListingsService {
       });
     }
 
-    if (andConditions.length > 0) {
-      where.AND = andConditions;
-    }
+    const where: Prisma.ListingWhereInput = andConditions.length > 0 ? { AND: andConditions } : {};
     const [items, total] = await this.prisma.$transaction([
       this.prisma.listing.findMany({
         where,
@@ -795,9 +809,10 @@ export class ListingsService {
       }
     }
 
-    // Đánh giá vi phạm AI: Nếu phát hiện vi phạm (từ cấm, ảnh nhạy cảm, lừa đảo, rủi ro cao, điểm thấp)
-    // -> TỰ ĐỘNG CHUYỂN QUA TAB TỪ CHỐI (REJECTED), KHÔNG đưa vào PENDING (Chờ duyệt).
-    // Admin là người phê duyệt cuối cùng cho các bài đăng hợp lệ vượt qua vòng AI.
+    // Đánh giá vi phạm AI nghiêm ngặt: Nếu phát hiện vi phạm (từ cấm, ảnh nhạy cảm, lừa đảo, rủi ro cao, điểm thấp)
+    // -> TỰ ĐỘNG TỪ CHỐI (REJECTED).
+    // Nếu hợp lệ: TỰ ĐỘNG XUẤT BẢN CÔNG KHAI (PUBLISHED). Không cần Admin duyệt bài thủ công.
+    // Admin chỉ phụ trách thẩm định hồ sơ cấp tích xanh xác thực.
     const isAiViolating = Boolean(
       moderation.autoReject ||
       moderation.riskLevel === 'HIGH' ||
@@ -805,11 +820,11 @@ export class ListingsService {
       (moderation.trustScore !== undefined && moderation.trustScore < 60) ||
       (moderation.flags &&
         moderation.flags.some((flag) =>
-          ['SENSITIVE_CONTENT', 'PROFANITY', 'GAMBLING', 'FRAUD_SCAM'].includes(flag),
+          ['SENSITIVE_CONTENT', 'PROFANITY', 'GAMBLING', 'FRAUD_SCAM', 'PRICE_ANOMALY_TOO_LOW', 'PRICE_ANOMALY_TOO_HIGH'].includes(flag),
         ))
     );
 
-    const initialStatus = isAiViolating ? ListingStatus.REJECTED : ListingStatus.PENDING;
+    const initialStatus = isAiViolating ? ListingStatus.REJECTED : ListingStatus.PUBLISHED;
     const initialRejectionReason = isAiViolating
       ? moderation.rejectionReason ||
         (moderation.summary
@@ -852,7 +867,7 @@ export class ListingsService {
             posterId: userId,
             status: initialStatus,
             rejectionReason: initialRejectionReason,
-            publishedAt: null,
+            publishedAt: isAiViolating ? null : now,
             expiredAt,
             priorityLevel: 0,
             vipTier: ListingPackageTier.NORMAL,
@@ -886,12 +901,12 @@ export class ListingsService {
             data: {
               listingId: createdListing.id,
               moderatorId: null,
-              action: isAiViolating ? 'REJECT' : 'SUBMIT_PENDING',
+              action: isAiViolating ? 'AUTO_REJECT_AI' : 'AUTO_PUBLISH_AI',
               oldStatus: null,
               newStatus: createdListing.status,
               reason: isAiViolating
                 ? initialRejectionReason
-                : moderation?.summary || 'Tạo tin mới và hoàn thành quét AI an toàn, chờ Quản trị viên duyệt',
+                : moderation?.summary || 'Hệ thống AI tự động kiểm duyệt đạt tiêu chuẩn và xuất bản trực tiếp',
               aiTrustScore: moderation?.trustScore ?? (isAiViolating ? 0 : 85),
               aiFlags: moderation?.flags ?? [],
             },
@@ -913,6 +928,20 @@ export class ListingsService {
             });
           } catch (notifErr: any) {
             this.logger.warn(`Failed to send auto-reject notification: ${notifErr.message}`);
+          }
+        } else {
+          try {
+            await tx.notification.create({
+              data: {
+                userId,
+                type: NotificationType.LISTING,
+                channel: NotificationChannel.IN_APP,
+                title: 'Tin đăng đã được xuất bản thành công! 🎉',
+                content: `Tin đăng "${data.title}" của bạn đã vượt qua kiểm duyệt AI an toàn và đang hiển thị công khai trên hệ thống.`,
+              },
+            });
+          } catch (notifErr: any) {
+            this.logger.warn(`Failed to send auto-publish notification: ${notifErr.message}`);
           }
         }
 
@@ -1001,14 +1030,14 @@ export class ListingsService {
         }
       }
 
-      // Create listing (PENDING review or REJECTED by AI)
+      // Create listing (PUBLISHED if AI approved or REJECTED by AI)
       const listing = await (tx as any).listing.create({
         data: {
           ...data,
           posterId: userId,
           status: initialStatus,
           rejectionReason: initialRejectionReason,
-          publishedAt: null,
+          publishedAt: isAiViolating ? null : now,
           expiredAt,
           priorityLevel: resolvedPriority,
           vipTier: resolvedTier,
@@ -1088,12 +1117,12 @@ export class ListingsService {
           data: {
             listingId: listing.id,
             moderatorId: null,
-            action: isAiViolating ? 'REJECT' : 'SUBMIT_PENDING_VIP',
+            action: isAiViolating ? 'AUTO_REJECT_AI' : 'AUTO_PUBLISH_AI',
             oldStatus: null,
             newStatus: listing.status,
             reason: isAiViolating
               ? initialRejectionReason
-              : moderation?.summary || 'Tạo tin VIP và hoàn thành quét AI an toàn, chờ Quản trị viên duyệt',
+              : moderation?.summary || 'Hệ thống AI tự động kiểm duyệt đạt tiêu chuẩn và xuất bản trực tiếp',
             aiTrustScore: moderation?.trustScore ?? (isAiViolating ? 0 : 85),
             aiFlags: moderation?.flags ?? [],
           },
@@ -1115,6 +1144,20 @@ export class ListingsService {
           });
         } catch (notifErr: any) {
           this.logger.warn(`Failed to send auto-reject notification: ${notifErr.message}`);
+        }
+      } else {
+        try {
+          await tx.notification.create({
+            data: {
+              userId,
+              type: NotificationType.LISTING,
+              channel: NotificationChannel.IN_APP,
+              title: 'Tin đăng VIP đã được xuất bản thành công! 🎉',
+              content: `Tin đăng "${data.title}" của bạn đã vượt qua kiểm duyệt AI an toàn và đang hiển thị nổi bật trên hệ thống.`,
+            },
+          });
+        } catch (notifErr: any) {
+          this.logger.warn(`Failed to send auto-publish notification: ${notifErr.message}`);
         }
       }
 
@@ -1255,7 +1298,7 @@ export class ListingsService {
           (recheckModeration?.trustScore !== undefined && recheckModeration.trustScore < 60) ||
           (recheckModeration?.flags &&
             recheckModeration.flags.some((flag) =>
-              ['SENSITIVE_CONTENT', 'PROFANITY', 'GAMBLING', 'FRAUD_SCAM'].includes(flag),
+              ['SENSITIVE_CONTENT', 'PROFANITY', 'GAMBLING', 'FRAUD_SCAM', 'PRICE_ANOMALY_TOO_LOW', 'PRICE_ANOMALY_TOO_HIGH'].includes(flag),
             ))
         );
 
@@ -1266,7 +1309,8 @@ export class ListingsService {
             recheckModeration?.summary ||
             'Nội dung hoặc hình ảnh chỉnh sửa vẫn vi phạm tiêu chuẩn cộng đồng do AI phát hiện.';
         } else {
-          statusTransitionData.status = ListingStatus.PENDING;
+          statusTransitionData.status = ListingStatus.PUBLISHED;
+          statusTransitionData.publishedAt = new Date();
           statusTransitionData.rejectionReason = null;
         }
 
@@ -1354,8 +1398,8 @@ export class ListingsService {
           action = 'REJECT';
           reason = reason || 'Từ chối bài đăng do vi phạm quy chuẩn';
         } else if (updated.status === ListingStatus.PUBLISHED || dto.status === ListingStatus.PUBLISHED) {
-          action = 'APPROVE';
-          reason = reason || 'Quản trị viên phê duyệt bài đăng';
+          action = role === UserRole.ADMIN ? 'APPROVE' : 'AUTO_PUBLISH_AI';
+          reason = reason || (role === UserRole.ADMIN ? 'Quản trị viên xuất bản bài đăng' : 'Hệ thống AI tự động kiểm duyệt đạt tiêu chuẩn và xuất bản trực tiếp');
         } else if (updated.status === ListingStatus.HIDDEN || dto.status === ListingStatus.HIDDEN) {
           action = 'HIDE';
           reason = reason || 'Tạm ẩn bài đăng';

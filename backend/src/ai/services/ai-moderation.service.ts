@@ -149,19 +149,29 @@ export class AiModerationService {
 
     // e. Kiểm tra giá bất thường (Giá < 200k hoặc > 100 triệu)
     const price = Number(input.rentalPrice) || 0;
-    if (price > 0 && price < 200_000) {
-      flags.push('PRICE_ANOMALY_TOO_LOW');
-    } else if (price > 100_000_000) {
-      flags.push('PRICE_ANOMALY_TOO_HIGH');
+    if (!detectedSevereReason) {
+      if (price > 0 && price < 200_000) {
+        flags.push('PRICE_ANOMALY_TOO_LOW');
+        detectedSevereReason = `Giá thuê phòng bất thường (${price.toLocaleString('vi-VN')} đ/tháng < 200.000 đ). Nghi vấn giá ảo hoặc nhập sai số liệu.`;
+        internalTriggerLog = 'Price anomaly too low';
+      } else if (price > 100_000_000) {
+        flags.push('PRICE_ANOMALY_TOO_HIGH');
+        detectedSevereReason = `Giá thuê phòng bất thường (${price.toLocaleString('vi-VN')} đ/tháng > 100.000.000 đ). Vượt quá khung giá trần phòng trọ thực tế.`;
+        internalTriggerLog = 'Price anomaly too high';
+      }
     }
 
     // f. Kiểm tra diện tích bất thường (Dưới 5m2 hoặc trên 500m2)
-    if (input.area !== undefined && input.area !== null) {
+    if (!detectedSevereReason && input.area !== undefined && input.area !== null) {
       const area = Number(input.area);
       if (area > 0 && area < 5) {
         flags.push('AREA_TOO_SMALL');
+        detectedSevereReason = `Diện tích phòng bất thường (${area} m² < 5 m²). Diện tích không khả thi để ở.`;
+        internalTriggerLog = 'Area too small';
       } else if (area > 500) {
         flags.push('AREA_TOO_LARGE');
+        detectedSevereReason = `Diện tích phòng bất thường (${area} m² > 500 m²). Vượt quá quy chuẩn phòng trọ cá nhân.`;
+        internalTriggerLog = 'Area too large';
       }
     }
 
