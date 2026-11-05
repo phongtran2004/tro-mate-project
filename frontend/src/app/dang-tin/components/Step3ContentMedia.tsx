@@ -83,32 +83,42 @@ export const Step3ContentMedia: React.FC<Step3Props> = ({
     let imagesAdded = 0;
     let videoProcessed = false;
 
-    // 1. Xử lý Video (tối đa 1 video) - Tải lên & Quét AI Vision tức thì
+    // 1. Xử lý Video (tối đa 1 video) - Kiểm tra dung lượng & thời lượng ≤ 60s trước khi cho phép tải lên
     if (videoFiles.length > 0) {
       const vidFile = videoFiles[0];
       const MAX_SIZE = 50 * 1024 * 1024;
       if (vidFile.size > MAX_SIZE) {
         toast.error("Dung lượng video vượt quá 50MB. Vui lòng chọn video nhẹ hơn.");
-      } else {
-        if (formData.videoPreviewUrl && formData.videoPreviewUrl.startsWith("blob:")) {
+        if (unifiedInputRef.current) unifiedInputRef.current.value = "";
+        return;
+      }
+
+      if (formData.videoPreviewUrl && formData.videoPreviewUrl.startsWith("blob:")) {
+        try {
+          URL.revokeObjectURL(formData.videoPreviewUrl);
+        } catch {}
+      }
+
+      const previewUrl = URL.createObjectURL(vidFile);
+      const tempVideo = document.createElement("video");
+      tempVideo.preload = "metadata";
+      tempVideo.src = previewUrl;
+
+      // Hàm kiểm tra thời lượng video: Chặn lập tức nếu trên 60s
+      const checkDurationAndProceed = (duration: number) => {
+        if (duration > 60.5) {
           try {
-            URL.revokeObjectURL(formData.videoPreviewUrl);
+            URL.revokeObjectURL(previewUrl);
           } catch {}
+          toast.error(
+            `Thời lượng video quá dài (${Math.round(duration)}s > 60s). Hệ thống chỉ cho phép video dưới 60s. Vui lòng cắt ngắn hoặc chọn video khác.`,
+            { duration: 7000 }
+          );
+          if (unifiedInputRef.current) unifiedInputRef.current.value = "";
+          return;
         }
 
-        const previewUrl = URL.createObjectURL(vidFile);
-        const tempVideo = document.createElement("video");
-        tempVideo.preload = "metadata";
-        tempVideo.src = previewUrl;
-        tempVideo.onloadedmetadata = () => {
-          if (tempVideo.duration > 65) {
-            toast.warning(
-              `Video dài ${Math.round(tempVideo.duration)}s. Khuyến nghị thời lượng dưới 60s để người thuê xem nhanh!`,
-              { duration: 5000 }
-            );
-          }
-        };
-
+        // Thời lượng hợp lệ <= 60s: Bắt đầu hiển thị thẻ loading và quét AI Vision
         onChange("videoFile", vidFile);
         onChange("videoPreviewUrl", previewUrl);
         onChange("videoUrl", null);
@@ -116,9 +126,7 @@ export const Step3ContentMedia: React.FC<Step3Props> = ({
         onChange("videoPublicId", null);
         onChange("isVideoUploading", true);
         onChange("videoUploadProgress", 20);
-        videoProcessed = true;
 
-        // Tiến hành tải lên Cloudinary và quét AI Vision ngay lập tức
         (async () => {
           try {
             const res = await uploadVideo(vidFile, "tro-mate/videos", (progress) => {
@@ -143,7 +151,16 @@ export const Step3ContentMedia: React.FC<Step3Props> = ({
             onChange("videoUploadProgress", 0);
           }
         })();
-      }
+      };
+
+      tempVideo.onloadedmetadata = () => {
+        checkDurationAndProceed(tempVideo.duration);
+      };
+
+      // Phòng trường hợp một số trình duyệt không bắn onloadedmetadata
+      tempVideo.onerror = () => {
+        checkDurationAndProceed(tempVideo.duration || 0);
+      };
     }
 
     // 2. Xử lý Ảnh (tối đa 10 ảnh) - Quét AI Vision & Upload tức thì

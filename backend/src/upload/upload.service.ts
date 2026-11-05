@@ -204,6 +204,21 @@ export class UploadService implements OnModuleInit {
 
     const result = await this.uploadVideoToCloudinary(file.buffer, folder);
 
+    // Kiểm tra thời lượng video: Giới hạn tối đa 60 giây
+    if (result.duration && result.duration > 60.5) {
+      try {
+        await cloudinary.uploader.destroy(result.public_id, {
+          resource_type: 'video',
+        });
+      } catch (delErr: any) {
+        this.logger.warn(`Failed to cleanup oversized video: ${delErr.message}`);
+      }
+
+      throw new BadRequestException(
+        `Thời lượng video vượt quá 60 giây (thực tế: ${Math.round(result.duration)}s). Hệ thống chỉ chấp nhận video quay phòng ngắn dưới 60s.`,
+      );
+    }
+
     // AI Video Moderation: Quét kiểm duyệt video ngay tại thời điểm upload
     if (this.aiModerationService) {
       const check = await this.aiModerationService.scanVideoWithAi(result.secure_url);
