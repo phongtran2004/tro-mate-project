@@ -69,7 +69,7 @@ export default registerAs('app', (): AppConfig => ({
   ai: {
     geminiApiKey: process.env.GEMINI_API_KEY || '',
     provider: process.env.AI_PROVIDER || (process.env.GEMINI_API_KEY ? 'gemini' : 'mock'),
-    model: process.env.GEMINI_MODEL || 'gemini-flash-lite-latest',
+    model: process.env.GEMINI_MODEL || 'gemini-3.1-flash-lite',
   },
 }));
 

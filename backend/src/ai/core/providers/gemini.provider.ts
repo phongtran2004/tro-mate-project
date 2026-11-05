@@ -11,7 +11,7 @@ export class GeminiProvider implements ILlmProvider {
   private defaultModel: string;
 
   constructor(private readonly configService: ConfigService) {
-    this.defaultModel = this.configService.get<string>('app.ai.model') || process.env.GEMINI_MODEL || 'gemini-flash-lite-latest';
+    this.defaultModel = this.configService.get<string>('app.ai.model') || process.env.GEMINI_MODEL || 'gemini-3.1-flash-lite';
     this.ensureClient();
   }
 
@@ -31,8 +31,8 @@ export class GeminiProvider implements ILlmProvider {
     if (apiKey && apiKey.trim().length > 0) {
       try {
         this.client = new GoogleGenerativeAI(apiKey.trim());
-        this.defaultModel = this.configService.get<string>('app.ai.model') || process.env.GEMINI_MODEL || 'gemini-flash-lite-latest';
-        this.logger.log(`🤖 GeminiProvider dynamically initialized with model [${this.defaultModel}]`);
+        this.defaultModel = this.configService.get<string>('app.ai.model') || process.env.GEMINI_MODEL || 'gemini-3.1-flash-lite';
+        this.logger.log(`🤖 GeminiProvider dynamically initialized with ultra-fast model [${this.defaultModel}]`);
       } catch (err: any) {
         this.logger.error(`Failed to initialize Gemini client: ${err.message}`);
         this.client = null;
@@ -47,7 +47,13 @@ export class GeminiProvider implements ILlmProvider {
     return this.ensureClient() !== null;
   }
   private getCandidateModels(): string[] {
-    const list = [this.defaultModel, 'gemini-flash-latest', 'gemini-3-flash-preview'];
+    const list = [
+      this.defaultModel,
+      'gemini-3.1-flash-lite',
+      'gemini-3-flash-preview',
+      'gemini-3.5-flash-lite',
+      'gemini-flash-lite-latest',
+    ];
     return Array.from(new Set(list));
   }
 
