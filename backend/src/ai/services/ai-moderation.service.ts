@@ -563,7 +563,7 @@ BẮT BUỘC trả về đúng JSON:
         return await visionFn(
           prompt,
           [{ data: base64, mimeType: mimeType || 'image/jpeg' }],
-          { timeoutMs: 30000 },
+          { timeoutMs: 15000 },
         );
       } catch (err: any) {
         if (retries > 0) {
@@ -726,7 +726,7 @@ BẮT BUỘC trả về đúng JSON:
           violationType: 'UNRELATED_VIDEO' | 'SENSITIVE_CONTENT' | 'GAMBLING' | 'FRAUD_SCAM' | 'VIOLENCE' | 'NONE';
           reason: string;
           confidence: number;
-        }>(prompt, validParts, { timeoutMs: 35000 });
+        }>(prompt, validParts, { timeoutMs: 18000 });
 
         if (res && res.isViolation && res.violationType !== 'NONE') {
           return {
@@ -765,7 +765,7 @@ BẮT BUỘC trả về đúng JSON:
           violationType: 'UNRELATED_VIDEO' | 'SENSITIVE_CONTENT' | 'GAMBLING' | 'FRAUD_SCAM' | 'VIOLENCE' | 'NONE';
           reason: string;
           confidence: number;
-        }>(prompt, [videoPart], { timeoutMs: 35000 });
+        }>(prompt, [videoPart], { timeoutMs: 18000 });
 
         if (res && res.isViolation && res.violationType !== 'NONE') {
           return {

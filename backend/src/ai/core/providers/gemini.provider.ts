@@ -51,8 +51,6 @@ export class GeminiProvider implements ILlmProvider {
       this.defaultModel,
       'gemini-3.1-flash-lite',
       'gemini-3-flash-preview',
-      'gemini-3.5-flash-lite',
-      'gemini-flash-lite-latest',
     ];
     return Array.from(new Set(list));
   }
@@ -173,6 +171,8 @@ export class GeminiProvider implements ILlmProvider {
 
     if (startIdx !== -1 && endIdx !== -1 && endIdx > startIdx) {
       target = target.substring(startIdx, endIdx + 1).trim();
+    } else {
+      throw new Error(`LLM output did not contain any valid JSON: "${rawText.substring(0, 100)}"`);
     }
 
     try {
@@ -210,10 +210,12 @@ export class GeminiProvider implements ILlmProvider {
       try {
         const model = client.getGenerativeModel({
           model: modelName,
-          systemInstruction: options?.systemInstruction,
+          systemInstruction:
+            options?.systemInstruction ||
+            'You are an automated evaluation system. You MUST output ONLY valid JSON without any markdown ticks, conversational text, or preamble like "Here is the JSON". Start directly with { and end with }.',
           generationConfig: {
             temperature: options?.temperature ?? 0.1,
-            maxOutputTokens: options?.maxOutputTokens ?? 100,
+            maxOutputTokens: options?.maxOutputTokens ?? 1024,
             responseMimeType: 'application/json',
           },
         });
