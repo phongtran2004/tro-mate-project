@@ -195,7 +195,7 @@ function PostListingContent() {
                 {isMediaUploading ? (
                   <>
                     <Loader2 className="w-3.5 h-3.5 animate-spin text-slate-500" />
-                    <span>Đang quét ảnh AI...</span>
+                    <span>{formData.isVideoUploading ? "Đang quét video AI..." : "Đang quét ảnh AI..."}</span>
                   </>
                 ) : (
                   <>

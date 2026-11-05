@@ -371,34 +371,15 @@ export const Step3ContentMedia: React.FC<Step3Props> = ({
           <p className="text-xs text-rose-600 font-medium">{errors.images}</p>
         )}
 
-        {/* Trạng thái upload video */}
-        {formData.isVideoUploading && (
-          <div className="rounded-xl border border-rose-200 bg-rose-50/40 p-4 flex flex-col items-center justify-center text-center space-y-2.5">
-            <Loader2 className="w-6 h-6 text-[#e03c31] animate-spin" />
-            <div className="w-full max-w-md space-y-1">
-              <div className="flex items-center justify-between text-xs font-semibold text-slate-700">
-                <span>Hệ thống AI đang tải lên & quét kiểm duyệt video...</span>
-                <span className="text-[#e03c31] font-bold">{formData.videoUploadProgress || 0}%</span>
-              </div>
-              <div className="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
-                <div
-                  className="h-full bg-gradient-to-r from-[#e03c31] to-amber-500 transition-all duration-300 rounded-full"
-                  style={{ width: `${formData.videoUploadProgress || 0}%` }}
-                />
-              </div>
-            </div>
-          </div>
-        )}
-
         {/* DANH SÁCH FILE ĐÃ CHỌN (Gồm cả Video & Ảnh) */}
-        {(formData.videoUrl || formData.images.length > 0) && (
+        {(formData.videoUrl || (formData.isVideoUploading && formData.videoPreviewUrl) || formData.images.length > 0) && (
           <div className="space-y-3 pt-1">
             {/* 1. Preview Video (chỉ hiển thị sau khi đã tải lên và AI kiểm duyệt thành công) */}
             {formData.videoUrl && !formData.isVideoUploading && (
               <div className="rounded-xl border border-slate-200 bg-slate-900 overflow-hidden shadow-xs">
                 <div className="relative aspect-video max-h-[300px] w-full bg-black flex items-center justify-center">
                   <video
-                    src={formData.videoUrl || formData.videoPreviewUrl || ""}
+                    src={formData.videoUrl}
                     poster={formData.videoThumbnail || undefined}
                     controls
                     playsInline
@@ -438,9 +419,32 @@ export const Step3ContentMedia: React.FC<Step3Props> = ({
               </div>
             )}
 
-            {/* 2. Grid Danh sách Ảnh */}
-            {formData.images.length > 0 && (
+            {/* 2. Grid Danh sách Media (Gồm Video đang quét AI và Ảnh) */}
+            {(formData.images.length > 0 || (formData.isVideoUploading && formData.videoPreviewUrl)) && (
               <div className="grid grid-cols-3 sm:grid-cols-5 gap-2.5">
+                {/* Thẻ Video đang quét AI - Đồng bộ hoàn toàn theo style của Ảnh */}
+                {formData.isVideoUploading && formData.videoPreviewUrl && (
+                  <div className="relative group rounded-lg overflow-hidden border border-indigo-300 bg-slate-950 aspect-4/3 shadow-xs">
+                    <video
+                      src={formData.videoPreviewUrl}
+                      className="w-full h-full object-cover opacity-60"
+                      muted
+                      playsInline
+                    />
+                    <div className="absolute top-1 left-1 bg-indigo-600 text-white text-[9px] font-bold px-1.5 py-0.5 rounded shadow-xs flex items-center gap-1 z-10">
+                      <Film className="w-2.5 h-2.5" />
+                      <span>Video</span>
+                    </div>
+                    <div className="absolute inset-0 bg-slate-950/80 backdrop-blur-[2px] flex flex-col items-center justify-center gap-1.5 z-20 px-2 text-center pointer-events-none">
+                      <Loader2 className="w-5 h-5 text-indigo-400 animate-spin" />
+                      <span className="text-[10px] font-bold text-white tracking-tight leading-tight">
+                        AI đang quét video...
+                      </span>
+                    </div>
+                  </div>
+                )}
+
+                {/* Danh sách Ảnh */}
                 {formData.images.map((img) => (
                   <div
                     key={img.id}
