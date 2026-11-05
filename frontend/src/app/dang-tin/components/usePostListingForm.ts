@@ -437,11 +437,14 @@ export function usePostListingForm(options?: UsePostListingFormOptions) {
         newErrors.description = "Mô tả chi tiết tối thiểu 30 ký tự";
       }
 
-      if (formData.images.length === 0) {
-        newErrors.images = "Vui lòng tải lên ít nhất 1 ảnh thực tế của căn phòng";
+      if (formData.images.length === 0 && !formData.videoFile && !formData.videoUrl) {
+        newErrors.images = "Vui lòng tải lên ít nhất 1 ảnh hoặc 1 video thực tế của căn phòng";
       } else if (formData.images.some((img) => img.isUploading)) {
         newErrors.images = "Hệ thống AI đang quét hình ảnh. Vui lòng đợi quét hoàn tất.";
         toast.warning("Hệ thống AI đang quét kiểm duyệt hình ảnh. Vui lòng đợi trong giây lát.");
+      } else if (formData.isVideoUploading) {
+        newErrors.images = "Hệ thống AI đang quét kiểm duyệt video. Vui lòng đợi quét hoàn tất.";
+        toast.warning("Hệ thống AI đang quét kiểm duyệt video. Vui lòng đợi trong giây lát.");
       }
       if (!formData.contactName.trim()) {
         newErrors.contactName = "Vui lòng nhập họ tên người liên hệ";
@@ -817,12 +820,22 @@ export function usePostListingForm(options?: UsePostListingFormOptions) {
         }
       });
 
-      if (listingImages.length === 0) {
-        throw new Error("Vui lòng tải lên ít nhất 1 ảnh phòng trọ hợp lệ trước khi hoàn tất đăng tin.");
+      if (listingImages.length === 0 && !finalVideoUrl) {
+        throw new Error("Vui lòng tải lên ít nhất 1 ảnh hoặc 1 video phòng trọ hợp lệ trước khi hoàn tất đăng tin.");
+      }
+
+      // Nếu chỉ tải video mà không có ảnh, lấy thumbnail video làm ảnh bìa chính
+      if (listingImages.length === 0 && finalVideoUrl) {
+        const coverThumb = finalVideoThumbnail || finalVideoUrl.replace(/\.[^/.]+$/, '.jpg');
+        listingImages.push({
+          imageUrl: coverThumb,
+          isCover: true,
+          sortOrder: 0,
+        });
       }
 
       // Đảm bảo có ít nhất 1 ảnh bìa
-      if (!listingImages.some((img) => img.isCover)) {
+      if (listingImages.length > 0 && !listingImages.some((img) => img.isCover)) {
         listingImages[0].isCover = true;
       }
 

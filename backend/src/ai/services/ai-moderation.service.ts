@@ -181,8 +181,8 @@ export class AiModerationService {
       flags.push('CONTENT_TOO_SHORT');
     }
 
-    // h. Kiểm tra hình ảnh
-    if (!input.images || input.images.length === 0) {
+    // h. Kiểm tra hình ảnh & video thực tế
+    if ((!input.images || input.images.length === 0) && !input.videoUrl) {
       flags.push('NO_IMAGES');
     }
 
@@ -607,11 +607,13 @@ BẮT BUỘC trả về đúng JSON:
     // Nếu là Cloudinary URL: https://res.cloudinary.com/.../video/upload/.../filename.mp4
     if (videoUrl.includes('cloudinary.com') && videoUrl.includes('/video/upload/')) {
       const jpgUrl = videoUrl.replace(/\.(mp4|mov|webm|avi|mkv)$/i, '.jpg');
-      // Tạo 3 frames tại các thời điểm 1s, 3s, 5s của video
-      const frame1 = jpgUrl.replace('/video/upload/', '/video/upload/so_1/');
-      const frame2 = jpgUrl.replace('/video/upload/', '/video/upload/so_3/');
-      const frame3 = jpgUrl.replace('/video/upload/', '/video/upload/so_5/');
-      return [frame1, frame2, frame3];
+      // Frame 0s (Poster gốc do Cloudinary tạo tức thì khi hoàn tất upload video)
+      const frame0 = jpgUrl;
+      // Frame 1s
+      const frame1 = jpgUrl.replace('/video/upload/', '/video/upload/so_1,w_640,c_limit/');
+      // Frame 3s
+      const frame2 = jpgUrl.replace('/video/upload/', '/video/upload/so_3,w_640,c_limit/');
+      return [frame0, frame1, frame2];
     }
 
     return [];
@@ -646,7 +648,7 @@ BẮT BUỘC trả về đúng JSON:
   /**
    * Quét video đính kèm bằng AI (Gemini Multimodal Vision và trích xuất Frame Video)
    */
-  private async scanVideoWithAi(
+  public async scanVideoWithAi(
     videoUrl: string,
   ): Promise<{
     isViolation: boolean;
@@ -689,14 +691,14 @@ Dưới đây là các khung hình hoặc nội dung video do người dùng t�
 Hãy kiểm tra kỹ và phân tích xem video có vi phạm tiêu chuẩn cộng đồng hoặc không phù hợp hay không.
 
 CÁC TRƯỜNG HỢP VI PHẠM (BẮT BUỘC CHẶN - isViolation: true):
-1. UNRELATED_VIDEO: Video quay màn hình máy tính/điện thoại, video chơi game, video hoạt hình/anime, video meme hài hước, vlog cá nhân, ca nhạc/nhảy múa TikTok, video phong cảnh không gian công cộng không liên quan đến phòng trọ cho thuê. BẮT BUỘC video phải quay thực tế không gian phòng trọ/nhà ở (phòng ngủ, vệ sinh, bếp, lối đi, tòa nhà).
-2. SENSITIVE_CONTENT: Video khiêu dâm, gái gú gợi dục, khoe thân, bikini, 18+, phản cảm.
+1. UNRELATED_VIDEO: Video quay người (selfie trước gương, vlog cá nhân, gái xinh, gái múa hát, nhảy nhót TikTok, nói chuyện giao lưu), video quay màn hình máy tính/điện thoại, video chơi game, video hoạt hình/anime, video meme hài hước, video phong cảnh không gian công cộng không liên quan đến phòng trọ cho thuê. BẮT BUỘC video phải quay thực tế không gian phòng trọ/nhà ở (phòng ngủ, vệ sinh, bếp, lối đi, tòa nhà). Bất cứ video nào có người đứng tạo dáng, nhảy nhót, quay mặt selfie ĐỀU LÀ VI PHẠM UNRELATED_VIDEO.
+2. SENSITIVE_CONTENT: Video gái gú gợi dục, hở hang (áo ngắn hở rốn, khoe eo, hở ngực, khoe thân), đồ lót, bikini, khiêu dâm, 18+, phản cảm.
 3. GAMBLING: Video cờ bạc, cá cược, tài xỉu, hướng dẫn đánh bạc.
 4. FRAUD_SCAM: Video chứa mã QR quét tiền, biên lai gian lận, nội dung lừa đảo cọc.
 5. VIOLENCE: Bạo lực, máu me, đánh nhau, nguy hiểm.
 
 HỢP LỆ DUY NHẤT (isViolation: false, violationType: "NONE"):
-- Video quay thực tế không gian phòng trọ, phòng khách, phòng ngủ, nhà vệ sinh, ban công, bếp, nội thất hoặc khuôn viên nhà trọ cho thuê.
+- Video quay thực tế không gian phòng trọ: phòng khách, phòng ngủ, nhà vệ sinh, ban công, bếp, nội thất hoặc khuôn viên nhà trọ cho thuê.
 
 BẮT BUỘC trả về đúng JSON:
 {

@@ -204,6 +204,25 @@ export class UploadService implements OnModuleInit {
 
     const result = await this.uploadVideoToCloudinary(file.buffer, folder);
 
+    // AI Video Moderation: Quét kiểm duyệt video ngay tại thời điểm upload
+    if (this.aiModerationService) {
+      const check = await this.aiModerationService.scanVideoWithAi(result.secure_url);
+      if (check && check.isViolation && check.violationType !== 'NONE') {
+        // Tự động xóa ngay video vi phạm khỏi Cloudinary để dọn sạch lưu trữ
+        try {
+          await cloudinary.uploader.destroy(result.public_id, {
+            resource_type: 'video',
+          });
+        } catch (delErr: any) {
+          this.logger.warn(`Failed to cleanup rejected video: ${delErr.message}`);
+        }
+
+        throw new BadRequestException(
+          `Video không phù hợp với quy chuẩn đăng tin của Trọ Mate (${check.reason}). Vui lòng chọn video quay thực tế không gian phòng trọ.`,
+        );
+      }
+    }
+
     // Sinh thumbnail URL từ frame đầu tiên của video trên Cloudinary CDN
     const thumbnailUrl =
       result.secure_url.replace(/\.[^/.]+$/, '.jpg') ||

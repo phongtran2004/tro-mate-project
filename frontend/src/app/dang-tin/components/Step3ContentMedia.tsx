@@ -83,7 +83,7 @@ export const Step3ContentMedia: React.FC<Step3Props> = ({
     let imagesAdded = 0;
     let videoProcessed = false;
 
-    // 1. Xử lý Video (tối đa 1 video)
+    // 1. Xử lý Video (tối đa 1 video) - Tải lên & Quét AI Vision tức thì
     if (videoFiles.length > 0) {
       const vidFile = videoFiles[0];
       const MAX_SIZE = 50 * 1024 * 1024;
@@ -114,9 +114,35 @@ export const Step3ContentMedia: React.FC<Step3Props> = ({
         onChange("videoUrl", null);
         onChange("videoThumbnail", null);
         onChange("videoPublicId", null);
-        onChange("isVideoUploading", false);
-        onChange("videoUploadProgress", 0);
+        onChange("isVideoUploading", true);
+        onChange("videoUploadProgress", 20);
         videoProcessed = true;
+
+        // Tiến hành tải lên Cloudinary và quét AI Vision ngay lập tức
+        (async () => {
+          try {
+            const res = await uploadVideo(vidFile, "tro-mate/videos", (progress) => {
+              onChange("videoUploadProgress", Math.min(90, Math.max(20, progress)));
+            });
+            onChange("videoUrl", res.url);
+            onChange("videoThumbnail", res.thumbnailUrl);
+            onChange("videoPublicId", res.publicId);
+            onChange("videoUploadProgress", 100);
+            onChange("isVideoUploading", false);
+            toast.success("Video đã vượt qua kiểm duyệt AI an toàn và sẵn sàng!");
+          } catch (uploadErr: any) {
+            console.error("AI video scan error:", uploadErr);
+            const errMsg = uploadErr?.message || "Video không đáp ứng tiêu chuẩn kiểm duyệt hoặc tải lên thất bại.";
+            toast.error(errMsg, { duration: 7000 });
+            onChange("videoFile", null);
+            onChange("videoPreviewUrl", null);
+            onChange("videoUrl", null);
+            onChange("videoThumbnail", null);
+            onChange("videoPublicId", null);
+            onChange("isVideoUploading", false);
+            onChange("videoUploadProgress", 0);
+          }
+        })();
       }
     }
 
@@ -351,7 +377,7 @@ export const Step3ContentMedia: React.FC<Step3Props> = ({
             <Loader2 className="w-6 h-6 text-[#e03c31] animate-spin" />
             <div className="w-full max-w-md space-y-1">
               <div className="flex items-center justify-between text-xs font-semibold text-slate-700">
-                <span>Đang tải video & trích xuất thumbnail...</span>
+                <span>Hệ thống AI đang tải lên & quét kiểm duyệt video...</span>
                 <span className="text-[#e03c31] font-bold">{formData.videoUploadProgress || 0}%</span>
               </div>
               <div className="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
@@ -365,10 +391,10 @@ export const Step3ContentMedia: React.FC<Step3Props> = ({
         )}
 
         {/* DANH SÁCH FILE ĐÃ CHỌN (Gồm cả Video & Ảnh) */}
-        {(formData.videoUrl || formData.videoPreviewUrl || formData.images.length > 0) && (
+        {(formData.videoUrl || formData.images.length > 0) && (
           <div className="space-y-3 pt-1">
-            {/* 1. Preview Video (nếu có) */}
-            {(formData.videoUrl || formData.videoPreviewUrl) && !formData.isVideoUploading && (
+            {/* 1. Preview Video (chỉ hiển thị sau khi đã tải lên và AI kiểm duyệt thành công) */}
+            {formData.videoUrl && !formData.isVideoUploading && (
               <div className="rounded-xl border border-slate-200 bg-slate-900 overflow-hidden shadow-xs">
                 <div className="relative aspect-video max-h-[300px] w-full bg-black flex items-center justify-center">
                   <video
