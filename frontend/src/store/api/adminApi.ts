@@ -51,6 +51,7 @@ export interface AdminListing {
   aiTrustScore?: number | null;
   aiSummary?: string | null;
   aiFlags?: string[];
+  videoUrl?: string | null;
   viewCount: number;
   createdAt: string;
   publishedAt?: string | null;

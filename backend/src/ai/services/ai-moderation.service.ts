@@ -11,6 +11,7 @@ export interface ModerationInput {
   district?: string;
   address?: string;
   images?: { imageUrl: string }[];
+  videoUrl?: string;
   posterPhone?: string;
 }
 
@@ -241,6 +242,42 @@ export class AiModerationService {
         riskLevel: 'CRITICAL',
         flags,
         summary: `Hệ thống tự động từ chối do hình ảnh không phù hợp quy chuẩn: ${visionResult?.reason}`,
+        autoReject: true,
+        rejectionReason,
+      };
+    }
+
+    // ── 2b. QUÉT VIDEO BẰNG AI NẾU CÓ VIDEO ĐÍNH KÈM ────────────────────────
+    let videoResult: {
+      isViolation: boolean;
+      violationType: 'SENSITIVE_CONTENT' | 'GAMBLING' | 'FRAUD_SCAM' | 'UNRELATED_VIDEO' | 'VIOLENCE' | 'NONE';
+      reason: string;
+      confidence: number;
+    } | null = null;
+
+    if (input.videoUrl && typeof input.videoUrl === 'string' && input.videoUrl.startsWith('http')) {
+      try {
+        videoResult = await this.scanVideoWithAi(input.videoUrl);
+      } catch (err: any) {
+        this.logger.warn(`AI Video moderation error: ${err.message}`);
+      }
+    }
+
+    const isVideoViolating = Boolean(
+      videoResult?.isViolation && videoResult.violationType !== 'NONE',
+    );
+
+    // TRƯỜNG HỢP: VIDEO VI PHẠM (TỰ ĐỘNG CHẶN NGAY LẬP TỨC)
+    if (isVideoViolating) {
+      const rejectionReason = `Video đính kèm không phù hợp với quy chuẩn đăng tin của Trọ Mate (${videoResult?.reason || 'phát hiện nội dung nhạy cảm / không phải video quay phòng trọ'}). Vui lòng gỡ bỏ hoặc chọn video khác.`;
+      flags.push(videoResult!.violationType);
+      flags.push('VIOLATING_VIDEO');
+      this.logger.warn(`🚨 [AI Moderation Video Block] Auto-rejected listing "${input.title}" (${videoResult?.violationType}): ${videoResult?.reason}`);
+      return {
+        trustScore: 0,
+        riskLevel: 'CRITICAL',
+        flags,
+        summary: `Hệ thống tự động từ chối do video đính kèm không phù hợp quy chuẩn: ${videoResult?.reason}`,
         autoReject: true,
         rejectionReason,
       };
@@ -560,4 +597,176 @@ BẮT BUỘC trả về đúng JSON:
       };
     }
   }
+
+  /**
+   * Trích xuất các snapshot frames từ video URL (hỗ trợ trích xuất snapshot Cloudinary tức thì)
+   */
+  private extractVideoFrameUrls(videoUrl: string): string[] {
+    if (!videoUrl) return [];
+
+    // Nếu là Cloudinary URL: https://res.cloudinary.com/.../video/upload/.../filename.mp4
+    if (videoUrl.includes('cloudinary.com') && videoUrl.includes('/video/upload/')) {
+      const jpgUrl = videoUrl.replace(/\.(mp4|mov|webm|avi|mkv)$/i, '.jpg');
+      // Tạo 3 frames tại các thời điểm 1s, 3s, 5s của video
+      const frame1 = jpgUrl.replace('/video/upload/', '/video/upload/so_1/');
+      const frame2 = jpgUrl.replace('/video/upload/', '/video/upload/so_3/');
+      const frame3 = jpgUrl.replace('/video/upload/', '/video/upload/so_5/');
+      return [frame1, frame2, frame3];
+    }
+
+    return [];
+  }
+
+  /**
+   * Tải dữ liệu video (chỉ áp dụng cho video dung lượng nhỏ <= 8MB)
+   */
+  private async fetchVideoPart(url: string): Promise<{ data: string; mimeType: string } | null> {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 8000);
+    try {
+      const res = await fetch(url, { signal: controller.signal });
+      if (!res.ok) return null;
+      const contentLength = Number(res.headers.get('content-length') || 0);
+      if (contentLength > 8 * 1024 * 1024) {
+        return null;
+      }
+      const arrayBuffer = await res.arrayBuffer();
+      const mimeType = res.headers.get('content-type') || 'video/mp4';
+      return {
+        data: Buffer.from(arrayBuffer).toString('base64'),
+        mimeType: mimeType.includes('video') ? mimeType : 'video/mp4',
+      };
+    } catch {
+      return null;
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
+  /**
+   * Quét video đính kèm bằng AI (Gemini Multimodal Vision và trích xuất Frame Video)
+   */
+  private async scanVideoWithAi(
+    videoUrl: string,
+  ): Promise<{
+    isViolation: boolean;
+    violationType: 'SENSITIVE_CONTENT' | 'GAMBLING' | 'FRAUD_SCAM' | 'UNRELATED_VIDEO' | 'VIOLENCE' | 'NONE';
+    reason: string;
+    confidence: number;
+  }> {
+    if (!videoUrl) {
+      return { isViolation: false, violationType: 'NONE', reason: '', confidence: 1 };
+    }
+
+    // 1. Quét nhanh URL/tên file video theo từ khóa cấm (Zero-latency guard)
+    const lowerUrl = videoUrl.toLowerCase();
+    const badKeywords = [
+      'sex', 'porn', 'xxx', '18plus', 'hentai', 'nude', 'lozzz', 'cave',
+      'casino', 'tai-xiu', 'taixiu', 'danh-bai', 'co-bac', 'kubet', 'shbet',
+      'hack', 'lua-dao', 'scam', 'gameplay', 'tiktok_dance',
+    ];
+    for (const kw of badKeywords) {
+      if (lowerUrl.includes(kw)) {
+        return {
+          isViolation: true,
+          violationType: kw.includes('casino') || kw.includes('tai-xiu') || kw.includes('co-bac') || kw.includes('kubet') ? 'GAMBLING' : 'SENSITIVE_CONTENT',
+          reason: `Video chứa nội dung vi phạm tiêu chuẩn (${kw})`,
+          confidence: 0.99,
+        };
+      }
+    }
+
+    // 2. Trích xuất frames từ video để phân tích bằng Vision
+    const frameUrls = this.extractVideoFrameUrls(videoUrl);
+    const activeProvider = this.circuitBreaker.getActiveProvider();
+
+    if (!activeProvider.generateVisionJson) {
+      return { isViolation: false, violationType: 'NONE', reason: '', confidence: 1 };
+    }
+
+    const prompt = `Bạn là Trợ lý AI kiểm duyệt video của nền tảng phòng trọ Trọ Mate.
+Dưới đây là các khung hình hoặc nội dung video do người dùng tải lên cho bài đăng phòng trọ.
+Hãy kiểm tra kỹ và phân tích xem video có vi phạm tiêu chuẩn cộng đồng hoặc không phù hợp hay không.
+
+CÁC TRƯỜNG HỢP VI PHẠM (BẮT BUỘC CHẶN - isViolation: true):
+1. UNRELATED_VIDEO: Video quay màn hình máy tính/điện thoại, video chơi game, video hoạt hình/anime, video meme hài hước, vlog cá nhân, ca nhạc/nhảy múa TikTok, video phong cảnh không gian công cộng không liên quan đến phòng trọ cho thuê. BẮT BUỘC video phải quay thực tế không gian phòng trọ/nhà ở (phòng ngủ, vệ sinh, bếp, lối đi, tòa nhà).
+2. SENSITIVE_CONTENT: Video khiêu dâm, gái gú gợi dục, khoe thân, bikini, 18+, phản cảm.
+3. GAMBLING: Video cờ bạc, cá cược, tài xỉu, hướng dẫn đánh bạc.
+4. FRAUD_SCAM: Video chứa mã QR quét tiền, biên lai gian lận, nội dung lừa đảo cọc.
+5. VIOLENCE: Bạo lực, máu me, đánh nhau, nguy hiểm.
+
+HỢP LỆ DUY NHẤT (isViolation: false, violationType: "NONE"):
+- Video quay thực tế không gian phòng trọ, phòng khách, phòng ngủ, nhà vệ sinh, ban công, bếp, nội thất hoặc khuôn viên nhà trọ cho thuê.
+
+BẮT BUỘC trả về đúng JSON:
+{
+  "isViolation": true hoặc false,
+  "violationType": "UNRELATED_VIDEO" | "SENSITIVE_CONTENT" | "GAMBLING" | "FRAUD_SCAM" | "VIOLENCE" | "NONE",
+  "reason": "Lý do tiếng Việt ngắn gọn dưới 25 từ",
+  "confidence": 0.0 - 1.0
+}`;
+
+    if (frameUrls.length > 0) {
+      try {
+        const fetchedParts = await Promise.all(
+          frameUrls.map((url) => this.fetchImagePart(url)),
+        );
+        const validParts = fetchedParts.filter(
+          (p): p is { data: string; mimeType: string } => p !== null,
+        );
+
+        if (validParts.length > 0) {
+          const res = await activeProvider.generateVisionJson<{
+            isViolation: boolean;
+            violationType: 'UNRELATED_VIDEO' | 'SENSITIVE_CONTENT' | 'GAMBLING' | 'FRAUD_SCAM' | 'VIOLENCE' | 'NONE';
+            reason: string;
+            confidence: number;
+          }>(prompt, validParts, { timeoutMs: 35000 });
+
+          if (res && res.isViolation && res.violationType !== 'NONE') {
+            return {
+              isViolation: true,
+              violationType: res.violationType,
+              reason: res.reason || 'Video không phù hợp tiêu chuẩn cho thuê phòng trọ',
+              confidence: res.confidence || 0.9,
+            };
+          }
+        }
+      } catch (err: any) {
+        this.logger.warn(`Scan video frames error: ${err.message}`);
+      }
+    } else {
+      // Nếu không phải Cloudinary, thử fetch video trực tiếp nếu nhỏ <= 8MB
+      try {
+        const videoPart = await this.fetchVideoPart(videoUrl);
+        if (videoPart) {
+          const res = await activeProvider.generateVisionJson<{
+            isViolation: boolean;
+            violationType: 'UNRELATED_VIDEO' | 'SENSITIVE_CONTENT' | 'GAMBLING' | 'FRAUD_SCAM' | 'VIOLENCE' | 'NONE';
+            reason: string;
+            confidence: number;
+          }>(prompt, [videoPart], { timeoutMs: 35000 });
+
+          if (res && res.isViolation && res.violationType !== 'NONE') {
+            return {
+              isViolation: true,
+              violationType: res.violationType,
+              reason: res.reason || 'Video không phù hợp tiêu chuẩn cho thuê phòng trọ',
+              confidence: res.confidence || 0.9,
+            };
+          }
+        }
+      } catch (err: any) {
+        this.logger.warn(`Direct video moderation scan error: ${err.message}`);
+      }
+    }
+
+    return {
+      isViolation: false,
+      violationType: 'NONE',
+      reason: '',
+      confidence: 1,
+    };
+  }
 }
+

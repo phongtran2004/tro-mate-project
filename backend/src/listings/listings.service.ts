@@ -803,13 +803,14 @@ export class ListingsService {
           district: room.property.district,
           province: room.property.province,
           images,
+          videoUrl: (data as any).videoUrl || undefined,
         });
       } catch (err: any) {
         this.logger.warn(`AI moderation error on listing creation: ${err.message}`);
       }
     }
 
-    // Đánh giá vi phạm AI nghiêm ngặt: Nếu phát hiện vi phạm (từ cấm, ảnh nhạy cảm, lừa đảo, rủi ro cao, điểm thấp)
+    // Đánh giá vi phạm AI nghiêm ngặt: Nếu phát hiện vi phạm (từ cấm, ảnh nhạy cảm, video vi phạm, lừa đảo, rủi ro cao, điểm thấp)
     // -> TỰ ĐỘNG TỪ CHỐI (REJECTED).
     // Nếu hợp lệ: TỰ ĐỘNG XUẤT BẢN CÔNG KHAI (PUBLISHED). Không cần Admin duyệt bài thủ công.
     // Admin chỉ phụ trách thẩm định hồ sơ cấp tích xanh xác thực.
@@ -820,7 +821,16 @@ export class ListingsService {
       (moderation.trustScore !== undefined && moderation.trustScore < 60) ||
       (moderation.flags &&
         moderation.flags.some((flag) =>
-          ['SENSITIVE_CONTENT', 'PROFANITY', 'GAMBLING', 'FRAUD_SCAM', 'PRICE_ANOMALY_TOO_LOW', 'PRICE_ANOMALY_TOO_HIGH'].includes(flag),
+          [
+            'SENSITIVE_CONTENT',
+            'PROFANITY',
+            'GAMBLING',
+            'FRAUD_SCAM',
+            'PRICE_ANOMALY_TOO_LOW',
+            'PRICE_ANOMALY_TOO_HIGH',
+            'VIOLATING_VIDEO',
+            'UNRELATED_VIDEO',
+          ].includes(flag),
         ))
     );
 
@@ -829,7 +839,7 @@ export class ListingsService {
       ? moderation.rejectionReason ||
         (moderation.summary
           ? `Hệ thống AI từ chối: ${moderation.summary}`
-          : 'Nội dung hoặc hình ảnh vi phạm tiêu chuẩn cộng đồng Trọ Mate')
+          : 'Nội dung, hình ảnh hoặc video vi phạm tiêu chuẩn cộng đồng Trọ Mate')
       : null;
 
     const effectiveDuration = durationDays && durationDays > 0 ? durationDays : 30;
@@ -1285,6 +1295,7 @@ export class ListingsService {
               rentalPrice: Number(data.rentalPrice || 0),
               deposit: Number(data.deposit || 0),
               images: images || undefined,
+              videoUrl: (data as any).videoUrl || (currentListing as any)?.videoUrl || undefined,
             });
           } catch (err: any) {
             this.logger.warn(`AI moderation recheck error: ${err.message}`);
@@ -1298,7 +1309,16 @@ export class ListingsService {
           (recheckModeration?.trustScore !== undefined && recheckModeration.trustScore < 60) ||
           (recheckModeration?.flags &&
             recheckModeration.flags.some((flag) =>
-              ['SENSITIVE_CONTENT', 'PROFANITY', 'GAMBLING', 'FRAUD_SCAM', 'PRICE_ANOMALY_TOO_LOW', 'PRICE_ANOMALY_TOO_HIGH'].includes(flag),
+              [
+                'SENSITIVE_CONTENT',
+                'PROFANITY',
+                'GAMBLING',
+                'FRAUD_SCAM',
+                'PRICE_ANOMALY_TOO_LOW',
+                'PRICE_ANOMALY_TOO_HIGH',
+                'VIOLATING_VIDEO',
+                'UNRELATED_VIDEO',
+              ].includes(flag),
             ))
         );
 
@@ -1307,7 +1327,7 @@ export class ListingsService {
           statusTransitionData.rejectionReason =
             recheckModeration?.rejectionReason ||
             recheckModeration?.summary ||
-            'Nội dung hoặc hình ảnh chỉnh sửa vẫn vi phạm tiêu chuẩn cộng đồng do AI phát hiện.';
+            'Nội dung, hình ảnh hoặc video chỉnh sửa vẫn vi phạm tiêu chuẩn cộng đồng do AI phát hiện.';
         } else {
           statusTransitionData.status = ListingStatus.PUBLISHED;
           statusTransitionData.publishedAt = new Date();

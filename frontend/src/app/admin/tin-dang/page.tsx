@@ -74,6 +74,9 @@ const FLAG_VIETNAMESE_MAP: Record<string, string> = {
   GAMBLING: "Nội dung quảng cáo cá độ, cờ bạc trực tuyến",
   GAMBLING_SPAM: "Nội dung quảng cáo cá độ, cờ bạc trực tuyến",
   LOAN_SHARK_CONTENT: "Nội dung liên quan đến dịch vụ vay nặng lãi, bốc bát họ",
+  VIOLATING_VIDEO: "Video đính kèm vi phạm quy chuẩn cộng đồng Trọ Mate",
+  UNRELATED_VIDEO: "Video không phải quay không gian phòng trọ thực tế",
+  VIOLENCE: "Video/nội dung chứa hình ảnh bạo lực, nguy hiểm",
 };
 
 function formatFlagToVietnamese(flag: string): string {
@@ -554,6 +557,16 @@ function AdminListingsContent() {
                               >
                                 <span>AI: {item.aiTrustScore}/100</span>
                               </button>
+                            )}
+
+                            {item.videoUrl && (
+                              <span
+                                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold border border-indigo-200 bg-indigo-50 text-indigo-700 shadow-2xs"
+                                title="Tin đăng có đính kèm video quay phòng trọ thực tế"
+                              >
+                                <Video className="size-3 text-indigo-600" />
+                                <span>Có video</span>
+                              </span>
                             )}
 
                             <button
