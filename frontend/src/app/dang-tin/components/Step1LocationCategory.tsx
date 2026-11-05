@@ -265,7 +265,15 @@ export const Step1LocationCategory: React.FC<Step1Props> = ({
           <div className="flex items-center bg-slate-100 p-0.5 rounded-lg text-xs">
             <button
               type="button"
-              onClick={() => onChange("propertyMode", "EXISTING_PROPERTY")}
+              onClick={() => {
+                onChange("propertyMode", "EXISTING_PROPERTY");
+                if (userProperties.length > 0) {
+                  const targetProp =
+                    userProperties.find((p) => p.id === formData.selectedPropertyId) ||
+                    userProperties[0];
+                  handleSelectExistingProperty(targetProp.id);
+                }
+              }}
               className={cn(
                 "px-3 py-1 rounded-md font-medium transition-colors cursor-pointer",
                 formData.propertyMode === "EXISTING_PROPERTY"

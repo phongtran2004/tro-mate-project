@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import { useAuth } from "@/context/AuthContext";
 import {
   PostListingFormData,
@@ -179,20 +179,51 @@ export function usePostListingForm(options?: UsePostListingFormOptions) {
     }
   }, [user]);
 
-  // Nếu user chưa có property nào, tự động chuyển sang mode NEW_PROPERTY
+  // Khởi tạo propertyMode lần đầu tiên khi tải xong danh sách nhà trọ
+  const hasInitializedPropertyModeRef = useRef(false);
   useEffect(() => {
-    if (!isLoadingProperties && userProperties.length === 0) {
-      setFormData((prev) => {
-        if (prev.propertyMode === "NEW_PROPERTY") return prev;
-        return { ...prev, propertyMode: "NEW_PROPERTY" };
-      });
-    } else if (userProperties.length > 0) {
+    if (isLoadingProperties || isEditMode) return;
+
+    if (!hasInitializedPropertyModeRef.current) {
+      hasInitializedPropertyModeRef.current = true;
+      if (userProperties.length > 0) {
+        const firstProp = userProperties[0];
+        setFormData((prev) => ({
+          ...prev,
+          propertyMode: "EXISTING_PROPERTY",
+          selectedPropertyId: prev.selectedPropertyId || firstProp.id,
+          province: firstProp.province || prev.province,
+          district: firstProp.district || prev.district,
+          ward: firstProp.ward || prev.ward,
+          street: firstProp.address || prev.street,
+        }));
+      } else {
+        setFormData((prev) => ({
+          ...prev,
+          propertyMode: "NEW_PROPERTY",
+        }));
+      }
+      return;
+    }
+
+    // Nếu đã khởi tạo và danh sách nhà trọ cập nhật sau, tự động gán selectedPropertyId nếu chưa có
+    if (userProperties.length > 0) {
       setFormData((prev) => {
         if (prev.selectedPropertyId) return prev;
-        return { ...prev, selectedPropertyId: userProperties[0].id };
+        const firstProp = userProperties[0];
+        return {
+          ...prev,
+          selectedPropertyId: firstProp.id,
+          ...(prev.propertyMode === "EXISTING_PROPERTY" && {
+            province: firstProp.province || prev.province,
+            district: firstProp.district || prev.district,
+            ward: firstProp.ward || prev.ward,
+            street: firstProp.address || prev.street,
+          }),
+        };
       });
     }
-  }, [isLoadingProperties, userProperties]);
+  }, [isLoadingProperties, userProperties, isEditMode]);
 
   // Handler cập nhật form field (hỗ trợ cả giá trị trực tiếp và callback function) kèm Realtime Validation
   const updateFormField = useCallback(

@@ -118,7 +118,11 @@ export const propertyApi = baseApi.injectEndpoints({
         params: params || { page: 1, limit: 100 },
       }),
       transformResponse: (response: any) => {
-        const rawItems: ApiPropertyItem[] = response?.data?.items || response?.items || [];
+        const rawItems: ApiPropertyItem[] =
+          response?.data?.items ||
+          response?.items ||
+          (Array.isArray(response?.data) ? response.data : []) ||
+          (Array.isArray(response) ? response : []);
         return rawItems.map(transformApiPropertyToRentalProperty);
       },
       providesTags: ['Property'],
