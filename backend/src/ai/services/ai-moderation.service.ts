@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { CircuitBreakerService } from '../core/circuit-breaker.service';
 
 export interface ModerationInput {
@@ -587,14 +587,12 @@ BẮT BUỘC trả về đúng JSON:
         reason: res?.reason || 'Hình ảnh không phù hợp tiêu chuẩn đăng tin',
       };
     } catch (err: any) {
-      this.logger.warn(`validateImageBuffer temporarily bypassed due to AI service unavailability: ${err.message}`);
-      // Cơ chế bảo vệ trải nghiệm: Khi Google AI gặp sự cố gián đoạn/503 tạm thời,
-      // không chặn oan ảnh của người dùng và cho phép tiếp tục luồng upload
-      return {
-        isViolation: false,
-        violationType: 'NONE',
-        reason: '',
-      };
+      this.logger.error(`validateImageBuffer AI scan error: ${err.message}`);
+      // Tuyệt đối không cho phép ảnh vượt qua tầng check khi AI gặp sự cố
+      if (err instanceof BadRequestException) throw err;
+      throw new BadRequestException(
+        `Hệ thống kiểm duyệt AI đang bận hoặc gặp sự cố khi quét hình ảnh (${err.message || 'AI service unavailable'}). Vui lòng thử lại sau giây lát.`,
+      );
     }
   }
 
@@ -717,58 +715,81 @@ BẮT BUỘC trả về đúng JSON:
           (p): p is { data: string; mimeType: string } => p !== null,
         );
 
-        if (validParts.length > 0) {
-          const res = await activeProvider.generateVisionJson<{
-            isViolation: boolean;
-            violationType: 'UNRELATED_VIDEO' | 'SENSITIVE_CONTENT' | 'GAMBLING' | 'FRAUD_SCAM' | 'VIOLENCE' | 'NONE';
-            reason: string;
-            confidence: number;
-          }>(prompt, validParts, { timeoutMs: 35000 });
-
-          if (res && res.isViolation && res.violationType !== 'NONE') {
-            return {
-              isViolation: true,
-              violationType: res.violationType,
-              reason: res.reason || 'Video không phù hợp tiêu chuẩn cho thuê phòng trọ',
-              confidence: res.confidence || 0.9,
-            };
-          }
+        if (validParts.length === 0) {
+          throw new BadRequestException(
+            'Không thể trích xuất khung hình video để kiểm duyệt AI. Vui lòng tải lại hoặc thử video khác.',
+          );
         }
+
+        const res = await activeProvider.generateVisionJson<{
+          isViolation: boolean;
+          violationType: 'UNRELATED_VIDEO' | 'SENSITIVE_CONTENT' | 'GAMBLING' | 'FRAUD_SCAM' | 'VIOLENCE' | 'NONE';
+          reason: string;
+          confidence: number;
+        }>(prompt, validParts, { timeoutMs: 35000 });
+
+        if (res && res.isViolation && res.violationType !== 'NONE') {
+          return {
+            isViolation: true,
+            violationType: res.violationType,
+            reason: res.reason || 'Video không phù hợp tiêu chuẩn cho thuê phòng trọ',
+            confidence: res.confidence || 0.9,
+          };
+        }
+
+        return {
+          isViolation: false,
+          violationType: 'NONE',
+          reason: '',
+          confidence: res?.confidence || 0.95,
+        };
       } catch (err: any) {
-        this.logger.warn(`Scan video frames error: ${err.message}`);
+        this.logger.error(`Scan video frames error: ${err.message}`);
+        if (err instanceof BadRequestException) throw err;
+        throw new BadRequestException(
+          `Hệ thống kiểm duyệt AI video đang gặp sự cố (${err.message || 'Quá tải'}). Video chưa thể được xác thực an toàn, vui lòng thử lại sau ít phút!`,
+        );
       }
     } else {
       // Nếu không phải Cloudinary, thử fetch video trực tiếp nếu nhỏ <= 8MB
       try {
         const videoPart = await this.fetchVideoPart(videoUrl);
-        if (videoPart) {
-          const res = await activeProvider.generateVisionJson<{
-            isViolation: boolean;
-            violationType: 'UNRELATED_VIDEO' | 'SENSITIVE_CONTENT' | 'GAMBLING' | 'FRAUD_SCAM' | 'VIOLENCE' | 'NONE';
-            reason: string;
-            confidence: number;
-          }>(prompt, [videoPart], { timeoutMs: 35000 });
-
-          if (res && res.isViolation && res.violationType !== 'NONE') {
-            return {
-              isViolation: true,
-              violationType: res.violationType,
-              reason: res.reason || 'Video không phù hợp tiêu chuẩn cho thuê phòng trọ',
-              confidence: res.confidence || 0.9,
-            };
-          }
+        if (!videoPart) {
+          throw new BadRequestException(
+            'Không thể tải dữ liệu video để kiểm duyệt AI. Vui lòng kiểm tra định dạng hoặc dung lượng video.',
+          );
         }
+
+        const res = await activeProvider.generateVisionJson<{
+          isViolation: boolean;
+          violationType: 'UNRELATED_VIDEO' | 'SENSITIVE_CONTENT' | 'GAMBLING' | 'FRAUD_SCAM' | 'VIOLENCE' | 'NONE';
+          reason: string;
+          confidence: number;
+        }>(prompt, [videoPart], { timeoutMs: 35000 });
+
+        if (res && res.isViolation && res.violationType !== 'NONE') {
+          return {
+            isViolation: true,
+            violationType: res.violationType,
+            reason: res.reason || 'Video không phù hợp tiêu chuẩn cho thuê phòng trọ',
+            confidence: res.confidence || 0.9,
+          };
+        }
+
+        return {
+          isViolation: false,
+          violationType: 'NONE',
+          reason: '',
+          confidence: res?.confidence || 0.95,
+        };
       } catch (err: any) {
-        this.logger.warn(`Direct video moderation scan error: ${err.message}`);
+        this.logger.error(`Direct video moderation scan error: ${err.message}`);
+        if (err instanceof BadRequestException) throw err;
+        throw new BadRequestException(
+          `Hệ thống kiểm duyệt AI video đang gặp sự cố (${err.message || 'Quá tải'}). Video chưa thể được xác thực an toàn, vui lòng thử lại sau ít phút!`,
+        );
       }
     }
-
-    return {
-      isViolation: false,
-      violationType: 'NONE',
-      reason: '',
-      confidence: 1,
-    };
   }
 }
 

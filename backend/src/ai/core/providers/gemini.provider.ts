@@ -143,12 +143,37 @@ export class GeminiProvider implements ILlmProvider {
   }
 
   private safeJsonParse<T>(rawText: string): T {
-    const cleaned = rawText.replace(/^```json\s*/i, '').replace(/\s*```$/i, '').trim();
+    if (!rawText || typeof rawText !== 'string') {
+      throw new Error('Raw text is empty or not a string');
+    }
+
+    // 1. Trích xuất block ```json ... ``` hoặc ``` ... ``` nếu có
+    const codeBlockMatch = rawText.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
+    let target = codeBlockMatch ? codeBlockMatch[1].trim() : rawText.trim();
+
+    // 2. Tìm vị trí dấu ngoặc JSON bao ngoài cùng ({...} hoặc [...]) để loại bỏ chữ dẫn nhập như "Here is the JSON"
+    const firstBrace = target.indexOf('{');
+    const firstBracket = target.indexOf('[');
+    let startIdx = -1;
+    let endIdx = -1;
+
+    if (firstBrace !== -1 && (firstBracket === -1 || firstBrace < firstBracket)) {
+      startIdx = firstBrace;
+      endIdx = target.lastIndexOf('}');
+    } else if (firstBracket !== -1) {
+      startIdx = firstBracket;
+      endIdx = target.lastIndexOf(']');
+    }
+
+    if (startIdx !== -1 && endIdx !== -1 && endIdx > startIdx) {
+      target = target.substring(startIdx, endIdx + 1).trim();
+    }
+
     try {
-      return JSON.parse(cleaned) as T;
+      return JSON.parse(target) as T;
     } catch {
       // Robust recovery: Thay thế các dấu ngoặc kép không hợp lệ nằm trong nội dung string
-      const recovered = cleaned.replace(/([^\s:,{\[\n])"([^:,}\]\n])/g, "$1'$2");
+      const recovered = target.replace(/([^\s:,{\[\n])"([^:,}\]\n])/g, "$1'$2");
       try {
         return JSON.parse(recovered) as T;
       } catch (err2: any) {

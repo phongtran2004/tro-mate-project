@@ -221,19 +221,38 @@ export class UploadService implements OnModuleInit {
 
     // AI Video Moderation: Quét kiểm duyệt video ngay tại thời điểm upload
     if (this.aiModerationService) {
-      const check = await this.aiModerationService.scanVideoWithAi(result.secure_url);
-      if (check && check.isViolation && check.violationType !== 'NONE') {
-        // Tự động xóa ngay video vi phạm khỏi Cloudinary để dọn sạch lưu trữ
+      try {
+        const check = await this.aiModerationService.scanVideoWithAi(result.secure_url);
+        if (check && check.isViolation && check.violationType !== 'NONE') {
+          // Tự động xóa ngay video vi phạm khỏi Cloudinary để dọn sạch lưu trữ
+          try {
+            await cloudinary.uploader.destroy(result.public_id, {
+              resource_type: 'video',
+            });
+          } catch (delErr: any) {
+            this.logger.warn(`Failed to cleanup rejected video: ${delErr.message}`);
+          }
+
+          throw new BadRequestException(
+            `Video không phù hợp với quy chuẩn đăng tin của Trọ Mate (${check.reason}). Vui lòng chọn video quay thực tế không gian phòng trọ.`,
+          );
+        }
+      } catch (modErr: any) {
+        // Tự động xóa ngay video khỏi Cloudinary nếu AI từ chối HOẶC gặp lỗi kiểm duyệt
         try {
           await cloudinary.uploader.destroy(result.public_id, {
             resource_type: 'video',
           });
         } catch (delErr: any) {
-          this.logger.warn(`Failed to cleanup rejected video: ${delErr.message}`);
+          this.logger.warn(`Failed to cleanup unverified video: ${delErr.message}`);
+        }
+
+        if (modErr instanceof BadRequestException) {
+          throw modErr;
         }
 
         throw new BadRequestException(
-          `Video không phù hợp với quy chuẩn đăng tin của Trọ Mate (${check.reason}). Vui lòng chọn video quay thực tế không gian phòng trọ.`,
+          `Hệ thống kiểm duyệt AI video đang gặp sự cố (${modErr.message || 'Lỗi kiểm duyệt'}). Video chưa thể được xác thực an toàn, vui lòng thử lại sau ít phút!`,
         );
       }
     }
