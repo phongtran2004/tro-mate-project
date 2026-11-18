@@ -54,7 +54,7 @@ KHÔNG được thêm bất kỳ lời dẫn hay markdown ticks ngoài JSON.`;
 - Loại phòng: ${dto.roomType || 'Phòng trọ / Căn hộ dịch vụ'}
 - Danh sách tiện ích có sẵn: ${amenitiesText}
 
-Hãy viết đầy đủ cả 2 phong cách 'professional' và 'youthful' theo định dạng JSON yêu cầu.`;
+Yêu cầu: Viết súc tích, hấp dẫn, mỗi bài mô tả từ 120-220 từ. Viết đầy đủ cả 2 phong cách 'professional' và 'youthful' theo định dạng JSON yêu cầu.`;
 
       return this.circuitBreaker.executeWithFallback(
         async (provider) => {
@@ -65,7 +65,8 @@ Hãy viết đầy đủ cả 2 phong cách 'professional' và 'youthful' theo �
           }>(prompt, null, {
             systemInstruction,
             temperature: 0.7,
-            timeoutMs: 5000,
+            maxOutputTokens: 1200,
+            timeoutMs: 25000,
           });
 
           const prof = jsonResult.professional || this.generateDeterministicFallback(dto, 'professional');

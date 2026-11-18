@@ -244,7 +244,7 @@ export function ListingStatusBadge({
       style: "bg-slate-100 text-slate-600 border border-slate-200",
     },
     REJECTED: {
-      label: "Không duyệt",
+      label: "Bị từ chối",
       style: "bg-rose-50 text-rose-700 border border-rose-200/80",
     },
     HIDDEN: {

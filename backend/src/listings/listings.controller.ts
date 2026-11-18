@@ -8,6 +8,7 @@ import {
   Patch,
   Post,
   Query,
+  Req,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { UserRole } from '@prisma/client';
@@ -20,6 +21,7 @@ import { IdParamDto } from '../common/dto/id-param.dto';
 import {
   CreateListingDto,
   ListingQueryDto,
+  RequestVerificationDto,
   UpdateListingDto,
 } from './dto/listing.dto';
 import { UpgradeListingDto } from './dto/upgrade-listing.dto';
@@ -36,6 +38,13 @@ export class ListingsController {
   @ApiOperation({ summary: 'List all listings across system for admin' })
   findAdminAll(@Query() query: ListingQueryDto) {
     return this.service.findAdminAll(query);
+  }
+
+  @Roles(UserRole.ADMIN)
+  @Get(':id/moderation-history')
+  @ApiOperation({ summary: 'Lấy lịch sử kiểm duyệt (Audit log) của tin đăng dành cho Admin' })
+  getModerationHistory(@Param() params: IdParamDto) {
+    return this.service.getModerationHistory(params.id);
   }
 
   @Public()
@@ -58,9 +67,9 @@ export class ListingsController {
 
   @Public()
   @Get(':id')
-  @ApiOperation({ summary: 'Get published listing details' })
-  findOne(@Param() params: IdParamDto) {
-    return this.service.findOne(params.id);
+  @ApiOperation({ summary: 'Get published listing details or preview for admin/owner' })
+  findOne(@Param() params: IdParamDto, @Req() req: any) {
+    return this.service.findOne(params.id, req);
   }
 
   @Public()
@@ -109,6 +118,17 @@ export class ListingsController {
     @Body() dto: UpgradeListingDto,
   ) {
     return this.service.upgradeListing(params.id, userId, dto);
+  }
+
+  @RequirePhoneVerification()
+  @Post(':id/request-verification')
+  @ApiOperation({ summary: 'Chủ trọ nộp hồ sơ xin cấp tích xanh xác thực chính chủ' })
+  requestVerification(
+    @Param() params: IdParamDto,
+    @CurrentUser('id') userId: string,
+    @Body() dto: RequestVerificationDto,
+  ) {
+    return this.service.requestVerification(params.id, userId, dto);
   }
 
   @Get(':id/upgrade-options')

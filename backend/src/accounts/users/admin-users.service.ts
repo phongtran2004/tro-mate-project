@@ -106,6 +106,9 @@ export class AdminUsersService {
       vipSilverCount,
       normalCount,
       verifiedListings,
+      pendingVerificationsCount,
+      rejectedVerificationsCount,
+      totalDossiersCount,
     ] = await this.prisma.$transaction([
       this.prisma.user.count(),
       this.prisma.user.count({ where: { role: 'ADMIN' } }),
@@ -152,7 +155,22 @@ export class AdminUsersService {
       this.prisma.listing.count({ where: { vipTier: 'VIP_GOLD' } }),
       this.prisma.listing.count({ where: { vipTier: 'VIP_SILVER' } }),
       this.prisma.listing.count({ where: { vipTier: 'NORMAL' } }),
-      this.prisma.listing.count({ where: { isVerified: true } }),
+      this.prisma.listing.count({
+        where: {
+          OR: [{ isVerified: true }, { verificationStatus: 'VERIFIED' }],
+        },
+      }),
+      this.prisma.listing.count({ where: { verificationStatus: 'PENDING' } }),
+      this.prisma.listing.count({ where: { verificationStatus: 'REJECTED' } }),
+      this.prisma.listing.count({
+        where: {
+          OR: [
+            { isVerified: true },
+            { verificationStatus: { in: ['PENDING', 'VERIFIED', 'REJECTED'] } },
+            { verificationNote: { not: null } },
+          ],
+        },
+      }),
     ]);
 
     return {
@@ -179,6 +197,9 @@ export class AdminUsersService {
       vipSilverCount,
       normalCount,
       verifiedListings,
+      pendingVerificationsCount,
+      rejectedVerificationsCount,
+      totalDossiersCount,
     };
   }
 

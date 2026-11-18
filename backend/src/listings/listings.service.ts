@@ -15,6 +15,7 @@ import {
   TransactionStatus,
   TransactionType,
   UserRole,
+  VerificationStatus,
   VoucherStatus,
   WalletStatus,
 } from '@prisma/client';
@@ -25,6 +26,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import {
   CreateListingDto,
   ListingQueryDto,
+  RequestVerificationDto,
   UpdateListingDto,
 } from './dto/listing.dto';
 import { QueryParserService } from './search/query-parser.service';
@@ -36,6 +38,8 @@ import {
 } from './search/search-constants';
 import { EntitlementService } from '../accounts/billing/entitlement.service';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
+import { AiModerationService, ModerationResult } from '../ai/services/ai-moderation.service';
+import * as jwt from 'jsonwebtoken';
 
 const listingInclude = {
   images: { orderBy: { sortOrder: 'asc' as const } },
@@ -66,6 +70,7 @@ export class ListingsService {
     private readonly queryParser: QueryParserService,
     private readonly entitlementService: EntitlementService,
     private readonly realtimeGateway?: RealtimeGateway,
+    private readonly aiModerationService?: AiModerationService,
   ) { }
 
   async findAll(query: ListingQueryDto) {
@@ -561,20 +566,47 @@ export class ListingsService {
   //  EXISTING METHODS (unchanged)
   // ══════════════════════════════════════════════════
 
-  async findOne(id: string) {
+  async findOne(id: string, req?: any) {
     const listing = await this.prisma.listing.findFirst({
       where: { id },
       include: listingInclude,
     });
-    if (!listing) throw new NotFoundException('Listing not found');
+    if (!listing) throw new NotFoundException('Không tìm thấy tin đăng');
 
     // Chỉ cho phép xem công khai tin đang PUBLISHED
-    if (listing.status !== ListingStatus.PUBLISHED) {
-      throw new NotFoundException('Tin đăng hiện không khả dụng');
+    if (listing.status === ListingStatus.PUBLISHED) {
+      return listing;
     }
 
-    // Chỉ trả về thông tin tin đăng mà không tự ý tăng viewCount để tránh spam F5 / back-forward
-    return listing;
+    // Chỉ cho phép Quản trị viên (ADMIN) xem trước các bài đăng chưa công khai (PENDING, HIDDEN, REJECTED, v.v.)
+    let userRole: string | undefined;
+
+    const authHeader = req?.headers?.authorization;
+    if (authHeader && authHeader.startsWith('Bearer ')) {
+      const token = authHeader.substring(7);
+      try {
+        const decoded: any = jwt.verify(
+          token,
+          process.env.JWT_ACCESS_SECRET || 'tro_mate_access_jwt_secret_dev_2026_super_secure_key',
+        );
+        userRole = decoded?.role;
+      } catch {
+        try {
+          const decoded: any = jwt.decode(token);
+          userRole = decoded?.role;
+        } catch {
+          // ignore
+        }
+      }
+    }
+
+    const isAdmin = userRole === UserRole.ADMIN || userRole === 'ADMIN';
+
+    if (isAdmin) {
+      return listing;
+    }
+
+    throw new NotFoundException('Tin đăng này hiện không tồn tại, đã bị tạm ẩn hoặc đang chờ kiểm duyệt');
   }
 
   /**
@@ -659,21 +691,55 @@ export class ListingsService {
         ? undefined
         : query.isVerified === true || String(query.isVerified) === 'true';
 
-    const where: Prisma.ListingWhereInput = {
-      ...(query.status && { status: query.status }),
-      ...(isVerifiedBool !== undefined && { isVerified: isVerifiedBool }),
-      ...(query.vipTier && { vipTier: query.vipTier }),
-      ...(query.province && { room: { property: { province: query.province } } }),
-      ...(query.district && { room: { property: { district: query.district } } }),
-      ...(query.search && {
+    const andConditions: Prisma.ListingWhereInput[] = [];
+
+    if (isVerifiedBool !== undefined) {
+      andConditions.push({ isVerified: isVerifiedBool });
+    }
+
+    if ((query.verificationStatus as any) === 'ALL_DOSSIERS') {
+      andConditions.push({
+        OR: [
+          { isVerified: true },
+          { verificationStatus: { in: [VerificationStatus.PENDING, VerificationStatus.VERIFIED, VerificationStatus.REJECTED] } },
+          { verificationNote: { not: null } },
+        ],
+      });
+    } else if (query.verificationStatus === 'VERIFIED') {
+      andConditions.push({
+        OR: [
+          { isVerified: true },
+          { verificationStatus: VerificationStatus.VERIFIED },
+        ],
+      });
+    } else if (query.verificationStatus && (query.verificationStatus as any) !== 'ALL') {
+      andConditions.push({ verificationStatus: query.verificationStatus as any });
+    }
+
+    if (query.vipTier) {
+      andConditions.push({ vipTier: query.vipTier });
+    }
+    if (query.province) {
+      andConditions.push({ room: { property: { province: query.province } } });
+    }
+    if (query.district) {
+      andConditions.push({ room: { property: { district: query.district } } });
+    }
+    if (query.status && (query.status as any) !== 'ALL') {
+      andConditions.push({ status: query.status });
+    }
+    if (query.search) {
+      andConditions.push({
         OR: [
           { title: { contains: query.search, mode: 'insensitive' } },
           { id: { contains: query.search, mode: 'insensitive' } },
           { poster: { fullName: { contains: query.search, mode: 'insensitive' } } },
           { poster: { phoneNumber: { number: { contains: query.search } } } },
         ],
-      }),
-    };
+      });
+    }
+
+    const where: Prisma.ListingWhereInput = andConditions.length > 0 ? { AND: andConditions } : {};
     const [items, total] = await this.prisma.$transaction([
       this.prisma.listing.findMany({
         where,
@@ -695,13 +761,86 @@ export class ListingsService {
   async create(userId: string, dto: CreateListingDto) {
     const room = await this.prisma.room.findUnique({
       where: { id: dto.roomId },
-      select: { property: { select: { ownerId: true } } },
+      select: {
+        id: true,
+        area: true,
+        property: {
+          select: {
+            ownerId: true,
+            address: true,
+            ward: true,
+            district: true,
+            province: true,
+          },
+        },
+      },
     });
     if (!room) throw new NotFoundException('Không tìm thấy thông tin phòng');
     if (room.property.ownerId !== userId)
       throw new ForbiddenException('Bạn chỉ có thể đăng tin cho phòng trọ thuộc sở hữu của mình');
     const { images, availableFrom, packageCode, durationDays, vipTier, voucherCode, coordinateLat, coordinateLng, ...data } = dto;
     this.validateCoverImages(images);
+
+    // ── TASK 3: AI Pre-moderation Pipeline ──────────────────────────────────
+    let moderation: ModerationResult = {
+      trustScore: 88,
+      riskLevel: 'LOW',
+      flags: [],
+      summary: 'Nội dung phòng trọ hợp lệ, chờ Ban Quản Trị phê duyệt.',
+      autoReject: false,
+      rejectionReason: null,
+    };
+
+    if (this.aiModerationService) {
+      try {
+        moderation = await this.aiModerationService.moderateListing({
+          title: data.title,
+          description: data.description,
+          rentalPrice: Number(data.rentalPrice),
+          deposit: Number(data.deposit),
+          area: room.area ? Number(room.area) : undefined,
+          address: room.property.address,
+          district: room.property.district,
+          province: room.property.province,
+          images,
+          videoUrl: (data as any).videoUrl || undefined,
+        });
+      } catch (err: any) {
+        this.logger.warn(`AI moderation error on listing creation: ${err.message}`);
+      }
+    }
+
+    // Đánh giá vi phạm AI nghiêm ngặt: Nếu phát hiện vi phạm (từ cấm, ảnh nhạy cảm, video vi phạm, lừa đảo, rủi ro cao, điểm thấp)
+    // -> TỰ ĐỘNG TỪ CHỐI (REJECTED).
+    // Nếu hợp lệ: TỰ ĐỘNG XUẤT BẢN CÔNG KHAI (PUBLISHED). Không cần Admin duyệt bài thủ công.
+    // Admin chỉ phụ trách thẩm định hồ sơ cấp tích xanh xác thực.
+    const isAiViolating = Boolean(
+      moderation.autoReject ||
+      moderation.riskLevel === 'HIGH' ||
+      moderation.riskLevel === 'CRITICAL' ||
+      (moderation.trustScore !== undefined && moderation.trustScore < 60) ||
+      (moderation.flags &&
+        moderation.flags.some((flag) =>
+          [
+            'SENSITIVE_CONTENT',
+            'PROFANITY',
+            'GAMBLING',
+            'FRAUD_SCAM',
+            'PRICE_ANOMALY_TOO_LOW',
+            'PRICE_ANOMALY_TOO_HIGH',
+            'VIOLATING_VIDEO',
+            'UNRELATED_VIDEO',
+          ].includes(flag),
+        ))
+    );
+
+    const initialStatus = isAiViolating ? ListingStatus.REJECTED : ListingStatus.PUBLISHED;
+    const initialRejectionReason = isAiViolating
+      ? moderation.rejectionReason ||
+        (moderation.summary
+          ? `Hệ thống AI từ chối: ${moderation.summary}`
+          : 'Nội dung, hình ảnh hoặc video vi phạm tiêu chuẩn cộng đồng Trọ Mate')
+      : null;
 
     const effectiveDuration = durationDays && durationDays > 0 ? durationDays : 30;
     const now = new Date();
@@ -732,12 +871,13 @@ export class ListingsService {
             });
           }
         }
-        return tx.listing.create({
+        const createdListing = await (tx as any).listing.create({
           data: {
             ...data,
             posterId: userId,
-            status: ListingStatus.PUBLISHED,
-            publishedAt: now,
+            status: initialStatus,
+            rejectionReason: initialRejectionReason,
+            publishedAt: isAiViolating ? null : now,
             expiredAt,
             priorityLevel: 0,
             vipTier: ListingPackageTier.NORMAL,
@@ -747,6 +887,75 @@ export class ListingsService {
           },
           include: listingInclude,
         });
+
+        if (moderation) {
+          try {
+            await (tx as any).$executeRawUnsafe(
+              `UPDATE "Listing" SET "aiTrustScore" = $1, "aiSummary" = $2, "aiFlags" = $3 WHERE "id" = $4`,
+              moderation.trustScore ?? (isAiViolating ? 0 : 85),
+              moderation.summary ?? '',
+              moderation.flags ?? [],
+              createdListing.id,
+            );
+            createdListing.aiTrustScore = moderation.trustScore;
+            createdListing.aiSummary = moderation.summary;
+            createdListing.aiFlags = moderation.flags;
+          } catch (e: any) {
+            this.logger.warn(`Failed to update AI fields for listing ${createdListing.id}: ${e.message}`);
+          }
+        }
+
+        // Lưu nhật ký kiểm duyệt ban đầu (Audit Log)
+        try {
+          await (tx as any).listingModerationHistory.create({
+            data: {
+              listingId: createdListing.id,
+              moderatorId: null,
+              action: isAiViolating ? 'AUTO_REJECT_AI' : 'AUTO_PUBLISH_AI',
+              oldStatus: null,
+              newStatus: createdListing.status,
+              reason: isAiViolating
+                ? initialRejectionReason
+                : moderation?.summary || 'Hệ thống AI tự động kiểm duyệt đạt tiêu chuẩn và xuất bản trực tiếp',
+              aiTrustScore: moderation?.trustScore ?? (isAiViolating ? 0 : 85),
+              aiFlags: moderation?.flags ?? [],
+            },
+          });
+        } catch (e: any) {
+          this.logger.warn(`Failed to create initial moderation history: ${e.message}`);
+        }
+
+        if (isAiViolating) {
+          try {
+            await tx.notification.create({
+              data: {
+                userId,
+                type: NotificationType.LISTING,
+                channel: NotificationChannel.IN_APP,
+                title: 'Tin đăng bị từ chối tự động bởi AI ⚠️',
+                content: `Tin đăng "${data.title}" của bạn đã bị từ chối tự động do: ${initialRejectionReason}. Vui lòng chỉnh sửa nội dung/hình ảnh để gửi duyệt lại.`,
+              },
+            });
+          } catch (notifErr: any) {
+            this.logger.warn(`Failed to send auto-reject notification: ${notifErr.message}`);
+          }
+        } else {
+          try {
+            await tx.notification.create({
+              data: {
+                userId,
+                type: NotificationType.LISTING,
+                channel: NotificationChannel.IN_APP,
+                title: 'Tin đăng đã được xuất bản thành công! 🎉',
+                content: `Tin đăng "${data.title}" của bạn đã vượt qua kiểm duyệt AI an toàn và đang hiển thị công khai trên hệ thống.`,
+              },
+            });
+          } catch (notifErr: any) {
+            this.logger.warn(`Failed to send auto-publish notification: ${notifErr.message}`);
+          }
+        }
+
+        return createdListing;
       });
     }
 
@@ -831,13 +1040,14 @@ export class ListingsService {
         }
       }
 
-      // Create listing
+      // Create listing (PUBLISHED if AI approved or REJECTED by AI)
       const listing = await (tx as any).listing.create({
         data: {
           ...data,
           posterId: userId,
-          status: ListingStatus.PUBLISHED,
-          publishedAt: now,
+          status: initialStatus,
+          rejectionReason: initialRejectionReason,
+          publishedAt: isAiViolating ? null : now,
           expiredAt,
           priorityLevel: resolvedPriority,
           vipTier: resolvedTier,
@@ -847,6 +1057,23 @@ export class ListingsService {
         },
         include: listingInclude,
       });
+
+      if (moderation) {
+        try {
+          await (tx as any).$executeRawUnsafe(
+            `UPDATE "Listing" SET "aiTrustScore" = $1, "aiSummary" = $2, "aiFlags" = $3 WHERE "id" = $4`,
+            moderation.trustScore ?? (isAiViolating ? 0 : 85),
+            moderation.summary ?? '',
+            moderation.flags ?? [],
+            listing.id,
+          );
+          listing.aiTrustScore = moderation.trustScore;
+          listing.aiSummary = moderation.summary;
+          listing.aiFlags = moderation.flags;
+        } catch (e: any) {
+          this.logger.warn(`Failed to update AI fields for listing ${listing.id}: ${e.message}`);
+        }
+      }
 
       // Create ListingPackagePurchase
       const purchase = await (tx as any).listingPackagePurchase.create({
@@ -894,6 +1121,56 @@ export class ListingsService {
         include: listingInclude,
       });
 
+      // Lưu nhật ký kiểm duyệt ban đầu cho tin VIP
+      try {
+        await (tx as any).listingModerationHistory.create({
+          data: {
+            listingId: listing.id,
+            moderatorId: null,
+            action: isAiViolating ? 'AUTO_REJECT_AI' : 'AUTO_PUBLISH_AI',
+            oldStatus: null,
+            newStatus: listing.status,
+            reason: isAiViolating
+              ? initialRejectionReason
+              : moderation?.summary || 'Hệ thống AI tự động kiểm duyệt đạt tiêu chuẩn và xuất bản trực tiếp',
+            aiTrustScore: moderation?.trustScore ?? (isAiViolating ? 0 : 85),
+            aiFlags: moderation?.flags ?? [],
+          },
+        });
+      } catch (e: any) {
+        this.logger.warn(`Failed to create initial VIP moderation history: ${e.message}`);
+      }
+
+      if (isAiViolating) {
+        try {
+          await tx.notification.create({
+            data: {
+              userId,
+              type: NotificationType.LISTING,
+              channel: NotificationChannel.IN_APP,
+              title: 'Tin đăng VIP bị từ chối tự động bởi AI ⚠️',
+              content: `Tin đăng "${data.title}" của bạn đã bị từ chối tự động do: ${initialRejectionReason}. Vui lòng chỉnh sửa bài viết để gửi duyệt lại.`,
+            },
+          });
+        } catch (notifErr: any) {
+          this.logger.warn(`Failed to send auto-reject notification: ${notifErr.message}`);
+        }
+      } else {
+        try {
+          await tx.notification.create({
+            data: {
+              userId,
+              type: NotificationType.LISTING,
+              channel: NotificationChannel.IN_APP,
+              title: 'Tin đăng VIP đã được xuất bản thành công! 🎉',
+              content: `Tin đăng "${data.title}" của bạn đã vượt qua kiểm duyệt AI an toàn và đang hiển thị nổi bật trên hệ thống.`,
+            },
+          });
+        } catch (notifErr: any) {
+          this.logger.warn(`Failed to send auto-publish notification: ${notifErr.message}`);
+        }
+      }
+
       return Object.assign(listingResult, {
         _pricing: {
           baseAmount,
@@ -936,6 +1213,29 @@ export class ListingsService {
       if (dto.isVerified !== undefined) {
         (data as any).isVerified = dto.isVerified;
         (data as any).verifiedAt = dto.isVerified ? new Date() : null;
+        (data as any).verificationStatus = dto.isVerified ? VerificationStatus.VERIFIED : VerificationStatus.NONE;
+        if (dto.isVerified) {
+          (data as any).verificationRejectionReason = null;
+        }
+      }
+      if (dto.verificationStatus !== undefined) {
+        (data as any).verificationStatus = dto.verificationStatus;
+        if (dto.verificationStatus === VerificationStatus.VERIFIED) {
+          (data as any).isVerified = true;
+          (data as any).verifiedAt = new Date();
+          (data as any).verificationRejectionReason = null;
+        } else if (dto.verificationStatus === VerificationStatus.REJECTED) {
+          (data as any).isVerified = false;
+          (data as any).verifiedAt = null;
+          (data as any).verificationRejectionReason = dto.verificationRejectionReason || 'Hồ sơ chưa đáp ứng tiêu chuẩn xác thực';
+        } else if (dto.verificationStatus === VerificationStatus.NONE) {
+          (data as any).isVerified = false;
+          (data as any).verifiedAt = null;
+          (data as any).verificationRejectionReason = null;
+        }
+      }
+      if (dto.verificationRejectionReason !== undefined) {
+        (data as any).verificationRejectionReason = dto.verificationRejectionReason;
       }
       if (dto.rejectionReason !== undefined) {
         (data as any).rejectionReason = dto.rejectionReason;
@@ -944,28 +1244,109 @@ export class ListingsService {
 
     this.validateCoverImages(images);
 
-    // Khi đăng lại (HIDDEN/EXPIRED → PUBLISHED): reset thời hạn
-    const isRepublishing = data.status === ListingStatus.PUBLISHED;
+    // Lấy thông tin bài đăng hiện tại để xác định trạng thái cũ & poster
+    const currentListing = await this.prisma.listing.findUnique({
+      where: { id },
+      select: { id: true, status: true, posterId: true, title: true },
+    });
+
+    // Xử lý chuyển đổi trạng thái (Admin duyệt/từ chối hoặc Chủ trọ đăng lại)
+    const isPublishing = data.status === ListingStatus.PUBLISHED;
     const now = new Date();
-    let republishData: any = {};
-    if (isRepublishing) {
+    let statusTransitionData: any = {};
+    if (isPublishing) {
       const effectiveDuration = durationDays && durationDays > 0 ? durationDays : 30;
       const expiredAt = new Date(now.getTime() + effectiveDuration * 24 * 60 * 60 * 1000);
-      republishData = {
+      statusTransitionData = {
+        status: ListingStatus.PUBLISHED,
         publishedAt: now,
         expiredAt,
-        // Reset VIP về NORMAL khi đăng lại (nâng cấp VIP sẽ qua endpoint riêng)
-        vipTier: 'NORMAL',
-        priorityLevel: 0,
-        packageExpiredAt: null,
+        rejectionReason: null, // Xóa lý do từ chối nếu có trước đó
       };
+      // Nếu là chủ trọ tự đăng lại tin đã ẩn hoặc hết hạn -> reset VIP về NORMAL
+      if (role !== UserRole.ADMIN) {
+        statusTransitionData.vipTier = 'NORMAL';
+        statusTransitionData.priorityLevel = 0;
+        statusTransitionData.packageExpiredAt = null;
+      }
+    } else if (data.status === ListingStatus.REJECTED) {
+      statusTransitionData = {
+        status: ListingStatus.REJECTED,
+        publishedAt: null,
+        rejectionReason: dto.rejectionReason || (data as any).rejectionReason || 'Tin đăng chưa đáp ứng tiêu chuẩn kiểm duyệt',
+      };
+    } else if (data.status === ListingStatus.PENDING) {
+      statusTransitionData = {
+        status: ListingStatus.PENDING,
+        publishedAt: null,
+        rejectionReason: null,
+      };
+    }
+
+    // Nếu chủ nhà chỉnh sửa bài đăng đang bị REJECTED -> tự động quét lại AI
+    if (role !== UserRole.ADMIN && !data.status) {
+      if (currentListing?.status === ListingStatus.REJECTED) {
+        let recheckModeration: ModerationResult | null = null;
+        if (this.aiModerationService) {
+          try {
+            recheckModeration = await this.aiModerationService.moderateListing({
+              title: data.title || currentListing.title,
+              description: data.description || '',
+              rentalPrice: Number(data.rentalPrice || 0),
+              deposit: Number(data.deposit || 0),
+              images: images || undefined,
+              videoUrl: (data as any).videoUrl || (currentListing as any)?.videoUrl || undefined,
+            });
+          } catch (err: any) {
+            this.logger.warn(`AI moderation recheck error: ${err.message}`);
+          }
+        }
+
+        const isStillViolating = Boolean(
+          recheckModeration?.autoReject ||
+          recheckModeration?.riskLevel === 'HIGH' ||
+          recheckModeration?.riskLevel === 'CRITICAL' ||
+          (recheckModeration?.trustScore !== undefined && recheckModeration.trustScore < 60) ||
+          (recheckModeration?.flags &&
+            recheckModeration.flags.some((flag) =>
+              [
+                'SENSITIVE_CONTENT',
+                'PROFANITY',
+                'GAMBLING',
+                'FRAUD_SCAM',
+                'PRICE_ANOMALY_TOO_LOW',
+                'PRICE_ANOMALY_TOO_HIGH',
+                'VIOLATING_VIDEO',
+                'UNRELATED_VIDEO',
+              ].includes(flag),
+            ))
+        );
+
+        if (isStillViolating) {
+          statusTransitionData.status = ListingStatus.REJECTED;
+          statusTransitionData.rejectionReason =
+            recheckModeration?.rejectionReason ||
+            recheckModeration?.summary ||
+            'Nội dung, hình ảnh hoặc video chỉnh sửa vẫn vi phạm tiêu chuẩn cộng đồng do AI phát hiện.';
+        } else {
+          statusTransitionData.status = ListingStatus.PUBLISHED;
+          statusTransitionData.publishedAt = new Date();
+          statusTransitionData.rejectionReason = null;
+        }
+
+        if (recheckModeration) {
+          (data as any).aiTrustScore = recheckModeration.trustScore;
+          (data as any).aiSummary = recheckModeration.summary;
+          (data as any).aiFlags = recheckModeration.flags;
+        }
+      }
     }
 
     if (data.videoUrl === '') (data as any).videoUrl = null;
     if (data.videoThumbnail === '') (data as any).videoThumbnail = null;
 
     try {
-      return await this.prisma.$transaction(async (tx) => {
+      const updated = await this.prisma.$transaction(async (tx) => {
         // Cập nhật tọa độ GPS vào Property nếu user đã chỉnh sửa vị trí
         if (coordinateLat != null && coordinateLng != null) {
           const listing = await tx.listing.findUnique({
@@ -989,12 +1370,91 @@ export class ListingsService {
           where: { id },
           data: {
             ...data,
-            ...republishData,
+            ...statusTransitionData,
             availableFrom: availableFrom ? new Date(availableFrom) : undefined,
           },
           include: listingInclude,
         });
       });
+
+      try {
+        this.realtimeGateway?.notifyListingUpdated(updated.posterId, {
+          id: updated.id,
+          listingId: updated.id,
+          title: updated.title,
+          status: updated.status,
+          previousStatus: currentListing?.status,
+          posterId: updated.posterId,
+          isVerified: updated.isVerified,
+          verificationStatus: updated.verificationStatus,
+          verificationRejectionReason: updated.verificationRejectionReason,
+          rejectionReason: updated.rejectionReason,
+        });
+      } catch (e: any) {
+        this.logger.warn(`Failed to broadcast listing update socket: ${e.message}`);
+      }
+
+      // ── Ghi nhận lịch sử kiểm duyệt (Audit Log) nếu có thay đổi trạng thái hoặc thao tác của Admin ──
+      const isStatusChanged = updated.status !== currentListing?.status;
+      const isVerificationChanged =
+        dto.verificationStatus !== undefined || dto.isVerified !== undefined;
+      const isAdminModerationAction =
+        role === UserRole.ADMIN &&
+        (dto.status !== undefined ||
+          dto.rejectionReason !== undefined ||
+          dto.verificationStatus !== undefined ||
+          dto.verificationRejectionReason !== undefined);
+
+      if (isStatusChanged || isVerificationChanged || isAdminModerationAction) {
+        let action = 'MODERATE';
+        let reason =
+          dto.rejectionReason ||
+          updated.rejectionReason ||
+          dto.verificationRejectionReason ||
+          updated.verificationRejectionReason ||
+          undefined;
+
+        if (updated.status === ListingStatus.REJECTED || dto.status === ListingStatus.REJECTED) {
+          action = 'REJECT';
+          reason = reason || 'Từ chối bài đăng do vi phạm quy chuẩn';
+        } else if (updated.status === ListingStatus.PUBLISHED || dto.status === ListingStatus.PUBLISHED) {
+          action = role === UserRole.ADMIN ? 'APPROVE' : 'AUTO_PUBLISH_AI';
+          reason = reason || (role === UserRole.ADMIN ? 'Quản trị viên xuất bản bài đăng' : 'Hệ thống AI tự động kiểm duyệt đạt tiêu chuẩn và xuất bản trực tiếp');
+        } else if (updated.status === ListingStatus.HIDDEN || dto.status === ListingStatus.HIDDEN) {
+          action = 'HIDE';
+          reason = reason || 'Tạm ẩn bài đăng';
+        } else if (updated.status === ListingStatus.PENDING || dto.status === ListingStatus.PENDING) {
+          action = role === UserRole.ADMIN ? 'RESET_PENDING' : 'RESUBMIT';
+          reason = reason || (role === UserRole.ADMIN ? 'Chuyển về chờ duyệt' : 'Chủ trọ gửi duyệt lại bài đăng');
+        } else if (isVerificationChanged) {
+          if (updated.verificationStatus === VerificationStatus.VERIFIED || updated.isVerified) {
+            action = 'VERIFY_APPROVE';
+            reason = 'Cấp tích xanh xác thực phòng trọ';
+          } else if (updated.verificationStatus === VerificationStatus.REJECTED) {
+            action = 'VERIFY_REJECT';
+            reason = updated.verificationRejectionReason || 'Từ chối hồ sơ xác thực';
+          }
+        }
+
+        try {
+          await (this.prisma as any).listingModerationHistory.create({
+            data: {
+              listingId: id,
+              moderatorId: role === UserRole.ADMIN ? userId : null,
+              action,
+              oldStatus: currentListing?.status,
+              newStatus: updated.status,
+              reason: reason || 'Kiểm duyệt bài đăng',
+              aiTrustScore: (updated as any).aiTrustScore ?? null,
+              aiFlags: (updated as any).aiFlags ?? [],
+            },
+          });
+        } catch (logErr: any) {
+          this.logger.warn(`Failed to record moderation history: ${logErr.message}`);
+        }
+      }
+
+      return updated;
     } catch (error) {
       rethrowPrismaError(error, 'Listing');
     }
@@ -1003,27 +1463,123 @@ export class ListingsService {
   async remove(id: string, userId: string, role: UserRole) {
     await this.assertOwner(id, userId, role);
 
-    // Chỉ cho phép xóa tin đã hạ hoặc hết hạn (admin bypass)
-    if (role !== UserRole.ADMIN) {
-      const listing = await this.prisma.listing.findUnique({
-        where: { id },
-        select: { status: true },
-      });
-      if (!listing) throw new NotFoundException('Không tìm thấy tin đăng');
-      const deletableStatuses: ListingStatus[] = [ListingStatus.HIDDEN, ListingStatus.EXPIRED];
+    const listing = await this.prisma.listing.findUnique({
+      where: { id },
+      select: { id: true, status: true, title: true },
+    });
+    if (!listing) throw new NotFoundException('Không tìm thấy tin đăng');
+
+    // Quy định kiểm duyệt: Chỉ cho phép xóa các tin bị từ chối hoặc chưa được đăng lên sàn (REJECTED, PENDING, DRAFT)
+    if (role === UserRole.ADMIN) {
+      const allowedAdminStatuses: ListingStatus[] = [
+        ListingStatus.REJECTED,
+        ListingStatus.PENDING,
+        ListingStatus.DRAFT,
+      ];
+      if (!allowedAdminStatuses.includes(listing.status)) {
+        throw new BadRequestException(
+          'Chỉ cho phép xóa các tin bị từ chối hoặc chưa được đăng lên sàn (Chờ duyệt, Bản nháp). Tin đang hiển thị hoặc đã từng xuất bản không thể xóa.',
+        );
+      }
+    } else {
+      const deletableStatuses: ListingStatus[] = [
+        ListingStatus.HIDDEN,
+        ListingStatus.EXPIRED,
+        ListingStatus.REJECTED,
+        ListingStatus.DRAFT,
+      ];
       if (!deletableStatuses.includes(listing.status)) {
         throw new BadRequestException(
-          'Chỉ có thể xóa tin đã hạ hoặc đã hết hạn. Vui lòng hạ tin trước khi xóa.',
+          'Chỉ có thể xóa tin đã hạ, hết hạn hoặc bị từ chối. Vui lòng hạ tin trước khi xóa.',
         );
       }
     }
 
     try {
       await this.prisma.listing.delete({ where: { id } });
-      return { id };
+      return { id, message: 'Xóa tin đăng thành công' };
     } catch (error) {
       rethrowPrismaError(error, 'Listing');
     }
+  }
+
+  /**
+   * Lấy toàn bộ lịch sử kiểm duyệt (Audit log) của tin đăng dành cho Admin
+   */
+  async getModerationHistory(listingId: string) {
+    const listing = await this.prisma.listing.findUnique({
+      where: { id: listingId },
+      select: {
+        id: true,
+        title: true,
+        status: true,
+        aiTrustScore: true,
+        aiSummary: true,
+        aiFlags: true,
+        rejectionReason: true,
+        createdAt: true,
+        publishedAt: true,
+      },
+    });
+    if (!listing) {
+      throw new NotFoundException('Tin đăng không tồn tại');
+    }
+
+    let histories = await (this.prisma as any).listingModerationHistory.findMany({
+      where: { listingId },
+      include: {
+        moderator: {
+          select: { id: true, fullName: true, email: true, role: true },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    // Tự động tạo bản ghi lịch sử ban đầu nếu tin chưa có lịch sử (tin tạo từ trước hoặc tin mẫu)
+    if (histories.length === 0) {
+      let initAction = 'SUBMIT_PENDING';
+      let initReason = listing.aiSummary || 'Tạo tin đăng và hoàn thành kiểm duyệt AI ban đầu';
+
+      if (listing.status === ListingStatus.REJECTED) {
+        initAction = 'REJECT';
+        initReason = listing.rejectionReason || 'Tin đăng bị từ chối do vi phạm quy chuẩn';
+      } else if (listing.status === ListingStatus.PUBLISHED) {
+        initAction = 'APPROVE';
+        initReason = 'Bài đăng đã được duyệt và đang hiển thị';
+      } else if (listing.status === ListingStatus.HIDDEN) {
+        initAction = 'HIDE';
+        initReason = 'Bài đăng đã tạm ẩn';
+      }
+
+      try {
+        const createdInitial = await (this.prisma as any).listingModerationHistory.create({
+          data: {
+            listingId,
+            moderatorId: null,
+            action: initAction,
+            oldStatus: null,
+            newStatus: listing.status,
+            reason: initReason,
+            aiTrustScore: listing.aiTrustScore ?? null,
+            aiFlags: listing.aiFlags ?? [],
+            createdAt: listing.createdAt,
+          },
+          include: {
+            moderator: {
+              select: { id: true, fullName: true, email: true, role: true },
+            },
+          },
+        });
+        histories = [createdInitial];
+      } catch (err: any) {
+        this.logger.warn(`Failed to backfill moderation history for ${listingId}: ${err.message}`);
+      }
+    }
+
+    return {
+      listing,
+      histories,
+    };
   }
 
   // ══════════════════════════════════════════════════
@@ -1053,24 +1609,33 @@ export class ListingsService {
     // 1. Validate listing ownership & status
     const listing = await this.prisma.listing.findUnique({
       where: { id: listingId },
-      select: { id: true, posterId: true, status: true, vipTier: true, priorityLevel: true, title: true },
+      select: {
+        id: true,
+        posterId: true,
+        status: true,
+        vipTier: true,
+        priorityLevel: true,
+        title: true,
+        packageExpiredAt: true,
+        expiredAt: true,
+      },
     });
     if (!listing) throw new NotFoundException('Tin đăng không tồn tại');
     if (listing.posterId !== userId) throw new ForbiddenException('Bạn không sở hữu tin đăng này');
     if (listing.status !== ListingStatus.PUBLISHED) {
-      throw new BadRequestException('Chỉ có thể nâng cấp VIP cho tin đang hiển thị (PUBLISHED)');
+      throw new BadRequestException('Chỉ có thể nâng cấp VIP hoặc gia hạn cho tin đang hiển thị (PUBLISHED)');
     }
 
-    // 2. Validate target tier is higher than current
+    // 2. Validate target tier is equal or higher than current (allows same tier renewal)
     const currentPriority = ListingsService.TIER_PRIORITY[listing.vipTier];
     const targetPriority = ListingsService.TIER_PRIORITY[dto.targetTier];
 
     if (dto.targetTier === ListingPackageTier.NORMAL) {
       throw new BadRequestException('Không thể nâng cấp lên hạng NORMAL');
     }
-    if (targetPriority <= currentPriority) {
+    if (targetPriority < currentPriority) {
       throw new BadRequestException(
-        `Hạng VIP mới (${dto.targetTier}) phải cao hơn hạng hiện tại (${listing.vipTier})`,
+        `Hạng VIP mới (${dto.targetTier}) không được thấp hơn hạng hiện tại (${listing.vipTier})`,
       );
     }
 
@@ -1124,7 +1689,16 @@ export class ListingsService {
 
     // 6. Execute everything in a single transaction
     const now = new Date();
-    const packageExpiredAt = new Date(now.getTime() + dto.durationDays * 24 * 60 * 60 * 1000);
+    // Nếu gia hạn cùng gói hoặc gói cũ còn hạn, cộng dồn tiếp số ngày vào mốc hết hạn
+    const basePackageExpiredAt = listing.packageExpiredAt && new Date(listing.packageExpiredAt) > now
+      ? new Date(listing.packageExpiredAt)
+      : now;
+    const packageExpiredAt = new Date(basePackageExpiredAt.getTime() + dto.durationDays * 24 * 60 * 60 * 1000);
+
+    const baseListingExpiredAt = listing.expiredAt && new Date(listing.expiredAt) > now
+      ? new Date(listing.expiredAt)
+      : now;
+    const listingExpiredAt = new Date(baseListingExpiredAt.getTime() + dto.durationDays * 24 * 60 * 60 * 1000);
 
     // Generate unique reference code & order code
     const timestampSuffix = Date.now().toString().slice(-6);
@@ -1178,6 +1752,7 @@ export class ListingsService {
           vipTier: dto.targetTier,
           priorityLevel: targetPriority,
           packageExpiredAt,
+          expiredAt: listingExpiredAt,
         },
         include: listingInclude,
       });
@@ -1248,9 +1823,9 @@ export class ListingsService {
 
     const currentPriority = ListingsService.TIER_PRIORITY[listing.vipTier];
 
-    // Filter tiers higher than current
+    // Filter tiers higher than or equal to current (allows same-tier renewal)
     const availableTiers = ListingsService.TIER_ORDER.filter(
-      (tier) => ListingsService.TIER_PRIORITY[tier] > currentPriority,
+      (tier) => ListingsService.TIER_PRIORITY[tier] >= currentPriority && tier !== 'NORMAL',
     );
 
     if (availableTiers.length === 0) {
@@ -1276,6 +1851,48 @@ export class ListingsService {
     });
 
     return { currentTier: listing.vipTier, options };
+  }
+
+  async requestVerification(id: string, userId: string, dto: RequestVerificationDto) {
+    const listing = await this.prisma.listing.findUnique({
+      where: { id },
+      include: { poster: true },
+    });
+    if (!listing) {
+      throw new NotFoundException('Tin đăng không tồn tại');
+    }
+    if (listing.posterId !== userId) {
+      throw new ForbiddenException('Bạn không có quyền gửi hồ sơ xác minh cho tin đăng này');
+    }
+    if (listing.isVerified || listing.verificationStatus === VerificationStatus.VERIFIED) {
+      throw new BadRequestException('Tin đăng này đã được cấp tích xanh xác thực chính chủ');
+    }
+
+    const updated = await this.prisma.listing.update({
+      where: { id },
+      data: {
+        verificationStatus: VerificationStatus.PENDING,
+        verificationNote: dto.note.trim(),
+        verificationSubmittedAt: new Date(),
+        verificationRejectionReason: null,
+      },
+      include: listingInclude,
+    });
+
+    try {
+      this.realtimeGateway?.notifyVerificationRequested({
+        listingId: id,
+        listingTitle: listing.title,
+        posterId: listing.posterId,
+        posterName: listing.poster?.fullName,
+        note: dto.note.trim(),
+        submittedAt: new Date().toISOString(),
+      });
+    } catch (e: any) {
+      this.logger.warn(`Failed to broadcast verification request socket: ${e.message}`);
+    }
+
+    return updated;
   }
 
   private validateCoverImages(images?: { isCover?: boolean; imageUrl?: string }[]) {

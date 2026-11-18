@@ -16,36 +16,52 @@ export default function AdminLayout({
   const pathname = usePathname();
   const { user, isAuthenticated, isAuthHydrated } = useAuth();
 
-  useEffect(() => {
-    // 1. Kiểm tra nhanh trực tiếp từ localStorage ngay khi mount
-    let storedRole: string | null = null;
+  // Helper kiểm tra quyền Admin bền bỉ từ mọi nguồn (Redux, localStorage, cookie)
+  // Helper kiểm tra quyền Admin bền bỉ từ mọi nguồn (Redux, localStorage, cookie)
+  const checkIsAdmin = () => {
+    if (typeof window === "undefined") return true; // Trong SSR không redirect
     try {
-      const rawUser = localStorage.getItem("tromate_user");
-      if (rawUser) {
-        storedRole = JSON.parse(rawUser)?.role;
-      }
-    } catch {
-      // ignore
-    }
+      const userRole = (user?.role as string) || null;
+      if (userRole === "ADMIN") return true;
 
-    if (storedRole !== "ADMIN") {
-      toast.error("Tài khoản không có quyền!", { id: "admin-access-denied" });
-      router.replace("/");
+      const rawUser = localStorage.getItem("tromate_user");
+      const localRole = rawUser ? (JSON.parse(rawUser)?.role as string) : null;
+      if (localRole === "ADMIN") return true;
+
+      // Kiểm tra cookie tromate_role
+      const cookieMatch = document.cookie.match(/(?:^|;\s*)tromate_role=([^;]+)/);
+      if (cookieMatch && cookieMatch[1] === "ADMIN") return true;
+
+      // Nếu có role rõ ràng nhưng KHÔNG PHẢI ADMIN (ví dụ USER, LANDLORD)
+      if (localRole && localRole !== "ADMIN") return false;
+      if (userRole && userRole !== "ADMIN") return false;
+
+      // Nếu hoàn toàn không có thông tin xác thực nào
+      const token = localStorage.getItem("tromate_access_token");
+      if (!token && !isAuthenticated) return false;
+
+      return false;
+    } catch {
+      return false;
     }
-  }, [router]);
+  };
 
   useEffect(() => {
+    // Chỉ kiểm tra chuyển hướng sau khi auth đã hydrate xong trên client
     if (!isAuthHydrated) return;
 
-    if (!isAuthenticated || user?.role !== "ADMIN") {
-      toast.error("Tài khoản không có quyền!", { id: "admin-access-denied" });
+    const isAdmin = checkIsAdmin();
+
+    // Nếu người dùng KHÔNG PHẢI ADMIN (người dùng thường gõ link vào /admin) -> Chuyển về trang chủ
+    // Nếu người dùng ĐÃ LÀ ADMIN và bị mất kết nối mạng / server tắt: VẪN Ở LẠI TRANG ADMIN, KHÔNG ĐÁ VỀ TRANG CHỦ!
+    if (!isAdmin) {
+      toast.error("Tài khoản không có quyền truy cập!", { id: "admin-access-denied" });
       router.replace("/");
     }
-  }, [isAuthHydrated, isAuthenticated, user, router]);
+  }, [isAuthHydrated, user, isAuthenticated, router]);
 
-  // Nếu không phải ADMIN hoặc chưa xác thực: Return null ngay lập tức!
-  // Tuyệt đối không hiển thị màn hình chờ hay loading spinner trung gian.
-  if (!isAuthHydrated || !isAuthenticated || user?.role !== "ADMIN") {
+  // Nếu là client và chắc chắn không phải admin thì không render nội dung quản trị
+  if (isAuthHydrated && !checkIsAdmin()) {
     return null;
   }
 

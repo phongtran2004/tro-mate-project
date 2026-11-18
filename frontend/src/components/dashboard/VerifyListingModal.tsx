@@ -5,12 +5,14 @@ import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { ShieldCheck, FileCheck, UserCheck, Video, UploadCloud, CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
+import { useRequestListingVerificationMutation } from "@/store/api/listingApi";
 
 interface VerifyListingModalProps {
   isOpen: boolean;
   onClose: () => void;
   listingId: string;
   listingTitle: string;
+  initialNote?: string | null;
   onSuccess?: () => void;
 }
 
@@ -19,22 +21,28 @@ export const VerifyListingModal: React.FC<VerifyListingModalProps> = ({
   onClose,
   listingId,
   listingTitle,
+  initialNote,
   onSuccess,
 }) => {
-  const [note, setNote] = useState("");
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [note, setNote] = useState(initialNote || "");
+  const [requestVerification, { isLoading: isSubmitting }] = useRequestListingVerificationMutation();
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setIsSubmitting(true);
-    setTimeout(() => {
-      setIsSubmitting(false);
+    if (!note.trim()) {
+      toast.error("Vui lòng nhập ghi chú hoặc link Google Drive / Zalo gửi kèm hồ sơ");
+      return;
+    }
+    try {
+      await requestVerification({ id: listingId, note: note.trim() }).unwrap();
       toast.success(
-        "Đã gửi hồ sơ xác minh tới Ban quản trị Trọ Mate! Kết quả thẩm định sẽ được thông báo qua Zalo/Email trong vòng 2 - 4 giờ."
+        "Đã gửi hồ sơ xác minh tới Ban quản trị Trọ Mate! Ban quản trị sẽ thẩm định hồ sơ của bạn sớm nhất."
       );
       onSuccess?.();
       onClose();
-    }, 800);
+    } catch (err: any) {
+      toast.error(err?.data?.message || "Không thể gửi hồ sơ xác minh. Vui lòng thử lại!");
+    }
   };
 
   return (

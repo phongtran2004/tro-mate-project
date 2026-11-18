@@ -288,6 +288,7 @@ export function Header() {
 
                       {/* 2. Danh mục chức năng chính (Chuẩn Batdongsan - Đã loại bỏ dòng Nạp tiền bị trùng với nút + Nạp ở trên) */}
                       <div className="py-1 border-b border-slate-100">
+
                         {(isManagementRoute || user.isLandlord) && (
                           <>
                             <Link

@@ -12,6 +12,7 @@ import {
   ArrowRight,
   RefreshCw,
   BadgeCheck,
+  ShieldCheck,
   Copy,
   Wallet,
   Building2,
@@ -410,13 +411,13 @@ export default function AdminDashboardPage() {
             </div>
           </div>
 
-          {/* Khối 2: Độ tin cậy & Tích Xanh */}
+          {/* Khối 2: Độ tin cậy & Xác thực tin đăng */}
           <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-xs flex-1 flex flex-col justify-between">
             <div className="space-y-3.5">
               <div className="flex items-center justify-between">
                 <h3 className="font-bold text-sm text-slate-900 flex items-center gap-1.5">
                   <BadgeCheck className="w-4 h-4 text-emerald-600" />
-                  Độ tin cậy & Tích Xanh
+                  Độ tin cậy & Xác thực tin đăng
                 </h3>
                 <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-2 py-0.5 rounded-full">
                   {pctVerified}% đạt chuẩn
@@ -437,24 +438,34 @@ export default function AdminDashboardPage() {
               {/* 2 Thẻ Mini Thống Kê Xác Thực */}
               <div className="grid grid-cols-2 gap-2 text-xs">
                 <div className="p-2.5 rounded-lg bg-emerald-50/70 border border-emerald-100/90">
-                  <span className="text-[11px] text-emerald-800 font-medium block">Đã có Tích Xanh</span>
+                  <span className="text-[11px] text-emerald-800 font-medium block">Tin đã xác thực</span>
                   <span className="text-base font-bold text-emerald-700">{verifiedCount.toLocaleString("vi-VN")}</span>
-                  <span className="text-[10px] text-emerald-600 block mt-0.5">Xác minh thực địa / CCCD</span>
+                  <span className="text-[10px] text-emerald-600 block mt-0.5">Xác minh chính chủ / CCCD</span>
                 </div>
                 <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200/80">
                   <span className="text-[11px] text-slate-600 font-medium block">Chưa xác thực</span>
                   <span className="text-base font-bold text-slate-800">{Math.max(0, totalListings - verifiedCount).toLocaleString("vi-VN")}</span>
-                  <span className="text-[10px] text-slate-500 block mt-0.5">Tin thường cần thẩm định</span>
+                  <span className="text-[10px] text-slate-500 block mt-0.5">Tin chưa gửi hồ sơ chính chủ</span>
                 </div>
               </div>
             </div>
 
-            <Link
-              href="/admin/tin-dang?verified=VERIFIED"
-              className="mt-3.5 inline-flex items-center justify-center w-full py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-md font-semibold text-xs transition-colors"
-            >
-              Xem danh sách tin đã cấp Tích Xanh
-            </Link>
+            {(stats?.pendingVerificationsCount || 0) > 0 ? (
+              <Link
+                href="/admin/tin-dang?verified=PENDING"
+                className="mt-3.5 inline-flex items-center justify-center w-full py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-md font-semibold text-xs transition-colors shadow-2xs gap-1.5"
+              >
+                <ShieldCheck className="size-3.5" />
+                <span>Xác thực {stats?.pendingVerificationsCount} tin đăng đang chờ duyệt</span>
+              </Link>
+            ) : (
+              <Link
+                href="/admin/tin-dang?verified=VERIFIED"
+                className="mt-3.5 inline-flex items-center justify-center w-full py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-md font-semibold text-xs transition-colors"
+              >
+                Xem danh sách tin đăng đã xác thực
+              </Link>
+            )}
           </div>
         </div>
       </div>

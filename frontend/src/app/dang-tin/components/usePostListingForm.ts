@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import { useAuth } from "@/context/AuthContext";
 import {
   PostListingFormData,
@@ -18,6 +18,7 @@ import { useCreateListingMutation, useUpdateListingMutation, useUpgradeListingVi
 import { uploadImages, uploadVideo } from "@/lib/cloudinary";
 import { VIPTier, RoomListing } from "@/types/listing";
 import { toast } from "sonner";
+import { detectBannedWords } from "./moderationValidator";
 
 interface UsePostListingFormOptions {
   editListingId?: string;
@@ -89,6 +90,9 @@ export function usePostListingForm(options?: UsePostListingFormOptions) {
     title: string;
     tier: VIPTier;
     address: string;
+    status?: string;
+    rejectionReason?: string | null;
+    aiTrustScore?: number | null;
   } | null>(null);
 
   // Queries & Mutations
@@ -175,39 +179,198 @@ export function usePostListingForm(options?: UsePostListingFormOptions) {
     }
   }, [user]);
 
-  // Nếu user chưa có property nào, tự động chuyển sang mode NEW_PROPERTY
+  // Khởi tạo propertyMode lần đầu tiên khi tải xong danh sách nhà trọ
+  const hasInitializedPropertyModeRef = useRef(false);
   useEffect(() => {
-    if (!isLoadingProperties && userProperties.length === 0) {
-      setFormData((prev) => {
-        if (prev.propertyMode === "NEW_PROPERTY") return prev;
-        return { ...prev, propertyMode: "NEW_PROPERTY" };
-      });
-    } else if (userProperties.length > 0) {
+    if (isLoadingProperties || isEditMode) return;
+
+    if (!hasInitializedPropertyModeRef.current) {
+      hasInitializedPropertyModeRef.current = true;
+      if (userProperties.length > 0) {
+        const firstProp = userProperties[0];
+        setFormData((prev) => ({
+          ...prev,
+          propertyMode: "EXISTING_PROPERTY",
+          selectedPropertyId: prev.selectedPropertyId || firstProp.id,
+          province: firstProp.province || prev.province,
+          district: firstProp.district || prev.district,
+          ward: firstProp.ward || prev.ward,
+          street: firstProp.address || prev.street,
+        }));
+      } else {
+        setFormData((prev) => ({
+          ...prev,
+          propertyMode: "NEW_PROPERTY",
+        }));
+      }
+      return;
+    }
+
+    // Nếu đã khởi tạo và danh sách nhà trọ cập nhật sau, tự động gán selectedPropertyId nếu chưa có
+    if (userProperties.length > 0) {
       setFormData((prev) => {
         if (prev.selectedPropertyId) return prev;
-        return { ...prev, selectedPropertyId: userProperties[0].id };
+        const firstProp = userProperties[0];
+        return {
+          ...prev,
+          selectedPropertyId: firstProp.id,
+          ...(prev.propertyMode === "EXISTING_PROPERTY" && {
+            province: firstProp.province || prev.province,
+            district: firstProp.district || prev.district,
+            ward: firstProp.ward || prev.ward,
+            street: firstProp.address || prev.street,
+          }),
+        };
       });
     }
-  }, [isLoadingProperties, userProperties]);
+  }, [isLoadingProperties, userProperties, isEditMode]);
 
-  // Handler cập nhật form field
+  // Handler cập nhật form field (hỗ trợ cả giá trị trực tiếp và callback function) kèm Realtime Validation
   const updateFormField = useCallback(
-    <K extends keyof PostListingFormData>(field: K, value: PostListingFormData[K]) => {
-      setFormData((prev) => ({ ...prev, [field]: value }));
-      // Xóa lỗi của field đó nếu có
+    <K extends keyof PostListingFormData>(
+      field: K,
+      value: PostListingFormData[K] | ((prev: PostListingFormData[K]) => PostListingFormData[K])
+    ) => {
+      let resolvedValue: PostListingFormData[K];
+      setFormData((prev) => {
+        resolvedValue = typeof value === "function" ? (value as any)(prev[field]) : value;
+        return {
+          ...prev,
+          [field]: resolvedValue,
+        };
+      });
+
+      // Realtime validation ngay tại ô nhập
       setErrors((prev) => {
-        if (prev[field as string]) {
-          const copy = { ...prev };
-          delete copy[field as string];
+        const copy = { ...prev };
+        const val = typeof value === "function" ? (value as any)(formData[field]) : value;
+
+        // 1. Kiểm tra văn bản vi phạm (Tiêu đề & Mô tả)
+        if (field === "title") {
+          const titleStr = String(val || "");
+          const banned = detectBannedWords(titleStr);
+          if (banned) {
+            copy.title = `Tiêu đề chứa từ ngữ không phù hợp với tiêu chuẩn cộng đồng ("${banned}").`;
+          } else {
+            delete copy.title;
+          }
           return copy;
         }
-        return prev;
+
+        if (field === "description") {
+          const descStr = String(val || "");
+          const banned = detectBannedWords(descStr);
+          if (banned) {
+            copy.description = `Mô tả chứa từ ngữ không phù hợp với tiêu chuẩn cộng đồng ("${banned}").`;
+          } else {
+            delete copy.description;
+          }
+          return copy;
+        }
+
+        // 2. Ép buộc khoảng số liệu hợp lý ngay tại ô nhập (Regex & Range validation)
+        if (field === "monthlyPrice") {
+          const num = Number(val) || 0;
+          if (num > 0 && num < 200_000) {
+            copy.monthlyPrice = "Giá thuê tối thiểu từ 200.000 đ/tháng (vui lòng không nhập giá ảo)";
+          } else if (num > 100_000_000) {
+            copy.monthlyPrice = "Giá thuê không được vượt quá 100.000.000 đ/tháng";
+          } else {
+            delete copy.monthlyPrice;
+          }
+          return copy;
+        }
+
+        if (field === "area") {
+          const num = Number(val) || 0;
+          if (num > 0 && num < 5) {
+            copy.area = "Diện tích phòng tối thiểu phải từ 5 m²";
+          } else if (num > 500) {
+            copy.area = "Diện tích phòng trọ tối đa không quá 500 m²";
+          } else {
+            delete copy.area;
+          }
+          return copy;
+        }
+
+        if (field === "deposit") {
+          const num = Number(val) || 0;
+          if (num < 0) {
+            copy.deposit = "Tiền cọc không thể là số âm";
+          } else if (num > 200_000_000) {
+            copy.deposit = "Tiền cọc không vượt quá 200.000.000 đ";
+          } else {
+            delete copy.deposit;
+          }
+          return copy;
+        }
+
+        if (field === "electricity") {
+          const num = Number(val) || 0;
+          if (num < 0) {
+            copy.electricity = "Đơn giá điện không thể là số âm";
+          } else if (num > 20_000) {
+            copy.electricity = "Đơn giá điện tối đa không quá 20.000 đ/kWh";
+          } else {
+            delete copy.electricity;
+          }
+          return copy;
+        }
+
+        if (field === "water") {
+          const num = Number(val) || 0;
+          if (num < 0) {
+            copy.water = "Chi phí nước không thể là số âm";
+          } else if (num > 500_000) {
+            copy.water = "Chi phí nước tối đa không quá 500.000 đ";
+          } else {
+            delete copy.water;
+          }
+          return copy;
+        }
+
+        if (field === "internet") {
+          const num = Number(val) || 0;
+          if (num < 0) {
+            copy.internet = "Chi phí Internet không thể là số âm";
+          } else if (num > 500_000) {
+            copy.internet = "Chi phí Internet tối đa không quá 500.000 đ/tháng";
+          } else {
+            delete copy.internet;
+          }
+          return copy;
+        }
+
+        if (field === "floor") {
+          const num = Number(val);
+          if (!isNaN(num) && (num < -3 || num > 100)) {
+            copy.floor = "Số tầng hợp lệ từ -3 đến 100";
+          } else {
+            delete copy.floor;
+          }
+          return copy;
+        }
+
+        if (field === "contactPhone") {
+          const phoneStr = String(val || "").trim();
+          if (phoneStr && !/^(0|\+84)(3|5|7|8|9)[0-9]{8}$/.test(phoneStr)) {
+            copy.contactPhone = "Số điện thoại không đúng định dạng (VD: 0987654321)";
+          } else {
+            delete copy.contactPhone;
+          }
+          return copy;
+        }
+
+        if (copy[field as string]) {
+          delete copy[field as string];
+        }
+        return copy;
       });
     },
-    []
+    [formData]
   );
 
-  // Validation từng bước
+  // Validation từng bước nghiêm ngặt
   const validateStep = (step: PostListingStep): boolean => {
     const newErrors: FormErrors = {};
 
@@ -233,32 +396,94 @@ export function usePostListingForm(options?: UsePostListingFormOptions) {
       if (!formData.roomNumber.trim()) {
         newErrors.roomNumber = "Vui lòng nhập tên hoặc số phòng";
       }
+      if (formData.floor !== undefined && formData.floor !== null) {
+        if (formData.floor < -3 || formData.floor > 100) {
+          newErrors.floor = "Số tầng hợp lệ từ -3 đến 100";
+        }
+      }
     }
 
     if (step === 2) {
       if (!formData.monthlyPrice || formData.monthlyPrice <= 0) {
         newErrors.monthlyPrice = "Vui lòng nhập giá thuê hợp lệ (> 0 VNĐ)";
+      } else if (formData.monthlyPrice < 200_000) {
+        newErrors.monthlyPrice = "Giá thuê tối thiểu từ 200.000 đ/tháng (vui lòng không nhập giá ảo)";
+      } else if (formData.monthlyPrice > 100_000_000) {
+        newErrors.monthlyPrice = "Giá thuê không được vượt quá 100.000.000 đ/tháng";
       }
-      if (!formData.area || formData.area < 5) {
+
+      if (!formData.area || formData.area <= 0) {
+        newErrors.area = "Vui lòng nhập diện tích phòng";
+      } else if (formData.area < 5) {
         newErrors.area = "Diện tích phòng tối thiểu phải từ 5 m²";
+      } else if (formData.area > 500) {
+        newErrors.area = "Diện tích phòng trọ tối đa không quá 500 m²";
+      }
+
+      if (formData.deposit !== undefined && formData.deposit !== null) {
+        if (formData.deposit < 0) {
+          newErrors.deposit = "Tiền cọc không thể là số âm";
+        } else if (formData.deposit > 200_000_000) {
+          newErrors.deposit = "Tiền cọc không vượt quá 200.000.000 đ";
+        }
+      }
+
+      if (formData.electricity !== undefined && formData.electricity !== null) {
+        if (formData.electricity < 0) {
+          newErrors.electricity = "Đơn giá điện không thể là số âm";
+        } else if (formData.electricity > 20_000) {
+          newErrors.electricity = "Đơn giá điện tối đa không quá 20.000 đ/kWh";
+        }
+      }
+
+      if (formData.water !== undefined && formData.water !== null) {
+        if (formData.water < 0) {
+          newErrors.water = "Chi phí nước không thể là số âm";
+        } else if (formData.water > 500_000) {
+          newErrors.water = "Chi phí nước tối đa không quá 500.000 đ";
+        }
+      }
+
+      if (formData.internet !== undefined && formData.internet !== null) {
+        if (formData.internet < 0) {
+          newErrors.internet = "Chi phí Internet không thể là số âm";
+        } else if (formData.internet > 500_000) {
+          newErrors.internet = "Chi phí Internet tối đa không quá 500.000 đ/tháng";
+        }
       }
     }
 
     if (step === 3) {
-      if (!formData.title.trim() || formData.title.length < 30) {
+      const bannedTitleWord = detectBannedWords(formData.title);
+      if (bannedTitleWord) {
+        newErrors.title = `Tiêu đề chứa từ ngữ không phù hợp với tiêu chuẩn cộng đồng ("${bannedTitleWord}").`;
+      } else if (!formData.title.trim() || formData.title.length < 30) {
         newErrors.title = "Tiêu đề quá ngắn (tối thiểu 30 ký tự để thu hút người thuê)";
       }
-      if (!formData.description.trim() || formData.description.length < 30) {
+
+      const bannedDescWord = detectBannedWords(formData.description);
+      if (bannedDescWord) {
+        newErrors.description = `Mô tả chứa từ ngữ không phù hợp với tiêu chuẩn cộng đồng ("${bannedDescWord}").`;
+      } else if (!formData.description.trim() || formData.description.length < 30) {
         newErrors.description = "Mô tả chi tiết tối thiểu 30 ký tự";
       }
-      if (formData.images.length === 0) {
-        newErrors.images = "Vui lòng tải lên ít nhất 1 ảnh thực tế của căn phòng";
+
+      if (formData.images.length === 0 && !formData.videoFile && !formData.videoUrl) {
+        newErrors.images = "Vui lòng tải lên ít nhất 1 ảnh hoặc 1 video thực tế của căn phòng";
+      } else if (formData.images.some((img) => img.isUploading)) {
+        newErrors.images = "Hệ thống AI đang quét hình ảnh. Vui lòng đợi quét hoàn tất.";
+        toast.warning("Hệ thống AI đang quét kiểm duyệt hình ảnh. Vui lòng đợi trong giây lát.");
+      } else if (formData.isVideoUploading) {
+        newErrors.images = "Hệ thống AI đang quét kiểm duyệt video. Vui lòng đợi quét hoàn tất.";
+        toast.warning("Hệ thống AI đang quét kiểm duyệt video. Vui lòng đợi trong giây lát.");
       }
       if (!formData.contactName.trim()) {
         newErrors.contactName = "Vui lòng nhập họ tên người liên hệ";
       }
       if (!formData.contactPhone.trim()) {
         newErrors.contactPhone = "Vui lòng nhập số điện thoại liên hệ";
+      } else if (!/^(0|\+84)(3|5|7|8|9)[0-9]{8}$/.test(formData.contactPhone.trim())) {
+        newErrors.contactPhone = "Số điện thoại không đúng định dạng (VD: 0987654321)";
       }
     }
 
@@ -322,6 +547,33 @@ export function usePostListingForm(options?: UsePostListingFormOptions) {
       return;
     }
 
+    // Kiểm tra trực tiếp các quy chuẩn AI nghiêm ngặt trước khi gửi lên máy chủ
+    if (formData.monthlyPrice < 200_000 || formData.monthlyPrice > 100_000_000) {
+      setCurrentStep(2);
+      toast.error("Giá thuê phòng phải từ 200.000 đ đến 100.000.000 đ/tháng. Vui lòng kiểm tra lại số liệu.");
+      return;
+    }
+
+    if (formData.area < 5 || formData.area > 500) {
+      setCurrentStep(2);
+      toast.error("Diện tích phòng phải từ 5 m² đến 500 m². Vui lòng kiểm tra lại.");
+      return;
+    }
+
+    // Kiểm tra trực tiếp từ cấm trước khi gửi lên máy chủ
+    const bannedTitle = detectBannedWords(formData.title);
+    if (bannedTitle) {
+      setCurrentStep(3);
+      toast.error(`Tiêu đề chứa từ ngữ không phù hợp với tiêu chuẩn cộng đồng ("${bannedTitle}"). Vui lòng chỉnh sửa lại.`);
+      return;
+    }
+    const bannedDesc = detectBannedWords(formData.description);
+    if (bannedDesc) {
+      setCurrentStep(3);
+      toast.error(`Mô tả chi tiết chứa từ ngữ không phù hợp với tiêu chuẩn cộng đồng ("${bannedDesc}"). Vui lòng chỉnh sửa lại.`);
+      return;
+    }
+
     if (formData.images.length === 0) {
       toast.error("Vui lòng tải lên ít nhất 1 hình ảnh phòng trọ thực tế.");
       return;
@@ -380,7 +632,7 @@ export function usePostListingForm(options?: UsePostListingFormOptions) {
         }
 
         // Update listing content
-        await updateListingApi({
+        const updatedListing = await updateListingApi({
           id: editListingId,
           body: {
             title: formData.title,
@@ -428,27 +680,43 @@ export function usePostListingForm(options?: UsePostListingFormOptions) {
           }).unwrap();
         }
 
-        // Upgrade VIP tier if changed (requires wallet payment)
+        // Nâng cấp VIP hoặc gia hạn thêm gói cùng cấp (trừ tiền ví + áp dụng voucher)
         const currentTier = existingListing?.vipTier || "NORMAL";
         const newTier = formData.selectedTier;
-        if (newTier !== currentTier && newTier !== "NORMAL") {
+        const isUpgrading = newTier !== currentTier && newTier !== "NORMAL";
+        const isRenewingSameTier = Boolean(formData.isRenewing) && newTier !== "NORMAL";
+
+        if (isUpgrading || isRenewingSameTier) {
           await upgradeVipApi({
             id: editListingId,
             targetTier: newTier,
             durationDays: formData.durationDays || 30,
+            voucherCode: formData.voucher?.code || undefined,
           }).unwrap();
-          // Refresh wallet balance in header after payment
+          // Cập nhật số dư ví trên header & context sau khi thanh toán
           await refreshWallet();
         }
+
+        const returnedEdit = (updatedListing as any)?.data || updatedListing;
+        const effectiveEditStatus = returnedEdit?.status || existingListing?.status || "PUBLISHED";
+        const effectiveEditRejectionReason = returnedEdit?.rejectionReason || (existingListing as any)?.rejectionReason || null;
+        const effectiveEditAiScore = returnedEdit?.aiTrustScore ?? (existingListing as any)?.aiTrustScore ?? null;
 
         setSuccessListing({
           id: editListingId,
           title: formData.title,
           tier: formData.selectedTier,
           address: `${formData.street}, ${formData.ward}, ${formData.district}, ${formData.province}`,
+          status: effectiveEditStatus,
+          rejectionReason: effectiveEditRejectionReason,
+          aiTrustScore: effectiveEditAiScore,
         });
 
-        toast.success("Cập nhật tin đăng thành công!");
+        if (effectiveEditStatus === "REJECTED") {
+          toast.error(`Bài đăng bị AI từ chối: ${effectiveEditRejectionReason || "Nội dung vi phạm tiêu chuẩn cộng đồng"}`);
+        } else {
+          toast.success("Cập nhật tin đăng và xuất bản thành công!");
+        }
       } catch (err: any) {
         console.error("Edit listing error:", err);
         const errMsg = err?.data?.message || err?.message || "Có lỗi xảy ra khi cập nhật tin.";
@@ -583,12 +851,22 @@ export function usePostListingForm(options?: UsePostListingFormOptions) {
         }
       });
 
-      if (listingImages.length === 0) {
-        throw new Error("Vui lòng tải lên ít nhất 1 ảnh phòng trọ hợp lệ trước khi hoàn tất đăng tin.");
+      if (listingImages.length === 0 && !finalVideoUrl) {
+        throw new Error("Vui lòng tải lên ít nhất 1 ảnh hoặc 1 video phòng trọ hợp lệ trước khi hoàn tất đăng tin.");
+      }
+
+      // Nếu chỉ tải video mà không có ảnh, lấy thumbnail video làm ảnh bìa chính
+      if (listingImages.length === 0 && finalVideoUrl) {
+        const coverThumb = finalVideoThumbnail || finalVideoUrl.replace(/\.[^/.]+$/, '.jpg');
+        listingImages.push({
+          imageUrl: coverThumb,
+          isCover: true,
+          sortOrder: 0,
+        });
       }
 
       // Đảm bảo có ít nhất 1 ảnh bìa
-      if (!listingImages.some((img) => img.isCover)) {
+      if (listingImages.length > 0 && !listingImages.some((img) => img.isCover)) {
         listingImages[0].isCover = true;
       }
 
@@ -642,16 +920,24 @@ export function usePostListingForm(options?: UsePostListingFormOptions) {
         await refreshWallet();
       }
 
-      // 5. Mở modal thành công với UUID thực tế từ Database
+      const returnedItem = createdListing?.data || createdListing;
+      const effectiveStatus = returnedItem?.status || "PUBLISHED";
+      const effectiveRejectionReason = returnedItem?.rejectionReason || null;
+      const effectiveAiScore = returnedItem?.aiTrustScore ?? null;
+
+      // 5. Mở modal thông báo kết quả với UUID và trạng thái thực tế từ Database / AI
       setSuccessListing({
         id: realListingId,
         title: formData.title,
         tier: formData.selectedTier,
         address: `${formData.street}, ${formData.ward}, ${formData.district}, ${formData.province}`,
+        status: effectiveStatus,
+        rejectionReason: effectiveRejectionReason,
+        aiTrustScore: effectiveAiScore,
       });
 
-      // 6. Cập nhật ngay lập tức state đếm tin của user để Header phản hồi tức thì
-      if (!isEditMode) {
+      // 6. Cập nhật ngay lập tức state đếm tin của user để Header phản hồi tức thì nếu không bị từ chối
+      if (!isEditMode && effectiveStatus !== "REJECTED") {
         const newCount = (user?.listingCount || 0) + 1;
         updateProfile({
           hasActiveListing: true,
@@ -660,7 +946,11 @@ export function usePostListingForm(options?: UsePostListingFormOptions) {
         });
       }
 
-      toast.success(isEditMode ? "Cập nhật tin đăng thành công!" : "Đăng tin phòng trọ thành công lên hệ thống!");
+      if (effectiveStatus === "REJECTED") {
+        toast.error(`Bài đăng bị AI từ chối: ${effectiveRejectionReason || "Nội dung bài đăng không đáp ứng tiêu chuẩn kiểm duyệt."}`);
+      } else {
+        toast.success("Đăng tin phòng trọ thành công và đã xuất bản trực tiếp!");
+      }
     } catch (err: any) {
       console.error("Submit listing error:", err);
       const message =

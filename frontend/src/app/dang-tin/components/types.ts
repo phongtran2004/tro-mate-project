@@ -61,6 +61,8 @@ export interface PostListingFormData {
   durationDays: number;
   startDate: string;
   voucher: VoucherItem | null;
+  /** Trong chế độ chỉnh sửa tin: đánh dấu người dùng muốn gia hạn thêm gói cùng cấp */
+  isRenewing?: boolean;
 }
 
 export interface FormErrors {

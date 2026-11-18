@@ -152,12 +152,33 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
   }
 
   /**
-   * Phát sự kiện Bảng xếp hạng Đẩy tin được cập nhật realtime (khi có tin được boost)
+   * Thông báo hồ sơ xin cấp tích xanh mới gửi tới BQT / Admin
    */
-  notifyLeaderboardUpdated(data?: any) {
+  notifyVerificationRequested(data: any) {
     if (!this.server) return;
-    this.logger.log('📢 [REALTIME] Emitting boost leaderboard updated to all clients');
-    this.server.emit('listings:boost_leaderboard_updated', data);
+    this.logger.log(`📢 [REALTIME] Emitting admin:verification_requested for listing #${data?.listingId || data?.id}`);
+    this.server.to('admin_room').emit('admin:verification_requested', data);
+  }
+
+  /**
+   * Thông báo kết quả duyệt bài đăng hoặc hồ sơ tích xanh tới chủ trọ & admin
+   */
+  notifyListingUpdated(posterId: string, data: any) {
+    if (!this.server) return;
+    this.logger.log(`📢 [REALTIME] Emitting listing updated for listing #${data?.id || data?.listingId} to poster ${posterId}`);
+    if (posterId) {
+      this.server.to(`user_${posterId}`).emit('listing:updated', data);
+    }
+    this.server.to('admin_room').emit('admin:listing_updated', data);
+    this.server.emit('listing:status_changed', data);
+  }
+
+  /**
+   * Phát sự kiện Bảng xếp hạng Đẩy tin (Đã tắt phát socket toàn sàn để tránh bảng tin người dùng bị nhảy liên tục)
+   */
+  notifyLeaderboardUpdated(_data?: any) {
+    // Tắt broadcast realtime toàn sàn theo yêu cầu kỹ thuật để giữ bảng tin ổn định
   }
 }
+
 

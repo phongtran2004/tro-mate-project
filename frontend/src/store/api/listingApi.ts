@@ -77,6 +77,10 @@ export interface ApiListing {
   isFeatured?: boolean;
   isVerified?: boolean;
   verifiedAt?: string | null;
+  verificationStatus?: 'NONE' | 'PENDING' | 'VERIFIED' | 'REJECTED';
+  verificationNote?: string | null;
+  verificationSubmittedAt?: string | null;
+  verificationRejectionReason?: string | null;
   viewCount?: number;
   publishedAt: string | null;
   expiredAt?: string | null;
@@ -112,6 +116,7 @@ export interface ApiListing {
   contactEmail?: string | null;
   videoUrl?: string | null;
   videoThumbnail?: string | null;
+  rejectionReason?: string | null;
   // Spotlight Boost (Cơ chế 1)
   spotlightExpiresAt?: string | null;
   boostCount?: number;
@@ -320,6 +325,10 @@ export function transformApiListing(api: ApiListing): RoomListing {
       return 'NORMAL';
     })(),
     isVerified: Boolean(api.isVerified),
+    verificationStatus: (api.verificationStatus as any) || (api.isVerified ? 'VERIFIED' : 'NONE'),
+    verificationNote: api.verificationNote,
+    verificationSubmittedAt: api.verificationSubmittedAt,
+    verificationRejectionReason: api.verificationRejectionReason,
     isDirectOwner: true,
 
     status: mapApiStatusToListingStatus(
@@ -341,9 +350,9 @@ export function transformApiListing(api: ApiListing): RoomListing {
     },
 
     performance: {
-      views: typeof api.viewCount === 'number' ? api.viewCount : ((api._count?.favorites || 0) * 12 + ((api.title.length * 7) % 80) + 25),
-      leadsCount: api._count.leads,
-      savedCount: api._count.favorites,
+      views: Number(api.viewCount ?? 0),
+      leadsCount: api._count?.leads || 0,
+      savedCount: api._count?.favorites || 0,
     },
 
     // Auto-repost settings
@@ -359,6 +368,7 @@ export function transformApiListing(api: ApiListing): RoomListing {
       : 0,
     boostCount: api.boostCount || 0,
     lastRepostedAt: (api as any).lastRepostedAt || null,
+    rejectionReason: api.rejectionReason || null,
   };
 }
 
@@ -604,6 +614,26 @@ export const listingApi = baseApi.injectEndpoints({
       transformResponse: (response: any) => response?.data || response,
       invalidatesTags: (_result, _error, id) => [{ type: 'Listing', id }],
     }),
+
+    /**
+     * Nộp hồ sơ xin cấp tích xanh xác thực chính chủ
+     * POST /listings/:id/request-verification
+     */
+    requestListingVerification: builder.mutation<
+      any,
+      { id: string; note: string }
+    >({
+      query: ({ id, note }) => ({
+        url: `/listings/${id}/request-verification`,
+        method: 'POST',
+        body: { note },
+      }),
+      transformResponse: (response: any) => response?.data || response,
+      invalidatesTags: (_result, _error, { id }) => [
+        { type: 'Listing', id },
+        'Listing',
+      ],
+    }),
   }),
 });
 
@@ -622,5 +652,6 @@ export const {
   useGetBoostQuotaQuery,
   useBoostListingMutation,
   useTrackListingViewMutation,
+  useRequestListingVerificationMutation,
 } = listingApi;
 

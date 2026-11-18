@@ -1872,3 +1872,44 @@ cd frontend && npm run lint && npm run type-check && npm run test
     - Bảo toàn tab *"Lựa chọn tốt nhất dành cho bạn"* theo nguyên mẫu ban đầu để đội ngũ phát triển chuyên trách tiếp tục hoàn thiện.
     - Áp dụng logic ưu tiên hiển thị bài đẩy tin theo phân cấp từ cao xuống thấp (VIP Kim Cương ➔ VIP Vàng ➔ VIP Bạc ➔ Tin Thường) tại tab *"Phòng trọ phù hợp dành cho bạn"*.
 
+- **2026-10-29 (Listing View Synchronization, Same-Tier VIP Renewal & Feed Stability Optimization)**:
+  - 👁️ **Đồng bộ hóa Lượt xem Thực tế (View Count Sync & Anti-Spam Integration)**:
+    - Loại bỏ hoàn toàn công thức tạo view ảo `(favorites * 12 + ...)` trong [`listingApi.ts`](frontend/src/store/api/listingApi.ts) và logic random views khi đẩy tin trong [`ListingContext.tsx`](frontend/src/context/ListingContext.tsx).
+    - Lượt xem `views` trên toàn bộ hệ thống (Quản lý tin đăng, Dashboard phân tích) phản ánh chính xác 100% cột `viewCount` thực tế từ cơ sở dữ liệu PostgreSQL.
+  - 🔄 **Gia hạn Gói cùng cấp trong Chỉnh sửa Tin (`Step4PackagePayment.tsx`, `usePostListingForm.ts`, `UpgradeVipModal.tsx`, `listings.service.ts`)**:
+    - Bổ sung bộ chọn tùy chọn giữa "Giữ nguyên hạn tin hiện tại (0đ)" và "Gia hạn thêm gói này (Cộng dồn ngày)" trong [`Step4PackagePayment.tsx`](frontend/src/app/dang-tin/components/Step4PackagePayment.tsx).
+    - Giữ nguyên toàn bộ giao diện chọn thời hạn hiển thị (5, 7, 10, 15, 30 ngày), modal chọn voucher giảm giá / vé VIP hội viên, tóm tắt chi phí và số dư ví khi gia hạn cùng cấp.
+    - Nâng cấp API `upgradeListing` ở Backend ([`listings.service.ts`](backend/src/listings/listings.service.ts)) hỗ trợ gia hạn cùng hạng (`targetPriority >= currentPriority`) và tính toán cộng dồn thời gian hết hạn (`packageExpiredAt`, `expiredAt`).
+    - Nâng cấp [`UpgradeVipModal.tsx`](frontend/src/components/dashboard/UpgradeVipModal.tsx) cho phép chọn gói cùng cấp để gia hạn ngày hiển thị bằng voucher hoặc ví, cập nhật tiêu đề thành *"Nâng cấp & Gia hạn gói hiển thị VIP"*.
+  - ⚡ **Ổn định Bảng tin & Gỡ bỏ Broadcast Socket.IO Đẩy tin Toàn sàn (`SocketContext.tsx`, `realtime.gateway.ts`)**:
+    - Gỡ bỏ listener `listings:boost_leaderboard_updated` trong [`SocketContext.tsx`](frontend/src/context/SocketContext.tsx) và vô hiệu hóa broadcast socket toàn hệ thống khi đẩy tin trong [`realtime.gateway.ts`](backend/src/realtime/realtime.gateway.ts).
+    - Giữ bảng tin công cộng (Trang chủ, Bản đồ số) ổn định mượt mà, không bị giật lag hay nhảy vị trí bài đăng liên tục khi có nhiều người đẩy tin cùng lúc.
+    - Chủ trọ đẩy tin vẫn nhận được cập nhật tức thì cục bộ trên giao diện của mình thông qua cơ chế refetch trực tiếp sau thao tác.
+  - 🛡️ **Hệ thống Hồ sơ Thẩm định & Cấp Tích xanh Xác thực Chính chủ Toàn diện (Full-Stack Listing Verification Workflow)**:
+    - **Cơ sở dữ liệu & Mô hình (`schema.prisma`)**:
+      - Bổ sung enum `VerificationStatus` (`NONE`, `PENDING`, `VERIFIED`, `REJECTED`) và các trường trên `Listing`: `verificationStatus`, `verificationNote`, `verificationSubmittedAt`, `verificationRejectionReason` kèm chỉ mục `@@index([verificationStatus])`.
+    - **Backend API & Nghiệp vụ (`listings.controller.ts`, `listings.service.ts`, `admin-users.service.ts`)**:
+      - `POST /api/v1/listings/:id/request-verification`: Chủ trọ nộp hồ sơ gửi kèm ghi chú, link Google Drive hoặc Zalo; chuyển trạng thái sang `PENDING`.
+      - `PATCH /api/v1/listings/:id`: Cập nhật logic thẩm định cho Admin: khi cấp tích xanh chuyển `verificationStatus = 'VERIFIED'`, `isVerified = true`; khi từ chối chuyển `verificationStatus = 'REJECTED'` kèm lý do từ chối `verificationRejectionReason`.
+      - `GET /api/v1/listings/admin/all`: Bổ sung tham số lọc `verificationStatus`.
+      - `GET /api/v1/users/admin/stats`: Bổ sung chỉ số `pendingVerificationsCount` đếm số hồ sơ đang chờ thẩm định.
+    - **Giao diện Chủ trọ (`ListingManager.tsx`, `VerifyListingModal.tsx`, `listingApi.ts`)**:
+      - Kết nối mutation `useRequestListingVerificationMutation` vào modal `VerifyListingModal.tsx`.
+      - Quản lý tin đăng tự động chuyển đổi nút linh hoạt theo trạng thái:
+        - `PENDING`: Huy hiệu *"⏳ Hồ sơ đang chờ duyệt (Đang xử lý)"*, bấm vào để xem lại ghi chú hoặc bổ sung thông tin.
+        - `REJECTED`: Nút *"Gửi lại hồ sơ (Bị từ chối)"* hiển thị tooltip lý do từ chối từ ban quản trị.
+        - `NONE`: Nút *"Gửi hồ sơ xác minh (Tăng uy tín)"*.
+        - `VERIFIED`: Tự động ẩn nút và gắn huy hiệu xanh *"ĐÃ XÁC THỰC"*.
+    - **Giao diện Quản trị Admin (`/admin/tin-dang`, `adminApi.ts`)**:
+      - Banner cảnh báo nổi bật khi có hồ sơ mới cần duyệt: *"Hệ thống hiện có N hồ sơ xin cấp tích xanh chính chủ đang chờ bạn thẩm định"*.
+      - Bộ lọc mở rộng: Thêm lựa chọn *"⏳ Hồ sơ chờ thẩm định (N)"* và *"Bị từ chối xác thực"*.
+      - Cột "Xác thực": Hiển thị nút *"Chờ duyệt"* màu hổ phách, nhấp vào mở ngay Modal Thẩm định Hồ sơ chi tiết.
+      - **Modal Thẩm định Hồ sơ chuyên biệt**: Xem thông tin chủ trọ, ngày nộp, link Google Drive/Zalo (tự động nhận diện URL thành liên kết ngoài bấm 1 chạm) cùng 2 hành động: **[Cấp tích xanh xác thực]** hoặc **[Từ chối hồ sơ kèm lý do]**.
+
+- **2026-11-02 (PayOS Payout & Withdrawal Modal UX Optimization - Đồng bộ Biên lai Rút tiền & Khắc phục Lỗi Reset State)**:
+  - ✅ **Khắc phục Triệt để Lỗi Reset Modal khi Rút tiền Thành công (`WithdrawModal.tsx`)**:
+    - Loại bỏ biến `walletBalance` khỏi dependency array của `useEffect` khởi tạo form. Khắc phục triệt để tình trạng sau khi gọi API rút tiền thành công, `refreshWallet()` cập nhật số dư làm thay đổi `walletBalance` dẫn đến `useEffect` chạy lại và reset văng giao diện về bước nhập tiền ban đầu.
+  - ✅ **Đồng bộ Hóa Giao diện Biên lai Điện tử Chuẩn Fintech (Tái sử dụng Kiến trúc từ Luồng Nạp tiền VietQR)**:
+    - Tích hợp hiệu ứng SVG Checkmark động (vẽ vòng tròn và nét tích xanh mượt mà) khi lệnh rút tiền hoàn tất qua cổng liên ngân hàng Napas 24/7 (PayOS Payout).
+    - Hiển thị biên lai điện tử chi tiết: Số tiền trừ `-[Số tiền] đ` nổi bật, Mã giao dịch (kèm nút sao chép nhanh vào clipboard), Ngân hàng nhận, Số tài khoản, Tên chủ tài khoản, Phương thức (*Chuyển nhanh Napas 24/7 - PayOS Payout*), Thời gian thực hiện và Số dư ví còn lại sau giao dịch.
+    - Kích hoạt hiệu ứng pháo hoa Confetti rực rỡ và cung cấp nút "Hoàn tất" đồng bộ trạng thái tài khoản.

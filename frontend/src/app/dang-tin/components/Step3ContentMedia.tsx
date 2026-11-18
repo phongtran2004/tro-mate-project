@@ -23,13 +23,13 @@ import { AITitleDescModal } from "@/components/ai/AITitleDescModal";
 import { formatPrice, cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/Input";
-import { uploadVideo, deleteVideo } from "@/lib/cloudinary";
+import { uploadImage, uploadVideo, deleteVideo } from "@/lib/cloudinary";
 
 interface Step3Props {
   formData: PostListingFormData;
   onChange: <K extends keyof PostListingFormData>(
     field: K,
-    value: PostListingFormData[K]
+    value: PostListingFormData[K] | ((prev: PostListingFormData[K]) => PostListingFormData[K])
   ) => void;
   errors: FormErrors;
 }
@@ -83,44 +83,87 @@ export const Step3ContentMedia: React.FC<Step3Props> = ({
     let imagesAdded = 0;
     let videoProcessed = false;
 
-    // 1. Xử lý Video (tối đa 1 video)
+    // 1. Xử lý Video (tối đa 1 video) - Kiểm tra dung lượng & thời lượng ≤ 60s trước khi cho phép tải lên
     if (videoFiles.length > 0) {
       const vidFile = videoFiles[0];
       const MAX_SIZE = 50 * 1024 * 1024;
       if (vidFile.size > MAX_SIZE) {
         toast.error("Dung lượng video vượt quá 50MB. Vui lòng chọn video nhẹ hơn.");
-      } else {
-        if (formData.videoPreviewUrl && formData.videoPreviewUrl.startsWith("blob:")) {
+        if (unifiedInputRef.current) unifiedInputRef.current.value = "";
+        return;
+      }
+
+      if (formData.videoPreviewUrl && formData.videoPreviewUrl.startsWith("blob:")) {
+        try {
+          URL.revokeObjectURL(formData.videoPreviewUrl);
+        } catch {}
+      }
+
+      const previewUrl = URL.createObjectURL(vidFile);
+      const tempVideo = document.createElement("video");
+      tempVideo.preload = "metadata";
+      tempVideo.src = previewUrl;
+
+      // Hàm kiểm tra thời lượng video: Chặn lập tức nếu trên 60s
+      const checkDurationAndProceed = (duration: number) => {
+        if (duration > 60.5) {
           try {
-            URL.revokeObjectURL(formData.videoPreviewUrl);
+            URL.revokeObjectURL(previewUrl);
           } catch {}
+          toast.error(
+            `Thời lượng video quá dài (${Math.round(duration)}s > 60s). Hệ thống chỉ cho phép video dưới 60s. Vui lòng cắt ngắn hoặc chọn video khác.`,
+            { duration: 7000 }
+          );
+          if (unifiedInputRef.current) unifiedInputRef.current.value = "";
+          return;
         }
 
-        const previewUrl = URL.createObjectURL(vidFile);
-        const tempVideo = document.createElement("video");
-        tempVideo.preload = "metadata";
-        tempVideo.src = previewUrl;
-        tempVideo.onloadedmetadata = () => {
-          if (tempVideo.duration > 65) {
-            toast.warning(
-              `Video dài ${Math.round(tempVideo.duration)}s. Khuyến nghị thời lượng dưới 60s để người thuê xem nhanh!`,
-              { duration: 5000 }
-            );
-          }
-        };
-
+        // Thời lượng hợp lệ <= 60s: Bắt đầu hiển thị thẻ loading và quét AI Vision
         onChange("videoFile", vidFile);
         onChange("videoPreviewUrl", previewUrl);
         onChange("videoUrl", null);
         onChange("videoThumbnail", null);
         onChange("videoPublicId", null);
-        onChange("isVideoUploading", false);
-        onChange("videoUploadProgress", 0);
-        videoProcessed = true;
-      }
+        onChange("isVideoUploading", true);
+        onChange("videoUploadProgress", 20);
+
+        (async () => {
+          try {
+            const res = await uploadVideo(vidFile, "tro-mate/videos", (progress) => {
+              onChange("videoUploadProgress", Math.min(90, Math.max(20, progress)));
+            });
+            onChange("videoUrl", res.url);
+            onChange("videoThumbnail", res.thumbnailUrl);
+            onChange("videoPublicId", res.publicId);
+            onChange("videoUploadProgress", 100);
+            onChange("isVideoUploading", false);
+            toast.success("Video đã vượt qua kiểm duyệt AI an toàn và sẵn sàng!");
+          } catch (uploadErr: any) {
+            console.error("AI video scan error:", uploadErr);
+            const errMsg = uploadErr?.message || "Video không đáp ứng tiêu chuẩn kiểm duyệt hoặc tải lên thất bại.";
+            toast.error(errMsg, { duration: 7000 });
+            onChange("videoFile", null);
+            onChange("videoPreviewUrl", null);
+            onChange("videoUrl", null);
+            onChange("videoThumbnail", null);
+            onChange("videoPublicId", null);
+            onChange("isVideoUploading", false);
+            onChange("videoUploadProgress", 0);
+          }
+        })();
+      };
+
+      tempVideo.onloadedmetadata = () => {
+        checkDurationAndProceed(tempVideo.duration);
+      };
+
+      // Phòng trường hợp một số trình duyệt không bắn onloadedmetadata
+      tempVideo.onerror = () => {
+        checkDurationAndProceed(tempVideo.duration || 0);
+      };
     }
 
-    // 2. Xử lý Ảnh (tối đa 10 ảnh)
+    // 2. Xử lý Ảnh (tối đa 10 ảnh) - Quét AI Vision & Upload tức thì
     if (imageFiles.length > 0) {
       const currentCount = formData.images.length;
       if (currentCount >= 10) {
@@ -136,22 +179,42 @@ export const Step3ContentMedia: React.FC<Step3Props> = ({
           file,
           previewUrl: URL.createObjectURL(file),
           isCover: currentCount === 0 && idx === 0,
-          isUploading: false,
+          isUploading: true,
           isUploaded: false,
         }));
 
         onChange("images", [...formData.images, ...newItems]);
         imagesAdded = newItems.length;
-      }
-    }
 
-    // Toast tổng hợp kết quả
-    if (videoProcessed && imagesAdded > 0) {
-      toast.success(`Đã thêm ${imagesAdded} ảnh và 1 video phòng trọ!`);
-    } else if (videoProcessed) {
-      toast.success("Đã chọn video phòng trọ thành công!");
-    } else if (imagesAdded > 0) {
-      toast.success(`Đã thêm ${imagesAdded} ảnh phòng trọ!`);
+        // Quét AI và tải lên ngay lập tức từng ảnh
+        newItems.forEach(async (item) => {
+          try {
+            const res = await uploadImage(item.file!, "tro-mate/listings");
+            onChange("images", (prevList: UploadedImageItem[]) =>
+              prevList.map((img) =>
+                img.id === item.id
+                  ? {
+                      ...img,
+                      isUploading: false,
+                      isUploaded: true,
+                      cloudinaryUrl: res.url,
+                      publicId: res.publicId,
+                    }
+                  : img
+              )
+            );
+          } catch (err: any) {
+            const errMsg =
+              err?.message ||
+              "Hình ảnh không phù hợp với quy chuẩn đăng tin của Trọ Mate. Vui lòng chọn hình ảnh khác.";
+            toast.error(errMsg);
+            // Gỡ bỏ ngay ảnh vi phạm khỏi giao diện
+            onChange("images", (prevList: UploadedImageItem[]) =>
+              prevList.filter((img) => img.id !== item.id)
+            );
+          }
+        });
+      }
     }
 
     if (unifiedInputRef.current) {
@@ -325,34 +388,15 @@ export const Step3ContentMedia: React.FC<Step3Props> = ({
           <p className="text-xs text-rose-600 font-medium">{errors.images}</p>
         )}
 
-        {/* Trạng thái upload video */}
-        {formData.isVideoUploading && (
-          <div className="rounded-xl border border-rose-200 bg-rose-50/40 p-4 flex flex-col items-center justify-center text-center space-y-2.5">
-            <Loader2 className="w-6 h-6 text-[#e03c31] animate-spin" />
-            <div className="w-full max-w-md space-y-1">
-              <div className="flex items-center justify-between text-xs font-semibold text-slate-700">
-                <span>Đang tải video & trích xuất thumbnail...</span>
-                <span className="text-[#e03c31] font-bold">{formData.videoUploadProgress || 0}%</span>
-              </div>
-              <div className="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
-                <div
-                  className="h-full bg-gradient-to-r from-[#e03c31] to-amber-500 transition-all duration-300 rounded-full"
-                  style={{ width: `${formData.videoUploadProgress || 0}%` }}
-                />
-              </div>
-            </div>
-          </div>
-        )}
-
         {/* DANH SÁCH FILE ĐÃ CHỌN (Gồm cả Video & Ảnh) */}
-        {(formData.videoUrl || formData.videoPreviewUrl || formData.images.length > 0) && (
+        {(formData.videoUrl || (formData.isVideoUploading && formData.videoPreviewUrl) || formData.images.length > 0) && (
           <div className="space-y-3 pt-1">
-            {/* 1. Preview Video (nếu có) */}
-            {(formData.videoUrl || formData.videoPreviewUrl) && !formData.isVideoUploading && (
+            {/* 1. Preview Video (chỉ hiển thị sau khi đã tải lên và AI kiểm duyệt thành công) */}
+            {formData.videoUrl && !formData.isVideoUploading && (
               <div className="rounded-xl border border-slate-200 bg-slate-900 overflow-hidden shadow-xs">
                 <div className="relative aspect-video max-h-[300px] w-full bg-black flex items-center justify-center">
                   <video
-                    src={formData.videoUrl || formData.videoPreviewUrl || ""}
+                    src={formData.videoUrl}
                     poster={formData.videoThumbnail || undefined}
                     controls
                     playsInline
@@ -392,9 +436,32 @@ export const Step3ContentMedia: React.FC<Step3Props> = ({
               </div>
             )}
 
-            {/* 2. Grid Danh sách Ảnh */}
-            {formData.images.length > 0 && (
+            {/* 2. Grid Danh sách Media (Gồm Video đang quét AI và Ảnh) */}
+            {(formData.images.length > 0 || (formData.isVideoUploading && formData.videoPreviewUrl)) && (
               <div className="grid grid-cols-3 sm:grid-cols-5 gap-2.5">
+                {/* Thẻ Video đang quét AI - Đồng bộ hoàn toàn theo style của Ảnh */}
+                {formData.isVideoUploading && formData.videoPreviewUrl && (
+                  <div className="relative group rounded-lg overflow-hidden border border-indigo-300 bg-slate-950 aspect-4/3 shadow-xs">
+                    <video
+                      src={formData.videoPreviewUrl}
+                      className="w-full h-full object-cover opacity-60"
+                      muted
+                      playsInline
+                    />
+                    <div className="absolute top-1 left-1 bg-indigo-600 text-white text-[9px] font-bold px-1.5 py-0.5 rounded shadow-xs flex items-center gap-1 z-10">
+                      <Film className="w-2.5 h-2.5" />
+                      <span>Video</span>
+                    </div>
+                    <div className="absolute inset-0 bg-slate-950/80 backdrop-blur-[2px] flex flex-col items-center justify-center gap-1.5 z-20 px-2 text-center pointer-events-none">
+                      <Loader2 className="w-5 h-5 text-indigo-400 animate-spin" />
+                      <span className="text-[10px] font-bold text-white tracking-tight leading-tight">
+                        AI đang quét video...
+                      </span>
+                    </div>
+                  </div>
+                )}
+
+                {/* Danh sách Ảnh */}
                 {formData.images.map((img) => (
                   <div
                     key={img.id}
@@ -409,32 +476,41 @@ export const Step3ContentMedia: React.FC<Step3Props> = ({
                       className="w-full h-full object-cover"
                     />
 
+                    {img.isUploading && (
+                      <div className="absolute inset-0 bg-slate-950/80 backdrop-blur-[2px] flex flex-col items-center justify-center gap-1.5 z-10 px-2 text-center pointer-events-none">
+                        <Loader2 className="w-5 h-5 text-indigo-400 animate-spin" />
+                        <span className="text-[10px] font-bold text-white tracking-tight leading-tight">AI đang quét ảnh...</span>
+                      </div>
+                    )}
+
                     {img.isCover && (
                       <div className="absolute top-1 left-1 bg-[#e03c31] text-white text-[9px] font-bold px-1.5 py-0.5 rounded shadow-xs">
                         Ảnh bìa
                       </div>
                     )}
 
-                    <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5">
-                      {!img.isCover && (
+                    {!img.isUploading && (
+                      <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5">
+                        {!img.isCover && (
+                          <button
+                            type="button"
+                            onClick={() => handleSetCover(img.id)}
+                            title="Đặt làm ảnh bìa"
+                            className="p-1.5 rounded-full bg-white text-slate-700 hover:text-amber-600 text-xs transition-colors cursor-pointer"
+                          >
+                            <Star className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                         <button
                           type="button"
-                          onClick={() => handleSetCover(img.id)}
-                          title="Đặt làm ảnh bìa"
-                          className="p-1.5 rounded-full bg-white text-slate-700 hover:text-amber-600 text-xs transition-colors cursor-pointer"
+                          onClick={() => handleRemoveImage(img.id)}
+                          title="Xóa ảnh"
+                          className="p-1.5 rounded-full bg-white text-slate-700 hover:text-rose-600 text-xs transition-colors cursor-pointer"
                         >
-                          <Star className="w-3.5 h-3.5" />
+                          <Trash2 className="w-3.5 h-3.5" />
                         </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveImage(img.id)}
-                        title="Xóa ảnh"
-                        className="p-1.5 rounded-full bg-white text-slate-700 hover:text-rose-600 text-xs transition-colors cursor-pointer"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>

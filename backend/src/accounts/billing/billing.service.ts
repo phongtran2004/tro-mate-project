@@ -319,18 +319,12 @@ export class BillingService {
           accountNumber: accNo,
           isVerified: true,
         };
-      } else if (
-        tbResponse.status === 404 ||
-        tbData?.code === 404 ||
-        tbData?.msg === 'NOT_FOUND' ||
-        (tbData && tbData.success === false && tbData.msg === 'NOT_FOUND')
-      ) {
-        throw new BadRequestException(
-          'Số tài khoản không tồn tại tại ngân hàng này hoặc chưa kích hoạt Napas 24/7.',
+      } else {
+        this.logger.warn(
+          `TracuuBank lookup notice: status=${tbResponse.status}, msg=${tbData?.msg || 'N/A'}. Trying VietQR fallback.`,
         );
       }
     } catch (tbErr: any) {
-      if (tbErr instanceof BadRequestException) throw tbErr;
       this.logger.warn(`TracuuBank lookup failed: ${tbErr.message}. Trying VietQR fallback.`);
     }
 
@@ -362,13 +356,10 @@ export class BillingService {
           };
         } else if (data.code === '47') {
           this.logger.warn(`VietQR Free plan notice: ${data.desc}. Using profile normalized fallback.`);
-        } else if (data.code && data.code !== '00') {
-          throw new BadRequestException(
-            data.desc || 'Số tài khoản không tồn tại tại ngân hàng này hoặc chưa kích hoạt giao dịch Napas 24/7.',
-          );
+        } else {
+          this.logger.warn(`VietQR lookup non-00 code: ${data.code} - ${data.desc}`);
         }
       } catch (err: any) {
-        if (err instanceof BadRequestException) throw err;
         this.logger.error(`VietQR account lookup failed: ${err.message}`);
       }
     }

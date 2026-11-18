@@ -64,11 +64,25 @@ const baseQueryWithReauth: BaseQueryFn<
           );
           // Retry the original query with the new token
           result = await rawBaseQuery(args, api, extraOptions);
-        } else {
+        } else if (
+          refreshResult.error &&
+          (refreshResult.error.status === 401 ||
+            refreshResult.error.status === 403 ||
+            (refreshResult.error.data as any)?.statusCode === 401)
+        ) {
+          // Chỉ logout khi máy chủ xác nhận refresh token thực sự không hợp lệ hoặc đã hết hạn
           api.dispatch(logout());
+        } else {
+          // Lỗi mất kết nối mạng (FETCH_ERROR), máy chủ khởi động lại hoặc tạm ngắt kết nối:
+          // Giữ nguyên phiên đăng nhập và token của người dùng, không tự ý logout!
+          console.warn(
+            '[baseApi] Máy chủ đang kết nối lại hoặc mất mạng tạm thời. Giữ nguyên phiên làm việc.',
+            refreshResult.error
+          );
         }
       } else {
-        api.dispatch(logout());
+        // Không tìm thấy refreshToken: chỉ ghi log cảnh báo, không tự ý logout đột ngột phiên làm việc
+        console.warn('[baseApi] Không tìm thấy refreshToken để tự động làm mới');
       }
     }
   }

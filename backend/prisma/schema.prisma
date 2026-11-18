@@ -102,6 +102,13 @@ enum ReportStatus {
   REJECTED
 }
 
+enum VerificationStatus {
+  NONE
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
 enum PurchaseStatus {
   PENDING
   ACTIVE
@@ -222,6 +229,7 @@ model User {
   submittedReports    Report[]
   membershipVouchers  MembershipVoucher[]
   boostHistories      ListingBoostHistory[]
+  moderationHistories ListingModerationHistory[]
 
   @@index([email])
   @@index([role])
@@ -328,7 +336,16 @@ model Listing {
   packageExpiredAt DateTime?
   isVerified      Boolean              @default(false)
   verifiedAt      DateTime?
+  verificationStatus          VerificationStatus   @default(NONE)
+  verificationNote            String?
+  verificationSubmittedAt     DateTime?
+  verificationRejectionReason String?
   viewCount       Int                  @default(0)
+
+  // AI Pre-moderation fields (Task 2 & 3)
+  aiTrustScore      Int?                 @default(85)
+  aiSummary         String?
+  aiFlags           String[]             @default([])
 
   // Auto-repost scheduling (ON/OFF toggle)
   autoRepostEnabled       Boolean   @default(false)
@@ -369,6 +386,7 @@ model Listing {
   reports          Report[]
   packagePurchases ListingPackagePurchase[]
   boostHistories   ListingBoostHistory[]
+  moderationHistories ListingModerationHistory[]
 
   @@index([roomId])
   @@index([posterId])
@@ -377,6 +395,7 @@ model Listing {
   @@index([priorityLevel])
   @@index([vipTier])
   @@index([isVerified])
+  @@index([verificationStatus])
   @@index([rentalPrice])
   @@index([publishedAt])
   @@index([spotlightExpiresAt])
@@ -393,6 +412,25 @@ model ListingImage {
   listing   Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
 
   @@index([listingId])
+}
+
+model ListingModerationHistory {
+  id            String         @id @default(uuid())
+  listingId     String
+  listing       Listing        @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  moderatorId   String?
+  moderator     User?          @relation(fields: [moderatorId], references: [id], onDelete: SetNull)
+  action        String         // APPROVE, REJECT, HIDE, AUTO_FLAG, AUTO_REJECT, VERIFY_APPROVE, VERIFY_REJECT, RESTORE
+  oldStatus     ListingStatus?
+  newStatus     ListingStatus?
+  reason        String?
+  aiTrustScore  Int?
+  aiFlags       String[]       @default([])
+  createdAt     DateTime       @default(now())
+
+  @@index([listingId])
+  @@index([moderatorId])
+  @@index([createdAt])
 }
 
 model Favorite {

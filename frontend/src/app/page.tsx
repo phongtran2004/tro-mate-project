@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { HeroSearch } from "@/components/home/HeroSearch";
 import { FeaturedListings } from "@/components/home/FeaturedListings";
 import { LocationSection } from "@/components/home/LocationSection";
@@ -10,10 +11,40 @@ import { useListings } from "@/context/ListingContext";
 import HomePromoBanner from "@/components/home/HomePromoBanner";
 import { BestChoiceSection } from "@/components/home/BestChoiceSection";
 import { Sparkles, ArrowRight } from "lucide-react";
+import { useAuth } from "@/context/AuthContext";
 
 export default function HomePage() {
+  const router = useRouter();
+  const { user, isAuthHydrated } = useAuth();
   const { listings, isLoading } = useListings();
   const [activeCategory, setActiveCategory] = useState("ALL");
+
+  // Kiểm tra ngay lập tức nếu là ADMIN thì luôn chuyển thẳng vào trang Admin (/admin)
+  const checkIsAdmin = () => {
+    if (user?.role === "ADMIN") return true;
+    if (typeof window !== "undefined") {
+      try {
+        const raw = localStorage.getItem("tromate_user");
+        if (raw && JSON.parse(raw)?.role === "ADMIN") return true;
+        const cookieMatch = document.cookie.match(/(?:^|;\s*)tromate_role=([^;]+)/);
+        if (cookieMatch && cookieMatch[1] === "ADMIN") return true;
+      } catch {}
+    }
+    return false;
+  };
+
+  const isAdmin = checkIsAdmin();
+
+  useEffect(() => {
+    if (isAdmin) {
+      router.replace("/admin");
+    }
+  }, [isAdmin, router]);
+
+  // Nếu là tài khoản Admin: Chặn tuyệt đối không hiển thị sàn thuê trọ, chuyển thẳng vào /admin
+  if (isAdmin) {
+    return null;
+  }
 
   return (
     <div className="space-y-6">

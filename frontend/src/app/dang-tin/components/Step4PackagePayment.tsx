@@ -197,17 +197,63 @@ export const Step4PackagePayment: React.FC<Step4Props> = ({
         </div>
       </div>
 
-      {/* In edit mode with current tier → no payment needed */}
-      {isEditMode && currentTier && formData.selectedTier === currentTier ? (
-        <div className="pt-4 border-t border-slate-100">
-          <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl text-center space-y-1">
-            <p className="text-sm font-bold text-emerald-800">
-              ✓ Giữ nguyên gói hiện tại
-            </p>
-            <p className="text-[11px] text-emerald-600">
-              Không phát sinh thêm chi phí. Bấm &quot;Lưu thay đổi&quot; để cập nhật thông tin.
-            </p>
+      {/* Trong chế độ chỉnh sửa tin và chọn cùng gói hiện tại: Cho phép lựa chọn Giữ nguyên hạn tin hoặc Gia hạn thêm */}
+      {isEditMode && currentTier && formData.selectedTier === currentTier && (
+        <div className="pt-4 border-t border-slate-100 space-y-3">
+          <label className="block text-xs font-semibold text-slate-800">
+            Tùy chọn gia hạn cho gói {selectedTierMeta.name}
+          </label>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={() => onChange("isRenewing", false)}
+              className={cn(
+                "p-3 rounded-xl border text-left transition-all cursor-pointer relative",
+                !formData.isRenewing
+                  ? "border-emerald-500 bg-emerald-50/70 ring-2 ring-emerald-200 shadow-xs"
+                  : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50"
+              )}
+            >
+              <div className="flex items-center justify-between mb-1">
+                <span className="font-bold text-xs text-slate-900">Giữ nguyên hạn tin hiện tại</span>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-700">Miễn phí 0đ</span>
+              </div>
+              <p className="text-[11px] text-slate-500 leading-relaxed">
+                Chỉ cập nhật nội dung bài đăng, không phát sinh chi phí.
+              </p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onChange("isRenewing", true)}
+              className={cn(
+                "p-3 rounded-xl border text-left transition-all cursor-pointer relative",
+                formData.isRenewing
+                  ? "border-[#e03c31] bg-red-50/70 ring-2 ring-red-200 shadow-xs"
+                  : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50"
+              )}
+            >
+              <div className="flex items-center justify-between mb-1">
+                <span className="font-bold text-xs text-slate-900">Gia hạn thêm gói này</span>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-red-100 text-[#e03c31]">Cộng dồn ngày</span>
+              </div>
+              <p className="text-[11px] text-slate-500 leading-relaxed">
+                Gia hạn thời gian hiển thị, áp dụng voucher giảm giá & thanh toán.
+              </p>
+            </button>
           </div>
+        </div>
+      )}
+
+      {/* Nếu giữ nguyên hạn tin (0đ) → hiện thông báo xác nhận */}
+      {isEditMode && currentTier && formData.selectedTier === currentTier && !formData.isRenewing ? (
+        <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl text-center space-y-1">
+          <p className="text-sm font-bold text-emerald-800">
+            ✓ Giữ nguyên gói hiện tại
+          </p>
+          <p className="text-[11px] text-emerald-600">
+            Không phát sinh thêm chi phí. Bấm &quot;Lưu thay đổi&quot; để cập nhật thông tin bài đăng.
+          </p>
         </div>
       ) : (
         <>

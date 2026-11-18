@@ -36,10 +36,10 @@ export function AdminSidebar() {
       icon: <Clock className="w-4 h-4" />,
     },
     {
-      label: "Kiểm duyệt tin đăng",
+      label: "Xác thực tin đăng",
       href: "/admin/tin-dang",
-      icon: <Layers className="w-4 h-4" />,
-      badge: stats?.pendingListings ? `${stats.pendingListings}` : undefined,
+      icon: <ShieldCheck className="w-4 h-4" />,
+      badge: stats?.pendingVerificationsCount ? `${stats.pendingVerificationsCount}` : undefined,
       badgeVariant: "warning" as const,
     },
     {
