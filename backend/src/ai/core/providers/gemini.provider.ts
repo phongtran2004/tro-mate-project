@@ -49,7 +49,7 @@ export class GeminiProvider implements ILlmProvider {
       },
     });
 
-    const timeoutMs = options?.timeoutMs || 4000;
+    const timeoutMs = options?.timeoutMs || 8000;
     let timerId: NodeJS.Timeout;
     const timeoutPromise = new Promise<never>((_, reject) => {
       timerId = setTimeout(() => reject(new Error(`Gemini API call timed out after ${timeoutMs}ms`)), timeoutMs);

@@ -41,8 +41,48 @@ export default function TroMateAIPage() {
   });
   const [userLocation, setUserLocation] = useState<{ latitude: number; longitude: number } | null>(null);
   const textareaRef = React.useRef<HTMLTextAreaElement>(null);
+  const messagesContainerRef = React.useRef<HTMLDivElement>(null);
+  const isFirstMountRef = React.useRef<boolean>(true);
 
   const [copilotChat, { isLoading: isTyping }] = useCopilotChatMutation();
+
+  const scrollToBottom = React.useCallback((instant = false) => {
+    if (messagesContainerRef.current) {
+      if (instant) {
+        messagesContainerRef.current.scrollTop = messagesContainerRef.current.scrollHeight;
+      } else {
+        messagesContainerRef.current.scrollTo({
+          top: messagesContainerRef.current.scrollHeight,
+          behavior: "smooth",
+        });
+      }
+    }
+  }, []);
+
+  // Khi tải trang / khôi phục lịch sử: Nhảy ngay lập tức tới tin nhắn gần nhất, KHÔNG có hiệu ứng kéo trượt
+  React.useEffect(() => {
+    scrollToBottom(true);
+    const raf = requestAnimationFrame(() => {
+      scrollToBottom(true);
+    });
+    const timer = setTimeout(() => {
+      scrollToBottom(true);
+    }, 60);
+    return () => {
+      cancelAnimationFrame(raf);
+      clearTimeout(timer);
+    };
+  }, [scrollToBottom]);
+
+  // Khi gửi hoặc nhận tin nhắn mới trong lúc đang chat:
+  React.useEffect(() => {
+    if (isFirstMountRef.current) {
+      scrollToBottom(true);
+      isFirstMountRef.current = false;
+    } else {
+      scrollToBottom(false);
+    }
+  }, [messages, scrollToBottom]);
 
   // Khôi phục lịch sử chat từ localStorage
   React.useEffect(() => {
@@ -117,6 +157,12 @@ export default function TroMateAIPage() {
       const history = messages.slice(-4).map((m) => ({
         role: (m.sender === "user" ? "user" : "assistant") as "user" | "assistant",
         content: m.text,
+        meta:
+          m.suggestedListings && m.suggestedListings.length > 0
+            ? { listingIds: m.suggestedListings }
+            : m.suggestedListingItems && m.suggestedListingItems.length > 0
+            ? { listingIds: m.suggestedListingItems.map((l: any) => l.id) }
+            : undefined,
       }));
 
       const activeCoords = customCoords || userLocation;
@@ -313,7 +359,7 @@ export default function TroMateAIPage() {
           </div>
 
           {/* Messages */}
-          <div className="flex-1 p-4 sm:p-5 overflow-y-auto space-y-3.5 bg-slate-50/50 text-xs sm:text-sm">
+          <div ref={messagesContainerRef} className="flex-1 p-4 sm:p-5 overflow-y-auto space-y-3.5 bg-slate-50/50 text-xs sm:text-sm">
             {messages.map((msg) => (
               <div
                 key={msg.id}

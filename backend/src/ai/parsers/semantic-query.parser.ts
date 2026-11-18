@@ -23,6 +23,9 @@ export enum QueryIntent {
   SYSTEM_GUIDE = 'SYSTEM_GUIDE',
   SECURITY_GUARDRAIL = 'SECURITY_GUARDRAIL',
   SEARCH_LISTINGS = 'SEARCH_LISTINGS',
+  ROOM_REFERENCE = 'ROOM_REFERENCE',
+  COST_ESTIMATION = 'COST_ESTIMATION',
+  CHITCHAT_EMOTION = 'CHITCHAT_EMOTION',
 }
 
 export type UserActionType =
@@ -50,6 +53,7 @@ export interface ParsedUserQuery {
   priceRange: PriceRange;
   features: string[];
   rawText: string;
+  targetRoomIndex?: number;
 }
 
 @Injectable()
@@ -104,6 +108,7 @@ export class SemanticQueryParser {
     const priceRange = this.extractPriceRange(text);
     const features = this.extractFeatures(text);
     const actionType = this.detectAction(text.toLowerCase()) || undefined;
+    const targetRoomIndex = this.extractTargetRoomIndex(text);
 
     // Trích xuất tham số chi tiết cho Function Calling (Booking, Deposit, Appointment)
     let actionPayload: ParsedUserQuery['actionPayload'] = undefined;
@@ -151,6 +156,7 @@ export class SemanticQueryParser {
       priceRange,
       features,
       rawText: text,
+      targetRoomIndex,
     };
   }
 
@@ -245,7 +251,21 @@ export class SemanticQueryParser {
       /(?:nạp|nap)\s*(?:\d+|tiền|tien|ví|vi|[kKmMđĐ])/i.test(lower) ||
       /(?:nạp|nap)\s+(?:\d+|nửa|một|hai|ba|bốn|năm)\s*(?:k|nghìn|ngàn|tr|triệu|củ|m|đồng|đ)/i.test(lower);
 
-    if (isDepositIntent && !lower.includes('cọc') && !lower.includes('đặt cọc') && !lower.includes('hoàn cọc')) {
+    const hasNoMoneyNegative =
+      lower.includes('hết tiền') ||
+      lower.includes('het tien') ||
+      lower.includes('không có tiền') ||
+      lower.includes('khong co tien') ||
+      lower.includes('tiền đâu') ||
+      lower.includes('cháy túi');
+
+    if (
+      isDepositIntent &&
+      !hasNoMoneyNegative &&
+      !lower.includes('cọc') &&
+      !lower.includes('đặt cọc') &&
+      !lower.includes('hoàn cọc')
+    ) {
       return 'WALLET_DEPOSIT';
     }
 
@@ -405,6 +425,53 @@ export class SemanticQueryParser {
 
     if (isGreeting) return QueryIntent.PURE_GREETING;
 
+    // 1.5. Chitchat, Than thở hết tiền, nghèo, tâm sự cảm xúc (Emotion & Small Talk Guardrail)
+    const isMoneyTrouble =
+      lower.includes('hết tiền') ||
+      lower.includes('het tien') ||
+      lower.includes('cho tôi tiền') ||
+      lower.includes('cho toi tien') ||
+      lower.includes('cho em tiền') ||
+      lower.includes('cho xin tiền') ||
+      lower.includes('nghèo quá') ||
+      lower.includes('ngheo qua') ||
+      lower.includes('không có tiền') ||
+      lower.includes('khong co tien') ||
+      lower.includes('tiền đâu mà') ||
+      lower.includes('cháy túi') ||
+      lower.includes('viêm màng túi') ||
+      lower.includes('hết sạch tiền') ||
+      lower.includes('không đủ tiền');
+
+    const isEmotional =
+      lower.includes('buồn quá') ||
+      lower.includes('chán quá') ||
+      lower.includes('mệt mỏi') ||
+      lower.includes('áp lực') ||
+      lower.includes('nản quá') ||
+      lower.includes('chán đời') ||
+      lower.includes('tâm sự đi') ||
+      lower.includes('kể chuyện cười');
+
+    const isBotIdentity =
+      lower.includes('bạn là ai') ||
+      lower.includes('ban la ai') ||
+      lower.includes('bạn tên gì') ||
+      lower.includes('ai tạo ra bạn') ||
+      lower.includes('mấy tuổi');
+
+    const hasExplicitRoomFinding =
+      lower.includes('tìm phòng') ||
+      lower.includes('thuê phòng') ||
+      lower.includes('có phòng') ||
+      lower.includes('ở ghép') ||
+      Boolean(this.extractUniversity(text)) ||
+      Boolean(this.extractDistrict(text));
+
+    if ((isMoneyTrouble || isEmotional || isBotIdentity) && !hasExplicitRoomFinding) {
+      return QueryIntent.CHITCHAT_EMOTION;
+    }
+
     // 2. Hỏi về Vị trí hiện tại / Đo khoảng cách ("gần chỗ tôi", "khoảng bao nhiêu km", "cách bao xa")
     const isGeo =
       (lower.includes('gần chỗ tôi') ||
@@ -512,7 +579,84 @@ export class SemanticQueryParser {
 
     if (isLegal) return QueryIntent.LEGAL_ADVISORY;
 
+    // 5. Tham chiếu phòng cụ thể vừa gợi ý (Co-reference Resolution: "phòng đầu có ban công không", "chủ nhà phòng 2 tên gì", "đặt lịch phòng đó"...)
+    const targetRoomIdx = this.extractTargetRoomIndex(text);
+    if (
+      targetRoomIdx !== undefined &&
+      (lower.includes('có ') ||
+        lower.includes('giá ') ||
+        lower.includes('chủ ') ||
+        lower.includes('liên hệ') ||
+        lower.includes('xem') ||
+        lower.includes('đặt lịch') ||
+        lower.includes('sđt') ||
+        lower.includes('điện thoại') ||
+        lower.includes('nội thất') ||
+        lower.includes('máy lạnh') ||
+        lower.includes('ban công') ||
+        lower.includes('thú cưng') ||
+        lower.includes('mèo') ||
+        lower.includes('gác') ||
+        lower.includes('cách') ||
+        lower.includes('rẻ nhất') ||
+        lower.includes('chi tiết'))
+    ) {
+      return QueryIntent.ROOM_REFERENCE;
+    }
+
+    // 6. Dự toán chi phí sinh hoạt hàng tháng khi thuê trọ (Living Cost Advisor)
+    if (
+      lower.includes('chi phí hàng tháng') ||
+      lower.includes('tổng chi phí') ||
+      lower.includes('hết bao nhiêu tiền') ||
+      lower.includes('mỗi tháng hết bao nhiêu') ||
+      lower.includes('tháng hết bao nhiêu') ||
+      lower.includes('tốn bao nhiêu tiền') ||
+      lower.includes('dự toán chi phí') ||
+      lower.includes('tiền điện nước tính sao') ||
+      lower.includes('chi phí sinh hoạt') ||
+      (lower.includes('chi phí') && (lower.includes('thuê trọ') || lower.includes('thuê phòng') || lower.includes('ở trọ')))
+    ) {
+      return QueryIntent.COST_ESTIMATION;
+    }
+
     return QueryIntent.SEARCH_LISTINGS;
+  }
+
+  /**
+   * Trích xuất chỉ số phòng mà người dùng đang tham chiếu từ tin nhắn trước (Co-reference: "phòng 1", "phòng thứ 2", "phòng đó"...)
+   */
+  extractTargetRoomIndex(text: string): number | undefined {
+    const lower = text.toLowerCase();
+    if (
+      /(?:phòng|căn|tin)\s*(?:1|thứ\s*nhất|thứ\s*1|đầu\s*tiên|đầu|một)\b/i.test(lower) ||
+      /(?:phòng|căn)\s*(?:đầu|số\s*1)\b/i.test(lower)
+    ) {
+      return 0;
+    }
+    if (
+      /(?:phòng|căn|tin)\s*(?:2|thứ\s*hai|thứ\s*2|số\s*2|hai)\b/i.test(lower)
+    ) {
+      return 1;
+    }
+    if (
+      /(?:phòng|căn|tin)\s*(?:3|thứ\s*ba|thứ\s*3|số\s*3|ba)\b/i.test(lower)
+    ) {
+      return 2;
+    }
+    if (
+      lower.includes('phòng đó') ||
+      lower.includes('phòng này') ||
+      lower.includes('căn đó') ||
+      lower.includes('căn này') ||
+      lower.includes('phòng trọ này') ||
+      lower.includes('phòng trọ đó') ||
+      lower.includes('chủ nhà phòng này') ||
+      lower.includes('chủ nhà phòng đó')
+    ) {
+      return 0;
+    }
+    return undefined;
   }
 
   /**
@@ -917,11 +1061,60 @@ export class SemanticQueryParser {
       features.push('sleepbox');
     }
     if (
+      (lower.includes('video') ||
+        lower.includes('clip') ||
+        lower.includes('quay video') ||
+        lower.includes('video tour')) &&
+      !isNegated('video')
+    ) {
+      features.push('video');
+    }
+    if (
+      (lower.includes('thú cưng') ||
+        lower.includes('thu cung') ||
+        lower.includes('nuôi mèo') ||
+        lower.includes('nuoi meo') ||
+        lower.includes('nuôi chó') ||
+        lower.includes('nuoi cho') ||
+        lower.includes('cho nuôi') ||
+        lower.includes('pet')) &&
+      !isNegated('thú cưng') &&
+      !isNegated('pet')
+    ) {
+      features.push('thú cưng');
+    }
+    if (
+      (lower.includes('vân tay') || lower.includes('van tay') || lower.includes('khóa điện tử') || lower.includes('khoa dien tu')) &&
+      !isNegated('vân tay')
+    ) {
+      features.push('khóa vân tay');
+    }
+    if (
+      (lower.includes('an ninh') || lower.includes('bảo vệ') || lower.includes('bao ve') || lower.includes('camera')) &&
+      !isNegated('an ninh')
+    ) {
+      features.push('an ninh');
+    }
+    if (
+      (lower.includes('nóng lạnh') || lower.includes('nước nóng') || lower.includes('nuoc nong') || lower.includes('bình nóng lạnh')) &&
+      !isNegated('nóng lạnh')
+    ) {
+      features.push('nước nóng');
+    }
+    if (
+      (lower.includes('ô tô') || lower.includes('o to') || lower.includes('xe hơi') || lower.includes('xe hoi')) &&
+      !isNegated('ô tô') &&
+      !isNegated('xe hơi')
+    ) {
+      features.push('ô tô');
+    }
+    if (
       lower.includes('không chung chủ') ||
       lower.includes('k chung chủ') ||
       lower.includes('ko chung chu') ||
       lower.includes('tự do giờ giấc') ||
-      lower.includes('giờ giấc tự do')
+      lower.includes('giờ giấc tự do') ||
+      lower.includes('giờ tự do')
     ) {
       features.push('giờ giấc tự do');
     }

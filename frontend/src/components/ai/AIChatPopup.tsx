@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef, useEffect, useCallback } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { X, Send, Sparkles, ArrowUpRight, Smile, RotateCcw } from "lucide-react";
@@ -44,6 +44,8 @@ export function AIChatPopup() {
   const [input, setInput] = useState("");
   const [sessionId, setSessionId] = useState<string>(`session-${Date.now()}`);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const messagesContainerRef = useRef<HTMLDivElement>(null);
+  const isFirstMountRef = useRef<boolean>(true);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   const [copilotChat, { isLoading: isTyping }] = useCopilotChatMutation();
@@ -102,11 +104,47 @@ export function AIChatPopup() {
     }
   }, []);
 
+  const scrollToBottom = useCallback((instant = false) => {
+    if (messagesContainerRef.current) {
+      if (instant) {
+        messagesContainerRef.current.scrollTop = messagesContainerRef.current.scrollHeight;
+      } else {
+        messagesContainerRef.current.scrollTo({
+          top: messagesContainerRef.current.scrollHeight,
+          behavior: "smooth",
+        });
+      }
+    }
+  }, []);
+
+  // Khi BẬT khung chat: Nhảy tức thì (instant) tới tin nhắn gần nhất, KHÔNG có hiệu ứng trượt kéo
   useEffect(() => {
     if (isOpen) {
-      messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+      scrollToBottom(true);
+      const raf = requestAnimationFrame(() => {
+        scrollToBottom(true);
+      });
+      const timer = setTimeout(() => {
+        scrollToBottom(true);
+      }, 50);
+      return () => {
+        cancelAnimationFrame(raf);
+        clearTimeout(timer);
+      };
     }
-  }, [messages, isOpen]);
+  }, [isOpen, scrollToBottom]);
+
+  // Khi có tin nhắn mới trong lúc đang chat
+  useEffect(() => {
+    if (isOpen) {
+      if (isFirstMountRef.current) {
+        scrollToBottom(true);
+        isFirstMountRef.current = false;
+      } else {
+        scrollToBottom(false);
+      }
+    }
+  }, [messages, isOpen, scrollToBottom]);
 
   // Ẩn popup chatbot trôi nổi khi đang ở trang bản đồ (/ban-do) hoặc trang Admin (/admin)
   if (pathname === "/ban-do" || pathname?.startsWith("/admin")) {
@@ -131,6 +169,12 @@ export function AIChatPopup() {
       const history = messages.slice(-4).map((m) => ({
         role: (m.sender === "user" ? "user" : "assistant") as "user" | "assistant",
         content: m.text,
+        meta:
+          m.suggestedListings && m.suggestedListings.length > 0
+            ? { listingIds: m.suggestedListings }
+            : m.suggestedListingItems && m.suggestedListingItems.length > 0
+            ? { listingIds: m.suggestedListingItems.map((l: any) => l.id) }
+            : undefined,
       }));
 
       const activeCoords = customCoords || userLocation;
@@ -341,7 +385,7 @@ export function AIChatPopup() {
           </div>
 
           {/* Messages body */}
-          <div className="flex-1 p-3.5 overflow-y-auto space-y-3.5 bg-slate-50/70 text-xs">
+          <div ref={messagesContainerRef} className="flex-1 p-3.5 overflow-y-auto space-y-3.5 bg-slate-50/70 text-xs">
             {messages.map((msg) => (
               <div
                 key={msg.id}
