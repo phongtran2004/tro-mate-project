@@ -88,7 +88,7 @@ export function SavedDropdown() {
                           {formatPrice(listing.price?.monthly)}
                         </span>
                         <span className="text-[11px] text-slate-400 flex items-center gap-1">
-                          <Clock className="w-3 h-3" /> {timeAgo(listing.updatedAt)}
+                          <Clock className="w-3 h-3" /> {timeAgo(listing.postedAt || listing.createdAt)}
                         </span>
                       </div>
                     </div>

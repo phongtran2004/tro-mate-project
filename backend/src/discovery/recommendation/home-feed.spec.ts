@@ -77,16 +77,40 @@ describe('home feed', () => {
     ]);
   });
 
+  it('shows the most-wanted area first and names in the heading exactly what leads the list', () => {
+    // liên hệ một phòng ở Hà Nội (hành vi nặng) và xem lướt một phòng ở Gò Vấp (hành vi nhẹ hơn)
+    const profile = profileOf(pool, [
+      { kind: 'CONTACT', listingId: 'hn-normal', at: NOW },
+      { kind: 'LONG_VIEW', listingId: 'gv-verified', at: NOW },
+      { kind: 'VIEW', listingId: 'gv-normal-new', at: NOW },
+    ]);
+    const feed = rankHomeFeed(pool, { profile, now: NOW });
+
+    expect(feed.areaLabel).toBe('Quận Cầu Giấy và Quận Gò Vấp'); // 2 + 4 tin, đủ lấp hàng đầu
+    // Hà Nội được quan tâm hơn nên đứng trước, dù Gò Vấp có nhiều tin hơn và có tin VIP
+    expect(ids(feed.ordered).slice(0, 3)).toEqual(['hn-diamond', 'hn-normal', 'gv-vip']);
+  });
+
   it('uses the current position when there is no behaviour yet', () => {
     const feed = rankHomeFeed(pool, { profile: profileOf(pool, []), now: NOW, latitude: 21.03, longitude: 105.78 });
     expect(feed.basis).toBe('LOCATION');
     expect(ids(feed.ordered).slice(0, 2)).toEqual(['hn-diamond', 'hn-normal']);
   });
 
-  it('lets behaviour decide the area even when the person is somewhere else right now', () => {
-    const profile = profileOf(pool, [{ kind: 'SAVE', listingId: 'q7-normal', at: NOW }]);
+  it('keeps both the area from behaviour and the area around the current position', () => {
+    // tài khoản từng liên hệ một phòng ở Hà Nội, nhưng hôm nay đang ở Gò Vấp
+    const profile = profileOf(pool, [{ kind: 'CONTACT', listingId: 'hn-normal', at: NOW }]);
     const feed = rankHomeFeed(pool, { profile, now: NOW, latitude: GO_VAP.latitude, longitude: GO_VAP.longitude });
-    expect(ids(feed.ordered).slice(0, 2)).toEqual(['q7-diamond', 'q7-normal']);
+
+    expect(ids(feed.ordered)).toEqual([
+      'hn-diamond', 'hn-normal', // nơi đã tương tác
+      'gv-vip', 'gv-verified', 'gv-normal-new', 'gv-normal-old', // quanh vị trí hiện tại
+      'q7-diamond', 'q7-normal', // cùng thành phố đang ở
+    ]);
+    expect(feed.inAreaCount).toBe(6);
+    expect(feed.nearYouCount).toBe(4);
+    // chỉ 2 tin ở Cầu Giấy: không đủ để đặt tên khu vực lên tiêu đề
+    expect(feed.areaLabel).toBeUndefined();
   });
 
   it('puts a listing being boosted above its tier peers', () => {

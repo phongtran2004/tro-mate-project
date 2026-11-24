@@ -107,6 +107,8 @@ export interface RoomListing {
   rejectionReason?: string | null;
   createdAt: string;
   updatedAt: string;
+  /** Thời điểm tin được đăng hoặc đăng lại gần nhất (dùng để hiển thị "x phút trước"). */
+  postedAt?: string;
   expiresAt: string;
   autoRenew?: boolean;
   autoRepostEnabled?: boolean;

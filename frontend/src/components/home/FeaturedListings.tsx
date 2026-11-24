@@ -48,20 +48,25 @@ export function FeaturedListings({ activeCategory = "ALL" }: FeaturedListingsPro
   const hasMore = items.length < total;
   const showSkeleton = !isSettled || (isLoading && items.length === 0);
 
+  // Tiêu đề chỉ nêu tên một khu vực khi khu vực đó đủ tin để lấp hàng đầu (máy chủ quyết định);
+  // nếu không thì dùng tiêu đề chung, còn phần giải thích cách xếp nằm ở dòng phụ.
   const title =
     data?.basis === "BEHAVIOR" && data.areaLabel
       ? `Phòng quanh ${data.areaLabel}`
       : data?.basis === "BEHAVIOR"
-        ? "Phòng ở khu vực bạn quan tâm"
+        ? "Phòng dành cho bạn"
         : data?.basis === "LOCATION"
           ? "Phòng gần bạn"
           : "Tất cả phòng đang cho thuê";
-  const subtitle =
-    data?.basis === "BEHAVIOR"
-      ? `${data.inAreaCount} tin ở khu vực bạn hay xem được xếp trước, sau đó là ${total - data.inAreaCount} tin ở nơi khác`
-      : data?.basis === "LOCATION"
-        ? `${data.inAreaCount} tin quanh vị trí của bạn được xếp trước, sau đó là ${total - data.inAreaCount} tin ở nơi khác`
-        : `${total} tin đang hiển thị, tin nổi bật và tin mới đăng được xếp trước`;
+
+  const nearYou = data?.nearYouCount ?? 0;
+  const fromBehaviour = (data?.inAreaCount ?? 0) - nearYou;
+  const first: string[] = [];
+  if (fromBehaviour > 0) first.push(`${fromBehaviour} tin ở khu vực bạn từng xem hoặc liên hệ`);
+  if (nearYou > 0) first.push(`${nearYou} tin gần vị trí hiện tại của bạn`);
+  const subtitle = first.length
+    ? `Xếp trước: ${first.join(", rồi ")}. Sau đó là ${total - (data?.inAreaCount ?? 0)} tin ở nơi khác.`
+    : `${total} tin đang hiển thị, tin nổi bật và tin mới đăng được xếp trước`;
 
   return (
     <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">

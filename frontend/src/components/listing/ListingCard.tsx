@@ -175,7 +175,7 @@ export function ListingCard({
 
           {/* Card Footer: Thời gian đăng & Nút Lưu tin tối giản (bỏ icon cảnh báo) */}
           <div className="flex items-center justify-between pt-2.5 border-t border-slate-100 text-xs text-slate-400">
-            <span>{timeAgo(listing.updatedAt || listing.createdAt)}</span>
+            <span>{timeAgo(listing.postedAt || listing.createdAt)}</span>
             <button
               onClick={handleHeartClick}
               type="button"

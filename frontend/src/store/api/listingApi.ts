@@ -337,6 +337,9 @@ export function transformApiListing(api: ApiListing): RoomListing {
     ),
     createdAt: api.createdAt,
     updatedAt: api.updatedAt,
+    // Thời điểm tin được đăng hoặc đăng lại gần nhất. Không dùng updatedAt: trường đó đổi mỗi khi có
+    // người xem tin (bộ đếm lượt xem), nên không phản ánh độ mới của tin.
+    postedAt: (api as any).lastRepostedAt || api.publishedAt || api.createdAt,
     expiresAt: api.expiredAt || new Date(
       new Date(api.publishedAt || api.createdAt).getTime() + 30 * 24 * 60 * 60 * 1000,
     ).toISOString(),
@@ -394,8 +397,10 @@ export interface HomeFeed {
   basis: 'BEHAVIOR' | 'LOCATION' | 'POPULAR';
   /** Tên khu vực người dùng hay xem, nếu xác định được. */
   areaLabel?: string;
-  /** Số tin thuộc khu vực quan tâm, được xếp trước. */
+  /** Số tin thuộc khu vực quan tâm, được xếp trước (gồm cả tin gần vị trí hiện tại). */
   inAreaCount: number;
+  /** Trong đó, số tin được xếp trước nhờ gần vị trí hiện tại. */
+  nearYouCount: number;
 }
 
 export interface PriceInsight {

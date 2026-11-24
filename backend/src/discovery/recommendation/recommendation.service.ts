@@ -51,6 +51,7 @@ export interface HomeFeedResult {
   basis: RecommendationBasis;
   areaLabel?: string;
   inAreaCount: number;
+  nearYouCount: number;
 }
 
 export interface RecommendationRequest {
@@ -126,6 +127,7 @@ export class RecommendationService {
       basis: feed.basis,
       areaLabel: feed.areaLabel,
       inAreaCount: feed.inAreaCount,
+      nearYouCount: feed.nearYouCount,
     };
   }
 
