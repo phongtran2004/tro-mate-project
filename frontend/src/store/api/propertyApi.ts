@@ -77,12 +77,25 @@ export function transformApiPropertyToRentalProperty(api: ApiPropertyItem): Rent
       id: r.id,
       propertyId: api.id,
       roomNumber: `Phòng ${r.roomNumber}`,
+      code: r.roomNumber,
       floor: r.floor,
       area: Number(r.area),
-      basePrice: Number(listing?.rentalPrice || 3500000),
-      depositRequired: Number(listing?.deposit || 3500000),
+      // Giá thuê và tiền cọc thuộc về tin đăng. Phòng chưa có tin thì chưa có giá (0), không tự đặt một
+      // con số mặc định vì con số đó sẽ hiện lên giao diện như thể chủ trọ đã nhập.
+      basePrice: Number(listing?.rentalPrice || 0),
+      depositRequired: Number(listing?.deposit || 0),
       status,
       amenities: r.amenities.map((a) => a.name),
+      listing: listing
+        ? {
+            id: listing.id,
+            title: listing.title,
+            rentalPrice: Number(listing.rentalPrice),
+            deposit: Number(listing.deposit),
+            status: listing.status,
+            vipTier: listing.vipTier,
+          }
+        : null,
     };
   });
 

@@ -23,6 +23,8 @@ import { detectBannedWords } from "./moderationValidator";
 interface UsePostListingFormOptions {
   editListingId?: string;
   existingListing?: RoomListing | null;
+  /** Phòng được chọn sẵn khi chủ trọ bấm "Đăng tin" từ màn hình Dãy trọ & phòng. */
+  presetRoomId?: string;
 }
 
 const INITIAL_FORM_DATA: PostListingFormData = {
@@ -73,7 +75,7 @@ const INITIAL_FORM_DATA: PostListingFormData = {
 };
 
 export function usePostListingForm(options?: UsePostListingFormOptions) {
-  const { editListingId, existingListing } = options || {};
+  const { editListingId, existingListing, presetRoomId } = options || {};
   const isEditMode = !!editListingId;
   const { user, isAuthenticated, refreshWallet, updateProfile } = useAuth();
 
@@ -155,6 +157,30 @@ export function usePostListingForm(options?: UsePostListingFormOptions) {
       setHasPopulated(true);
     }
   }, [isEditMode, existingListing, hasPopulated]);
+
+  // Chọn sẵn dãy trọ và phòng khi mở từ màn hình Dãy trọ & phòng (giống như chủ trọ tự chọn ở bước 1)
+  const [hasPresetRoom, setHasPresetRoom] = useState(false);
+  useEffect(() => {
+    if (isEditMode || !presetRoomId || hasPresetRoom || userProperties.length === 0) return;
+    setHasPresetRoom(true);
+    const property = userProperties.find((p) => p.rooms.some((r) => r.id === presetRoomId));
+    const room = property?.rooms.find((r) => r.id === presetRoomId);
+    if (!property || !room) return;
+    setFormData((prev) => ({
+      ...prev,
+      propertyMode: "EXISTING_PROPERTY",
+      selectedPropertyId: property.id,
+      selectedRoomId: room.id,
+      province: property.province || prev.province,
+      district: property.district || prev.district,
+      ward: property.ward || prev.ward,
+      street: property.address || prev.street,
+      roomNumber: room.roomNumber || prev.roomNumber,
+      floor: room.floor || prev.floor,
+      area: room.area || prev.area,
+      amenities: room.amenities.length > 0 ? room.amenities : prev.amenities,
+    }));
+  }, [isEditMode, presetRoomId, hasPresetRoom, userProperties]);
 
   // Tự động điền thông tin người liên hệ từ User Profile
   useEffect(() => {

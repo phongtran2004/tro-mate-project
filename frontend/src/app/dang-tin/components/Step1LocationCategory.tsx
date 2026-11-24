@@ -1,5 +1,6 @@
 "use client";
 
+import { describeRoomListing, floorLabel } from "@/components/dashboard/property/roomListingState";
 import React, { useMemo, useState, useCallback, useRef, useEffect } from "react";
 import {
   Building2,
@@ -69,9 +70,10 @@ export const Step1LocationCategory: React.FC<Step1Props> = ({
     return [
       { label: "-- Phòng mới trong toà này --", value: "" },
       ...selectedProperty.rooms.map((r) => ({
-        label: `Phòng ${r.roomNumber} - Tầng ${r.floor}`,
+        // roomNumber đã có sẵn chữ "Phòng" ở đầu
+        label: `${r.roomNumber} · ${floorLabel(r.floor)}`,
         value: r.id,
-        sublabel: `${r.area} m² · ${r.status === "OCCUPIED" ? "Đang thuê" : "Trống"}`,
+        sublabel: `${r.area} m² · ${describeRoomListing(r.id, r.listing).label}`,
       })),
     ];
   }, [selectedProperty]);

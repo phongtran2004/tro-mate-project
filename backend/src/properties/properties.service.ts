@@ -77,6 +77,8 @@ export class PropertiesService {
                   priorityLevel: true,
                   isVerified: true,
                 },
+                // Tin gần nhất phản ánh tình trạng hiện tại của phòng (một phòng có thể từng có tin hết hạn)
+                orderBy: { createdAt: 'desc' },
                 take: 1,
               },
             },

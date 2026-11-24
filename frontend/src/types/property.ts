@@ -34,10 +34,24 @@ export interface UtilityIndex {
   isPaid: boolean;
 }
 
+/** Tin đăng gần nhất của một phòng (nếu có). */
+export interface RoomListingSummary {
+  id: string;
+  title: string;
+  rentalPrice: number;
+  deposit: number;
+  status: string;
+  vipTier?: string;
+}
+
 export interface RoomUnit {
   id: string;
   propertyId: string;
   roomNumber: string; // e.g. "Phòng 101", "Phòng 202"
+  /** Số phòng như chủ trọ nhập ("101"), không có chữ "Phòng" phía trước. */
+  code?: string;
+  /** Tin đăng gần nhất của phòng; không có nghĩa là phòng chưa từng được đăng tin. */
+  listing?: RoomListingSummary | null;
   floor: number;
   area: number; // m²
   basePrice: number;

@@ -53,6 +53,7 @@ function PostListingContent() {
   } = usePostListingForm({
     editListingId: editId || undefined,
     existingListing: existingListing || null,
+    presetRoomId: searchParams.get("room") || undefined,
   });
 
   // Khi đang ở bước 3 và có ảnh hoặc video đang quét AI / tải lên, chìm nút Tiếp tục đi

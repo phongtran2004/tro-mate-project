@@ -55,10 +55,13 @@ import { Modal } from "@/components/ui/Modal";
 import { Input } from "@/components/ui/Input";
 import { CustomDropdown } from "@/components/ui/CustomDropdown";
 import { toast } from "sonner";
+import { PropertyList } from "./property/PropertyList";
+import { RoomTable } from "./property/RoomTable";
 
 export function PropertyManager() {
   const {
     properties,
+    isLoading,
     selectedProperty,
     setSelectedProperty,
     updateProperty,
@@ -211,11 +214,13 @@ export function PropertyManager() {
     });
     setIsSavingProperty(false);
     if (!ok) return;
-    // giá thuê, tiền cọc thuộc về tin đăng; giữ cho phần quản lý hóa đơn trên trang
-    updateRoomUnit(selectedProperty.id, activeRoom.id, {
-      basePrice: editRoomBasePrice,
-      depositRequired: editRoomDeposit,
-    });
+    // Giá thuê, tiền cọc thuộc về tin đăng; chỉ giữ tạm trên trang cho công cụ hóa đơn (đang ẩn)
+    if (FEATURES.tenantManagement) {
+      updateRoomUnit(selectedProperty.id, activeRoom.id, {
+        basePrice: editRoomBasePrice,
+        depositRequired: editRoomDeposit,
+      });
+    }
 
     toast.success(`Đã cập nhật thông tin phòng ${editRoomNumber}!`);
     setIsEditRoomModalOpen(false);
@@ -425,6 +430,21 @@ export function PropertyManager() {
     setIsUtilityModalOpen(false);
   };
 
+  const openEditRoom = (room: RoomUnit) => {
+    setActiveRoom(room);
+    setEditRoomNumber(room.roomNumber);
+    setEditRoomFloor(room.floor);
+    setEditRoomArea(room.area);
+    setEditRoomBasePrice(room.basePrice);
+    setEditRoomDeposit(room.depositRequired || room.basePrice);
+    setIsEditRoomModalOpen(true);
+  };
+
+  const openAddRoom = () => {
+    setRoomNumber("");
+    setIsAddRoomModalOpen(true);
+  };
+
   // Filter rooms
   const currentPropertyRooms = selectedProperty?.rooms || [];
   const filteredRooms = currentPropertyRooms.filter((room) => {
@@ -611,15 +631,7 @@ export function PropertyManager() {
 
               {/* Nút sửa phòng chỉ có icon theo yêu cầu 1 */}
               <button
-                onClick={() => {
-                  setActiveRoom(room);
-                  setEditRoomNumber(room.roomNumber);
-                  setEditRoomFloor(room.floor);
-                  setEditRoomArea(room.area);
-                  setEditRoomBasePrice(room.basePrice);
-                  setEditRoomDeposit(room.depositRequired || room.basePrice);
-                  setIsEditRoomModalOpen(true);
-                }}
+                onClick={() => openEditRoom(room)}
                 className={`p-2 bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-600 hover:text-slate-900 rounded-lg text-xs transition-colors cursor-pointer ${
                   tenantTools ? "" : "flex flex-1 items-center justify-center gap-1.5 font-semibold"
                 }`}
@@ -650,34 +662,114 @@ export function PropertyManager() {
     );
   };
 
+  // Giao diện cũ có công cụ người thuê, chỉ dùng khi bật FEATURES.tenantManagement
+  const legacyRoomGrid = (
+    <div className="flex-1 min-w-0 space-y-3.5">
+      <div className="flex justify-end">
+        <Button variant="primary" size="sm" onClick={openAddRoom} className="bg-[#e03c31] hover:bg-[#c82b21] text-white font-bold text-xs">
+          <Plus className="w-4 h-4 mr-1" /> Thêm phòng mới
+        </Button>
+      </div>
+      {/* 3. Search Bar + Tabs Lọc Trạng Thái */}
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-1">
+          {/* Search Input */}
+          <div className="relative w-full sm:w-80">
+            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              placeholder={FEATURES.tenantManagement ? "Tìm theo số phòng, tên người ở..." : "Tìm theo số phòng..."}
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full pl-10 pr-4 py-2 bg-white text-xs sm:text-sm rounded-lg border border-slate-300 focus:border-[#e03c31] focus:ring-1 focus:ring-red-200 outline-none"
+            />
+          </div>
+  
+          {/* Status Tabs Bar */}
+          <div className={`${FEATURES.tenantManagement ? "flex" : "hidden"} items-center gap-1.5 overflow-x-auto w-full sm:w-auto text-xs pb-1 sm:pb-0`}>
+            {[
+              { id: "ALL", label: "Tất cả phòng", count: totalRoomsCount },
+              { id: "OCCUPIED", label: "Đang thuê", count: occupiedRoomsCount },
+              { id: "VACANT", label: "Còn trống", count: vacantRoomsCount },
+            ].map((t) => (
+              <button
+                key={t.id}
+                onClick={() => setStatusFilter(t.id as any)}
+                className={`px-3 py-1.5 rounded-md font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                  statusFilter === t.id
+                    ? "bg-[#00897b] text-white font-bold"
+                    : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50"
+                }`}
+              >
+                {t.label} ({t.count})
+              </button>
+            ))}
+          </div>
+        </div>
+  
+        {/* 4. SƠ ĐỒ PHÒNG THEO TẦNG */}
+        <div className="space-y-3.5">
+          {filteredRooms.length === 0 ? (
+            <div className="p-12 text-center bg-white rounded-xl border border-slate-200 text-slate-400">
+              <Home className="w-12 h-12 mx-auto mb-2 text-slate-300" />
+              <p className="font-bold text-sm text-slate-600">Không có phòng nào trong danh mục này</p>
+              <p className="text-xs text-slate-400 mt-1">Hãy bấm "Thêm phòng mới" để bắt đầu thiết lập</p>
+            </div>
+          ) : (
+            floors.map((floorNum) => {
+              const floorRooms = filteredRooms.filter((r) => r.floor === floorNum);
+              const floorOccupied = floorRooms.filter((r) => r.status === "OCCUPIED").length;
+              const floorVacant = floorRooms.filter((r) => r.status === "VACANT").length;
+  
+              return (
+                <div
+                  key={floorNum}
+                  className="bg-slate-50/80 rounded-xl border border-slate-200 p-4 sm:p-5 space-y-3"
+                >
+                  {/* Floor Header Bar */}
+                  <div className="flex items-center justify-between pb-2 border-b border-slate-200">
+                    <div className="flex items-center gap-2">
+                      <span className="w-5 h-5 rounded-md bg-[#00897b] text-white text-[11px] font-bold flex items-center justify-center">
+                        {floorNum}
+                      </span>
+                      <h3 className="font-bold text-sm text-slate-900 tracking-tight">
+                        TẦNG {floorNum}
+                      </h3>
+                      <span className="text-xs text-slate-400">
+                        ({floorRooms.length} phòng)
+                      </span>
+                    </div>
+  
+                    <div className={`${FEATURES.tenantManagement ? "flex" : "hidden"} items-center gap-2 text-xs`}>
+                      <span className="inline-flex items-center gap-1 text-emerald-700 font-bold bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 text-[11px]">
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block" />
+                        {floorOccupied} đang thuê
+                      </span>
+                      <span className="inline-flex items-center gap-1 text-amber-800 font-bold bg-amber-50 px-2 py-0.5 rounded border border-amber-200 text-[11px]">
+                        <span className="w-1.5 h-1.5 rounded-full bg-amber-500 inline-block" />
+                        {floorVacant} trống
+                      </span>
+                    </div>
+                  </div>
+  
+                  {/* Sơ Đồ Lưới Các Ô Phòng Của Tầng Này */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+                    {floorRooms.map((room) => renderRoomCard(room))}
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+    </div>
+  );
+
   return (
     <div className="space-y-4">
-      {/* 1. Header Tiêu đề & Các Nút Hành Động (Đồng bộ chuẩn Quản lý tin đăng) */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
-          Quản lý dãy trọ & phòng
-        </h1>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => setIsAddPropModalOpen(true)}
-            className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 hover:text-[#e03c31] px-3 py-2 rounded-lg border border-slate-200 bg-white transition-colors cursor-pointer"
-          >
-            <Building2 className="w-4 h-4 text-slate-500" />
-            <span>Thêm dãy trọ</span>
-          </button>
-
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={() => {
-              setRoomNumber("");
-              setIsAddRoomModalOpen(true);
-            }}
-            className="bg-[#e03c31] hover:bg-[#c82b21] text-white font-bold text-xs"
-          >
-            <Plus className="w-4 h-4 mr-1" /> Thêm phòng mới
-          </Button>
-        </div>
+      <div>
+        <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">Dãy trọ & phòng</h1>
+        <p className="mt-0.5 text-sm text-slate-500">
+          Quản lý các dãy trọ, phòng và tình trạng tin đăng của từng phòng.
+        </p>
       </div>
 
       {FEATURES.tenantManagement && (
@@ -687,162 +779,43 @@ export function PropertyManager() {
         </ExperimentalNotice>
       )}
 
-      {/* 2. Sơ Đồ Chọn Cơ Sở Dạng Các Ô Card Trực Quan */}
-      <div className="space-y-1.5">
-        <span className="text-xs font-bold text-slate-600 block">Sơ đồ các cơ sở / dãy trọ:</span>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          {properties.map((prop) => {
-            const isSelected = selectedProperty?.id === prop.id;
-            const propOccupied = prop.rooms.filter((r) => r.status === "OCCUPIED").length;
-            const propVacant = prop.rooms.filter((r) => r.status === "VACANT").length;
-
-            return (
-              <div
-                key={prop.id}
-                onClick={() => setSelectedProperty(prop)}
-                className={`p-3.5 rounded-xl border transition-all cursor-pointer ${
-                  isSelected
-                    ? "bg-red-50/40 border-[#e03c31] ring-1 ring-red-300"
-                    : "bg-white border-slate-200 hover:border-slate-300 hover:bg-slate-50/60"
-                }`}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <div
-                      className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${
-                        isSelected
-                          ? "bg-[#e03c31] text-white"
-                          : "bg-slate-100 text-slate-600"
-                      }`}
-                    >
-                      <Building2 className="w-4 h-4" />
-                    </div>
-                    <div className="min-w-0">
-                      <h4 className="font-bold text-xs sm:text-sm text-slate-900 truncate">
-                        {prop.name}
-                      </h4>
-                      <p className="text-[11px] text-slate-500 truncate mt-0.5">
-                        {prop.address}
-                      </p>
-                    </div>
-                  </div>
-
-                  <span
-                    className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
-                      isSelected
-                        ? "bg-[#e03c31] text-white"
-                        : "bg-slate-100 text-slate-700"
-                    }`}
-                  >
-                    {prop.rooms.length} phòng
-                  </span>
-                </div>
-
-                <div className="mt-2.5 pt-2 border-t border-slate-200/60 flex items-center justify-between text-[11px]">
-                  {FEATURES.tenantManagement && (
-                    <>
-                      <span className="text-emerald-700 font-bold">● {propOccupied} đang thuê</span>
-                      <span className="text-amber-800 font-bold">● {propVacant} còn trống</span>
-                    </>
-                  )}
-                  <span className="text-slate-400">({prop.totalFloors} tầng)</span>
-                </div>
-              </div>
-            );
-          })}
+      {isLoading && properties.length === 0 ? (
+        <div className="flex gap-4" aria-busy="true" aria-label="Đang tải dãy trọ">
+          <div className="hidden lg:block w-80 h-96 rounded-xl border border-slate-200 bg-white animate-pulse" />
+          <div className="flex-1 h-96 rounded-xl border border-slate-200 bg-white animate-pulse" />
         </div>
-      </div>
-
-      {/* 3. Search Bar + Tabs Lọc Trạng Thái */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-1">
-        {/* Search Input */}
-        <div className="relative w-full sm:w-80">
-          <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-          <input
-            type="text"
-            placeholder={FEATURES.tenantManagement ? "Tìm theo số phòng, tên người ở..." : "Tìm theo số phòng..."}
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-10 pr-4 py-2 bg-white text-xs sm:text-sm rounded-lg border border-slate-300 focus:border-[#e03c31] focus:ring-1 focus:ring-red-200 outline-none"
+      ) : properties.length === 0 ? (
+        <div className="rounded-xl border border-slate-200 bg-white px-6 py-16 text-center">
+          <Building2 className="mx-auto h-10 w-10 text-slate-300" aria-hidden="true" />
+          <p className="mt-3 text-sm font-medium text-slate-800">Bạn chưa có dãy trọ nào</p>
+          <p className="mt-1 text-sm text-slate-500">
+            Thêm dãy trọ và các phòng của nó, sau đó đăng tin cho từng phòng.
+          </p>
+          <button
+            type="button"
+            onClick={() => setIsAddPropModalOpen(true)}
+            className="mt-5 inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#e03c31] px-4 text-sm font-semibold text-white hover:bg-[#c82b21] cursor-pointer"
+          >
+            <Plus className="w-4 h-4" aria-hidden="true" />
+            Thêm dãy trọ đầu tiên
+          </button>
+        </div>
+      ) : (
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
+          <PropertyList
+            properties={properties}
+            selectedId={selectedProperty?.id}
+            onSelect={setSelectedProperty}
+            onAdd={() => setIsAddPropModalOpen(true)}
           />
+          {selectedProperty &&
+            (FEATURES.tenantManagement ? (
+              legacyRoomGrid
+            ) : (
+              <RoomTable property={selectedProperty} onAddRoom={openAddRoom} onEditRoom={openEditRoom} />
+            ))}
         </div>
-
-        {/* Status Tabs Bar */}
-        <div className={`${FEATURES.tenantManagement ? "flex" : "hidden"} items-center gap-1.5 overflow-x-auto w-full sm:w-auto text-xs pb-1 sm:pb-0`}>
-          {[
-            { id: "ALL", label: "Tất cả phòng", count: totalRoomsCount },
-            { id: "OCCUPIED", label: "Đang thuê", count: occupiedRoomsCount },
-            { id: "VACANT", label: "Còn trống", count: vacantRoomsCount },
-          ].map((t) => (
-            <button
-              key={t.id}
-              onClick={() => setStatusFilter(t.id as any)}
-              className={`px-3 py-1.5 rounded-md font-semibold whitespace-nowrap transition-colors cursor-pointer ${
-                statusFilter === t.id
-                  ? "bg-[#00897b] text-white font-bold"
-                  : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50"
-              }`}
-            >
-              {t.label} ({t.count})
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* 4. SƠ ĐỒ PHÒNG THEO TẦNG */}
-      <div className="space-y-3.5">
-        {filteredRooms.length === 0 ? (
-          <div className="p-12 text-center bg-white rounded-xl border border-slate-200 text-slate-400">
-            <Home className="w-12 h-12 mx-auto mb-2 text-slate-300" />
-            <p className="font-bold text-sm text-slate-600">Không có phòng nào trong danh mục này</p>
-            <p className="text-xs text-slate-400 mt-1">Hãy bấm "Thêm phòng mới" để bắt đầu thiết lập</p>
-          </div>
-        ) : (
-          floors.map((floorNum) => {
-            const floorRooms = filteredRooms.filter((r) => r.floor === floorNum);
-            const floorOccupied = floorRooms.filter((r) => r.status === "OCCUPIED").length;
-            const floorVacant = floorRooms.filter((r) => r.status === "VACANT").length;
-
-            return (
-              <div
-                key={floorNum}
-                className="bg-slate-50/80 rounded-xl border border-slate-200 p-4 sm:p-5 space-y-3"
-              >
-                {/* Floor Header Bar */}
-                <div className="flex items-center justify-between pb-2 border-b border-slate-200">
-                  <div className="flex items-center gap-2">
-                    <span className="w-5 h-5 rounded-md bg-[#00897b] text-white text-[11px] font-bold flex items-center justify-center">
-                      {floorNum}
-                    </span>
-                    <h3 className="font-bold text-sm text-slate-900 tracking-tight">
-                      TẦNG {floorNum}
-                    </h3>
-                    <span className="text-xs text-slate-400">
-                      ({floorRooms.length} phòng)
-                    </span>
-                  </div>
-
-                  <div className={`${FEATURES.tenantManagement ? "flex" : "hidden"} items-center gap-2 text-xs`}>
-                    <span className="inline-flex items-center gap-1 text-emerald-700 font-bold bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 text-[11px]">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block" />
-                      {floorOccupied} đang thuê
-                    </span>
-                    <span className="inline-flex items-center gap-1 text-amber-800 font-bold bg-amber-50 px-2 py-0.5 rounded border border-amber-200 text-[11px]">
-                      <span className="w-1.5 h-1.5 rounded-full bg-amber-500 inline-block" />
-                      {floorVacant} trống
-                    </span>
-                  </div>
-                </div>
-
-                {/* Sơ Đồ Lưới Các Ô Phòng Của Tầng Này */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
-                  {floorRooms.map((room) => renderRoomCard(room))}
-                </div>
-              </div>
-            );
-          })
-        )}
-      </div>
+      )}
 
       {/* MODALS */}
 
@@ -850,7 +823,7 @@ export function PropertyManager() {
       <Modal
         isOpen={isAddPropModalOpen}
         onClose={() => setIsAddPropModalOpen(false)}
-        title="Thêm Dãy Trọ / Tòa Nhà Mới"
+        title="Thêm dãy trọ"
         maxWidth="md"
       >
         <form onSubmit={handleAddPropertySubmit} className="space-y-4">
@@ -880,6 +853,7 @@ export function PropertyManager() {
               onChange={(e) => setPropProvince(e.target.value)}
             />
           </div>
+          {FEATURES.tenantManagement && (
           <div className="grid grid-cols-2 gap-3">
             <Input
               label="Đơn giá điện (VNĐ/kWh)"
@@ -894,6 +868,7 @@ export function PropertyManager() {
               onChange={(e) => setPropWaterRate(Number(e.target.value))}
             />
           </div>
+          )}
           <div className="flex justify-end gap-2 pt-2">
             <Button variant="secondary" size="sm" onClick={() => setIsAddPropModalOpen(false)}>
               Hủy
@@ -909,7 +884,7 @@ export function PropertyManager() {
       <Modal
         isOpen={isAddRoomModalOpen}
         onClose={() => setIsAddRoomModalOpen(false)}
-        title={`Thêm Phòng Mới - ${selectedProperty?.name}`}
+        title={`Thêm phòng vào ${selectedProperty?.name ?? "dãy trọ"}`}
         maxWidth="sm"
       >
         <form onSubmit={handleAddRoomSubmit} className="space-y-4">
@@ -929,21 +904,13 @@ export function PropertyManager() {
               required
             />
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <Input
-              label="Diện tích (m²)"
-              type="number"
-              value={roomArea}
-              onChange={(e) => setRoomArea(Number(e.target.value))}
-            />
-            <Input
-              label="Giá thuê (VNĐ) *"
-              type="number"
-              value={roomBasePrice}
-              onChange={(e) => setRoomBasePrice(Number(e.target.value))}
-              required
-            />
-          </div>
+          <Input
+            label="Diện tích (m²)"
+            type="number"
+            value={roomArea}
+            onChange={(e) => setRoomArea(Number(e.target.value))}
+          />
+          <p className="text-xs text-slate-500">Giá thuê và tiền cọc được nhập khi đăng tin cho phòng này.</p>
 
           <div className="flex justify-end gap-2 pt-2">
             <Button variant="secondary" size="sm" onClick={() => setIsAddRoomModalOpen(false)}>
@@ -960,7 +927,7 @@ export function PropertyManager() {
       <Modal
         isOpen={isEditRoomModalOpen}
         onClose={() => setIsEditRoomModalOpen(false)}
-        title={`Cập Nhật Thông Tin Phòng ${editRoomNumber}`}
+        title={`Sửa thông tin ${editRoomNumber}`}
         maxWidth="sm"
       >
         <form onSubmit={handleEditRoomSubmit} className="space-y-3.5">
@@ -978,26 +945,30 @@ export function PropertyManager() {
               onChange={(e) => setEditRoomFloor(Number(e.target.value))}
             />
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <Input
-              label="Diện tích (m²)"
-              type="number"
-              value={editRoomArea}
-              onChange={(e) => setEditRoomArea(Number(e.target.value))}
-            />
-            <Input
-              label="Giá thuê (VNĐ)"
-              type="number"
-              value={editRoomBasePrice}
-              onChange={(e) => setEditRoomBasePrice(Number(e.target.value))}
-            />
-          </div>
           <Input
-            label="Tiền cọc yêu cầu (VNĐ)"
+            label="Diện tích (m²)"
             type="number"
-            value={editRoomDeposit}
-            onChange={(e) => setEditRoomDeposit(Number(e.target.value))}
+            value={editRoomArea}
+            onChange={(e) => setEditRoomArea(Number(e.target.value))}
           />
+          {FEATURES.tenantManagement ? (
+            <div className="grid grid-cols-2 gap-3">
+              <Input
+                label="Giá thuê (VNĐ)"
+                type="number"
+                value={editRoomBasePrice}
+                onChange={(e) => setEditRoomBasePrice(Number(e.target.value))}
+              />
+              <Input
+                label="Tiền cọc yêu cầu (VNĐ)"
+                type="number"
+                value={editRoomDeposit}
+                onChange={(e) => setEditRoomDeposit(Number(e.target.value))}
+              />
+            </div>
+          ) : (
+            <p className="text-xs text-slate-500">Giá thuê và tiền cọc được sửa trong tin đăng của phòng.</p>
+          )}
 
           <div className="flex justify-end gap-2 pt-2">
             <Button variant="secondary" size="sm" onClick={() => setIsEditRoomModalOpen(false)}>
