@@ -112,6 +112,15 @@ function SearchContent() {
   // Call the search API
   const { data, isLoading, isFetching, error } = useSearchListingsQuery(apiParams);
 
+  // Lỗi 400 do điều kiện lọc không hợp lệ (ví dụ giá tối thiểu lớn hơn giá tối đa):
+  // hiển thị đúng thông báo của máy chủ thay vì thông báo lỗi kết nối chung.
+  const filterErrorMessage = (() => {
+    const e = error as { status?: number; data?: { message?: string | string[] } } | undefined;
+    if (!e || e.status !== 400) return null;
+    const m = e.data?.message;
+    return Array.isArray(m) ? m.join(" ") : m || null;
+  })();
+
   const listings: RoomListing[] = data?.items || [];
   const totalResults = data?.meta.total || 0;
   const totalPages = data?.meta.totalPages || 1;
@@ -245,6 +254,20 @@ function SearchContent() {
             <Loader2 className="w-8 h-8 animate-spin text-[#e03c31]" />
           </div>
           <p className="text-sm text-slate-500">Đang tải danh sách phòng trọ từ hệ thống...</p>
+        </div>
+      ) : error && filterErrorMessage ? (
+        <div className="p-12 text-center bg-white rounded-xl border border-amber-200 my-6 space-y-3">
+          <div className="w-12 h-12 bg-amber-50 text-amber-600 rounded-full flex items-center justify-center mx-auto">
+            <SlidersHorizontal className="w-6 h-6" />
+          </div>
+          <h3 className="font-bold text-base text-slate-800">Điều kiện lọc không hợp lệ</h3>
+          <p className="text-xs text-slate-600 max-w-md mx-auto">{filterErrorMessage}</p>
+          <button
+            onClick={handleReset}
+            className="bg-[#e03c31] hover:bg-[#c82b21] text-white px-5 py-2 rounded-lg text-xs font-bold shadow-xs transition-colors"
+          >
+            Đặt lại bộ lọc
+          </button>
         </div>
       ) : error ? (
         <div className="p-12 text-center bg-white rounded-xl border border-red-200 my-6 space-y-3">

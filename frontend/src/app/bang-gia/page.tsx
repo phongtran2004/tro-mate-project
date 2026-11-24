@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useSyncExternalStore } from "react";
 import {
   Check,
   Crown,
@@ -52,10 +52,30 @@ function proratedCredit(
   return Math.floor(dailyRate * daysRemaining);
 }
 
+// Liên kết "Nạp tiền ngay" ở các luồng thanh toán trỏ tới /bang-gia?action=nap-tien.
+function subscribeToUrl(onChange: () => void) {
+  window.addEventListener("popstate", onChange);
+  return () => window.removeEventListener("popstate", onChange);
+}
+const isDepositLink = () =>
+  new URLSearchParams(window.location.search).get("action") === "nap-tien";
+const notDepositLinkOnServer = () => false;
+
 // ─── Page ─────────────────────────────────────────────────────────────────────
 export default function PricingPage() {
   const { wallet, isAuthenticated, openAuthModal } = useAuth();
   const [isDepositModalOpen, setIsDepositModalOpen] = useState(false);
+
+  // Vào trang từ liên kết nạp tiền và đã đăng nhập: mở sẵn hộp thoại nạp tiền (một lần).
+  const openedFromDepositLink = useSyncExternalStore(
+    subscribeToUrl,
+    isDepositLink,
+    notDepositLinkOnServer
+  );
+  const [depositLinkDismissed, setDepositLinkDismissed] = useState(false);
+  const showDepositModal =
+    isDepositModalOpen ||
+    (isAuthenticated && openedFromDepositLink && !depositLinkDismissed);
 
   const { data: dbPackages, isLoading: isPkgLoading } =
     useGetMembershipPackagesQuery();
@@ -594,8 +614,11 @@ export default function PricingPage() {
 
       {/* Deposit Modal */}
       <DepositModal
-        isOpen={isDepositModalOpen}
-        onClose={() => setIsDepositModalOpen(false)}
+        isOpen={showDepositModal}
+        onClose={() => {
+          setIsDepositModalOpen(false);
+          setDepositLinkDismissed(true);
+        }}
         defaultAmount={500000}
       />
     </div>

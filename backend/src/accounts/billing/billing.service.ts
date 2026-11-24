@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import {
   PaymentMethod,
+  Prisma,
   TransactionStatus,
   TransactionType,
   WalletStatus,
@@ -391,6 +392,36 @@ export class BillingService {
   }
 
   /**
+   * Hoàn tất một giao dịch nạp tiền đang chờ và cộng tiền vào ví một cách nguyên tử.
+   * Chỉ giao dịch còn ở trạng thái PENDING mới được chuyển sang COMPLETED (cập nhật có điều kiện),
+   * nên khi webhook, lượt hỏi trạng thái hoặc lệnh giả lập xử lý cùng một giao dịch đồng thời,
+   * chỉ một yêu cầu cộng tiền thành công. Trả về true nếu yêu cầu này đã cộng tiền.
+   */
+  private async completePendingDeposit(
+    transaction: { id: string; walletId: string; amount: Prisma.Decimal | number },
+    providerTransactionId: string,
+  ): Promise<boolean> {
+    return this.prisma.$transaction(async (tx) => {
+      const claimed = await tx.transaction.updateMany({
+        where: { id: transaction.id, status: TransactionStatus.PENDING },
+        data: {
+          status: TransactionStatus.COMPLETED,
+          completedAt: new Date(),
+          providerTransactionId,
+        },
+      });
+      if (claimed.count === 0) {
+        return false;
+      }
+      await tx.wallet.update({
+        where: { id: transaction.walletId },
+        data: { balance: { increment: transaction.amount } },
+      });
+      return true;
+    });
+  }
+
+  /**
    * Xử lý Webhook gửi từ PayOS Gateway
    */
   async handleWebhook(webhookBody: any) {
@@ -438,26 +469,17 @@ export class BillingService {
       );
     }
 
-    // Thực thi cộng tiền ví và cập nhật trạng thái trong 1 Transaction toàn vẹn
-    await this.prisma.$transaction(async (tx) => {
-      await tx.wallet.update({
-        where: { id: transaction.walletId },
-        data: {
-          balance: { increment: transaction.amount },
-        },
-      });
-
-      await tx.transaction.update({
-        where: { id: transaction.id },
-        data: {
-          status: TransactionStatus.COMPLETED,
-          completedAt: new Date(),
-          providerTransactionId: String(
-            webhookData.paymentLinkId || webhookData.reference || '',
-          ),
-        },
-      });
-    });
+    // Hoàn tất giao dịch và cộng tiền ví đúng một lần (an toàn khi có nhiều yêu cầu đồng thời)
+    const credited = await this.completePendingDeposit(
+      transaction,
+      String(webhookData.paymentLinkId || webhookData.reference || ''),
+    );
+    if (!credited) {
+      this.logger.log(
+        `Transaction ${transaction.referenceCode} was completed by another request. Skipping.`,
+      );
+      return { success: true, message: 'Transaction already completed' };
+    }
 
     this.logger.log(
       `✅ Deposit successful: +${transaction.amount} VND to wallet ${transaction.walletId} (OrderCode: ${webhookData.orderCode})`,
@@ -497,30 +519,17 @@ export class BillingService {
           `🔍 PayOS confirms PAID for OrderCode ${orderCodeStr}. Auto-completing...`,
         );
 
-        // Cộng tiền ví và cập nhật trạng thái (atomic)
-        await this.prisma.$transaction(async (tx) => {
-          await tx.wallet.update({
-            where: { id: transaction!.walletId },
-            data: {
-              balance: { increment: transaction!.amount },
-            },
-          });
-
-          await tx.transaction.update({
-            where: { id: transaction!.id },
-            data: {
-              status: TransactionStatus.COMPLETED,
-              completedAt: new Date(),
-              providerTransactionId: String(
-                paymentInfo.id || paymentInfo.paymentLinkId || '',
-              ),
-            },
-          });
-        });
-
-        this.logger.log(
-          `✅ Auto-deposit: +${transaction.amount} VND to wallet ${transaction.walletId}`,
+        // Cộng tiền ví đúng một lần, kể cả khi webhook đến cùng lúc với lượt hỏi trạng thái này
+        const credited = await this.completePendingDeposit(
+          transaction,
+          String(paymentInfo.id || paymentInfo.paymentLinkId || ''),
         );
+
+        if (credited) {
+          this.logger.log(
+            `✅ Auto-deposit: +${transaction.amount} VND to wallet ${transaction.walletId}`,
+          );
+        }
 
         // Re-fetch updated data
         transaction = await this.prisma.transaction.findUnique({
@@ -562,24 +571,17 @@ export class BillingService {
       };
     }
 
-    // Kích hoạt xử lý tương đương webhook
-    await this.prisma.$transaction(async (tx) => {
-      await tx.wallet.update({
-        where: { id: transaction.walletId },
-        data: {
-          balance: { increment: transaction.amount },
-        },
-      });
-
-      await tx.transaction.update({
-        where: { id: transaction.id },
-        data: {
-          status: TransactionStatus.COMPLETED,
-          completedAt: new Date(),
-          providerTransactionId: `sim_${Date.now()}`,
-        },
-      });
-    });
+    // Kích hoạt xử lý tương đương webhook (cộng tiền đúng một lần)
+    const credited = await this.completePendingDeposit(
+      transaction,
+      `sim_${Date.now()}`,
+    );
+    if (!credited) {
+      return {
+        message: 'Giao dịch đã được hoàn tất trước đó',
+        status: TransactionStatus.COMPLETED,
+      };
+    }
 
     const updatedWallet = await this.prisma.wallet.findUnique({
       where: { id: transaction.walletId },

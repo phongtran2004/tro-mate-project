@@ -390,7 +390,7 @@ export const Step4PackagePayment: React.FC<Step4Props> = ({
 
               {calculation.finalTotal > 0 && !calculation.isWalletSufficient && (
                 <Link
-                  href="/nap-tien"
+                  href="/bang-gia?action=nap-tien"
                   target="_blank"
                   className="px-3 py-1.5 rounded-lg bg-[#e03c31] text-white font-semibold hover:bg-[#c82b21] transition-colors text-xs inline-flex items-center gap-1 shadow-xs"
                 >

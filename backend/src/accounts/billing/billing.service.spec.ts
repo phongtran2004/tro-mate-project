@@ -22,6 +22,7 @@ describe('BillingService - Deposit & Payment Flow', () => {
         findUnique: vi.fn(),
         create: vi.fn(),
         update: vi.fn(),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
         findMany: vi.fn(),
         count: vi.fn(),
       },
@@ -136,14 +137,35 @@ describe('BillingService - Deposit & Payment Flow', () => {
           data: { balance: { increment: 200000 } },
         }),
       );
-      expect(mockPrisma.transaction.update).toHaveBeenCalledWith(
+      // the deposit is claimed with a conditional update: only a PENDING transaction can be completed
+      expect(mockPrisma.transaction.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { id: 'tx-1' },
+          where: { id: 'tx-1', status: TransactionStatus.PENDING },
           data: expect.objectContaining({
             status: TransactionStatus.COMPLETED,
           }),
         }),
       );
+    });
+
+    it('does not credit the wallet twice when another request completed the deposit first', async () => {
+      const orderCodeNum = 1234567890;
+      mockPrisma.transaction.findUnique.mockResolvedValue({
+        id: 'tx-1',
+        walletId: 'wallet-1',
+        amount: 200000,
+        status: TransactionStatus.PENDING, // read before the concurrent request committed
+        orderCode: BigInt(orderCodeNum),
+        referenceCode: 'DEP-1234567890',
+      });
+      mockPrisma.transaction.updateMany.mockResolvedValue({ count: 0 });
+
+      const result = await billingService.handleWebhook({
+        data: { orderCode: orderCodeNum, amount: 200000 },
+      });
+
+      expect(result.message).toBe('Transaction already completed');
+      expect(mockPrisma.wallet.update).not.toHaveBeenCalled();
     });
 
     it('should be idempotent and not increment balance if already completed', async () => {
@@ -167,6 +189,49 @@ describe('BillingService - Deposit & Payment Flow', () => {
 
       expect(result.success).toBe(true);
       expect(mockPrisma.wallet.update).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('getTransactionStatus (client polling)', () => {
+    const pending = {
+      id: 'tx-2',
+      walletId: 'wallet-1',
+      amount: 100000,
+      status: TransactionStatus.PENDING,
+      referenceCode: 'DEP-2',
+      completedAt: null,
+      wallet: { id: 'wallet-1', balance: 50000 },
+    };
+    const completed = {
+      ...pending,
+      status: TransactionStatus.COMPLETED,
+      wallet: { id: 'wallet-1', balance: 150000 },
+    };
+
+    it('credits the wallet once when the gateway confirms payment during polling', async () => {
+      mockPayos.getPaymentInfo = vi.fn().mockResolvedValue({ status: 'PAID', id: 'pay-2' });
+      mockPrisma.transaction.findUnique
+        .mockResolvedValueOnce(pending)
+        .mockResolvedValueOnce(completed);
+
+      const result = await billingService.getTransactionStatus('222');
+
+      expect(mockPrisma.wallet.update).toHaveBeenCalledTimes(1);
+      expect(result.status).toBe(TransactionStatus.COMPLETED);
+      expect(result.currentBalance).toBe(150000);
+    });
+
+    it('does not credit again when the webhook completed the same deposit concurrently', async () => {
+      mockPayos.getPaymentInfo = vi.fn().mockResolvedValue({ status: 'PAID', id: 'pay-2' });
+      mockPrisma.transaction.updateMany.mockResolvedValue({ count: 0 });
+      mockPrisma.transaction.findUnique
+        .mockResolvedValueOnce(pending)
+        .mockResolvedValueOnce(completed);
+
+      const result = await billingService.getTransactionStatus('222');
+
+      expect(mockPrisma.wallet.update).not.toHaveBeenCalled();
+      expect(result.status).toBe(TransactionStatus.COMPLETED);
     });
   });
 

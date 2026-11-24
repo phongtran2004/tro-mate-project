@@ -11,7 +11,48 @@ import {
 } from "@/types/property";
 import { toast } from "sonner";
 import { useAuth } from "@/context/AuthContext";
-import { useGetMyPropertiesQuery } from "@/store/api/propertyApi";
+import {
+  useGetMyPropertiesQuery,
+  useCreatePropertyMutation,
+  useCreateRoomMutation,
+  useUpdateRoomMutation,
+} from "@/store/api/propertyApi";
+import { PROVINCES } from "@/lib/constants";
+
+/** Thông tin nhà trọ được lưu xuống máy chủ khi thêm từ trang "Dãy trọ & phòng" (UC12). */
+export interface NewPropertyInput {
+  name: string;
+  address: string;
+  ward: string;
+  district: string;
+  province: string;
+  latitude?: number;
+  longitude?: number;
+}
+
+/** Thông tin phòng được lưu xuống máy chủ (giá thuê thuộc về tin đăng, không thuộc phòng). */
+export interface RoomInput {
+  roomNumber: string;
+  floor: number;
+  area: number;
+}
+
+/** Lỗi RTK Query trả về khi máy chủ từ chối yêu cầu. */
+type ApiError = { status?: number | string; data?: { message?: string | string[] } };
+
+const DUPLICATE_ROOM_MESSAGE = "Số phòng này đã tồn tại trong dãy trọ. Vui lòng nhập số phòng khác!";
+
+/** Lấy thông báo lỗi từ phản hồi của máy chủ; `conflictMessage` dùng khi dữ liệu bị trùng (409). */
+function apiErrorMessage(err: unknown, fallback: string, conflictMessage?: string): string {
+  const e = (err ?? {}) as ApiError;
+  if (e.status === 409 && conflictMessage) return conflictMessage;
+  const m = e.data?.message;
+  if (Array.isArray(m)) return m.join(", ");
+  return m || fallback;
+}
+
+/** Bỏ tiền tố "Phòng " mà giao diện thêm vào khi hiển thị số phòng. */
+const cleanRoomNumber = (value: string) => value.replace(/^Phòng\s+/i, "").trim();
 
 interface PropertyContextType {
   properties: RentalProperty[];
@@ -37,6 +78,12 @@ interface PropertyContextType {
   removeRoommateFromRoom: (propertyId: string, roomId: string, roommateId: string) => void;
   updateTenantInfo: (propertyId: string, roomId: string, tenantData: Partial<TenantInfo>) => void;
   addUtilityRecord: (propertyId: string, roomId: string, utility: UtilityIndex) => void;
+  /** Lưu nhà trọ mới xuống máy chủ; trả về nhà trọ đã tạo hoặc null nếu thất bại. */
+  createPropertyRemote: (input: NewPropertyInput) => Promise<RentalProperty | null>;
+  /** Lưu phòng mới xuống máy chủ; trả về true nếu thành công. */
+  createRoomRemote: (propertyId: string, input: RoomInput) => Promise<boolean>;
+  /** Cập nhật số phòng, tầng, diện tích xuống máy chủ; trả về true nếu thành công. */
+  updateRoomRemote: (roomId: string, input: Partial<RoomInput>) => Promise<boolean>;
 }
 
 const PropertyContext = createContext<PropertyContextType | undefined>(undefined);
@@ -46,6 +93,74 @@ export function PropertyProvider({ children }: { children: React.ReactNode }) {
   const { data: apiProperties, isLoading } = useGetMyPropertiesQuery(undefined, {
     skip: !isAuthenticated,
   });
+  const [createPropertyMutation] = useCreatePropertyMutation();
+  const [createRoomMutation] = useCreateRoomMutation();
+  const [updateRoomMutation] = useUpdateRoomMutation();
+
+  const createPropertyRemote = async (input: NewPropertyInput): Promise<RentalProperty | null> => {
+    if (!input.name.trim() || !input.address.trim()) {
+      toast.error("Vui lòng nhập tên và địa chỉ dãy trọ!");
+      return null;
+    }
+    // Chưa ghim vị trí: dùng tọa độ trung tâm tỉnh/thành để nhà trọ vẫn hiển thị đúng khu vực
+    const center =
+      PROVINCES.find((p) => p.name === input.province)?.coordinates || { lat: 10.7769, lng: 106.7009 };
+    try {
+      const created = await createPropertyMutation({
+        name: input.name.trim(),
+        address: input.address.trim(),
+        ward: input.ward || "",
+        district: input.district || "",
+        province: input.province || "TP. Hồ Chí Minh",
+        latitude: input.latitude ?? center.lat,
+        longitude: input.longitude ?? center.lng,
+      }).unwrap();
+      setSelectedProperty(created);
+      return created;
+    } catch (err) {
+      toast.error(apiErrorMessage(err, "Không thể lưu dãy trọ. Vui lòng thử lại!"));
+      return null;
+    }
+  };
+
+  const createRoomRemote = async (propertyId: string, input: RoomInput): Promise<boolean> => {
+    const roomNumber = cleanRoomNumber(input.roomNumber);
+    if (!roomNumber) {
+      toast.error("Vui lòng nhập số/mã phòng!");
+      return false;
+    }
+    try {
+      await createRoomMutation({
+        propertyId,
+        body: {
+          roomNumber,
+          floor: Math.max(0, Math.round(input.floor || 0)),
+          area: Math.max(1, Number(input.area) || 1),
+          maxOccupants: 2,
+          roomType: "HOUSE",
+          rentalType: "PRIVATE",
+        },
+      }).unwrap();
+      return true;
+    } catch (err) {
+      toast.error(apiErrorMessage(err, "Không thể lưu phòng. Vui lòng thử lại!", DUPLICATE_ROOM_MESSAGE));
+      return false;
+    }
+  };
+
+  const updateRoomRemote = async (roomId: string, input: Partial<RoomInput>): Promise<boolean> => {
+    const body: Record<string, unknown> = {};
+    if (input.roomNumber !== undefined) body.roomNumber = cleanRoomNumber(input.roomNumber);
+    if (input.floor !== undefined) body.floor = Math.max(0, Math.round(input.floor));
+    if (input.area !== undefined) body.area = Math.max(1, Number(input.area) || 1);
+    try {
+      await updateRoomMutation({ roomId, body }).unwrap();
+      return true;
+    } catch (err) {
+      toast.error(apiErrorMessage(err, "Không thể cập nhật phòng. Vui lòng thử lại!", DUPLICATE_ROOM_MESSAGE));
+      return false;
+    }
+  };
 
   const [properties, setProperties] = useState<RentalProperty[]>([]);
   const [selectedProperty, setSelectedProperty] = useState<RentalProperty | null>(null);
@@ -306,6 +421,9 @@ export function PropertyProvider({ children }: { children: React.ReactNode }) {
         removeRoommateFromRoom,
         updateTenantInfo,
         addUtilityRecord,
+        createPropertyRemote,
+        createRoomRemote,
+        updateRoomRemote,
       }}
     >
       {children}

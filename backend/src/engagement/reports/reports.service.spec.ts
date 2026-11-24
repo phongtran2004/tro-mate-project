@@ -100,12 +100,15 @@ describe('ReportsService - Listing Violation Reports', () => {
       const result = await service.create(reporterId, dto);
 
       expect(result).toEqual(createdReport);
-      expect(prisma.report.create).toHaveBeenCalledWith({
-        data: {
-          ...dto,
-          reporterId,
-        },
-      });
+      // the service also loads the listing and reporter (include) to notify administrators
+      expect(prisma.report.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: {
+            ...dto,
+            reporterId,
+          },
+        }),
+      );
     });
   });
 

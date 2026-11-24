@@ -59,10 +59,8 @@ export function PropertyManager() {
     properties,
     selectedProperty,
     setSelectedProperty,
-    addProperty,
     updateProperty,
     deleteProperty,
-    addRoomUnit,
     updateRoomUnit,
     deleteRoomUnit,
     assignTenant,
@@ -72,7 +70,11 @@ export function PropertyManager() {
     removeRoommateFromRoom,
     updateTenantInfo,
     addUtilityRecord,
+    createPropertyRemote,
+    createRoomRemote,
+    updateRoomRemote,
   } = useProperty();
+  const [isSavingProperty, setIsSavingProperty] = useState(false);
 
   const { createInvoice } = useInvoice();
 
@@ -95,8 +97,6 @@ export function PropertyManager() {
   const [propProvince, setPropProvince] = useState("TP. Hồ Chí Minh");
   const [propDistrict, setPropDistrict] = useState("Quận Tân Phú");
   const [propWard, setPropWard] = useState("Phường Tây Thạnh");
-  const [propFloors, setPropFloors] = useState(3);
-  const [propTotalRooms, setPropTotalRooms] = useState(10);
   const [propElectricityRate, setPropElectricityRate] = useState(3500);
   const [propWaterRate, setPropWaterRate] = useState(80000);
 
@@ -152,61 +152,65 @@ export function PropertyManager() {
   const [waterEnd, setWaterEnd] = useState(15);
   const [autoGenerateInvoice, setAutoGenerateInvoice] = useState(true);
 
-  const handleAddPropertySubmit = (e: React.FormEvent) => {
+  // UC12: thêm dãy trọ, thêm và cập nhật phòng được lưu xuống máy chủ
+  const handleAddPropertySubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!propName || !propAddress) {
+    if (!propName.trim() || !propAddress.trim()) {
       toast.error("Vui lòng nhập tên và địa chỉ dãy trọ!");
       return;
     }
-    const newP = addProperty({
+    if (isSavingProperty) return;
+    setIsSavingProperty(true);
+    const newP = await createPropertyRemote({
       name: propName,
       address: propAddress,
       province: propProvince,
       district: propDistrict,
       ward: propWard,
-      totalFloors: propFloors,
-      totalRooms: propTotalRooms,
-      electricityRatePerUnit: propElectricityRate,
-      waterRatePerUnit: propWaterRate,
-      defaultInternetFee: 80000,
-      defaultServiceFee: 50000,
     });
+    setIsSavingProperty(false);
+    if (!newP) return;
     toast.success(`Đã thêm dãy trọ: ${newP.name}`);
     setIsAddPropModalOpen(false);
     setPropName("");
     setPropAddress("");
   };
 
-  const handleAddRoomSubmit = (e: React.FormEvent) => {
+  const handleAddRoomSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedProperty || !roomNumber) {
+    if (!selectedProperty || !roomNumber.trim()) {
       toast.error("Vui lòng nhập số/mã phòng!");
       return;
     }
-
-    addRoomUnit(selectedProperty.id, {
+    if (isSavingProperty) return;
+    setIsSavingProperty(true);
+    const ok = await createRoomRemote(selectedProperty.id, {
       roomNumber,
       floor: roomFloor,
       area: roomArea,
-      basePrice: roomBasePrice,
-      depositRequired: roomBasePrice,
-      status: "VACANT",
-      amenities: ["gac-lung", "dieu-hoa", "wc-rieng"],
     });
+    setIsSavingProperty(false);
+    if (!ok) return;
 
     toast.success(`Đã thêm phòng ${roomNumber} vào ${selectedProperty.name}`);
     setIsAddRoomModalOpen(false);
     setRoomNumber("");
   };
 
-  const handleEditRoomSubmit = (e: React.FormEvent) => {
+  const handleEditRoomSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedProperty || !activeRoom) return;
-
-    updateRoomUnit(selectedProperty.id, activeRoom.id, {
+    if (isSavingProperty) return;
+    setIsSavingProperty(true);
+    const ok = await updateRoomRemote(activeRoom.id, {
       roomNumber: editRoomNumber,
       floor: editRoomFloor,
       area: editRoomArea,
+    });
+    setIsSavingProperty(false);
+    if (!ok) return;
+    // giá thuê, tiền cọc thuộc về tin đăng; giữ cho phần quản lý hóa đơn trên trang
+    updateRoomUnit(selectedProperty.id, activeRoom.id, {
       basePrice: editRoomBasePrice,
       depositRequired: editRoomDeposit,
     });

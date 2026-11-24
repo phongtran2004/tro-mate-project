@@ -134,6 +134,31 @@ export function AuthModal({
     regPassword.length >= 8 &&
     agreeTerms;
 
+  // Thông báo lỗi ngay dưới từng ô (nút "Đăng ký" bị khóa khi biểu mẫu chưa hợp lệ,
+  // nên người dùng cần biết ô nào chưa đạt yêu cầu)
+  const regErrors = {
+    name:
+      regFullName.length > 0 && regFullName.trim().length < 2
+        ? "Họ và tên phải có tối thiểu 2 ký tự"
+        : "",
+    email:
+      regEmail.trim().length > 0 && !emailRegex.test(regEmail.trim())
+        ? "Địa chỉ email không hợp lệ"
+        : "",
+    phone:
+      regPhone.trim().length > 0 && !phoneRegex.test(regPhone.trim())
+        ? "Số điện thoại không đúng định dạng di động Việt Nam (10 số, đầu 03, 05, 07, 08, 09)"
+        : "",
+    password:
+      regPassword.length > 0 && regPassword.length < 8
+        ? "Mật khẩu phải có độ dài tối thiểu 8 ký tự"
+        : "",
+  };
+  const regInputClass = (hasError: boolean) =>
+    `w-full pl-10 pr-3.5 py-2.5 text-xs sm:text-sm font-medium bg-white border ${
+      hasError ? "border-red-400" : "border-slate-300"
+    } rounded-xl focus:border-[#e03c31] focus:ring-1 focus:ring-red-100 outline-none transition-all placeholder:text-slate-400 text-slate-900`;
+
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!phoneOrEmail.trim()) {
@@ -529,9 +554,12 @@ export function AuthModal({
                       placeholder="Họ và tên của bạn"
                       value={regFullName}
                       onChange={(e) => setRegFullName(e.target.value)}
-                      className="w-full pl-10 pr-3.5 py-2.5 text-xs sm:text-sm font-medium bg-white border border-slate-300 rounded-xl focus:border-[#e03c31] focus:ring-1 focus:ring-red-100 outline-none transition-all placeholder:text-slate-400 text-slate-900"
+                      className={regInputClass(!!regErrors.name)}
                     />
                   </div>
+                  {regErrors.name && (
+                    <p className="-mt-2 pl-1 text-[11px] text-red-600">{regErrors.name}</p>
+                  )}
 
                   <div className="relative">
                     <div className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">
@@ -542,9 +570,12 @@ export function AuthModal({
                       placeholder="Địa chỉ Email"
                       value={regEmail}
                       onChange={(e) => setRegEmail(e.target.value)}
-                      className="w-full pl-10 pr-3.5 py-2.5 text-xs sm:text-sm font-medium bg-white border border-slate-300 rounded-xl focus:border-[#e03c31] focus:ring-1 focus:ring-red-100 outline-none transition-all placeholder:text-slate-400 text-slate-900"
+                      className={regInputClass(!!regErrors.email)}
                     />
                   </div>
+                  {regErrors.email && (
+                    <p className="-mt-2 pl-1 text-[11px] text-red-600">{regErrors.email}</p>
+                  )}
 
                   <div className="relative">
                     <div className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">
@@ -555,9 +586,12 @@ export function AuthModal({
                       placeholder="Số điện thoại đăng ký"
                       value={regPhone}
                       onChange={(e) => setRegPhone(e.target.value)}
-                      className="w-full pl-10 pr-3.5 py-2.5 text-xs sm:text-sm font-medium bg-white border border-slate-300 rounded-xl focus:border-[#e03c31] focus:ring-1 focus:ring-red-100 outline-none transition-all placeholder:text-slate-400 text-slate-900"
+                      className={regInputClass(!!regErrors.phone)}
                     />
                   </div>
+                  {regErrors.phone && (
+                    <p className="-mt-2 pl-1 text-[11px] text-red-600">{regErrors.phone}</p>
+                  )}
 
                   <div className="relative">
                     <div className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">
@@ -568,9 +602,12 @@ export function AuthModal({
                       placeholder="Thiết lập mật khẩu (tối thiểu 8 ký tự)"
                       value={regPassword}
                       onChange={(e) => setRegPassword(e.target.value)}
-                      className="w-full pl-10 pr-3.5 py-2.5 text-xs sm:text-sm font-medium bg-white border border-slate-300 rounded-xl focus:border-[#e03c31] focus:ring-1 focus:ring-red-100 outline-none transition-all placeholder:text-slate-400 text-slate-900"
+                      className={regInputClass(!!regErrors.password)}
                     />
                   </div>
+                  {regErrors.password && (
+                    <p className="-mt-2 pl-1 text-[11px] text-red-600">{regErrors.password}</p>
+                  )}
 
                   <div className="flex items-start gap-2 pt-0.5">
                     <input
