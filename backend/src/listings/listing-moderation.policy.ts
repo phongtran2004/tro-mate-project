@@ -32,6 +32,35 @@ export function isModerationViolating(result: ModerationResult): boolean {
   );
 }
 
+export type ModerationOutcome = 'REJECTED' | 'PENDING' | 'PUBLISHED';
+
+/**
+ * Quyết định số phận của tin sau kiểm duyệt:
+ *   - vi phạm            -> REJECTED (từ chối tự động);
+ *   - AI chưa kiểm đủ    -> PENDING  (chờ quản trị viên duyệt, không tự xuất bản);
+ *   - AI kiểm đủ và đạt  -> PUBLISHED.
+ * Vi phạm được xét trước: một tin đã bị quy tắc phát hiện thì bị từ chối dù AI có lỗi hay không.
+ */
+export function decideModerationOutcome(result: ModerationResult): ModerationOutcome {
+  if (isModerationViolating(result)) return 'REJECTED';
+  if (result.needsManualReview) return 'PENDING';
+  return 'PUBLISHED';
+}
+
+/** Kết quả dùng khi không gọi được dịch vụ kiểm duyệt: không có nhận định nào, bắt buộc duyệt tay. */
+export const UNAVAILABLE_MODERATION_RESULT: ModerationResult = {
+  // Điểm trung tính đúng bằng ngưỡng: không có nhận định nào nên không được coi là "điểm thấp = vi phạm"
+  // (như vậy tin vào hàng chờ duyệt tay chứ không bị từ chối oan), cũng không phải điểm tốt.
+  trustScore: MIN_PUBLISHABLE_TRUST_SCORE,
+  riskLevel: 'MEDIUM',
+  flags: [],
+  summary: 'Hệ thống kiểm duyệt AI không phản hồi; tin được chuyển cho quản trị viên duyệt thủ công.',
+  autoReject: false,
+  rejectionReason: null,
+  needsManualReview: true,
+  unverifiedStages: ['IMAGES', 'VIDEO', 'TEXT'],
+};
+
 /** Các trường nội dung mà nếu chủ trọ thay đổi thì tin phải được kiểm duyệt lại. */
 export const MODERATED_CONTENT_FIELDS = [
   'title',

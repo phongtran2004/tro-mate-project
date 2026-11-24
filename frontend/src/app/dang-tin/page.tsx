@@ -243,6 +243,7 @@ function PostListingContent() {
           status={successListing.status}
           rejectionReason={successListing.rejectionReason}
           aiTrustScore={successListing.aiTrustScore}
+          vipDeferred={successListing.vipDeferred}
           onReset={resetForm}
           isEditMode={isEditMode}
         />

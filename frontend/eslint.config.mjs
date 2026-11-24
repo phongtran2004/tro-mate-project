@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
       "react-hooks/set-state-in-effect": "warn",
       "react-hooks/purity": "warn",
       "react-hooks/refs": "warn",
+      // Cùng nhóm khuyến nghị của React Compiler với ba quy tắc trên: nhắc tối ưu, không phải lỗi chạy.
+      "react-hooks/preserve-manual-memoization": "warn",
       "react/no-unescaped-entities": "warn",
       "prefer-const": "warn",
     },
@@ -23,6 +25,12 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Thư viện bên thứ ba đã đóng gói sẵn (MapLibre), không phải mã nguồn của dự án:
+    "public/**",
+    // Báo cáo sinh ra khi chạy kiểm thử:
+    "playwright-report/**",
+    "test-results/**",
+    "coverage/**",
   ]),
 ]);
 

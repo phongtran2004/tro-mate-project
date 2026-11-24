@@ -93,6 +93,7 @@ export function usePostListingForm(options?: UsePostListingFormOptions) {
     status?: string;
     rejectionReason?: string | null;
     aiTrustScore?: number | null;
+    vipDeferred?: boolean;
   } | null>(null);
 
   // Queries & Mutations
@@ -714,6 +715,8 @@ export function usePostListingForm(options?: UsePostListingFormOptions) {
 
         if (effectiveEditStatus === "REJECTED") {
           toast.error(`Bài đăng bị AI từ chối: ${effectiveEditRejectionReason || "Nội dung vi phạm tiêu chuẩn cộng đồng"}`);
+        } else if (effectiveEditStatus === "PENDING") {
+          toast.info("Đã lưu chỉnh sửa. Tin đang chờ quản trị viên duyệt trước khi hiển thị lại.");
         } else {
           toast.success("Cập nhật tin đăng và xuất bản thành công!");
         }
@@ -956,6 +959,7 @@ export function usePostListingForm(options?: UsePostListingFormOptions) {
         status: effectiveStatus,
         rejectionReason: effectiveRejectionReason,
         aiTrustScore: effectiveAiScore,
+        vipDeferred: Boolean(returnedItem?._moderation?.vipDeferred),
       });
 
       // 6. Cập nhật ngay lập tức state đếm tin của user để Header phản hồi tức thì nếu không bị từ chối
@@ -970,6 +974,8 @@ export function usePostListingForm(options?: UsePostListingFormOptions) {
 
       if (effectiveStatus === "REJECTED") {
         toast.error(`Bài đăng bị AI từ chối: ${effectiveRejectionReason || "Nội dung bài đăng không đáp ứng tiêu chuẩn kiểm duyệt."}`);
+      } else if (effectiveStatus === "PENDING") {
+        toast.info("Tin đăng đã được lưu và đang chờ quản trị viên duyệt.");
       } else {
         toast.success("Đăng tin phòng trọ thành công và đã xuất bản trực tiếp!");
       }

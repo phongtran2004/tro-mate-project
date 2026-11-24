@@ -1,4 +1,4 @@
-import { ForbiddenException, ServiceUnavailableException } from '@nestjs/common';
+import { ForbiddenException } from '@nestjs/common';
 import { ListingStatus, UserRole, VerificationStatus } from '@prisma/client';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -222,14 +222,53 @@ describe('ListingsService.update - authorisation and re-moderation', () => {
     expect(updateData().status).toBe(ListingStatus.REJECTED);
   });
 
-  it('fails closed: a rejected listing is not republished when moderation is unavailable', async () => {
+  it('fails closed: a rejected listing is not republished when moderation is unavailable, it waits for an administrator', async () => {
     stored.status = ListingStatus.REJECTED;
     moderation.moderateListing.mockRejectedValue(new Error('AI timeout'));
 
+    await service.update('listing-1', 'owner-1', UserRole.USER, { title: 'x' } as any);
+
+    const data = updateData();
+    expect(data.status).toBe(ListingStatus.PENDING);
+    expect(data.publishedAt).toBeNull();
+    expect(data.title).toBe('x'); // the landlord's edit is kept
+  });
+
+  it('takes an edited published listing off the site until an administrator reviews it when the AI could not check the new content', async () => {
+    moderation.moderateListing.mockResolvedValue({
+      ...CLEAN,
+      needsManualReview: true,
+      unverifiedStages: ['IMAGES'],
+    });
+
+    await service.update('listing-1', 'owner-1', UserRole.USER, {
+      images: [{ imageUrl: 'https://cdn.test/new.jpg', isCover: true }],
+    } as any);
+
+    expect(updateData().status).toBe(ListingStatus.PENDING);
+    expect(updateData().publishedAt).toBeNull();
+  });
+
+  it('lets an administrator approve a pending listing', async () => {
+    stored.status = ListingStatus.PENDING;
+
+    await service.update('listing-1', 'admin-1', UserRole.ADMIN, {
+      status: ListingStatus.PUBLISHED,
+    } as any);
+
+    expect(updateData().status).toBe(ListingStatus.PUBLISHED);
+    expect(updateData().publishedAt).toBeInstanceOf(Date);
+    expect(moderation.moderateListing).not.toHaveBeenCalled();
+  });
+
+  it('does not let the landlord publish their own pending listing', async () => {
+    stored.status = ListingStatus.PENDING;
+
     await expect(
-      service.update('listing-1', 'owner-1', UserRole.USER, { title: 'x' } as any),
-    ).rejects.toThrow(ServiceUnavailableException);
-    expect(prisma.listing.update).not.toHaveBeenCalled();
+      service.update('listing-1', 'owner-1', UserRole.USER, {
+        status: ListingStatus.PUBLISHED,
+      } as any),
+    ).rejects.toThrow(ForbiddenException);
   });
 
   it('does not call the AI for edits that do not touch moderated content', async () => {

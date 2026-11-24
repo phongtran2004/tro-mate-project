@@ -391,7 +391,7 @@ Hệ thống tích hợp Module AI đa phương thức cấp doanh nghiệp dự
 - **Two-Tier Platform Knowledge Engine & Deterministic Security Guardrails**: Nắm rõ 100% tính năng Trọ Mate (Nạp ví PayOS, gói đẩy tin VIP, chốt hóa đơn & nhắc nợ Zalo ZNS, đặt lịch xem phòng, đo cự ly bản đồ MapLibre). Chặn đứng tuyệt đối 100% nỗ lực khai thác biến môi trường `.env`, Database Credentials, JWT Secrets hay kỹ thuật Prompt Injection/Jailbreak.
 - **Trợ lý Tạo Tin Đăng Thông Minh 3 Phong Cách (`AITitleDescModal.tsx` & `AiListingGeneratorService`)**: Hỗ trợ đầy đủ 3 phong cách (Lịch sự & Chuyên nghiệp, Trẻ trung & Sinh viên, Ngắn gọn & Súc tích) kèm định dạng tiền tệ chuyên nghiệp, đồng bộ 100% giữa Frontend UI và Backend API.
 - **Two-Stage RAG & Business-Aware Ranking**: Khi tìm phòng qua Chatbot (`/tro-mate-ai`), hệ thống truy vấn trực tiếp từ PostgreSQL với Lean Projection (3-5ms), kết hợp hệ số tăng điểm ưu tiên cho tin VIP Diamond/Gold, bảo toàn quyền lợi của chủ trọ.
-- **Bộ Kiểm Thử Tự Động Hóa Toàn Diện (`backend/test-ai-automation.js`)**: 24/24 kịch bản kiểm thử (Smoke, Functional, Edge Case, RAG, Slang NLP, Geo-Fencing, Security Guardrail, SLA Latency) đạt tỷ lệ vượt qua **100% PASS** với độ trễ trung bình ~1120ms (đáp ứng xuất sắc SLA < 3000ms).
+- **Bộ Kiểm Thử Tự Động Hóa Toàn Diện (`backend/scripts/ai-eval/test-ai-automation.js`)**: 24/24 kịch bản kiểm thử (Smoke, Functional, Edge Case, RAG, Slang NLP, Geo-Fencing, Security Guardrail, SLA Latency) đạt tỷ lệ vượt qua **100% PASS** với độ trễ trung bình ~1120ms (đáp ứng xuất sắc SLA < 3000ms).
 
 ---
 
@@ -912,7 +912,7 @@ npm install
 # 1. Sinh mã TypeScript Client cho Prisma
 npx prisma generate
 
-# 2. Chạy Migration tạo 26 bảng vào PostgreSQL
+# 2. Chạy Migration tạo 28 bảng vào PostgreSQL
 npx prisma migrate dev
 
 # 3. Nạp dữ liệu mẫu ban đầu (Admin, Tiện ích, Gói dịch vụ, Phòng mẫu)
@@ -972,6 +972,12 @@ npm run lint
 
 # 7. Build thử nghiệm Production
 npm run build
+
+# 8. Kiểm thử tích hợp trên PostgreSQL thật (bất biến về tiền & vòng đời tin đăng khi có yêu cầu đồng thời)
+#    Cần một cơ sở dữ liệu RIÊNG có tên kết thúc bằng "_test" (bộ kiểm thử từ chối chạy trên DB khác):
+#      docker exec tro_mate_postgres psql -U postgres -c "CREATE DATABASE tro_mate_test"
+#      $env:DATABASE_URL="postgresql://postgres:postgres@localhost:5432/tro_mate_test?schema=public"; npx prisma migrate deploy
+$env:TEST_DATABASE_URL="postgresql://postgres:postgres@localhost:5432/tro_mate_test?schema=public"; npm run test:integration
 ```
 
 ---
@@ -1240,6 +1246,22 @@ cd frontend && npm run lint && npm run type-check && npm run test
 ---
 
 ## 📝 14. Nhật ký cập nhật kiến trúc (Changelog)
+
+- **2026-11-25 (Milestone 12 - Vá lỗ hổng tiền & xác thực, Hàng chờ duyệt khi AI gián đoạn, Kiểm thử tích hợp)**:
+  - ✅ **An toàn ví & thanh toán**:
+    - Giả lập thanh toán (`mock-complete`) chỉ chạy ở chế độ mock và chỉ cho chủ giao dịch nạp tiền; webhook bị từ chối ở chế độ mock, ở chế độ thật phải đúng mã thành công và đúng số tiền.
+    - Rút tiền: trừ ví có điều kiện và ghi giao dịch `PENDING` **trước** khi chi qua PayOS; cổng từ chối thì hoàn lại đúng một lần, kết quả không rõ thì giữ `PENDING` chờ đối soát.
+    - Đẩy tin Spotlight: xét lượt miễn phí, trừ ví, dùng voucher trong một transaction có khóa dòng ví; không còn dùng trùng lượt miễn phí hay trừ quá số dư.
+  - ✅ **Xác thực & phân quyền**:
+    - Firebase ID token được kiểm chữ ký (RS256), hạn dùng, `aud`/`iss` theo `FIREBASE_PROJECT_ID`. Mã OTP thử `123456` và `debugOtp` chỉ có khi bật `OTP_DEV_BYPASS=true` ngoài production; OTP có giới hạn 5 lần sai và chờ 60 giây giữa hai lần gửi.
+    - `JWT_ACCESS_SECRET` / `JWT_REFRESH_SECRET` là bắt buộc (tối thiểu 32 ký tự). Trợ lý AI và xem trước tin không còn tin token chưa kiểm chữ ký. Phòng socket (`user_<id>`, `admin_room`) chỉ vào được bằng token hợp lệ.
+    - Chủ trọ không thể tự đặt `isVerified`, không thể tự đăng lại tin `REJECTED` hoặc tin bị quản trị viên ẩn; sửa nội dung thì tin được kiểm duyệt lại trên toàn bộ nội dung.
+  - ✅ **Kiểm duyệt AI "fail closed" với hàng chờ quản trị viên**:
+    - Ba kết cục: vi phạm → `REJECTED`; AI kiểm đủ và đạt → `PUBLISHED`; AI **chưa kiểm đủ** (lỗi, hết thời gian, ngắt mạch, thiếu khóa, trả về sai định dạng) → `PENDING`, hiển thị ở tab **Chờ duyệt** của trang quản trị tin đăng.
+    - Tin `REJECTED` / `PENDING` không bị trừ phí VIP. Nội dung người dùng được đưa vào prompt dưới dạng dữ liệu JSON kèm quy tắc chống chèn lệnh; mô tả được kiểm tới 3.000 ký tự.
+  - ✅ **Vòng đời tin đăng** (`ListingsService.runListingLifecycle`, chạy mỗi phút): gói VIP hết hạn → về hạng thường nhưng tin vẫn hiển thị nếu còn hạn; tin hết hạn có bật tự động đăng lại → gia hạn đúng thời hạn gốc; còn lại → `EXPIRED`. `durationDays` tối đa 90.
+  - ✅ **Kiểm thử & CI**: thêm kiểm thử tích hợp trên PostgreSQL thật (`npm run test:integration`, thư mục `backend/test/integration`); CI chạy trên `dev` và `main`, áp migration lên DB trống rồi chạy kiểm thử tích hợp. Các script đánh giá AI cũ chuyển vào `backend/scripts/ai-eval/`.
+  - ✅ **Giao diện**: lưu tiện ích khi đăng tin mới; bỏ tin mẫu và số liệu không có nguồn; biểu đồ chủ trọ chỉ dùng số khách liên hệ thật; trang lỗi và trang 404; nhãn "Tính năng thử nghiệm" cho hóa đơn và quản lý người thuê; danh sách tin toàn cục chỉ tải ở trang cần dùng.
 
 - **2026-10-13 (Milestone 11 - Đo lường Khách hàng Đa kênh, Đếm Lượt Xem Tin Real-time & Chuẩn hóa Dashboard Analytics)**:
   - ✅ **Hệ thống Đếm Lượt Xem Tin Đăng Real-time (Single Source of Truth)**:

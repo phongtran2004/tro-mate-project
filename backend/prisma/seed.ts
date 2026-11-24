@@ -42,8 +42,17 @@ async function main() {
   // ==========================================
   // 1. SEED USERS (Admin, Landlord, Renter)
   // ==========================================
-  const adminPasswordHash = await bcrypt.hash('Admin@123456', 10);
-  const userPasswordHash = await bcrypt.hash('User@123456', 10);
+  // Mật khẩu mặc định bên dưới là công khai (ghi trong mã nguồn và tệp tài khoản thử), chỉ dành cho
+  // máy phát triển và bản demo. Trên môi trường production bắt buộc cung cấp mật khẩu riêng qua
+  // biến môi trường, nếu không lệnh seed dừng lại thay vì tạo tài khoản quản trị với mật khẩu ai cũng biết.
+  const isProduction = process.env.NODE_ENV === 'production';
+  if (isProduction && (!process.env.SEED_ADMIN_PASSWORD || !process.env.SEED_USER_PASSWORD)) {
+    throw new Error(
+      'Refusing to seed production with the public default passwords: set SEED_ADMIN_PASSWORD and SEED_USER_PASSWORD.',
+    );
+  }
+  const adminPasswordHash = await bcrypt.hash(process.env.SEED_ADMIN_PASSWORD || 'Admin@123456', 10);
+  const userPasswordHash = await bcrypt.hash(process.env.SEED_USER_PASSWORD || 'User@123456', 10);
 
   // 1.1 Admin (admin@tromate.vn / 0901234567 / Admin@123456)
   const admin = await prisma.user.upsert({

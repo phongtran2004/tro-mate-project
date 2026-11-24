@@ -19,7 +19,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:cov": "vitest run --coverage",
-    "test:ai": "node test-ai-automation.js"
+    "test:integration": "vitest run --config vitest.integration.config.ts",
+    "test:ai": "node scripts/ai-eval/test-ai-automation.js"
   },
   "prisma": {
     "seed": "ts-node prisma/seed.ts"

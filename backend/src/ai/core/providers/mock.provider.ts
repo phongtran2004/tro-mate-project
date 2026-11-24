@@ -5,6 +5,7 @@ import { RESTRICTED_PHRASES } from '../../constants/moderation-rules.data';
 @Injectable()
 export class MockLlmProvider implements ILlmProvider {
   readonly name = 'MockLlmProvider';
+  readonly isFallback = true;
   private readonly logger = new Logger(MockLlmProvider.name);
 
   isAvailable(): boolean {

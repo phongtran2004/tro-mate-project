@@ -13,6 +13,11 @@ export interface InlineImagePart {
 
 export interface ILlmProvider {
   readonly name: string;
+  /**
+   * true với nhà cung cấp dự phòng (không phải mô hình AI thật). Kết quả từ nhà cung cấp dự phòng
+   * không được coi là một lần kiểm duyệt AI hợp lệ.
+   */
+  readonly isFallback?: boolean;
   isAvailable(): boolean;
 
   generateText(prompt: string, options?: LlmCallOptions): Promise<string>;

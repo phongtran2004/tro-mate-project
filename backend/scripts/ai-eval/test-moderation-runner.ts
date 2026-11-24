@@ -1,6 +1,6 @@
-import { AiModerationService, ModerationInput } from './src/ai/services/ai-moderation.service';
-import { CircuitBreakerService } from './src/ai/core/circuit-breaker.service';
-import { MockLlmProvider } from './src/ai/core/providers/mock.provider';
+import { AiModerationService, ModerationInput } from '../../src/ai/services/ai-moderation.service';
+import { CircuitBreakerService } from '../../src/ai/core/circuit-breaker.service';
+import { MockLlmProvider } from '../../src/ai/core/providers/mock.provider';
 
 async function runTestSuite() {
   console.log('══════════════════════════════════════════════════════════════════');

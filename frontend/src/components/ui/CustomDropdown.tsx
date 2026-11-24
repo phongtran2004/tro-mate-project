@@ -50,6 +50,13 @@ export function CustomDropdown({
   const displayLabel = selectedOption ? selectedOption.label : placeholder;
   const isPlaceholder = !selectedOption || selectedOption.value === "";
 
+  const isHero = variant === "hero-dark";
+  const isForm = variant === "form";
+
+  // Auto-enable search if there are many options in form mode, or if explicitly requested
+  const isSearchEnabled =
+    searchable !== undefined ? searchable : isForm && options.length > 8;
+
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
@@ -71,13 +78,6 @@ export function CustomDropdown({
       document.removeEventListener("mousedown", handleClickOutside);
     };
   }, [isOpen]);
-
-  const isHero = variant === "hero-dark";
-  const isForm = variant === "form";
-
-  // Auto-enable search if there are many options in form mode, or if explicitly requested
-  const isSearchEnabled =
-    searchable !== undefined ? searchable : isForm && options.length > 8;
 
   const filteredOptions = useMemo(() => {
     if (!searchQuery.trim()) return options;

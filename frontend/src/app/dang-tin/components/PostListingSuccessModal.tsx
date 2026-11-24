@@ -10,6 +10,7 @@ import {
   MapPin,
   XCircle,
   AlertTriangle,
+  Clock,
   Edit3,
   ExternalLink,
 } from "lucide-react";
@@ -29,6 +30,8 @@ interface PostListingSuccessModalProps {
   status?: string;
   rejectionReason?: string | null;
   aiTrustScore?: number | null;
+  /** Gói VIP đã chọn chưa được kích hoạt và chưa bị trừ tiền (tin bị từ chối hoặc đang chờ duyệt). */
+  vipDeferred?: boolean;
   onReset: () => void;
   isEditMode?: boolean;
 }
@@ -42,13 +45,17 @@ export const PostListingSuccessModal: React.FC<PostListingSuccessModalProps> = (
   address,
   status = "PUBLISHED",
   rejectionReason = null,
+  vipDeferred = false,
   onReset,
   isEditMode = false,
 }) => {
   const isRejected = status === "REJECTED";
+  // AI chưa kiểm duyệt đầy đủ nên tin chờ quản trị viên duyệt, chưa hiển thị công khai
+  const isPending = status === "PENDING";
+  const isLive = !isRejected && !isPending;
 
   useEffect(() => {
-    if (isOpen && !isRejected) {
+    if (isOpen && isLive) {
       try {
         confetti({
           particleCount: 70,
@@ -59,7 +66,7 @@ export const PostListingSuccessModal: React.FC<PostListingSuccessModalProps> = (
         // Safe fallback
       }
     }
-  }, [isOpen, isRejected]);
+  }, [isOpen, isLive]);
 
   return (
     <Modal
@@ -72,6 +79,13 @@ export const PostListingSuccessModal: React.FC<PostListingSuccessModalProps> = (
             <XCircle className="w-5 h-5 text-rose-600 shrink-0" />
             <span className="font-bold text-base">
               {isEditMode ? "Cập nhật bài đăng bị từ chối" : "Bài đăng bị từ chối"}
+            </span>
+          </div>
+        ) : isPending ? (
+          <div className="flex items-center gap-2 text-amber-700">
+            <Clock className="w-5 h-5 text-amber-600 shrink-0" />
+            <span className="font-bold text-base">
+              {isEditMode ? "Bài đăng đã lưu, đang chờ duyệt" : "Bài đăng đang chờ duyệt"}
             </span>
           </div>
         ) : (
@@ -100,6 +114,22 @@ export const PostListingSuccessModal: React.FC<PostListingSuccessModalProps> = (
               </p>
               <p className="text-[11px] text-rose-600 mt-1">
                 Bài đăng đã được lưu vào hệ thống ở trạng thái từ chối. Bạn vui lòng chỉnh sửa lại nội dung để được xét duyệt lại.
+              </p>
+            </div>
+          </div>
+        ) : isPending ? (
+          <div className="flex items-start gap-3 p-3.5 rounded-xl bg-amber-50 border border-amber-200">
+            <div className="size-8 rounded-lg bg-amber-100 flex items-center justify-center shrink-0 text-amber-700 mt-0.5">
+              <Clock className="size-4" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <h4 className="text-xs font-bold text-amber-950">
+                Tin đăng đã được lưu và đang chờ quản trị viên duyệt
+              </h4>
+              <p className="text-[11.5px] text-amber-900/90 mt-0.5 leading-relaxed">
+                Hệ thống AI hiện chưa kiểm duyệt đầy đủ được nội dung, hình ảnh hoặc video của tin này,
+                nên tin được chuyển cho quản trị viên duyệt thủ công. Tin sẽ hiển thị công khai ngay sau
+                khi được duyệt và bạn sẽ nhận được thông báo.
               </p>
             </div>
           </div>
@@ -146,8 +176,15 @@ export const PostListingSuccessModal: React.FC<PostListingSuccessModalProps> = (
 
           <div className="flex items-center justify-between">
             <span className="text-slate-500 font-medium">Gói hiển thị:</span>
-            <VipBadge tier={tier} />
+            <VipBadge tier={vipDeferred ? "NORMAL" : tier} />
           </div>
+
+          {vipDeferred && (
+            <p className="text-[11px] leading-relaxed text-slate-600">
+              Gói VIP bạn chọn <strong>chưa được kích hoạt và chưa bị trừ tiền</strong>. Bạn có thể
+              nâng cấp gói trong Quản lý tin đăng sau khi tin được hiển thị.
+            </p>
+          )}
 
           {address && (
             <div className="flex items-start justify-between gap-2.5 pt-2 border-t border-slate-200/80">
@@ -163,7 +200,7 @@ export const PostListingSuccessModal: React.FC<PostListingSuccessModalProps> = (
         </div>
 
         {/* Thông báo tin đã trực tuyến */}
-        {!isRejected && (
+        {isLive && (
           <div className="flex items-center gap-2 p-2.5 rounded-lg bg-emerald-50/70 border border-emerald-200/60 text-[11.5px] text-emerald-900">
             <Sparkles className="size-4 text-emerald-600 shrink-0" />
             <span>

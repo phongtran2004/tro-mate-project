@@ -4,7 +4,6 @@ import {
   Injectable,
   Logger,
   NotFoundException,
-  ServiceUnavailableException,
 } from '@nestjs/common';
 import {
   ListingPackageTier,
@@ -22,11 +21,14 @@ import {
 } from '@prisma/client';
 import { UpgradeListingDto } from './dto/upgrade-listing.dto';
 import { paginate } from '../common/interfaces/paginated-result.interface';
+import { randomUUID } from 'node:crypto';
 import { rethrowPrismaError } from '../common/prisma-error.util';
 import {
   assertOwnerStatusChange,
+  decideModerationOutcome,
   hasModeratedContentChange,
-  isModerationViolating,
+  ModerationOutcome,
+  UNAVAILABLE_MODERATION_RESULT,
 } from './listing-moderation.policy';
 import { PrismaService } from '../prisma/prisma.service';
 import {
@@ -34,6 +36,7 @@ import {
   ListingQueryDto,
   RequestVerificationDto,
   UpdateListingDto,
+  MAX_LISTING_DURATION_DAYS,
 } from './dto/listing.dto';
 import { QueryParserService } from './search/query-parser.service';
 import { ParsedSearchQuery } from './search/search.types';
@@ -51,7 +54,9 @@ const listingInclude = {
   images: { orderBy: { sortOrder: 'asc' as const } },
   room: { include: { amenities: true, property: true } },
   packagePurchases: {
-    where: { status: 'ACTIVE' as const, expiredAt: { gt: new Date() } },
+    // Gói hết hạn được chuyển sang EXPIRED bởi runListingLifecycle, nên chỉ cần lọc theo trạng thái.
+    // (Không so sánh với new Date() ở đây: hằng này chỉ được tính một lần khi nạp module.)
+    where: { status: 'ACTIVE' as const },
     include: { listingPackage: true },
     orderBy: { createdAt: 'desc' as const },
     take: 1,
@@ -65,6 +70,35 @@ const listingInclude = {
     },
   },
   _count: { select: { favorites: true, leads: true } },
+};
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const DEFAULT_LISTING_DURATION_DAYS = 30;
+/** Khoảng cách tối thiểu giữa hai lần chạy vòng đời do lượt tìm kiếm kích hoạt. */
+const LIFECYCLE_MIN_INTERVAL_MS = 60_000;
+/** Đơn giá một lượt đẩy tin Spotlight 60 phút khi hết lượt miễn phí. */
+const BOOST_STANDARD_PRICE = 100000;
+const BOOST_DURATION_MINUTES = 60;
+
+/**
+ * Thời hạn dùng khi tự động đăng lại: bằng thời hạn gốc của tin (expiredAt - publishedAt),
+ * giới hạn trong [1, MAX_LISTING_DURATION_DAYS]; thiếu dữ liệu thì dùng mặc định 30 ngày.
+ */
+export function resolveRepostDurationDays(
+  publishedAt: Date | null,
+  expiredAt: Date | null,
+): number {
+  if (!publishedAt || !expiredAt) return DEFAULT_LISTING_DURATION_DAYS;
+  const days = Math.round((expiredAt.getTime() - publishedAt.getTime()) / DAY_MS);
+  if (!Number.isFinite(days) || days < 1) return DEFAULT_LISTING_DURATION_DAYS;
+  return Math.min(days, MAX_LISTING_DURATION_DAYS);
+}
+
+/** Hành động ghi vào nhật ký kiểm duyệt cho từng kết cục của lần kiểm duyệt tự động. */
+const MODERATION_AUDIT_ACTION: Record<ModerationOutcome, string> = {
+  REJECTED: 'AUTO_REJECT_AI',
+  PENDING: 'AUTO_PENDING_REVIEW',
+  PUBLISHED: 'AUTO_PUBLISH_AI',
 };
 
 @Injectable()
@@ -783,15 +817,10 @@ export class ListingsService {
     const { images, availableFrom, packageCode, durationDays, vipTier, voucherCode, coordinateLat, coordinateLng, ...data } = dto;
     this.validateCoverImages(images);
 
-    // ── TASK 3: AI Pre-moderation Pipeline ──────────────────────────────────
-    let moderation: ModerationResult = {
-      trustScore: 88,
-      riskLevel: 'LOW',
-      flags: [],
-      summary: 'Nội dung phòng trọ hợp lệ, chờ Ban Quản Trị phê duyệt.',
-      autoReject: false,
-      rejectionReason: null,
-    };
+    // ── Kiểm duyệt AI trước khi đăng ───────────────────────────────────────────
+    // Mặc định là "chưa kiểm được": nếu dịch vụ kiểm duyệt không chạy hoặc ném lỗi thì tin KHÔNG
+    // được tự xuất bản mà vào hàng chờ quản trị viên (fail closed).
+    let moderation: ModerationResult = UNAVAILABLE_MODERATION_RESULT;
 
     if (this.aiModerationService) {
       try {
@@ -808,17 +837,19 @@ export class ListingsService {
           videoUrl: (data as any).videoUrl || undefined,
         });
       } catch (err: any) {
-        this.logger.warn(`AI moderation error on listing creation: ${err.message}`);
+        this.logger.error(`AI moderation error on listing creation: ${err.message}`);
       }
     }
 
-    // Đánh giá vi phạm AI nghiêm ngặt: Nếu phát hiện vi phạm (từ cấm, ảnh nhạy cảm, video vi phạm, lừa đảo, rủi ro cao, điểm thấp)
-    // -> TỰ ĐỘNG TỪ CHỐI (REJECTED).
-    // Nếu hợp lệ: TỰ ĐỘNG XUẤT BẢN CÔNG KHAI (PUBLISHED). Không cần Admin duyệt bài thủ công.
-    // Admin chỉ phụ trách thẩm định hồ sơ cấp tích xanh xác thực.
-    const isAiViolating = isModerationViolating(moderation);
+    // Ba kết cục sau kiểm duyệt:
+    //   REJECTED  - phát hiện vi phạm, từ chối tự động;
+    //   PENDING   - AI chưa kiểm đủ (lỗi, hết thời gian, ngắt mạch), chờ quản trị viên duyệt;
+    //   PUBLISHED - AI kiểm đủ và đạt, xuất bản ngay.
+    const outcome = decideModerationOutcome(moderation);
+    const isAiViolating = outcome === 'REJECTED';
+    const isPublished = outcome === 'PUBLISHED';
 
-    const initialStatus = isAiViolating ? ListingStatus.REJECTED : ListingStatus.PUBLISHED;
+    const initialStatus: ListingStatus = ListingStatus[outcome];
     const initialRejectionReason = isAiViolating
       ? moderation.rejectionReason ||
         (moderation.summary
@@ -837,7 +868,11 @@ export class ListingsService {
     const rawTier = (vipTier || packageCode as any || ListingPackageTier.NORMAL) as ListingPackageTier;
     const resolvedTier: ListingPackageTier = rawTier in TIER_PRI ? rawTier : ListingPackageTier.NORMAL;
     const resolvedPriority = TIER_PRI[resolvedTier];
-    const isVip = resolvedTier !== ListingPackageTier.NORMAL;
+    // Chỉ thu phí / dùng quyền lợi VIP khi tin thực sự lên sàn. Tin bị từ chối hoặc đang chờ duyệt
+    // được lưu ở hạng thường và không bị trừ tiền; chủ trọ nâng cấp VIP sau khi tin được hiển thị.
+    const isVipRequested = resolvedTier !== ListingPackageTier.NORMAL;
+    const isVip = isVipRequested && isPublished;
+    const vipDeferred = isVipRequested && !isVip;
 
     // ── NORMAL listing: always free, no wallet debit ───────────────────────
     if (!isVip) {
@@ -861,7 +896,7 @@ export class ListingsService {
             posterId: userId,
             status: initialStatus,
             rejectionReason: initialRejectionReason,
-            publishedAt: isAiViolating ? null : now,
+            publishedAt: isPublished ? now : null,
             expiredAt,
             priorityLevel: 0,
             vipTier: ListingPackageTier.NORMAL,
@@ -895,7 +930,7 @@ export class ListingsService {
             data: {
               listingId: createdListing.id,
               moderatorId: null,
-              action: isAiViolating ? 'AUTO_REJECT_AI' : 'AUTO_PUBLISH_AI',
+              action: MODERATION_AUDIT_ACTION[outcome],
               oldStatus: null,
               newStatus: createdListing.status,
               reason: isAiViolating
@@ -909,38 +944,16 @@ export class ListingsService {
           this.logger.warn(`Failed to create initial moderation history: ${e.message}`);
         }
 
-        if (isAiViolating) {
-          try {
-            await tx.notification.create({
-              data: {
-                userId,
-                type: NotificationType.LISTING,
-                channel: NotificationChannel.IN_APP,
-                title: 'Tin đăng bị từ chối tự động bởi AI ⚠️',
-                content: `Tin đăng "${data.title}" của bạn đã bị từ chối tự động do: ${initialRejectionReason}. Vui lòng chỉnh sửa nội dung/hình ảnh để gửi duyệt lại.`,
-              },
-            });
-          } catch (notifErr: any) {
-            this.logger.warn(`Failed to send auto-reject notification: ${notifErr.message}`);
-          }
-        } else {
-          try {
-            await tx.notification.create({
-              data: {
-                userId,
-                type: NotificationType.LISTING,
-                channel: NotificationChannel.IN_APP,
-                title: 'Tin đăng đã được xuất bản thành công! 🎉',
-                content: `Tin đăng "${data.title}" của bạn đã vượt qua kiểm duyệt AI an toàn và đang hiển thị công khai trên hệ thống.`,
-              },
-            });
-          } catch (notifErr: any) {
-            this.logger.warn(`Failed to send auto-publish notification: ${notifErr.message}`);
-          }
-        }
+        await this.createModerationNotification(tx, {
+          userId,
+          title: data.title,
+          outcome,
+          rejectionReason: initialRejectionReason,
+          vipDeferred,
+        });
 
-        return createdListing;
-      });
+        return Object.assign(createdListing, { _moderation: { outcome, vipDeferred } });
+      }).then((created) => this.announceNewListing(created, outcome));
     }
 
     // ── VIP listing: entitlement-authoritative ────────────────────────────
@@ -1031,7 +1044,7 @@ export class ListingsService {
           posterId: userId,
           status: initialStatus,
           rejectionReason: initialRejectionReason,
-          publishedAt: isAiViolating ? null : now,
+          publishedAt: isPublished ? now : null,
           expiredAt,
           priorityLevel: resolvedPriority,
           vipTier: resolvedTier,
@@ -1111,7 +1124,7 @@ export class ListingsService {
           data: {
             listingId: listing.id,
             moderatorId: null,
-            action: isAiViolating ? 'AUTO_REJECT_AI' : 'AUTO_PUBLISH_AI',
+            action: MODERATION_AUDIT_ACTION[outcome],
             oldStatus: null,
             newStatus: listing.status,
             reason: isAiViolating
@@ -1125,35 +1138,13 @@ export class ListingsService {
         this.logger.warn(`Failed to create initial VIP moderation history: ${e.message}`);
       }
 
-      if (isAiViolating) {
-        try {
-          await tx.notification.create({
-            data: {
-              userId,
-              type: NotificationType.LISTING,
-              channel: NotificationChannel.IN_APP,
-              title: 'Tin đăng VIP bị từ chối tự động bởi AI ⚠️',
-              content: `Tin đăng "${data.title}" của bạn đã bị từ chối tự động do: ${initialRejectionReason}. Vui lòng chỉnh sửa bài viết để gửi duyệt lại.`,
-            },
-          });
-        } catch (notifErr: any) {
-          this.logger.warn(`Failed to send auto-reject notification: ${notifErr.message}`);
-        }
-      } else {
-        try {
-          await tx.notification.create({
-            data: {
-              userId,
-              type: NotificationType.LISTING,
-              channel: NotificationChannel.IN_APP,
-              title: 'Tin đăng VIP đã được xuất bản thành công! 🎉',
-              content: `Tin đăng "${data.title}" của bạn đã vượt qua kiểm duyệt AI an toàn và đang hiển thị nổi bật trên hệ thống.`,
-            },
-          });
-        } catch (notifErr: any) {
-          this.logger.warn(`Failed to send auto-publish notification: ${notifErr.message}`);
-        }
-      }
+      await this.createModerationNotification(tx, {
+        userId,
+        title: data.title,
+        outcome,
+        rejectionReason: initialRejectionReason,
+        vipDeferred: false,
+      });
 
       return Object.assign(listingResult, {
         _pricing: {
@@ -1164,8 +1155,73 @@ export class ListingsService {
           finalAmount: pricePaid,
           quotaConsumed,
         },
+        _moderation: { outcome, vipDeferred: false },
       });
-    });
+    }).then((created) => this.announceNewListing(created, outcome));
+  }
+
+  /** Thông báo trong ứng dụng cho chủ trọ về kết quả kiểm duyệt tin vừa đăng. */
+  private async createModerationNotification(
+    tx: Prisma.TransactionClient,
+    params: {
+      userId: string;
+      title: string;
+      outcome: ModerationOutcome;
+      rejectionReason: string | null;
+      vipDeferred: boolean;
+    },
+  ): Promise<void> {
+    const vipNote = params.vipDeferred
+      ? ' Gói VIP bạn chọn chưa được kích hoạt và chưa bị trừ tiền; bạn có thể nâng cấp sau khi tin được hiển thị.'
+      : '';
+    const messages: Record<ModerationOutcome, { title: string; content: string }> = {
+      REJECTED: {
+        title: 'Tin đăng bị từ chối tự động bởi AI ⚠️',
+        content: `Tin đăng "${params.title}" của bạn đã bị từ chối tự động do: ${params.rejectionReason}. Vui lòng chỉnh sửa nội dung/hình ảnh để gửi duyệt lại.${vipNote}`,
+      },
+      PENDING: {
+        title: 'Tin đăng đang chờ quản trị viên duyệt ⏳',
+        content: `Tin đăng "${params.title}" chưa được hệ thống AI kiểm duyệt đầy đủ nên đã được chuyển cho quản trị viên duyệt thủ công. Tin sẽ hiển thị ngay sau khi được duyệt.${vipNote}`,
+      },
+      PUBLISHED: {
+        title: 'Tin đăng đã được xuất bản thành công! 🎉',
+        content: `Tin đăng "${params.title}" của bạn đã vượt qua kiểm duyệt AI an toàn và đang hiển thị công khai trên hệ thống.`,
+      },
+    };
+    try {
+      await tx.notification.create({
+        data: {
+          userId: params.userId,
+          type: NotificationType.LISTING,
+          channel: NotificationChannel.IN_APP,
+          ...messages[params.outcome],
+        },
+      });
+    } catch (notifErr: any) {
+      this.logger.warn(`Failed to send moderation notification: ${notifErr.message}`);
+    }
+  }
+
+  /** Báo realtime sau khi tin được tạo; tin chờ duyệt xuất hiện ngay trong hàng chờ của quản trị viên. */
+  private announceNewListing<T extends { id: string; title: string; status: ListingStatus; posterId: string }>(
+    created: T,
+    outcome: ModerationOutcome,
+  ): T {
+    if (outcome === 'PENDING') {
+      try {
+        this.realtimeGateway?.notifyListingUpdated(created.posterId, {
+          id: created.id,
+          listingId: created.id,
+          title: created.title,
+          status: created.status,
+          previousStatus: null,
+          posterId: created.posterId,
+        });
+      } catch (e: any) {
+        this.logger.warn(`Failed to broadcast pending listing: ${e.message}`);
+      }
+    }
+    return created;
   }
 
   async update(
@@ -1306,7 +1362,8 @@ export class ListingsService {
           images,
         );
 
-        if (isModerationViolating(recheckModeration)) {
+        const recheckOutcome = decideModerationOutcome(recheckModeration);
+        if (recheckOutcome === 'REJECTED') {
           statusTransitionData = {
             status: ListingStatus.REJECTED,
             publishedAt: null,
@@ -1314,6 +1371,13 @@ export class ListingsService {
               recheckModeration.rejectionReason ||
               recheckModeration.summary ||
               'Nội dung, hình ảnh hoặc video chỉnh sửa vẫn vi phạm tiêu chuẩn cộng đồng do AI phát hiện.',
+          };
+        } else if (recheckOutcome === 'PENDING') {
+          // AI chưa kiểm đủ nội dung mới: gỡ khỏi sàn và chờ quản trị viên duyệt
+          statusTransitionData = {
+            status: ListingStatus.PENDING,
+            publishedAt: null,
+            rejectionReason: null,
           };
         } else if (currentListing.status === ListingStatus.REJECTED) {
           statusTransitionData.status = ListingStatus.PUBLISHED;
@@ -1409,8 +1473,12 @@ export class ListingsService {
           action = 'HIDE';
           reason = reason || 'Tạm ẩn bài đăng';
         } else if (updated.status === ListingStatus.PENDING || dto.status === ListingStatus.PENDING) {
-          action = role === UserRole.ADMIN ? 'RESET_PENDING' : 'RESUBMIT';
-          reason = reason || (role === UserRole.ADMIN ? 'Chuyển về chờ duyệt' : 'Chủ trọ gửi duyệt lại bài đăng');
+          action = role === UserRole.ADMIN ? 'RESET_PENDING' : 'AUTO_PENDING_REVIEW';
+          reason =
+            reason ||
+            (role === UserRole.ADMIN
+              ? 'Chuyển về chờ duyệt'
+              : (updated as any).aiSummary || 'AI chưa kiểm duyệt đầy đủ nội dung chỉnh sửa, chờ quản trị viên duyệt');
         } else if (isVerificationChanged) {
           if (updated.verificationStatus === VerificationStatus.VERIFIED || updated.isVerified) {
             action = 'VERIFY_APPROVE';
@@ -1915,7 +1983,8 @@ export class ListingsService {
 
   /**
    * Chạy kiểm duyệt trên nội dung đầy đủ của tin sau khi áp dụng phần chỉnh sửa. Nếu dịch vụ kiểm
-   * duyệt không chạy được thì từ chối thao tác (fail closed) thay vì cho tin lên sàn khi chưa kiểm.
+   * duyệt không chạy được thì trả về kết quả "chưa kiểm được": tin vào hàng chờ quản trị viên
+   * (fail closed) thay vì lên sàn khi chưa kiểm, và phần chỉnh sửa của chủ trọ vẫn được lưu.
    */
   private async moderateUpdatedContent(
     current: {
@@ -1929,11 +1998,7 @@ export class ListingsService {
     patch: Partial<UpdateListingDto>,
     patchImages: { imageUrl: string }[] | undefined,
   ): Promise<ModerationResult> {
-    if (!this.aiModerationService) {
-      throw new ServiceUnavailableException(
-        'Hệ thống kiểm duyệt tạm thời gián đoạn. Vui lòng thử lại sau.',
-      );
-    }
+    if (!this.aiModerationService) return UNAVAILABLE_MODERATION_RESULT;
     const videoUrl =
       patch.videoUrl !== undefined ? patch.videoUrl : (current.videoUrl ?? undefined);
     try {
@@ -1947,9 +2012,7 @@ export class ListingsService {
       });
     } catch (err: any) {
       this.logger.error(`AI moderation failed while updating a listing: ${err?.message}`);
-      throw new ServiceUnavailableException(
-        'Hệ thống kiểm duyệt tạm thời gián đoạn. Vui lòng thử lại sau.',
-      );
+      return UNAVAILABLE_MODERATION_RESULT;
     }
   }
 
@@ -2015,19 +2078,88 @@ export class ListingsService {
    * Ensures that expired listings (both normal and VIP) are automatically hidden from public search.
    */
   private async syncExpiredListings(): Promise<void> {
+    // Tìm kiếm công khai chỉ kích hoạt vòng đời tối đa một lần mỗi LIFECYCLE_MIN_INTERVAL_MS,
+    // để không chạy câu lệnh cập nhật ở mọi lượt tìm kiếm. Tác vụ định kỳ mới là nguồn chính.
+    if (Date.now() - this.lastLifecycleRunAt < LIFECYCLE_MIN_INTERVAL_MS) return;
     try {
-      await this.prisma.$executeRaw`
-        UPDATE "Listing"
-        SET "status" = 'EXPIRED'::"ListingStatus"
-        WHERE "status" = 'PUBLISHED'
-          AND (
-            ("expiredAt" IS NOT NULL AND "expiredAt" < NOW())
-            OR ("packageExpiredAt" IS NOT NULL AND "packageExpiredAt" < NOW())
-          );
-      `;
+      await this.runListingLifecycle();
     } catch (err: any) {
-      this.logger.warn(`Failed to sync expired listings: ${err?.message || err}`);
+      this.logger.warn(`Failed to run listing lifecycle: ${err?.message || err}`);
     }
+  }
+
+  private lastLifecycleRunAt = 0;
+
+  /**
+   * Vòng đời tin đăng theo thời gian, chạy theo đúng thứ tự sau (an toàn khi chạy lặp lại hoặc
+   * chạy đồng thời vì mọi bước đều là cập nhật có điều kiện):
+   *   1. Gói VIP hết hạn  -> tin trở về hạng thường (vẫn hiển thị nếu tin còn hạn), gói mua -> EXPIRED.
+   *   2. Tin hết hạn có bật tự động đăng lại -> gia hạn thêm đúng thời hạn gốc.
+   *   3. Tin hết hạn còn lại -> EXPIRED.
+   * Bước 2 phải chạy trước bước 3, nếu không tin bật tự động đăng lại sẽ bị chuyển EXPIRED trước
+   * khi kịp gia hạn.
+   */
+  async runListingLifecycle(
+    now: Date = new Date(),
+  ): Promise<{ vipDowngraded: number; reposted: number; expired: number }> {
+    this.lastLifecycleRunAt = Date.now();
+
+    // 1. Gói VIP hết hạn
+    const downgraded = await this.prisma.listing.updateMany({
+      where: {
+        vipTier: { not: ListingPackageTier.NORMAL },
+        packageExpiredAt: { lte: now },
+      },
+      data: {
+        vipTier: ListingPackageTier.NORMAL,
+        priorityLevel: 0,
+        packageExpiredAt: null,
+      },
+    });
+    await this.prisma.listingPackagePurchase.updateMany({
+      where: { status: 'ACTIVE', expiredAt: { lte: now } },
+      data: { status: 'EXPIRED' },
+    });
+
+    // 2. Tự động đăng lại
+    const dueForRepost = await this.prisma.listing.findMany({
+      where: {
+        autoRepostEnabled: true,
+        status: ListingStatus.PUBLISHED,
+        expiredAt: { lte: now },
+      },
+      select: { id: true, title: true, publishedAt: true, expiredAt: true },
+    });
+
+    let reposted = 0;
+    for (const listing of dueForRepost) {
+      const durationDays = resolveRepostDurationDays(listing.publishedAt, listing.expiredAt);
+      const newExpiredAt = new Date(now.getTime() + durationDays * DAY_MS);
+      // So khớp lại expiredAt đã đọc: nếu một tiến trình khác vừa gia hạn tin này thì bỏ qua
+      const claimed = await this.prisma.listing.updateMany({
+        where: {
+          id: listing.id,
+          status: ListingStatus.PUBLISHED,
+          autoRepostEnabled: true,
+          expiredAt: listing.expiredAt,
+        },
+        data: { publishedAt: now, expiredAt: newExpiredAt, lastRepostedAt: now },
+      });
+      if (claimed.count === 1) {
+        reposted++;
+        this.logger.log(
+          `♻️ Auto-reposted: "${listing.title}" (${listing.id}) — extended ${durationDays} days until ${newExpiredAt.toISOString()}`,
+        );
+      }
+    }
+
+    // 3. Hết hạn
+    const expired = await this.prisma.listing.updateMany({
+      where: { status: ListingStatus.PUBLISHED, expiredAt: { lt: now } },
+      data: { status: ListingStatus.EXPIRED },
+    });
+
+    return { vipDowngraded: downgraded.count, reposted, expired: expired.count };
   }
 
   /**
@@ -2077,65 +2209,12 @@ export class ListingsService {
   }
 
   /**
-   * Cron job: Tự động gia hạn các tin đã hết hạn có bật auto-repost.
-   * Tính thời hạn gốc từ (expiredAt - publishedAt), gia hạn thêm đúng số ngày đó.
-   */
-  async processAutoReposts(): Promise<number> {
-    const now = new Date();
-
-    const listings = await this.prisma.listing.findMany({
-      where: {
-        autoRepostEnabled: true,
-        status: ListingStatus.PUBLISHED,
-        expiredAt: { lte: now },
-      },
-      select: {
-        id: true,
-        title: true,
-        publishedAt: true,
-        expiredAt: true,
-      },
-    });
-
-    let repostedCount = 0;
-    const DEFAULT_DURATION_DAYS = 30;
-
-    for (const listing of listings) {
-      // Tính thời hạn gốc (ngày) từ publishedAt → expiredAt
-      let durationDays = DEFAULT_DURATION_DAYS;
-      if (listing.publishedAt && listing.expiredAt) {
-        const diffMs = listing.expiredAt.getTime() - listing.publishedAt.getTime();
-        const diffDays = Math.round(diffMs / (24 * 60 * 60 * 1000));
-        if (diffDays > 0) durationDays = diffDays;
-      }
-
-      const newExpiredAt = new Date(now.getTime() + durationDays * 24 * 60 * 60 * 1000);
-
-      await this.prisma.listing.update({
-        where: { id: listing.id },
-        data: {
-          publishedAt: now,
-          expiredAt: newExpiredAt,
-          lastRepostedAt: now,
-        },
-      });
-
-      repostedCount++;
-      this.logger.log(
-        `♻️ Auto-reposted: "${listing.title}" (${listing.id}) — extended ${durationDays} days until ${newExpiredAt.toISOString()}`,
-      );
-    }
-
-    return repostedCount;
-  }
-
-  /**
    * Lấy thông tin lượt đẩy tin (Spotlight 60 phút) của người dùng:
    * Số lượt miễn phí trong ngày, số lượt đã dùng, số lượt còn lại, số dư ví.
    */
-  async getBoostQuota(userId: string) {
+  async getBoostQuota(userId: string, db: Prisma.TransactionClient = this.prisma) {
     // 1. Kiểm tra gói hội viên đang hoạt động của người dùng
-    const activeSub = await this.prisma.subscription.findFirst({
+    const activeSub = await db.subscription.findFirst({
       where: {
         userId,
         status: 'ACTIVE',
@@ -2168,7 +2247,7 @@ export class ListingsService {
 
     // 2. Đếm số lượt miễn phí đã dùng trong chu kỳ gói hội viên hiện tại
     const subStart = activeSub?.startAt || activeSub?.createdAt || new Date(0);
-    const freeBoostsUsed = await this.prisma.listingBoostHistory.count({
+    const freeBoostsUsed = await db.listingBoostHistory.count({
       where: {
         userId,
         isFree: true,
@@ -2179,12 +2258,12 @@ export class ListingsService {
     const freeBoostsRemaining = Math.max(0, freeBoostsLimit - freeBoostsUsed);
 
     // 3. Lấy số dư ví hiện tại
-    const wallet = await this.prisma.wallet.findUnique({
+    const wallet = await db.wallet.findUnique({
       where: { userId },
       select: { balance: true, status: true },
     });
 
-    const STANDARD_PRICE = 100000; // Đơn giá dịch vụ đẩy tin Spotlight 60 phút: 100.000 VNĐ / lượt
+    const STANDARD_PRICE = BOOST_STANDARD_PRICE;
 
     return {
       freeBoostsLimit,
@@ -2193,7 +2272,7 @@ export class ListingsService {
       freeBoostsRemaining,
       walletBalance: Number(wallet?.balance || 0),
       standardPrice: STANDARD_PRICE,
-      durationMinutes: 60,
+      durationMinutes: BOOST_DURATION_MINUTES,
       quotaPeriod,
       isMember,
     };
@@ -2231,105 +2310,104 @@ export class ListingsService {
       throw new BadRequestException('Chỉ có thể đẩy những bài đăng đang trong trạng thái hiển thị (PUBLISHED)');
     }
 
-    // 1. Kiểm tra quota và chi phí
-    const quota = await this.getBoostQuota(userId);
-    let finalPrice = 0;
-    let isFree = false;
-
-    if (quota.freeBoostsRemaining > 0) {
-      // Dùng lượt miễn phí trong chu kỳ
-      finalPrice = 0;
-      isFree = true;
-    } else {
-      // Hết lượt miễn phí -> Tính phí chuẩn 100.000 VNĐ
-      const STANDARD_PRICE = quota.standardPrice || 100000;
-      let discount = 0;
-
-      if (voucherCode) {
-        // Kiểm tra voucher hợp lệ nếu có nhập
-        const voucher = await this.prisma.membershipVoucher.findFirst({
-          where: {
-            id: voucherCode,
-            userId,
-            status: 'ACTIVE',
-            expiresAt: { gt: new Date() },
-          },
-        });
-        if (voucher) {
-          discount = Math.min(STANDARD_PRICE, Number(voucher.amount));
-        }
-      }
-
-      finalPrice = Math.max(0, STANDARD_PRICE - discount);
-
-      // Kiểm tra số dư ví
-      if (quota.walletBalance < finalPrice) {
-        throw new BadRequestException(
-          `Số dư ví Trọ Mate không đủ (${quota.walletBalance.toLocaleString('vi-VN')} đ < ${finalPrice.toLocaleString('vi-VN')} đ). Vui lòng nạp thêm tiền vào ví để tiếp tục đẩy tin.`,
-        );
-      }
-    }
-
-    // 2. Thực hiện cập nhật trong 1 Database Transaction
     const now = new Date();
 
-    // Tính thời gian hết hạn Spotlight: Nếu đang còn trong thời hạn Spotlight thì cộng dồn thêm 60 phút
-    let newSpotlightExpiresAt: Date;
-    if (listing.spotlightExpiresAt && new Date(listing.spotlightExpiresAt).getTime() > now.getTime()) {
-      newSpotlightExpiresAt = new Date(new Date(listing.spotlightExpiresAt).getTime() + 60 * 60 * 1000);
-    } else {
-      newSpotlightExpiresAt = new Date(now.getTime() + 60 * 60 * 1000);
-    }
-
+    // Toàn bộ việc xét lượt miễn phí, tính giá, trừ ví, dùng voucher và ghi lịch sử nằm trong MỘT
+    // transaction. Khóa dòng ví của người dùng ngay từ đầu để các yêu cầu đẩy tin đồng thời của cùng
+    // một người được xử lý lần lượt: không thể dùng trùng một lượt miễn phí hay trừ ví quá số dư.
     const result = await this.prisma.$transaction(async (tx) => {
-      // A. Cập nhật bài đăng: Đưa lên đầu + Kích hoạt Spotlight 60 phút
-      const updatedListing = await tx.listing.update({
-        where: { id: listingId },
-        data: {
-          lastRepostedAt: now,
-          publishedAt: now,
-          spotlightExpiresAt: newSpotlightExpiresAt,
-          boostCount: { increment: 1 },
-        },
-      });
+      const lockedWallets = await tx.$queryRaw<{ id: string }[]>`
+        SELECT "id" FROM "Wallet" WHERE "userId" = ${userId} FOR UPDATE
+      `;
+      const walletId = lockedWallets[0]?.id;
 
-      // B. Trừ tiền ví nếu có tính phí
+      const quota = await this.getBoostQuota(userId, tx);
+      const isFree = quota.freeBoostsRemaining > 0;
+      let finalPrice = 0;
+      let voucherIdToConsume: string | null = null;
+
+      if (!isFree) {
+        let discount = 0;
+        if (voucherCode) {
+          const voucher = await tx.membershipVoucher.findFirst({
+            where: {
+              id: voucherCode,
+              userId,
+              status: VoucherStatus.ACTIVE,
+              expiresAt: { gt: now },
+            },
+          });
+          if (voucher) {
+            discount = Math.min(BOOST_STANDARD_PRICE, Number(voucher.amount));
+            voucherIdToConsume = voucher.id;
+          }
+        }
+        finalPrice = Math.max(0, BOOST_STANDARD_PRICE - discount);
+      }
+
+      // A. Trừ ví có điều kiện (ví đang hoạt động và còn đủ số dư) khi có tính phí
       if (finalPrice > 0) {
-        const userWallet = await tx.wallet.findUniqueOrThrow({
-          where: { userId },
-        });
-
-        await tx.wallet.update({
-          where: { id: userWallet.id },
+        if (!walletId) throw new BadRequestException('Không tìm thấy ví người dùng');
+        const debit = await tx.wallet.updateMany({
+          where: {
+            id: walletId,
+            status: WalletStatus.ACTIVE,
+            balance: { gte: finalPrice },
+          },
           data: { balance: { decrement: finalPrice } },
         });
+        if (debit.count !== 1) {
+          throw new BadRequestException(
+            `Số dư ví Trọ Mate không đủ hoặc ví đang bị khóa (cần ${finalPrice.toLocaleString('vi-VN')} đ). Vui lòng nạp thêm tiền vào ví để tiếp tục đẩy tin.`,
+          );
+        }
 
         await tx.transaction.create({
           data: {
-            walletId: userWallet.id,
+            walletId,
             amount: finalPrice,
             type: TransactionType.LISTING_PACKAGE_PAYMENT,
             status: TransactionStatus.COMPLETED,
             paymentMethod: PaymentMethod.QR_PAYMENT,
-            referenceCode: `BOOST-${Date.now().toString().slice(-8)}`,
+            referenceCode: `BOOST-${randomUUID().replace(/-/g, '').slice(0, 16).toUpperCase()}`,
             completedAt: now,
           },
         });
       }
 
-      // C. Trừ số lượng voucher (đánh dấu USED) nếu có sử dụng voucher
-      if (voucherCode) {
-        await tx.membershipVoucher.updateMany({
-          where: {
-            id: voucherCode,
-            userId,
-            status: VoucherStatus.ACTIVE,
-          },
-          data: {
-            status: VoucherStatus.USED,
-            usedAt: now,
-          },
+      // B. Voucher chỉ bị dùng khi thật sự được áp vào một lượt đẩy tin có tính phí
+      if (voucherIdToConsume) {
+        const consumed = await tx.membershipVoucher.updateMany({
+          where: { id: voucherIdToConsume, userId, status: VoucherStatus.ACTIVE },
+          data: { status: VoucherStatus.USED, usedAt: now },
         });
+        if (consumed.count !== 1) {
+          throw new BadRequestException('Voucher vừa được sử dụng ở giao dịch khác. Vui lòng thử lại.');
+        }
+      }
+
+      // C. Cập nhật bài đăng: đưa lên đầu (lastRepostedAt) + Spotlight, chỉ khi tin vẫn đang hiển thị.
+      //    Không ghi đè publishedAt: mốc này dùng để tính thời hạn gốc khi tự động đăng lại.
+      const current = await tx.listing.findUnique({
+        where: { id: listingId },
+        select: { spotlightExpiresAt: true },
+      });
+      const spotlightBase =
+        current?.spotlightExpiresAt && current.spotlightExpiresAt.getTime() > now.getTime()
+          ? current.spotlightExpiresAt.getTime()
+          : now.getTime();
+      const spotlightExpiresAt = new Date(spotlightBase + BOOST_DURATION_MINUTES * 60 * 1000);
+
+      const boosted = await tx.listing.updateMany({
+        where: { id: listingId, posterId: userId, status: ListingStatus.PUBLISHED },
+        data: {
+          lastRepostedAt: now,
+          spotlightExpiresAt,
+          boostCount: { increment: 1 },
+        },
+      });
+      if (boosted.count !== 1) {
+        throw new BadRequestException('Chỉ có thể đẩy những bài đăng đang trong trạng thái hiển thị (PUBLISHED)');
       }
 
       // D. Ghi nhận lịch sử đẩy tin
@@ -2337,13 +2415,13 @@ export class ListingsService {
         data: {
           listingId,
           userId,
-          durationMinutes: 60,
+          durationMinutes: BOOST_DURATION_MINUTES,
           cost: finalPrice,
           isFree,
         },
       });
 
-      // D. Gửi thông báo In-App
+      // E. Gửi thông báo In-App
       await tx.notification.create({
         data: {
           userId,
@@ -2354,8 +2432,12 @@ export class ListingsService {
         },
       });
 
-      return updatedListing;
+      const updatedListing = await tx.listing.findUniqueOrThrow({ where: { id: listingId } });
+      return { updatedListing, isFree, finalPrice, spotlightExpiresAt };
     });
+
+    const { isFree, finalPrice } = result;
+    const newSpotlightExpiresAt = result.spotlightExpiresAt;
 
     const remainingSeconds = Math.max(
       0,
@@ -2385,7 +2467,7 @@ export class ListingsService {
       listingId,
       spotlightExpiresAt: newSpotlightExpiresAt.toISOString(),
       remainingSeconds,
-      boostCount: result.boostCount,
+      boostCount: result.updatedListing.boostCount,
       isFree,
       cost: finalPrice,
     };

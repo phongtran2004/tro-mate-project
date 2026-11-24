@@ -1,3 +1,8 @@
+/**
+ * CẢNH BÁO: script này GHI ĐÈ điểm tin cậy / tóm tắt AI của các tin đăng bằng giá trị đặt sẵn,
+ * không phải kết quả kiểm duyệt thật. Chỉ dùng để dựng dữ liệu minh họa trên máy cá nhân;
+ * không chạy trên cơ sở dữ liệu dùng để demo, đo đạc hay báo cáo số liệu kiểm duyệt.
+ */
 const { PrismaClient } = require('@prisma/client');
 const prisma = new PrismaClient();
 

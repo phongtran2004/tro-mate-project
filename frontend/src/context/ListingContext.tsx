@@ -2,7 +2,9 @@
 
 import React, { createContext, useContext, useState, useEffect, useMemo } from "react";
 import { ListingStatus, RoomListing, VIPTier } from "@/types/listing";
+import { usePathname } from "next/navigation";
 import { useSearchListingsQuery } from "@/store/api/listingApi";
+import { routeNeedsGlobalListings } from "@/lib/listingPreload";
 
 interface ListingContextType {
   /** All listings (API data merged with user-created local ones) */
@@ -25,10 +27,16 @@ interface ListingContextType {
 const ListingContext = createContext<ListingContextType | undefined>(undefined);
 
 export function ListingProvider({ children }: { children: React.ReactNode }) {
-  // Fetch listings from backend API (fetch all database listings for nationwide map/browse coverage)
+  // Danh sách tin toàn cục (trang chủ, bản đồ, tin liên quan, gợi ý của trợ lý AI) là một phản hồi
+  // lớn, nên chỉ tải trên những trang dùng tới nó. Dữ liệu đã tải được giữ trong bộ nhớ đệm, nên
+  // chuyển qua lại giữa các trang không tải lại trong vòng 5 phút.
+  const pathname = usePathname();
   const { data: apiData, isLoading, error: apiError } = useSearchListingsQuery(
     { limit: 3000 },
-    { refetchOnMountOrArgChange: 300 }, // refetch every 5 minutes
+    {
+      skip: !routeNeedsGlobalListings(pathname),
+      refetchOnMountOrArgChange: 300, // refetch every 5 minutes
+    },
   );
 
   // Purge legacy storage on mount

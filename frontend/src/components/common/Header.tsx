@@ -98,6 +98,9 @@ export function Header() {
         <div className="w-full px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
           {/* Left Group: Logo & Desktop Nav Links */}
           <div className="flex items-center gap-6 xl:gap-8 min-w-0">
+            {/* Cố ý dùng <a> thay cho <Link>: bấm logo phải tải lại toàn bộ trang chủ (làm mới dữ liệu
+                và trạng thái bộ lọc), điều mà điều hướng phía client của <Link> không làm. */}
+            {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
             <a
               href="/"
               onClick={(e) => {

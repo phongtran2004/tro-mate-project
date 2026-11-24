@@ -9,17 +9,20 @@ export class AutoRepostCronService {
   constructor(private readonly listingsService: ListingsService) {}
 
   /**
-   * Chạy mỗi 5 phút: kiểm tra và tự động đăng lại các tin đã đến lượt
+   * Chạy mỗi phút: hạ hạng tin có gói VIP hết hạn, tự động đăng lại tin đến hạn, chuyển tin hết hạn
+   * sang EXPIRED. Tên lớp giữ nguyên để không đổi cấu hình module.
    */
-  @Cron(CronExpression.EVERY_5_MINUTES)
+  @Cron(CronExpression.EVERY_MINUTE)
   async handleAutoRepost() {
     try {
-      const count = await this.listingsService.processAutoReposts();
-      if (count > 0) {
-        this.logger.log(`♻️ Auto-repost cron: ${count} listing(s) reposted`);
+      const result = await this.listingsService.runListingLifecycle();
+      if (result.reposted > 0 || result.expired > 0 || result.vipDowngraded > 0) {
+        this.logger.log(
+          `♻️ Listing lifecycle: reposted=${result.reposted} expired=${result.expired} vipDowngraded=${result.vipDowngraded}`,
+        );
       }
     } catch (err: any) {
-      this.logger.error(`Auto-repost cron failed: ${err.message}`, err.stack);
+      this.logger.error(`Listing lifecycle cron failed: ${err.message}`, err.stack);
     }
   }
 }

@@ -1,10 +1,10 @@
 import { ConfigService } from '@nestjs/config';
-import { GeminiProvider } from './src/ai/core/providers/gemini.provider';
-import { MockLlmProvider } from './src/ai/core/providers/mock.provider';
-import { CircuitBreakerService } from './src/ai/core/circuit-breaker.service';
-import { AiModerationService, ModerationInput } from './src/ai/services/ai-moderation.service';
+import { GeminiProvider } from '../../src/ai/core/providers/gemini.provider';
+import { MockLlmProvider } from '../../src/ai/core/providers/mock.provider';
+import { CircuitBreakerService } from '../../src/ai/core/circuit-breaker.service';
+import { AiModerationService, ModerationInput } from '../../src/ai/services/ai-moderation.service';
 import * as dotenv from 'dotenv';
-dotenv.config({ path: 'd:/DOAN/tro-mate-project/backend/.env' });
+dotenv.config({ path: require('path').resolve(__dirname, '../../.env') });
 
 interface TestCase {
   id: string;

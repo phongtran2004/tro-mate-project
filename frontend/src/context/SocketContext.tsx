@@ -5,6 +5,10 @@ import { io, Socket } from "socket.io-client";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { baseApi } from "@/store/api/baseApi";
 import { toast } from "sonner";
+import { createThrottledInvoker } from "@/lib/listingPreload";
+
+/** Một loạt sự kiện realtime về tin đăng chỉ làm tải lại dữ liệu tối đa một lần mỗi khoảng này. */
+const LISTING_REFRESH_INTERVAL_MS = 5000;
 
 interface SocketContextType {
   socket: Socket | null;
@@ -65,9 +69,12 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
     });
 
     // Realtime events from Backend Gateway
-    newSocket.on("listing:viewed", (data: { listingId: string; viewCount: number }) => {
-      // Refresh listing cache smoothly without page reload
+    // Mỗi lượt xem tin phát một sự kiện; gộp lại để không tải lại danh sách tin cho từng lượt xem
+    const refreshListingsAfterView = createThrottledInvoker(() => {
       dispatch(baseApi.util.invalidateTags([{ type: "Listing" }]));
+    }, LISTING_REFRESH_INTERVAL_MS);
+    newSocket.on("listing:viewed", () => {
+      refreshListingsAfterView();
     });
 
     // Khi khách bấm Zalo / SĐT: cập nhật ngầm danh sách & số liệu, không hiển thị toast làm phiền
@@ -110,7 +117,7 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
     });
 
     // Helper invalidate toàn diện cache listing (cả admin portal, landlord dashboard, search và stats)
-    const invalidateAllListingTags = () => {
+    const invalidateAllListingTags = createThrottledInvoker(() => {
       dispatch(
         baseApi.util.invalidateTags([
           "Listing",
@@ -120,7 +127,7 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
           { type: "Listing", id: "STATS" },
         ])
       );
-    };
+    }, LISTING_REFRESH_INTERVAL_MS);
 
     // Lắng nghe cập nhật tin đăng hoặc tích xanh realtime dành riêng cho chủ trọ
     const handleListingUpdated = (data: any) => {
@@ -273,6 +280,8 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
       newSocket.off("admin:listing_updated", handleAdminListingUpdated);
       newSocket.off("admin:report_created", handleNewReport);
       newSocket.off("catalog:listing_packages_updated", handlePackagesUpdated);
+      refreshListingsAfterView.cancel();
+      invalidateAllListingTags.cancel();
       newSocket.disconnect();
       socketRef.current = null;
     };

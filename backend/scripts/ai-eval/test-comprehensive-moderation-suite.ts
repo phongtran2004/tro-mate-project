@@ -1,11 +1,11 @@
 import { ConfigService } from '@nestjs/config';
-import { GeminiProvider } from './src/ai/core/providers/gemini.provider';
-import { MockLlmProvider } from './src/ai/core/providers/mock.provider';
-import { CircuitBreakerService } from './src/ai/core/circuit-breaker.service';
-import { AiModerationService, ModerationInput } from './src/ai/services/ai-moderation.service';
+import { GeminiProvider } from '../../src/ai/core/providers/gemini.provider';
+import { MockLlmProvider } from '../../src/ai/core/providers/mock.provider';
+import { CircuitBreakerService } from '../../src/ai/core/circuit-breaker.service';
+import { AiModerationService, ModerationInput } from '../../src/ai/services/ai-moderation.service';
 import * as dotenv from 'dotenv';
 import * as fs from 'fs';
-dotenv.config({ path: 'd:/DOAN/tro-mate-project/backend/.env' });
+dotenv.config({ path: require('path').resolve(__dirname, '../../.env') });
 
 export interface DetailedTestCase {
   id: string;
@@ -461,7 +461,7 @@ async function runBenchmark() {
 
   // Lưu file JSON kết quả để phục vụ xuất ra HTML
   fs.writeFileSync(
-    'd:/DOAN/tro-mate-project/backend/test-results-data.json',
+    require('path').resolve(__dirname, 'test-results-data.json'),
     JSON.stringify({ passedCount, totalCount: COMPREHENSIVE_TEST_CASES.length, accuracy, results, timestamp: new Date().toISOString() }, null, 2),
     'utf-8'
   );

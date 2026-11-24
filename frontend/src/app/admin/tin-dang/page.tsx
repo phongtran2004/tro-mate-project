@@ -331,6 +331,13 @@ function AdminListingsContent() {
   const tabs: { id: string; label: string; count: number; alert?: boolean }[] = [
     { id: "ALL", label: "Tất cả tin đăng", count: stats?.totalListings || 0 },
     {
+      // Tin mà AI chưa kiểm duyệt đầy đủ (mô hình lỗi / quá tải): chờ quản trị viên duyệt hoặc từ chối
+      id: "PENDING",
+      label: "Chờ duyệt",
+      count: stats?.pendingListings || 0,
+      alert: (stats?.pendingListings || 0) > 0,
+    },
+    {
       id: "VERIF_PENDING",
       label: "Chờ xác thực",
       count: stats?.pendingVerificationsCount || 0,

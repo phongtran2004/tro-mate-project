@@ -19,6 +19,9 @@ import {
 } from 'class-validator';
 import { PaginationQueryDto } from '../../common/dto/pagination-query.dto';
 
+/** Số ngày hiển thị tối đa cho một lần đăng / gia hạn / mua gói (giao diện cho chọn tối đa 30 ngày). */
+export const MAX_LISTING_DURATION_DAYS = 90;
+
 export class ListingImageDto {
   @ApiProperty() @IsString() @MaxLength(2000) imageUrl!: string;
   @ApiPropertyOptional() @IsOptional() @IsBoolean() isCover?: boolean;
@@ -60,6 +63,9 @@ export class CreateListingDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
+  @Max(MAX_LISTING_DURATION_DAYS, {
+    message: `Số ngày hiển thị tối đa là ${MAX_LISTING_DURATION_DAYS} ngày`,
+  })
   durationDays?: number;
 
   @ApiPropertyOptional({ type: [ListingImageDto] })
