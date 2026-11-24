@@ -1,9 +1,12 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Inject,
   Injectable,
   Logger,
+  NotFoundException,
+  ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -26,6 +29,7 @@ import { SendOtpDto } from './dto/send-otp.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { VerifyPhoneDto } from './dto/verify-phone.dto';
 import { SetPasswordDto } from './dto/set-password.dto';
+import { ForgotPasswordSendOtpDto, ResetPasswordDto } from './dto/reset-password.dto';
 import {
   AuthTokensResponse,
   UserResponseDto,
@@ -33,6 +37,9 @@ import {
 import { JwtPayload } from './interfaces/jwt-payload.interface';
 import { IOtpService, OTP_SERVICE } from './interfaces/otp-service.interface';
 import { FirebaseTokenVerifierService } from './services/firebase-token-verifier.service';
+
+/** Mục đích của mã OTP đặt lại mật khẩu: tách khỏi mã đăng ký hay đổi số để không dùng lẫn được. */
+export const RESET_PASSWORD_PURPOSE = 'RESET_PASSWORD';
 
 @Injectable()
 export class AuthService {
@@ -892,6 +899,91 @@ export class AuthService {
           }
         : null,
     };
+  }
+
+  /**
+   * Quên mật khẩu, bước 1: kiểm tra số điện thoại thuộc một tài khoản đang hoạt động rồi phát mã OTP.
+   *
+   * Kênh SMS chính của hệ thống là Firebase Phone Auth do trình duyệt gọi trực tiếp, nên việc cổng
+   * SMS nội bộ không gửi được không phải là lỗi của bước này.
+   */
+  async sendForgotPasswordOtp(dto: ForgotPasswordSendOtpDto) {
+    await this.findResettableAccount(dto.phoneNumber);
+
+    let debugOtp: string | undefined;
+    try {
+      const sent = await this.otpService.sendOtp(dto.phoneNumber, RESET_PASSWORD_PURPOSE);
+      debugOtp = sent.debugOtp;
+    } catch (error) {
+      if (!(error instanceof ServiceUnavailableException)) throw error;
+    }
+
+    return {
+      success: true,
+      message: 'Mã xác thực đã được gửi đến số điện thoại của bạn.',
+      ...(debugOtp && { debugOtp }),
+    };
+  }
+
+  /**
+   * Quên mật khẩu, bước 2: đặt mật khẩu mới sau khi chứng minh được quyền sở hữu số điện thoại
+   * (Firebase ID token hợp lệ cho đúng số đó, hoặc mã OTP do hệ thống phát).
+   */
+  async resetPassword(dto: ResetPasswordDto) {
+    let isVerified = false;
+    if (dto.firebaseIdToken) {
+      isVerified = await this.isPhoneVerifiedByFirebase(dto.firebaseIdToken, dto.phoneNumber);
+    }
+    if (!isVerified) {
+      isVerified = await this.otpService.verifyOtp(dto.phoneNumber, dto.otp, RESET_PASSWORD_PURPOSE);
+    }
+    if (!isVerified) {
+      throw new BadRequestException('Mã OTP không chính xác hoặc đã hết hạn');
+    }
+
+    const user = await this.findResettableAccount(dto.phoneNumber);
+    const passwordHash = await bcrypt.hash(dto.newPassword, 10);
+    const phoneIdentity = user.authIdentities.find(
+      (identity) => identity.provider === AuthProvider.PHONE,
+    );
+
+    if (phoneIdentity) {
+      await this.prisma.authIdentity.update({
+        where: { id: phoneIdentity.id },
+        data: { passwordHash },
+      });
+    } else {
+      // Tài khoản Google đã xác minh số điện thoại nhưng chưa từng đặt mật khẩu
+      await this.prisma.authIdentity.create({
+        data: {
+          userId: user.id,
+          provider: AuthProvider.PHONE,
+          providerUserId: dto.phoneNumber,
+          passwordHash,
+        },
+      });
+    }
+
+    this.logger.log(`Password reset completed for user ${user.id}`);
+    return {
+      success: true,
+      message: 'Đặt lại mật khẩu thành công. Bạn có thể đăng nhập bằng mật khẩu mới.',
+    };
+  }
+
+  private async findResettableAccount(phoneNumber: string) {
+    const phoneRecord = await this.prisma.phoneNumber.findUnique({
+      where: { number: phoneNumber },
+      include: { user: { include: { authIdentities: true } } },
+    });
+    const user = phoneRecord?.user;
+    if (!user) {
+      throw new NotFoundException('Số điện thoại này chưa đăng ký tài khoản Trọ Mate.');
+    }
+    if (user.status === UserStatus.BANNED) {
+      throw new ForbiddenException('Tài khoản đã bị tạm khóa do vi phạm chính sách');
+    }
+    return user;
   }
 
   async changePassword(userId: string, dto: ChangePasswordDto) {

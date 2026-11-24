@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { AuthProvider, UserRole, UserStatus } from '@prisma/client';
@@ -380,6 +381,129 @@ describe('AuthService', () => {
       expect(profile.isLandlord).toBe(false);
       expect(profile.hasActiveListing).toBe(true);
       expect(profile.listingCount).toBe(1);
+    });
+  });
+
+  describe('forgot password', () => {
+    const phoneNumber = '0912345678';
+    const account = (overrides: Record<string, unknown> = {}) => ({
+      number: phoneNumber,
+      user: {
+        id: 'user-1',
+        status: UserStatus.ACTIVE,
+        authIdentities: [
+          { id: 'identity-1', provider: AuthProvider.PHONE, passwordHash: 'old-hash' },
+        ],
+        ...overrides,
+      },
+    });
+
+    it('refuses to send a code to a phone number without an account', async () => {
+      prisma.phoneNumber.findUnique.mockResolvedValue(null);
+
+      await expect(authService.sendForgotPasswordOtp({ phoneNumber })).rejects.toThrow(
+        'chưa đăng ký',
+      );
+      expect(otpService.sendOtp).not.toHaveBeenCalled();
+    });
+
+    it('issues a code with its own purpose for a registered phone number', async () => {
+      prisma.phoneNumber.findUnique.mockResolvedValue(account());
+
+      const result = await authService.sendForgotPasswordOtp({ phoneNumber });
+
+      expect(result.success).toBe(true);
+      expect(otpService.sendOtp).toHaveBeenCalledWith(phoneNumber, 'RESET_PASSWORD');
+    });
+
+    it('still succeeds when the internal SMS gateway is down (Firebase delivers the SMS)', async () => {
+      prisma.phoneNumber.findUnique.mockResolvedValue(account());
+      (otpService.sendOtp as any).mockRejectedValue(new ServiceUnavailableException('SMS down'));
+
+      await expect(authService.sendForgotPasswordOtp({ phoneNumber })).resolves.toMatchObject({
+        success: true,
+      });
+    });
+
+    it('rejects a wrong code and leaves the password untouched', async () => {
+      (otpService.verifyOtp as any).mockResolvedValue(false);
+
+      await expect(
+        authService.resetPassword({ phoneNumber, otp: '000000', newPassword: 'MatKhauMoi@123' }),
+      ).rejects.toThrow(BadRequestException);
+      expect(prisma.authIdentity.update).not.toHaveBeenCalled();
+    });
+
+    it('does not accept a Firebase token issued for another phone number', async () => {
+      firebaseTokenVerifier.verifyPhoneNumber.mockResolvedValue('0999999999');
+      (otpService.verifyOtp as any).mockResolvedValue(false);
+
+      await expect(
+        authService.resetPassword({
+          phoneNumber,
+          otp: '123456',
+          firebaseIdToken: 'token-of-someone-else',
+          newPassword: 'MatKhauMoi@123',
+        }),
+      ).rejects.toThrow(BadRequestException);
+      expect(prisma.authIdentity.update).not.toHaveBeenCalled();
+    });
+
+    it('stores a bcrypt hash of the new password after a valid code', async () => {
+      prisma.phoneNumber.findUnique.mockResolvedValue(account());
+
+      const result = await authService.resetPassword({
+        phoneNumber,
+        otp: '123456',
+        newPassword: 'MatKhauMoi@123',
+      });
+
+      expect(result.success).toBe(true);
+      expect(otpService.verifyOtp).toHaveBeenCalledWith(phoneNumber, '123456', 'RESET_PASSWORD');
+      const { where, data } = prisma.authIdentity.update.mock.calls[0][0];
+      expect(where).toEqual({ id: 'identity-1' });
+      expect(data.passwordHash).not.toBe('MatKhauMoi@123');
+      expect(await bcrypt.compare('MatKhauMoi@123', data.passwordHash)).toBe(true);
+    });
+
+    it('accepts a valid Firebase token for the same number without consuming an internal code', async () => {
+      prisma.phoneNumber.findUnique.mockResolvedValue(account());
+      firebaseTokenVerifier.verifyPhoneNumber.mockResolvedValue(phoneNumber);
+
+      await authService.resetPassword({
+        phoneNumber,
+        otp: '123456',
+        firebaseIdToken: 'valid-token',
+        newPassword: 'MatKhauMoi@123',
+      });
+
+      expect(otpService.verifyOtp).not.toHaveBeenCalled();
+      expect(prisma.authIdentity.update).toHaveBeenCalledTimes(1);
+    });
+
+    it('creates the password identity for a Google account that never had one', async () => {
+      prisma.phoneNumber.findUnique.mockResolvedValue(
+        account({ authIdentities: [{ id: 'g-1', provider: AuthProvider.GOOGLE, passwordHash: null }] }),
+      );
+
+      await authService.resetPassword({ phoneNumber, otp: '123456', newPassword: 'MatKhauMoi@123' });
+
+      expect(prisma.authIdentity.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          userId: 'user-1',
+          provider: AuthProvider.PHONE,
+          providerUserId: phoneNumber,
+        }),
+      });
+    });
+
+    it('refuses a banned account even with a valid code', async () => {
+      prisma.phoneNumber.findUnique.mockResolvedValue(account({ status: UserStatus.BANNED }));
+
+      await expect(
+        authService.resetPassword({ phoneNumber, otp: '123456', newPassword: 'MatKhauMoi@123' }),
+      ).rejects.toThrow('tạm khóa');
+      expect(prisma.authIdentity.update).not.toHaveBeenCalled();
     });
   });
 });

@@ -6,9 +6,11 @@ import { QueryParserService } from './search/query-parser.service';
 import { AutoRepostCronService } from './auto-repost.cron';
 import { AccountsModule } from '../accounts/accounts.module';
 import { AiModule } from '../ai/ai.module';
+import { AuthModule } from '../auth/auth.module';
+import { DiscoveryModule } from '../discovery/discovery.module';
 
 @Module({
-  imports: [ScheduleModule.forRoot(), AccountsModule, AiModule],
+  imports: [ScheduleModule.forRoot(), AccountsModule, AiModule, AuthModule, DiscoveryModule],
   controllers: [ListingsController],
   providers: [ListingsService, QueryParserService, AutoRepostCronService],
 })

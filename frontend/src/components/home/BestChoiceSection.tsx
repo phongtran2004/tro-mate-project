@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { MapPin, Trophy } from "lucide-react";
@@ -8,15 +8,52 @@ import { RoomListing } from "@/types/listing";
 import { formatArea, formatPrice } from "@/lib/utils";
 import { VerifiedBadge, VipBadge } from "@/components/common/Badge";
 import { markListingClicked } from "@/lib/viewTracking";
+import { trackInteraction } from "@/lib/behaviorTracker";
+import { useHomeRecommendations } from "@/hooks/useHomeRecommendations";
+
+const HEADINGS = {
+  BEHAVIOR: {
+    title: "Gợi ý dành riêng cho bạn",
+    subtitle: "Dựa trên những phòng bạn đã xem, đã lưu và đã tìm. Bạn xem càng nhiều, gợi ý càng sát.",
+  },
+  LOCATION: {
+    title: "Phòng nổi bật gần bạn",
+    subtitle: "Các tin quanh vị trí hiện tại của bạn, ưu tiên tin đã xác thực và tin nổi bật.",
+  },
+  POPULAR: {
+    title: "Phòng nổi bật hôm nay",
+    subtitle: "Tin đã xác thực và tin nổi bật đang được quan tâm. Xem vài phòng để nhận gợi ý riêng cho bạn.",
+  },
+} as const;
 
 interface BestChoiceSectionProps {
   listings?: RoomListing[];
 }
 
 export function BestChoiceSection({ listings = [] }: BestChoiceSectionProps) {
-  // Chỉ hiển thị tin đăng thật từ hệ thống (tối đa 5 tin). Không chèn tin mẫu: một tin không tồn tại
-  // sẽ dẫn người xem tới trang "Không tìm thấy" và làm sai lệch nội dung của sàn.
-  const topListings = useMemo(() => listings.slice(0, 5), [listings]);
+  // Gợi ý do máy chủ tính từ hành vi của chính người dùng (kể cả khi chưa đăng nhập, nhờ mã thiết bị
+  // ẩn danh). Người dùng không phải khai báo gì.
+  const { recommended } = useHomeRecommendations();
+
+  // Chỉ hiển thị tin thật do máy chủ trả về; chưa có thì ẩn cả mục, không chèn tin mẫu.
+  const topListings = useMemo(
+    () => (recommended?.items.length ? recommended.items : listings.slice(0, 5)),
+    [recommended, listings],
+  );
+  const heading = HEADINGS[recommended?.items.length ? recommended.basis : "POPULAR"];
+
+  // Ghi nhận các tin đã được hiển thị trong mục gợi ý: tin hiện nhiều lần mà không được bấm sẽ
+  // nhường chỗ dần cho tin khác.
+  const shownKey = recommended?.items.map((item) => item.id).join(",") ?? "";
+  useEffect(() => {
+    if (!shownKey) return;
+    for (const id of shownKey.split(",")) trackInteraction("RECOMMENDATION_IMPRESSION", id);
+  }, [shownKey]);
+
+  const handleClick = (id: string) => {
+    markListingClicked(id);
+    if (recommended?.items.length) trackInteraction("RECOMMENDATION_CLICK", id);
+  };
 
   // Chưa có tin nào (đang tải hoặc sàn chưa có dữ liệu) thì ẩn cả mục
   if (topListings.length === 0) return null;
@@ -30,10 +67,10 @@ export function BestChoiceSection({ listings = [] }: BestChoiceSectionProps) {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4 sm:mb-5">
         <div>
           <h2 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
-            Lựa chọn tốt nhất dành cho bạn
+            {heading.title}
           </h2>
           <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-            Các tin đăng phòng trọ được hệ thống đánh giá cao nhất về vị trí, giá cả và độ tin cậy
+            {heading.subtitle}
           </p>
         </div>
       </div>
@@ -45,7 +82,7 @@ export function BestChoiceSection({ listings = [] }: BestChoiceSectionProps) {
           <Link
             key={heroListing.id}
             href={`/phong-tro/${heroListing.slug}`}
-            onClick={() => markListingClicked(heroListing.id)}
+            onClick={() => handleClick(heroListing.id)}
             className="relative rounded-xl overflow-hidden border border-slate-200 shadow-xs block sm:col-span-2 lg:col-span-2 lg:row-span-2 min-h-[300px] sm:min-h-[360px] lg:min-h-[400px] group cursor-pointer"
           >
             {/* Ảnh phòng trọ thực tế */}
@@ -64,7 +101,7 @@ export function BestChoiceSection({ listings = [] }: BestChoiceSectionProps) {
             <div className="absolute top-3.5 left-3.5 right-3.5 flex items-center justify-between gap-2 z-10">
               <span className="inline-flex items-center gap-1.5 bg-amber-500 text-white font-extrabold text-xs px-3 py-1 rounded-full shadow-sm">
                 <Trophy className="w-3.5 h-3.5" />
-                TOP 1 • PHÙ HỢP NHẤT
+                {heroListing.recommendationReason ?? "Nổi bật nhất"}
               </span>
 
               <div className="flex items-center gap-1.5">
@@ -113,7 +150,7 @@ export function BestChoiceSection({ listings = [] }: BestChoiceSectionProps) {
             <Link
               key={listing.id}
               href={`/phong-tro/${listing.slug}`}
-              onClick={() => markListingClicked(listing.id)}
+              onClick={() => handleClick(listing.id)}
               className="relative rounded-xl overflow-hidden border border-slate-200 shadow-xs block min-h-[175px] sm:min-h-[190px] group cursor-pointer"
             >
               {/* Ảnh phòng trọ thực tế */}
@@ -131,7 +168,7 @@ export function BestChoiceSection({ listings = [] }: BestChoiceSectionProps) {
               {/* Góc trên: Badge thứ tự #2, #3, #4, #5 + Loại gói tin VIP + Xác thực */}
               <div className="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between gap-1.5 z-10">
                 <span className="inline-flex items-center bg-black/60 backdrop-blur-xs text-white font-bold text-[11px] px-2 py-0.5 rounded-full border border-white/20">
-                  #{rank}
+                  {listing.recommendationReason ?? `#${rank}`}
                 </span>
 
                 <div className="flex items-center gap-1">

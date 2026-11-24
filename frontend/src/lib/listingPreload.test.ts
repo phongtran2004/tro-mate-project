@@ -3,13 +3,14 @@ import { createThrottledInvoker, routeNeedsGlobalListings } from "./listingPrelo
 
 describe("routeNeedsGlobalListings", () => {
   it("loads the global list only on pages that use it", () => {
-    for (const path of ["/", "/ban-do", "/tro-mate-ai", "/phong-tro/phong-dep-go-vap-123"]) {
+    for (const path of ["/ban-do", "/tro-mate-ai", "/phong-tro/phong-dep-go-vap-123"]) {
       expect(routeNeedsGlobalListings(path)).toBe(true);
     }
   });
 
-  it("skips it on admin, landlord dashboard, posting, pricing and the paginated search page", () => {
+  it("skips it on the home page, admin, landlord dashboard, posting, pricing and the paginated search page", () => {
     for (const path of [
+      "/",
       "/admin",
       "/admin/tin-dang",
       "/quan-ly",

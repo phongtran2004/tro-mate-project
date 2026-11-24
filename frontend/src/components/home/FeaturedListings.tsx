@@ -1,83 +1,76 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { ChevronDown } from "lucide-react";
-import { RoomListing } from "@/types/listing";
 import { ListingCard } from "@/components/listing/ListingCard";
+import { useGetHomeFeedQuery } from "@/store/api/listingApi";
+import { useHomeRecommendations } from "@/hooks/useHomeRecommendations";
+import { RoomCategory } from "@/types/listing";
 
 interface FeaturedListingsProps {
-  listings: RoomListing[];
-  isLoading?: boolean;
   activeCategory?: string; // "ALL" | RoomCategory
 }
 
-const INITIAL_COUNT = 8;
-const LOAD_MORE_COUNT = 4;
+const PAGE_SIZE = 12;
 
-export function FeaturedListings({ listings, isLoading, activeCategory = "ALL" }: FeaturedListingsProps) {
-  const [visibleCount, setVisibleCount] = useState(INITIAL_COUNT);
+/**
+ * Danh sách khám phá ở trang chủ. Máy chủ xếp theo khu vực người dùng quan tâm (suy từ hành vi hoặc vị
+ * trí) rồi tới hạng tin, và trả theo từng trang; trình duyệt không còn tải toàn bộ tin về để tự sắp xếp.
+ * Các tin đã nằm ở mục gợi ý phía trên được bỏ qua để hai phần không lặp nhau.
+ */
+export function FeaturedListings({ activeCategory = "ALL" }: FeaturedListingsProps) {
+  const { recommended, isSettled, location, viewerKey } = useHomeRecommendations();
+  const [page, setPage] = useState(1);
+  const category = activeCategory === "ALL" ? undefined : (activeCategory as RoomCategory);
+  const exclude = recommended?.items.map((item) => item.id).join(",") ?? "";
 
-  // Reset visible count when category changes
+  // Đổi tab, đổi tài khoản hoặc đổi danh sách gợi ý thì bắt đầu lại từ trang đầu
   useEffect(() => {
-    setVisibleCount(INITIAL_COUNT);
-  }, [activeCategory]);
+    setPage(1);
+  }, [category, viewerKey, exclude]);
 
-  const filteredListings = React.useMemo(() => {
-    const list = activeCategory === "ALL"
-      ? [...(listings || [])]
-      : (listings || []).filter((item) => item.category === activeCategory);
+  const { data, isLoading, isFetching } = useGetHomeFeedQuery(
+    {
+      page,
+      limit: PAGE_SIZE,
+      category,
+      latitude: location?.latitude,
+      longitude: location?.longitude,
+      exclude,
+      viewerKey,
+    },
+    // Chờ mục gợi ý có kết quả (hoặc lỗi) để biết cần bỏ qua những tin nào
+    { skip: !isSettled },
+  );
 
-    // Trọng số ưu tiên cấp bậc VIP từ cao xuống thấp
-    const VIP_WEIGHTS: Record<string, number> = {
-      VIP_DIAMOND: 4,
-      VIP_GOLD: 3,
-      VIP_SILVER: 2,
-      NORMAL: 1,
-    };
+  const items = data?.items ?? [];
+  const total = data?.total ?? 0;
+  const hasMore = items.length < total;
+  const showSkeleton = !isSettled || (isLoading && items.length === 0);
 
-    // Áp dụng logic đẩy tin: Sắp xếp từ cao xuống thấp từ VIP Kim Cương, VIP Vàng, VIP Bạc...
-    // Trong mỗi cấp bậc VIP, tin nào được ĐẨY TIN (Spotlight Boost) sẽ nhảy lên vị trí đầu tiên
-    return [...list].sort((a, b) => {
-      // 1. Phân cấp VIP từ cao xuống thấp
-      const weightA = VIP_WEIGHTS[a.vipTier || "NORMAL"] || 1;
-      const weightB = VIP_WEIGHTS[b.vipTier || "NORMAL"] || 1;
-      if (weightA !== weightB) {
-        return weightB - weightA;
-      }
-
-      // 2. Trong cùng cấp bậc VIP: Tin được đẩy tin (Spotlight) ưu tiên đứng đầu
-      const aSpotlight = a.isSpotlight ? 1 : 0;
-      const bSpotlight = b.isSpotlight ? 1 : 0;
-      if (aSpotlight !== bSpotlight) {
-        return bSpotlight - aSpotlight;
-      }
-
-      // 3. Ưu tiên bài có thời gian đẩy tin / làm mới / đăng tin mới nhất
-      const timeA = new Date(a.lastRepostedAt || a.createdAt).getTime();
-      const timeB = new Date(b.lastRepostedAt || b.createdAt).getTime();
-      return timeB - timeA;
-    });
-  }, [listings, activeCategory]);
-
-  const displayedListings = filteredListings.slice(0, visibleCount);
-  const hasMore = visibleCount < filteredListings.length;
+  const title =
+    data?.basis === "BEHAVIOR" && data.areaLabel
+      ? `Phòng quanh ${data.areaLabel}`
+      : data?.basis === "BEHAVIOR"
+        ? "Phòng ở khu vực bạn quan tâm"
+        : data?.basis === "LOCATION"
+          ? "Phòng gần bạn"
+          : "Tất cả phòng đang cho thuê";
+  const subtitle =
+    data?.basis === "BEHAVIOR"
+      ? `${data.inAreaCount} tin ở khu vực bạn hay xem được xếp trước, sau đó là ${total - data.inAreaCount} tin ở nơi khác`
+      : data?.basis === "LOCATION"
+        ? `${data.inAreaCount} tin quanh vị trí của bạn được xếp trước, sau đó là ${total - data.inAreaCount} tin ở nơi khác`
+        : `${total} tin đang hiển thị, tin nổi bật và tin mới đăng được xếp trước`;
 
   return (
     <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
-      {/* Header */}
       <div className="mb-6">
-        <h2 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
-          Phòng trọ phù hợp dành cho bạn
-        </h2>
-        <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-          {activeCategory === "ALL"
-            ? `Hiển thị ${filteredListings.length} tin đăng mới nhất được cập nhật liên tục và xác thực bởi Trọ Mate`
-            : `Hiển thị ${filteredListings.length} tin đăng phù hợp`}
-        </p>
+        <h2 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">{title}</h2>
+        {!showSkeleton && <p className="text-xs sm:text-sm text-slate-500 mt-0.5">{subtitle}</p>}
       </div>
 
-      {/* Loading State */}
-      {isLoading ? (
+      {showSkeleton ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5">
           {Array.from({ length: 8 }).map((_, idx) => (
             <div key={idx} className="bg-white rounded-xl border border-slate-200 overflow-hidden animate-pulse">
@@ -96,10 +89,9 @@ export function FeaturedListings({ listings, isLoading, activeCategory = "ALL" }
         </div>
       ) : (
         <>
-          {/* Grid of Listings */}
-          {displayedListings.length > 0 ? (
+          {items.length > 0 ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5">
-              {displayedListings.map((listing) => (
+              {items.map((listing) => (
                 <ListingCard key={listing.id} listing={listing} layout="grid" />
               ))}
             </div>
@@ -110,14 +102,14 @@ export function FeaturedListings({ listings, isLoading, activeCategory = "ALL" }
             </div>
           )}
 
-          {/* Load More Button */}
           {hasMore && (
             <div className="flex justify-center mt-8">
               <button
-                onClick={() => setVisibleCount((prev) => prev + LOAD_MORE_COUNT)}
-                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-800 transition-colors shadow-xs cursor-pointer"
+                onClick={() => setPage((current) => current + 1)}
+                disabled={isFetching}
+                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition-colors cursor-pointer disabled:cursor-wait disabled:opacity-60"
               >
-                <span>Mở rộng thêm phòng trọ</span>
+                <span>{isFetching ? "Đang tải..." : `Xem thêm phòng (còn ${total - items.length} tin)`}</span>
                 <ChevronDown className="w-4 h-4" />
               </button>
             </div>

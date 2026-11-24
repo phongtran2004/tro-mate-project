@@ -31,7 +31,7 @@ async function bootstrap() {
     origin: corsOrigin.includes(',') ? corsOrigin.split(',') : corsOrigin,
     credentials: true,
     methods: ['GET', 'HEAD', 'PUT', 'PATCH', 'POST', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Accept', 'Authorization'],
+    allowedHeaders: ['Content-Type', 'Accept', 'Authorization', 'X-Visitor-Id'],
   });
 
   // Socket.IO Adapter Configuration

@@ -120,6 +120,7 @@ export class GeminiProvider implements ILlmProvider {
           systemInstruction: options?.systemInstruction,
           generationConfig: {
             temperature: options?.temperature ?? 0.2,
+            maxOutputTokens: options?.maxOutputTokens,
             responseMimeType: 'application/json',
           },
         });

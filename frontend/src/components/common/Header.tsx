@@ -324,7 +324,7 @@ export function Header() {
                               className="flex items-center gap-3 px-4 py-2.5 text-sm font-normal text-slate-800 hover:bg-slate-50 hover:text-slate-900 transition-colors"
                             >
                               <Home className="w-4 h-4 text-slate-500 shrink-0" />
-                              <span>Quản lý dãy trọ & phòng</span>
+                              <span>Dãy trọ & phòng</span>
                             </Link>
                           </>
                         )}

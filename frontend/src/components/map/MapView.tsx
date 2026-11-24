@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState, useMemo } from "react";
 import * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
+import { trackInteraction } from "@/lib/behaviorTracker";
 import {
   Compass,
   Layers,
@@ -522,6 +523,7 @@ export function MapView({
   // 2e. Khi chọn tin đăng mà map đang ở mức zoom toàn cảnh (< 8.5) -> tự động phóng to đến vị trí tin đăng
   useEffect(() => {
     if (!selectedListing || !isLoaded) return;
+    trackInteraction("MAP_VIEW", selectedListing.id);
     const coords = selectedListing.location?.coordinates;
     if (!coords || !coords.lat || !coords.lng) return;
     const map = mapRef.current;

@@ -6,7 +6,7 @@ import Link from "next/link";
 import { AiMessageContent } from "@/components/ai/AiMessageContent";
 import { X, Send, Sparkles, ArrowUpRight, Smile, RotateCcw } from "lucide-react";
 import { usePathname } from "next/navigation";
-import { AI_INITIAL_MESSAGES, AI_KNOWLEDGE_BASE, AIChatMessage, matchRealListings } from "@/data/aiData";
+import { AI_INITIAL_MESSAGES, AIChatMessage } from "@/data/aiData";
 import { useListings } from "@/context/ListingContext";
 import { useAuth } from "@/context/AuthContext";
 import { DepositModal } from "@/components/billing/DepositModal";
@@ -152,56 +152,32 @@ export function AIChatPopup() {
         const aiResponse: AIChatMessage = {
           id: `msg-${Date.now() + 1}`,
           sender: "ai",
-          text: payload.message || "Dưới đây là các gợi ý phòng trọ phù hợp nhất cho bạn:",
+          text: payload.message || "",
           timestamp: new Date().toISOString(),
           suggestedListingItems: payload.suggestedListings || [],
           suggestedListings: payload.suggestedListings?.map((l: any) => l.id) || [],
           totalMatches: payload.totalMatches,
           viewAllUrl: payload.viewAllUrl,
+          appliedFilters: payload.appliedFilters,
           actions: payload.actions,
-          quickReplies: payload.quickReplies || [
-            "Xem thêm phòng khu vực lân cận",
-            "Giá trên đã bao gồm tiền dịch vụ chưa?",
-            "Hướng dẫn cách đặt lịch xem phòng",
-          ],
+          quickReplies: payload.quickReplies || [],
         };
 
         setMessages((prev) => [...prev, aiResponse]);
         return;
       }
     } catch {
-      // Fallback cục bộ nếu mất mạng hoặc backend bận
-      const lower = userText.toLowerCase();
-      const matched = AI_KNOWLEDGE_BASE.find((item) =>
-        item.keywords.some((kw) => lower.includes(kw))
-      );
-
-      const realSuggestions = matchRealListings(userText, listings, 3);
-      const matchedListingIds = realSuggestions.map((l) => l.id);
-
-      let replyText = "";
-      if (matched) {
-        replyText = matched.response;
-      } else if (lower.includes("gần") || lower.includes("km") || lower.includes("khoảng cách") || lower.includes("bao xa")) {
-        replyText = `📍 Để tìm phòng gần vị trí hiện tại với khoảng cách chính xác theo km, bạn hãy sử dụng tính năng **Bản đồ số định vị GPS** tại trang /ban-do (bấm nút 'Vị trí của tôi') hoặc cho mình biết tên Quận/Huyện/Trường ĐH cụ thể nhé!`;
-      } else {
-        replyText = `Xin chào bạn! Mình là Trợ lý AI Trọ Mate 🤖. Bạn có thể cho mình biết khu vực muốn thuê phòng, tầm giá khoảng bao nhiêu hoặc cần hỗ trợ tính năng nào trên hệ thống (đăng tin, nạp tiền, đặt lịch hẹn, xem bản đồ) nhé!`;
-      }
-
-      const aiResponse: AIChatMessage = {
-        id: `msg-${Date.now() + 1}`,
-        sender: "ai",
-        text: replyText,
-        timestamp: new Date().toISOString(),
-        suggestedListings: matchedListingIds,
-        quickReplies: [
-          "Mở Bản đồ số tìm phòng quanh tôi",
-          "Tìm phòng trọ sinh viên giá rẻ có gác",
-          "Kinh nghiệm thuê phòng tránh mất cọc",
-        ],
-      };
-
-      setMessages((prev) => [...prev, aiResponse]);
+      // Không kết nối được máy chủ: nói thật, không tự bịa câu trả lời hay gợi ý phòng ở phía trình duyệt
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `msg-${Date.now() + 1}`,
+          sender: "ai",
+          text: "Mình đang không kết nối được với máy chủ nên chưa trả lời được câu này. Bạn thử gửi lại sau ít phút nhé.",
+          timestamp: new Date().toISOString(),
+          quickReplies: [userText],
+        },
+      ]);
     }
   };
 
@@ -298,6 +274,20 @@ export function AIChatPopup() {
                   </div>
                 </div>
 
+                {/* Điều kiện trợ lý đang áp dụng: để người dùng kiểm tra trợ lý hiểu đúng ý mình */}
+                {msg.sender === "ai" && msg.appliedFilters && msg.appliedFilters.length > 0 && (
+                  <div className="mt-2 flex flex-wrap gap-1" aria-label="Điều kiện đang áp dụng">
+                    {msg.appliedFilters.map((filter) => (
+                      <span
+                        key={filter}
+                        className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold text-slate-600"
+                      >
+                        {filter}
+                      </span>
+                    ))}
+                  </div>
+                )}
+
                 {/* Real Suggested Listings from Backend */}
                 {msg.suggestedListingItems && msg.suggestedListingItems.length > 0 && (
                   <div className="mt-2 w-full space-y-1.5">
@@ -327,6 +317,11 @@ export function AIChatPopup() {
                             {item.title}
                           </p>
                           <p className="text-[10px] text-slate-500 truncate">{item.address}</p>
+                          {item.matchNote && (
+                            <p className="mt-0.5 text-[10px] font-semibold leading-4 text-amber-700">
+                              Gần đúng: {item.matchNote}
+                            </p>
+                          )}
                           <div className="flex items-center justify-between mt-0.5">
                             <span className="font-bold text-[#e03c31] text-xs">
                               {formatPrice(item.rentalPrice)}

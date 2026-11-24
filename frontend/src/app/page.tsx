@@ -7,7 +7,6 @@ import { useRouter } from "next/navigation";
 import { HeroSearch } from "@/components/home/HeroSearch";
 import { FeaturedListings } from "@/components/home/FeaturedListings";
 import { LocationSection } from "@/components/home/LocationSection";
-import { useListings } from "@/context/ListingContext";
 import HomePromoBanner from "@/components/home/HomePromoBanner";
 import { BestChoiceSection } from "@/components/home/BestChoiceSection";
 import { Sparkles, ArrowRight } from "lucide-react";
@@ -16,7 +15,6 @@ import { useAuth } from "@/context/AuthContext";
 export default function HomePage() {
   const router = useRouter();
   const { user, isAuthHydrated } = useAuth();
-  const { listings, isLoading } = useListings();
   const [activeCategory, setActiveCategory] = useState("ALL");
 
   // Kiểm tra ngay lập tức nếu là ADMIN thì luôn chuyển thẳng vào trang Admin (/admin)
@@ -55,10 +53,10 @@ export default function HomePage() {
       <HomePromoBanner />
 
       {/* 3. Lựa chọn tốt nhất dành cho bạn (Top 1-5 Tin đăng phòng trọ phù hợp nhất) */}
-      <BestChoiceSection listings={listings} />
+      <BestChoiceSection />
 
       {/* 4. Featured Listings - filtered by hero tab */}
-      <FeaturedListings listings={listings} isLoading={isLoading} activeCategory={activeCategory} />
+      <FeaturedListings activeCategory={activeCategory} />
 
       {/* 5. Banner Kêu gọi Chủ trọ - Nền phẳng sang trọng */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 sm:py-4">

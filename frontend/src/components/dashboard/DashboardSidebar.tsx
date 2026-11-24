@@ -23,6 +23,7 @@ import { toast } from "sonner";
 import { Badge, VerifiedBadge } from "@/components/common/Badge";
 import { ZaloIcon } from "@/components/common/ZaloIcon";
 import { WithdrawModal } from "@/components/billing/WithdrawModal";
+import { FEATURES } from "@/lib/featureFlags";
 
 export function DashboardSidebar() {
   const pathname = usePathname();
@@ -44,8 +45,8 @@ export function DashboardSidebar() {
       { label: "Tổng quan", href: "/quan-ly", icon: <Clock className="w-4 h-4" /> },
       { label: "Quản lý tin đăng", href: "/quan-ly/tin-dang", icon: <Layers className="w-4 h-4" /> },
       { label: "Quản lý khách hàng", href: "/quan-ly/khach-hang", icon: <Users className="w-4 h-4" /> },
-      { label: "Quản lý dãy trọ & phòng", href: "/quan-ly/day-tro", icon: <Home className="w-4 h-4" /> },
-      {
+      { label: "Dãy trọ & phòng", href: "/quan-ly/day-tro", icon: <Home className="w-4 h-4" /> },
+      ...(FEATURES.landlordInvoices ? [{
         label: "Doanh thu & Hóa đơn",
         href: "/quan-ly/doanh-thu-hoa-don",
         icon: <CreditCard className="w-4 h-4 text-emerald-600" />,
@@ -55,8 +56,8 @@ export function DashboardSidebar() {
             <span>QR</span>
           </span>
         ),
-        badgeVariant: "info",
-      },
+        badgeVariant: "info" as const,
+      }] : []),
       {
         label: "Gói hội viên & Dịch vụ",
         href: "/quan-ly/goi-dich-vu",

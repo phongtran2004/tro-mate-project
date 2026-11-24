@@ -11,6 +11,7 @@ import { RolesGuard } from './guards/roles.guard';
 import { OTP_SERVICE } from './interfaces/otp-service.interface';
 import { FirebaseTokenVerifierService } from './services/firebase-token-verifier.service';
 import { NotificationOtpService } from './services/notification-otp.service';
+import { OptionalUserResolver } from './services/optional-user.resolver';
 import { JwtStrategy } from './strategies/jwt.strategy';
 
 @Module({
@@ -39,6 +40,7 @@ import { JwtStrategy } from './strategies/jwt.strategy';
     RolesGuard,
     PhoneVerificationGuard,
     FirebaseTokenVerifierService,
+    OptionalUserResolver,
     {
       provide: OTP_SERVICE,
       useClass: NotificationOtpService,
@@ -50,6 +52,7 @@ import { JwtStrategy } from './strategies/jwt.strategy';
     RolesGuard,
     PhoneVerificationGuard,
     JwtModule,
+    OptionalUserResolver,
   ],
 })
 export class AuthModule {}

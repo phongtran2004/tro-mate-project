@@ -374,6 +374,62 @@ export function transformApiListing(api: ApiListing): RoomListing {
 
 // ===== API Endpoints =====
 
+export interface HomeFeedArgs {
+  page: number;
+  limit: number;
+  category?: RoomCategory;
+  latitude?: number;
+  longitude?: number;
+  /** Mã các tin đã hiển thị ở mục gợi ý, cách nhau bằng dấu phẩy. */
+  exclude?: string;
+  /** Không gửi lên máy chủ: chỉ để tách bộ nhớ đệm giữa các tài khoản. */
+  viewerKey?: string;
+}
+
+export interface HomeFeed {
+  items: RoomListing[];
+  total: number;
+  page: number;
+  limit: number;
+  basis: 'BEHAVIOR' | 'LOCATION' | 'POPULAR';
+  /** Tên khu vực người dùng hay xem, nếu xác định được. */
+  areaLabel?: string;
+  /** Số tin thuộc khu vực quan tâm, được xếp trước. */
+  inAreaCount: number;
+}
+
+export interface PriceInsight {
+  comparedWith: string;
+  sampleSize: number;
+  median: number;
+  lowerQuartile: number;
+  upperQuartile: number;
+  differencePercent: number;
+  verdict: 'BELOW' | 'TYPICAL' | 'ABOVE';
+  summary: string;
+}
+
+export interface RecommendedListings {
+  items: RoomListing[];
+  /** BEHAVIOR: theo hành vi của chính người dùng. LOCATION: theo vị trí. POPULAR: tin nổi bật chung. */
+  basis: 'BEHAVIOR' | 'LOCATION' | 'POPULAR';
+}
+
+function transformRecommendations(
+  response: BackendResponse<{
+    basis: RecommendedListings['basis'];
+    items: Array<ApiListing & { _recommendation?: { reason?: string } }>;
+  }>,
+): RecommendedListings {
+  return {
+    basis: response.data.basis,
+    items: response.data.items.map((item) => ({
+      ...transformApiListing(item),
+      recommendationReason: item._recommendation?.reason,
+    })),
+  };
+}
+
 export const listingApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     /**
@@ -418,6 +474,81 @@ export const listingApi = baseApi.injectEndpoints({
               { type: 'Listing', id: 'SEARCH' },
             ]
           : [{ type: 'Listing', id: 'SEARCH' }],
+    }),
+
+    /**
+     * Gợi ý phòng theo hành vi của người dùng (xem, lưu, tìm kiếm, liên hệ, vị trí).
+     * GET /listings/recommended
+     * `viewerKey` không gửi lên máy chủ: chỉ để tách bộ nhớ đệm giữa các tài khoản.
+     */
+    getRecommendedListings: builder.query<
+      RecommendedListings,
+      { limit?: number; latitude?: number; longitude?: number; viewerKey?: string }
+    >({
+      query: ({ limit = 5, latitude, longitude }) => {
+        const params = new URLSearchParams({ limit: String(limit) });
+        if (latitude !== undefined && longitude !== undefined) {
+          params.set('latitude', String(latitude));
+          params.set('longitude', String(longitude));
+        }
+        return `/listings/recommended?${params.toString()}`;
+      },
+      transformResponse: transformRecommendations,
+      // Hành vi thay đổi liên tục: không giữ kết quả cũ quá lâu
+      keepUnusedDataFor: 30,
+    }),
+
+    /**
+     * Danh sách khám phá ở trang chủ, phân trang phía máy chủ.
+     * GET /listings/feed
+     * Các trang được nối vào cùng một mục bộ nhớ đệm; đổi tab, tài khoản, vị trí hoặc danh sách cần bỏ
+     * qua thì tạo mục mới.
+     */
+    getHomeFeed: builder.query<HomeFeed, HomeFeedArgs>({
+      query: ({ page, limit, category, latitude, longitude, exclude }) => {
+        const params = new URLSearchParams({ page: String(page), limit: String(limit) });
+        if (category) params.set('category', category);
+        if (latitude !== undefined && longitude !== undefined) {
+          params.set('latitude', String(latitude));
+          params.set('longitude', String(longitude));
+        }
+        if (exclude) params.set('exclude', exclude);
+        return `/listings/feed?${params.toString()}`;
+      },
+      transformResponse: (
+        response: BackendResponse<Omit<HomeFeed, 'items'> & { items: ApiListing[] }>,
+      ): HomeFeed => ({ ...response.data, items: response.data.items.map(transformApiListing) }),
+      serializeQueryArgs: ({ queryArgs }) => {
+        const { page: _page, ...rest } = queryArgs;
+        return rest;
+      },
+      merge: (cache, incoming) => {
+        if (incoming.page <= 1) return incoming;
+        const known = new Set(cache.items.map((item) => item.id));
+        cache.items.push(...incoming.items.filter((item) => !known.has(item.id)));
+        cache.page = incoming.page;
+        cache.total = incoming.total;
+      },
+      forceRefetch: ({ currentArg, previousArg }) => currentArg?.page !== previousArg?.page,
+      keepUnusedDataFor: 30,
+    }),
+
+    /**
+     * Nhận định giá của một tin so với các phòng tương tự trong khu vực (null khi chưa đủ dữ liệu).
+     * GET /listings/:id/price-insight
+     */
+    getPriceInsight: builder.query<PriceInsight | null, string>({
+      query: (id) => `/listings/${id}/price-insight`,
+      transformResponse: (response: BackendResponse<{ insight: PriceInsight | null }>) => response.data.insight,
+    }),
+
+    /**
+     * Tin tương tự một tin đang xem.
+     * GET /listings/:id/similar
+     */
+    getSimilarListings: builder.query<RecommendedListings, { id: string; limit?: number }>({
+      query: ({ id, limit = 4 }) => `/listings/${id}/similar?limit=${limit}`,
+      transformResponse: transformRecommendations,
     }),
 
     /**
@@ -640,6 +771,10 @@ export const listingApi = baseApi.injectEndpoints({
 export const {
   useSearchListingsQuery,
   useGetListingByIdQuery,
+  useGetRecommendedListingsQuery,
+  useGetSimilarListingsQuery,
+  useGetPriceInsightQuery,
+  useGetHomeFeedQuery,
   useGetListingByIdForOwnerQuery,
   useGetAmenitiesQuery,
   useGetMyListingsQuery,

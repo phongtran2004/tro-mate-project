@@ -20,7 +20,7 @@
     "test:watch": "vitest",
     "test:cov": "vitest run --coverage",
     "test:integration": "vitest run --config vitest.integration.config.ts",
-    "test:ai": "node scripts/ai-eval/test-ai-automation.js"
+    "test:ai": "node scripts/ai-eval/copilot-benchmark.mjs"
   },
   "prisma": {
     "seed": "ts-node prisma/seed.ts"

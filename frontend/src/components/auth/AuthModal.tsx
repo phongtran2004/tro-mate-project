@@ -19,6 +19,7 @@ import {
   useGoogleLoginMutation,
 } from "@/store/api/authApi";
 import { OTPModal } from "./OTPModal";
+import { ForgotPasswordModal } from "./ForgotPasswordModal";
 import {
   isFirebaseConfigured,
   sendFirebasePhoneOtp,
@@ -84,6 +85,7 @@ export function AuthModal({
 
   // OTP modal state
   const [isOtpOpen, setIsOtpOpen] = useState(false);
+  const [isForgotOpen, setIsForgotOpen] = useState(false);
   const [isSubmittingRegister, setIsSubmittingRegister] = useState(false);
   // Ngăn user click Google nhiều lần liên tiếp (gây FedCM AbortError)
   const [isGooglePending, setIsGooglePending] = useState(false);
@@ -101,6 +103,7 @@ export function AuthModal({
     setRegPassword("");
     setAgreeTerms(true);
     setIsOtpOpen(false);
+    setIsForgotOpen(false);
     setIsSubmittingRegister(false);
   }, [isOpen]);
 
@@ -519,11 +522,7 @@ export function AuthModal({
                     <div className="text-right mt-2">
                       <button
                         type="button"
-                        onClick={() =>
-                          toast.info(
-                            "Vui lòng liên hệ hotline hỗ trợ nếu bạn quên mật khẩu."
-                          )
-                        }
+                        onClick={() => setIsForgotOpen(true)}
                         className="text-xs font-bold text-slate-900 underline hover:text-[#e03c31] cursor-pointer"
                       >
                         Quên mật khẩu?
@@ -714,6 +713,18 @@ export function AuthModal({
           </div>
         </div>
       </Modal>
+
+      <ForgotPasswordModal
+        isOpen={isForgotOpen}
+        onClose={() => setIsForgotOpen(false)}
+        initialPhone={phoneOrEmail}
+        onSuccess={(phoneNumber) => {
+          setIsForgotOpen(false);
+          setTab("LOGIN");
+          setPhoneOrEmail(phoneNumber);
+          setLoginPassword("");
+        }}
+      />
 
       {/* Modern Redesigned OTP Modal */}
       <OTPModal

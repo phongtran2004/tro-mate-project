@@ -9,6 +9,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Max,
   MaxLength,
   Min,
   ValidateNested,
@@ -32,6 +33,30 @@ export class SearchCriteriaDto {
   @IsOptional()
   @IsString()
   location?: string;
+  @ApiPropertyOptional({ example: 'Hồ Chí Minh' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  province?: string;
+  @ApiPropertyOptional({ example: 'Gò Vấp' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  district?: string;
+  @ApiPropertyOptional({ example: 10.8221 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(-90)
+  @Max(90)
+  latitude?: number;
+  @ApiPropertyOptional({ example: 106.6868 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(-180)
+  @Max(180)
+  longitude?: number;
   @ApiPropertyOptional({ example: 5 })
   @IsOptional()
   @Type(() => Number)

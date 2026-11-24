@@ -26,12 +26,29 @@ import {
 } from './dto/listing.dto';
 import { UpgradeListingDto } from './dto/upgrade-listing.dto';
 import { ListingsService } from './listings.service';
+import type { Request } from 'express';
+import { OptionalUserResolver } from '../auth/services/optional-user.resolver';
+import { readVisitorId } from '../discovery/tracking/actor';
+import { BehaviorTrackingService } from '../discovery/tracking/behavior-tracking.service';
+import { DraftPriceInsightQueryDto } from '../discovery/pricing/dto/price-insight.dto';
+import { PriceInsightService } from '../discovery/pricing/price-insight.service';
+import { HomeFeedQueryDto, RecommendationQueryDto } from '../discovery/recommendation/dto/recommendation.dto';
+import { RecommendationResult, RecommendationService } from '../discovery/recommendation/recommendation.service';
+import { QueryParserService } from './search/query-parser.service';
+import { toTrackedSearch } from './search/search-tracking';
 
 @ApiTags('Listings')
 @ApiBearerAuth('JWT-auth')
 @Controller('listings')
 export class ListingsController {
-  constructor(private readonly service: ListingsService) {}
+  constructor(
+    private readonly service: ListingsService,
+    private readonly queryParser: QueryParserService,
+    private readonly tracking: BehaviorTrackingService,
+    private readonly optionalUser: OptionalUserResolver,
+    private readonly recommendations: RecommendationService,
+    private readonly priceInsights: PriceInsightService,
+  ) {}
 
   @Roles(UserRole.ADMIN)
   @Get('admin/all')
@@ -50,9 +67,88 @@ export class ListingsController {
   @Public()
   @Get()
   @ApiOperation({ summary: 'Search published listings' })
-  findAll(@Query() query: ListingQueryDto) {
-    return this.service.findAll(query);
+  async findAll(@Query() query: ListingQueryDto, @Req() req: Request) {
+    const result = await this.service.findAll(query);
+    this.trackSearch(query, req);
+    return result;
   }
+
+  /**
+   * Ghi lượt tìm kiếm làm tín hiệu cho hệ thống gợi ý. Chạy nền và không bao giờ làm chậm hay làm
+   * hỏng kết quả tìm kiếm.
+   */
+  private trackSearch(query: ListingQueryDto, req: Request): void {
+    const parsed = query.search?.trim() ? this.queryParser.parse(query.search) : undefined;
+    const search = toTrackedSearch(query, parsed);
+    if (!search) return;
+    void this.tracking.recordSearch(
+      { userId: this.optionalUser.resolveUserId(req), visitorId: readVisitorId(req) },
+      search,
+    );
+  }
+  @Public()
+  @Get('price-insight')
+  @ApiOperation({ summary: 'So sánh một mức giá dự định đăng với các phòng tương tự trong khu vực' })
+  async draftPriceInsight(@Query() query: DraftPriceInsightQueryDto) {
+    return { insight: await this.priceInsights.forDraft(query) };
+  }
+
+  @Public()
+  @Get(':id/price-insight')
+  @ApiOperation({ summary: 'So sánh giá của một tin với các phòng tương tự trong khu vực' })
+  async priceInsight(@Param() params: IdParamDto) {
+    return { insight: await this.priceInsights.forListing(params.id) };
+  }
+
+  @Public()
+  @Get('recommended')
+  @ApiOperation({ summary: 'Gợi ý phòng theo hành vi của người dùng (kể cả khách chưa đăng nhập)' })
+  async recommended(@Query() query: RecommendationQueryDto, @Req() req: Request) {
+    const result = await this.recommendations.recommendForActor(
+      { userId: this.optionalUser.resolveUserId(req), visitorId: readVisitorId(req) },
+      query,
+    );
+    return this.withListings(result);
+  }
+
+  @Public()
+  @Get('feed')
+  @ApiOperation({ summary: 'Danh sách khám phá ở trang chủ: xếp theo khu vực người dùng quan tâm rồi tới hạng tin' })
+  async feed(@Query() query: HomeFeedQueryDto, @Req() req: Request) {
+    const result = await this.recommendations.homeFeed(
+      { userId: this.optionalUser.resolveUserId(req), visitorId: readVisitorId(req) },
+      query,
+    );
+    const { listingIds, ...meta } = result;
+    return { ...meta, items: await this.service.findPublishedByIds(listingIds) };
+  }
+
+  @Public()
+  @Get(':id/similar')
+  @ApiOperation({ summary: 'Các tin tương tự một tin đang xem' })
+  async similar(@Param() params: IdParamDto, @Query() query: RecommendationQueryDto, @Req() req: Request) {
+    const result = await this.recommendations.similarTo(
+      params.id,
+      query.limit,
+      this.optionalUser.resolveUserId(req),
+    );
+    return this.withListings(result);
+  }
+
+  /** Ghép dữ liệu tin đầy đủ vào kết quả xếp hạng, giữ nguyên thứ tự và lý do gợi ý. */
+  private async withListings(result: RecommendationResult) {
+    const listings = await this.service.findPublishedByIds(result.items.map((item) => item.listingId));
+    const meta = new Map(result.items.map((item) => [item.listingId, item]));
+    return {
+      basis: result.basis,
+      algorithmVersion: result.algorithmVersion,
+      items: listings.map((listing) => {
+        const item = meta.get(listing.id)!;
+        return { ...listing, _recommendation: { reason: item.reason, reasonCode: item.reasonCode, score: item.score } };
+      }),
+    };
+  }
+
   @Get('mine')
   @ApiOperation({ summary: 'List listings posted by me' })
   findMine(@CurrentUser('id') userId: string, @Query() query: ListingQueryDto) {

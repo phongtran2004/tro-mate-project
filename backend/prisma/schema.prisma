@@ -152,6 +152,9 @@ enum InteractionType {
   SAVE
   CONTACT
   SHARE
+  LONG_VIEW                 // Ở lại trang chi tiết đủ lâu (đọc kỹ), tín hiệu mạnh hơn VIEW
+  RECOMMENDATION_IMPRESSION // Tin được hiển thị trong mục gợi ý
+  RECOMMENDATION_CLICK      // Người dùng bấm vào tin từ mục gợi ý
 }
 
 enum RoomType {
@@ -496,13 +499,17 @@ model ListingInteraction {
   createdAt DateTime        @default(now())
   metadata  String?
 
-  userId    String
-  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // Người thực hiện: tài khoản đã đăng nhập (userId) hoặc khách vãng lai (visitorId do trình duyệt tự sinh).
+  // Khi khách đăng nhập, các dòng theo visitorId được gắn userId để lịch sử không bị mất.
+  userId    String?
+  user      User?           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  visitorId String?
 
   listingId String
   listing   Listing         @relation(fields: [listingId], references: [id], onDelete: Cascade)
 
-  @@index([userId])
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([visitorId, createdAt(sort: Desc)])
   @@index([listingId])
   @@index([type])
   @@index([createdAt])
@@ -553,12 +560,14 @@ model SearchQuery {
   searchType String
   createdAt  DateTime        @default(now())
 
-  userId     String
-  user       User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId     String?
+  user       User?           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  visitorId  String?
 
   criteria   SearchCriteria?
 
-  @@index([userId])
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([visitorId, createdAt(sort: Desc)])
   @@index([createdAt])
 }
 
@@ -567,6 +576,10 @@ model SearchCriteria {
   minPrice        Decimal?          @db.Decimal(14, 2)
   maxPrice        Decimal?          @db.Decimal(14, 2)
   location        String?
+  province        String?
+  district        String?
+  latitude        Float?
+  longitude       Float?
   maxDistance     Float?
   minArea         Float?
   maxArea         Float?

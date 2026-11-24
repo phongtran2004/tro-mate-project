@@ -38,6 +38,7 @@ import {
   X,
 } from "lucide-react";
 import { ExperimentalNotice } from "@/components/common/ExperimentalNotice";
+import { FEATURES } from "@/lib/featureFlags";
 import { useProperty } from "@/context/PropertyContext";
 import { useInvoice } from "@/context/InvoiceContext";
 import {
@@ -448,7 +449,9 @@ export function PropertyManager() {
 
   // Render Sơ đồ ô phòng
   const renderRoomCard = (room: RoomUnit) => {
-    const isOccupied = room.status === "OCCUPIED";
+    // Khi chưa mở phần quản lý người thuê, mọi phòng chỉ hiển thị như một phòng trong danh mục.
+    const tenantTools = FEATURES.tenantManagement;
+    const isOccupied = tenantTools && room.status === "OCCUPIED";
     const tenant = room.currentTenant;
     const roommates = tenant?.roommates || [];
     const totalResidents = tenant ? 1 + roommates.length : 0;
@@ -472,15 +475,19 @@ export function PropertyManager() {
               <span className="text-xs text-slate-400 font-semibold">({room.area}m²)</span>
             </div>
 
-            <span
-              className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full ${
-                isOccupied
-                  ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
-                  : "bg-amber-50 text-amber-800 border border-amber-200"
-              }`}
-            >
-              {isOccupied ? "ĐANG THUÊ" : "CÒN TRỐNG"}
-            </span>
+            {tenantTools ? (
+              <span
+                className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full ${
+                  isOccupied
+                    ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
+                    : "bg-amber-50 text-amber-800 border border-amber-200"
+                }`}
+              >
+                {isOccupied ? "ĐANG THUÊ" : "CÒN TRỐNG"}
+              </span>
+            ) : (
+              <span className="text-[11px] font-semibold text-slate-500">Tầng {room.floor}</span>
+            )}
           </div>
 
           {/* Giá thuê */}
@@ -539,11 +546,11 @@ export function PropertyManager() {
                 )}
               </div>
             </div>
-          ) : (
+          ) : tenantTools ? (
             <div className="bg-amber-50/40 p-3 rounded-lg border border-dashed border-amber-200 text-center text-xs text-amber-800 font-medium">
               Phòng trống · Sẵn sàng bàn giao
             </div>
-          )}
+          ) : null}
         </div>
 
         {/* Chân Ô Phòng: Nút Thao Tác Trực Quan */}
@@ -587,6 +594,7 @@ export function PropertyManager() {
             </>
           ) : (
             <>
+              {tenantTools && (
               <button
                 onClick={() => {
                   setActiveRoom(room);
@@ -599,6 +607,7 @@ export function PropertyManager() {
                 <UserCheck className="w-3.5 h-3.5" />
                 <span>Cho thuê</span>
               </button>
+              )}
 
               {/* Nút sửa phòng chỉ có icon theo yêu cầu 1 */}
               <button
@@ -611,12 +620,16 @@ export function PropertyManager() {
                   setEditRoomDeposit(room.depositRequired || room.basePrice);
                   setIsEditRoomModalOpen(true);
                 }}
-                className="p-2 bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-600 hover:text-slate-900 rounded-lg text-xs transition-colors cursor-pointer"
+                className={`p-2 bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-600 hover:text-slate-900 rounded-lg text-xs transition-colors cursor-pointer ${
+                  tenantTools ? "" : "flex flex-1 items-center justify-center gap-1.5 font-semibold"
+                }`}
                 title="Sửa thông tin phòng"
               >
                 <Edit className="w-3.5 h-3.5" />
+                {!tenantTools && <span>Sửa thông tin</span>}
               </button>
 
+              {tenantTools && (
               <button
                 onClick={() => {
                   if (selectedProperty && confirm(`Bạn có chắc muốn xóa phòng ${room.roomNumber}?`)) {
@@ -629,6 +642,7 @@ export function PropertyManager() {
               >
                 <Trash2 className="w-3.5 h-3.5" />
               </button>
+              )}
             </>
           )}
         </div>
@@ -666,10 +680,12 @@ export function PropertyManager() {
         </div>
       </div>
 
-      <ExperimentalNotice>
-        Dãy trọ và phòng được lưu trên hệ thống. Riêng thông tin người thuê, chỉ số điện nước, trả
-        phòng và xóa phòng hiện chỉ lưu tạm trong phiên làm việc này và sẽ mất khi tải lại trang.
-      </ExperimentalNotice>
+      {FEATURES.tenantManagement && (
+        <ExperimentalNotice>
+          Dãy trọ và phòng được lưu trên hệ thống. Riêng thông tin người thuê, chỉ số điện nước, trả
+          phòng và xóa phòng hiện chỉ lưu tạm trong phiên làm việc này và sẽ mất khi tải lại trang.
+        </ExperimentalNotice>
+      )}
 
       {/* 2. Sơ Đồ Chọn Cơ Sở Dạng Các Ô Card Trực Quan */}
       <div className="space-y-1.5">
@@ -723,8 +739,12 @@ export function PropertyManager() {
                 </div>
 
                 <div className="mt-2.5 pt-2 border-t border-slate-200/60 flex items-center justify-between text-[11px]">
-                  <span className="text-emerald-700 font-bold">● {propOccupied} đang thuê</span>
-                  <span className="text-amber-800 font-bold">● {propVacant} còn trống</span>
+                  {FEATURES.tenantManagement && (
+                    <>
+                      <span className="text-emerald-700 font-bold">● {propOccupied} đang thuê</span>
+                      <span className="text-amber-800 font-bold">● {propVacant} còn trống</span>
+                    </>
+                  )}
                   <span className="text-slate-400">({prop.totalFloors} tầng)</span>
                 </div>
               </div>
@@ -740,7 +760,7 @@ export function PropertyManager() {
           <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
           <input
             type="text"
-            placeholder="Tìm theo số phòng, tên người ở..."
+            placeholder={FEATURES.tenantManagement ? "Tìm theo số phòng, tên người ở..." : "Tìm theo số phòng..."}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full pl-10 pr-4 py-2 bg-white text-xs sm:text-sm rounded-lg border border-slate-300 focus:border-[#e03c31] focus:ring-1 focus:ring-red-200 outline-none"
@@ -748,7 +768,7 @@ export function PropertyManager() {
         </div>
 
         {/* Status Tabs Bar */}
-        <div className="flex items-center gap-1.5 overflow-x-auto w-full sm:w-auto text-xs pb-1 sm:pb-0">
+        <div className={`${FEATURES.tenantManagement ? "flex" : "hidden"} items-center gap-1.5 overflow-x-auto w-full sm:w-auto text-xs pb-1 sm:pb-0`}>
           {[
             { id: "ALL", label: "Tất cả phòng", count: totalRoomsCount },
             { id: "OCCUPIED", label: "Đang thuê", count: occupiedRoomsCount },
@@ -802,7 +822,7 @@ export function PropertyManager() {
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-2 text-xs">
+                  <div className={`${FEATURES.tenantManagement ? "flex" : "hidden"} items-center gap-2 text-xs`}>
                     <span className="inline-flex items-center gap-1 text-emerald-700 font-bold bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 text-[11px]">
                       <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block" />
                       {floorOccupied} đang thuê
@@ -990,6 +1010,8 @@ export function PropertyManager() {
         </form>
       </Modal>
 
+      {FEATURES.tenantManagement && (
+      <>
       {/* Modal 4: Cho Thuê Phòng */}
       <Modal
         isOpen={isTenantModalOpen}
@@ -1381,6 +1403,8 @@ export function PropertyManager() {
           </div>
         </form>
       </Modal>
+      </>
+      )}
     </div>
   );
 }

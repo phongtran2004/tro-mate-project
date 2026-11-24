@@ -1,14 +1,13 @@
 /**
- * Danh sách tin đăng toàn cục (dùng cho trang chủ, bản đồ, tin liên quan và gợi ý của trợ lý AI) là
- * một phản hồi lớn. Chỉ những trang thực sự dùng tới mới tải nó; các trang quản trị, bảng điều khiển
- * chủ trọ, đăng tin, bảng giá... có truy vấn riêng nên không cần.
+ * Danh sách tin đăng toàn cục (dùng cho bản đồ và trang chi tiết tin) là một phản hồi lớn. Chỉ những
+ * trang thực sự dùng tới mới tải nó. Trang chủ đã chuyển sang gợi ý và danh sách phân trang do máy chủ
+ * xếp hạng; các trang quản trị, bảng điều khiển chủ trọ, đăng tin, bảng giá... có truy vấn riêng.
  */
 const ROUTES_USING_GLOBAL_LISTINGS: readonly string[] = ["/ban-do", "/tro-mate-ai"];
 
 export function routeNeedsGlobalListings(pathname: string | null | undefined): boolean {
   if (!pathname) return false;
-  if (pathname === "/") return true;
-  // trang chi tiết tin (/phong-tro/<slug>) cần danh sách để hiện tin liên quan;
+  // trang chi tiết tin (/phong-tro/<slug>) cần danh sách để tìm tin theo đường dẫn;
   // trang tìm kiếm (/phong-tro) phân trang phía máy chủ nên không cần
   if (pathname.startsWith("/phong-tro/") && pathname.length > "/phong-tro/".length) return true;
   return ROUTES_USING_GLOBAL_LISTINGS.some(

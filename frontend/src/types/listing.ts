@@ -67,6 +67,8 @@ export interface ListingPerformance {
 }
 
 export interface RoomListing {
+  /** Lý do tin này được gợi ý cho người dùng (chỉ có ở các mục gợi ý). */
+  recommendationReason?: string;
   id: string;
   slug: string;
   title: string;

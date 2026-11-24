@@ -108,6 +108,28 @@ export const authApi = baseApi.injectEndpoints({
       }),
     }),
 
+    sendForgotPasswordOtp: builder.mutation<
+      ApiResponse<{ success: boolean; message: string; debugOtp?: string }>,
+      { phoneNumber: string }
+    >({
+      query: (body) => ({
+        url: '/auth/password/forgot/send-otp',
+        method: 'POST',
+        body,
+      }),
+    }),
+
+    resetPassword: builder.mutation<
+      ApiResponse<{ success: boolean; message: string }>,
+      { phoneNumber: string; otp: string; newPassword: string; firebaseIdToken?: string }
+    >({
+      query: (body) => ({
+        url: '/auth/password/reset',
+        method: 'POST',
+        body,
+      }),
+    }),
+
     setPassword: builder.mutation<
       ApiResponse<{ success: boolean; message: string }>,
       { newPassword: string }
@@ -186,6 +208,8 @@ export const {
   useUpdateProfileMutation,
   useChangePasswordMutation,
   useSetPasswordMutation,
+  useSendForgotPasswordOtpMutation,
+  useResetPasswordMutation,
   useSendAddPhoneOtpMutation,
   useVerifyAndAddPhoneMutation,
   useSendChangePhoneOtpMutation,

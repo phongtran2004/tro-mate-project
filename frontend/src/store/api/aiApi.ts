@@ -44,6 +44,9 @@ export interface SuggestedListingItem {
   address: string;
   imageUrl?: string | null;
   vipTier: string;
+  isVerified?: boolean;
+  distanceKm?: number;
+  matchNote?: string;
 }
 
 export interface CopilotChatResponse {
@@ -54,6 +57,9 @@ export interface CopilotChatResponse {
   actions?: ChatActionItem[];
   quickReplies?: string[];
   sessionId?: string;
+  appliedFilters?: string[];
+  matchLevel?: 'EXACT' | 'PARTIAL' | 'NONE';
+  understoodBy?: 'LLM' | 'RULES';
 }
 
 export const aiApi = baseApi.injectEndpoints({

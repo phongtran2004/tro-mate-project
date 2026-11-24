@@ -6,6 +6,7 @@ import {
   fetchBaseQuery,
 } from '@reduxjs/toolkit/query/react';
 import { logout, setCredentials } from '../authSlice';
+import { getVisitorId, VISITOR_ID_HEADER } from '../../lib/visitorId';
 
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api/v1';
@@ -20,6 +21,11 @@ const rawBaseQuery = fetchBaseQuery({
     }
     if (token) {
       headers.set('authorization', `Bearer ${token}`);
+    }
+    // Mã thiết bị ẩn danh: để máy chủ gợi ý phòng theo hành vi cả khi chưa đăng nhập
+    const visitorId = getVisitorId();
+    if (visitorId) {
+      headers.set(VISITOR_ID_HEADER, visitorId);
     }
     return headers;
   },

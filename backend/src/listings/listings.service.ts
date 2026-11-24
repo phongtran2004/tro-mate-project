@@ -583,6 +583,20 @@ export class ListingsService {
     return [];
   }
 
+  /**
+   * Lấy các tin đang hiển thị theo đúng thứ tự mã được yêu cầu (dùng cho mục gợi ý và tin tương tự).
+   * Tin vừa bị ẩn hoặc hết hạn giữa hai bước thì tự rơi khỏi kết quả.
+   */
+  async findPublishedByIds(ids: string[]) {
+    if (ids.length === 0) return [];
+    const rows = await this.prisma.listing.findMany({
+      where: { id: { in: ids }, status: ListingStatus.PUBLISHED },
+      include: listingInclude,
+    });
+    const byId = new Map(rows.map((row) => [row.id, row]));
+    return ids.map((id) => byId.get(id)).filter((row): row is NonNullable<typeof row> => Boolean(row));
+  }
+
   // ══════════════════════════════════════════════════
   //  TARGET PRICE RANKING
   // ══════════════════════════════════════════════════

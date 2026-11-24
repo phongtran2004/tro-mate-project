@@ -32,9 +32,12 @@ import {
   Play,
   Zap,
 } from "lucide-react";
-import { useGetListingByIdQuery, useTrackListingViewMutation } from "@/store/api/listingApi";
+import { useGetListingByIdQuery, useGetSimilarListingsQuery, useTrackListingViewMutation } from "@/store/api/listingApi";
 import { useGetMyLeadsQuery, useCreateLeadMutation } from "@/store/api/leadApi";
 import { consumeListingClickTicket } from "@/lib/viewTracking";
+import { trackInteraction } from "@/lib/behaviorTracker";
+import { useListingViewTracking } from "@/hooks/useListingViewTracking";
+import { PriceInsightNote } from "@/components/listing/PriceInsightNote";
 import { useListings } from "@/context/ListingContext";
 import { useSaved } from "@/context/SavedContext";
 import { useAuth } from "@/context/AuthContext";
@@ -234,6 +237,15 @@ export default function ListingDetailPage() {
     }
   }, [listing?.id, isOwner, addToHistory, trackListingView]);
 
+  // Tin tương tự do máy chủ chọn: cùng khu vực, tầm giá, loại phòng và tiện ích với tin đang xem
+  const { data: similar } = useGetSimilarListingsQuery(
+    { id: listing?.id ?? "", limit: 4 },
+    { skip: !listing?.id || !isUUID },
+  );
+
+  // Tín hiệu quan tâm cho hệ thống gợi ý (khác với bộ đếm lượt xem công khai ở trên)
+  useListingViewTracking(listing?.id, Boolean(listing) && !isOwner);
+
   // Loading state for API fetches
   if (isUUID && apiLoading) {
     return (
@@ -284,6 +296,7 @@ export default function ListingDetailPage() {
   const saved = isSaved(listing.id);
 
   const handleShare = () => {
+    trackInteraction("SHARE", listing.id);
     if (navigator.share) {
       navigator.share({
         title: listing.title,
@@ -299,9 +312,7 @@ export default function ListingDetailPage() {
     toggleSave(listing.id);
   };
 
-  const relatedListings = listings
-    .filter((item) => item.id !== listing.id && item.location.province === listing.location.province)
-    .slice(0, 4);
+  const relatedListings = similar?.items ?? [];
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
@@ -518,6 +529,11 @@ export default function ListingDetailPage() {
                   <span className="text-xl sm:text-2xl font-bold text-[#e03c31]">
                     {formatPrice(listing.price.monthly)}
                   </span>
+                  {isUUID && (
+                    <div>
+                      <PriceInsightNote listingId={listing.id} />
+                    </div>
+                  )}
                 </div>
                 <div>
                   <span className="text-xs text-slate-500 block">Diện tích</span>
@@ -807,7 +823,7 @@ export default function ListingDetailPage() {
       {relatedListings.length > 0 && (
         <div className="mt-14 pt-8 border-t border-slate-200">
           <h2 className="text-lg font-bold text-slate-900 tracking-tight mb-5">
-            Phòng trọ tương tự tại {listing.location.province}
+            Phòng tương tự phòng này
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5">
             {relatedListings.map((rel) => (

@@ -1247,6 +1247,15 @@ cd frontend && npm run lint && npm run type-check && npm run test
 
 ## 📝 14. Nhật ký cập nhật kiến trúc (Changelog)
 
+- **2026-11-25 (Milestone 13 - Ghi hành vi ẩn danh, Trợ lý AI viết lại, Gợi ý theo hành vi, Quên mật khẩu)**:
+  - ✅ **Thu gọn phạm vi**: tab *Doanh thu & Hóa đơn* và phần quản lý người thuê/điện nước trong tab *Dãy trọ & phòng* được tắt bằng cờ `frontend/src/lib/featureFlags.ts` (mã nguồn giữ nguyên, ghi là hướng phát triển tiếp theo).
+  - ✅ **Ghi hành vi làm tín hiệu gợi ý** (`backend/src/discovery/tracking`): xem tin, xem lâu, mở bản đồ, chia sẻ, lượt hiển thị/bấm ở mục gợi ý (`POST /tracking/interactions`); lượt tìm kiếm được máy chủ tự ghi khi xử lý `GET /listings` và khi hỏi trợ lý. Khách chưa đăng nhập được nhận diện bằng mã thiết bị ẩn danh (header `X-Visitor-Id`), lịch sử được gộp vào tài khoản khi đăng nhập. Migration `20261125090000_behavior_tracking_anonymous_visitors`.
+  - ✅ **Trợ lý AI viết lại** (`backend/src/ai/copilot`): AI chỉ tách điều kiện và viết nhận xét; phòng luôn lấy từ CSDL và được so khớp bằng mã xác định. Báo rõ phòng *khớp đủ* / *gần đúng* (kèm điểm lệch) / *không có*, gợi ý nới điều kiện kèm số phòng thật, nhớ ngữ cảnh hội thoại, so sánh phòng, mở form đặt lịch. Kho kiến thức mới chỉ mô tả tính năng đang có. AI gián đoạn thì trợ lý vẫn trả lời đúng bằng bộ luật, không dùng câu giả lập. Bộ ngắt mạch tách riêng khỏi kiểm duyệt.
+  - ✅ **Gợi ý ngầm theo hành vi** (`backend/src/discovery/recommendation`, `GET /listings/recommended`, `GET /listings/:id/similar`): điểm = độ phù hợp × chất lượng × hệ số thương mại (tin xác thực, VIP, đang đẩy; trần +30%). Không yêu cầu người dùng khai báo gì.
+  - ✅ **Quên mật khẩu** bằng OTP qua số điện thoại (`POST /auth/password/forgot/send-otp`, `POST /auth/password/reset`).
+  - ✅ **Đo lường**: `npm run test:ai` chạy bộ đo trợ lý 65 lượt hỏi (`backend/scripts/ai-eval/copilot-benchmark.mjs`); `npx ts-node -r tsconfig-paths/register --transpile-only scripts/ai-eval/recommendation-eval.ts` đánh giá ngoại tuyến hệ thống gợi ý.
+  - ✅ **Kiểm thử**: backend 274 unit test + 25 integration test, frontend 28 unit test.
+
 - **2026-11-25 (Milestone 12 - Vá lỗ hổng tiền & xác thực, Hàng chờ duyệt khi AI gián đoạn, Kiểm thử tích hợp)**:
   - ✅ **An toàn ví & thanh toán**:
     - Giả lập thanh toán (`mock-complete`) chỉ chạy ở chế độ mock và chỉ cho chủ giao dịch nạp tiền; webhook bị từ chối ở chế độ mock, ở chế độ thật phải đúng mã thành công và đúng số tiền.

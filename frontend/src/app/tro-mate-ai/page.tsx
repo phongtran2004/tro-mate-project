@@ -5,7 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { AiMessageContent } from "@/components/ai/AiMessageContent";
 import { Bot, Sparkles, Send, ArrowRight, ShieldCheck, Crown, RotateCcw } from "lucide-react";
-import { AI_INITIAL_MESSAGES, AI_KNOWLEDGE_BASE, AIChatMessage, matchRealListings } from "@/data/aiData";
+import { AI_INITIAL_MESSAGES, AIChatMessage } from "@/data/aiData";
 import { useListings } from "@/context/ListingContext";
 import { useAuth } from "@/context/AuthContext";
 import { DepositModal } from "@/components/billing/DepositModal";
@@ -138,54 +138,32 @@ export default function TroMateAIPage() {
         const aiResponse: AIChatMessage = {
           id: `msg-${Date.now() + 1}`,
           sender: "ai",
-          text: payload.message || "Dưới đây là các gợi ý phòng trọ phù hợp nhất cho bạn:",
+          text: payload.message || "",
           timestamp: new Date().toISOString(),
           suggestedListingItems: payload.suggestedListings || [],
           suggestedListings: payload.suggestedListings?.map((l: any) => l.id) || [],
           totalMatches: payload.totalMatches,
           viewAllUrl: payload.viewAllUrl,
+          appliedFilters: payload.appliedFilters,
           actions: payload.actions,
-          quickReplies: payload.quickReplies || [
-            "So sánh giá điện nước giữa các khu vực",
-            "Kinh nghiệm thuê trọ an toàn tránh mất cọc",
-            "Tìm phòng trọ gần trạm Metro / Bus",
-          ],
+          quickReplies: payload.quickReplies || [],
         };
 
         setMessages((prev) => [...prev, aiResponse]);
         return;
       }
-    } catch (err: any) {
-      // Graceful offline fallback
-      const lower = userText.toLowerCase();
-      const matched = AI_KNOWLEDGE_BASE.find((item) =>
-        item.keywords.some((kw) => lower.includes(kw))
-      );
-
-      const realSuggestions = matchRealListings(userText, listings, 3);
-      const matchedListingIds = realSuggestions.map((l) => l.id);
-
-      let replyText = "";
-      if (matched) {
-        replyText = matched.response;
-      } else {
-        replyText = `Trợ lý AI Trọ Mate đã phân tích yêu cầu "${userText}". Dưới đây là các gợi ý phòng trọ thực tế phù hợp nhất trên hệ thống:`;
-      }
-
-      const aiResponse: AIChatMessage = {
-        id: `msg-${Date.now() + 1}`,
-        sender: "ai",
-        text: replyText,
-        timestamp: new Date().toISOString(),
-        suggestedListings: matchedListingIds,
-        quickReplies: [
-          "So sánh giá điện nước giữa các khu vực",
-          "Kinh nghiệm thuê trọ an toàn tránh mất cọc",
-          "Tìm phòng trọ gần trạm Metro / Bus",
-        ],
-      };
-
-      setMessages((prev) => [...prev, aiResponse]);
+    } catch {
+      // Không kết nối được máy chủ: nói thật, không tự bịa câu trả lời hay gợi ý phòng ở phía trình duyệt
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `msg-${Date.now() + 1}`,
+          sender: "ai",
+          text: "Mình đang không kết nối được với máy chủ nên chưa trả lời được câu này. Bạn thử gửi lại sau ít phút nhé.",
+          timestamp: new Date().toISOString(),
+          quickReplies: [userText],
+        },
+      ]);
     }
   };
 
@@ -273,6 +251,20 @@ export default function TroMateAIPage() {
                   </div>
                 </div>
 
+                {/* Điều kiện trợ lý đang áp dụng: để người dùng kiểm tra trợ lý hiểu đúng ý mình */}
+                {msg.sender === "ai" && msg.appliedFilters && msg.appliedFilters.length > 0 && (
+                  <div className="mt-2 flex flex-wrap gap-1" aria-label="Điều kiện đang áp dụng">
+                    {msg.appliedFilters.map((filter) => (
+                      <span
+                        key={filter}
+                        className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold text-slate-600"
+                      >
+                        {filter}
+                      </span>
+                    ))}
+                  </div>
+                )}
+
                 {/* Suggested listing cards from Real DB */}
                 {msg.suggestedListingItems && msg.suggestedListingItems.length > 0 && (
                   <div className="mt-2.5 w-full space-y-2 max-w-xl">
@@ -308,6 +300,11 @@ export default function TroMateAIPage() {
                           <p className="text-[11px] text-slate-500 truncate mt-0.5">
                             {item.address} {item.area ? `· ${item.area}m²` : ""}
                           </p>
+                          {item.matchNote && (
+                            <p className="mt-0.5 text-[10px] font-semibold leading-4 text-amber-700">
+                              Gần đúng: {item.matchNote}
+                            </p>
+                          )}
                           <span className="font-bold text-[#e03c31] text-xs mt-0.5 block">
                             {formatPrice(item.rentalPrice)}
                           </span>

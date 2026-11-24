@@ -10,7 +10,8 @@ import {
 import { Request } from 'express';
 import { Throttle } from '@nestjs/throttler';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import { JwtService } from '@nestjs/jwt';
+import { OptionalUserResolver } from '../auth/services/optional-user.resolver';
+import { readVisitorId } from '../discovery/tracking/actor';
 import { Public } from '../auth/decorators/public.decorator';
 import { AiListingGeneratorService } from './services/ai-listing-generator.service';
 import { AiCopilotService } from './services/ai-copilot.service';
@@ -26,7 +27,7 @@ export class AiController {
     private readonly listingGenerator: AiListingGeneratorService,
     private readonly copilotService: AiCopilotService,
     private readonly circuitBreaker: CircuitBreakerService,
-    private readonly jwtService: JwtService,
+    private readonly optionalUser: OptionalUserResolver,
   ) {}
 
   @Public()
@@ -63,26 +64,12 @@ export class AiController {
       abortController.abort();
     });
 
-    const userId = this.resolveOptionalUserId(req);
+    const userId = this.optionalUser.resolveUserId(req);
 
-    return this.copilotService.chat(dto, abortController.signal, userId);
-  }
-
-  /**
-   * Xác thực tùy chọn cho endpoint công khai: chỉ nhận diện người dùng khi access token có chữ ký
-   * hợp lệ và còn hạn. Token sai, hết hạn hoặc tự chế đều được coi là khách vãng lai, nên không ai
-   * có thể mạo danh người khác để hỏi thông tin cá nhân (số dư ví, lịch hẹn).
-   */
-  private resolveOptionalUserId(req: Request): string | undefined {
-    const authHeader = req.headers.authorization;
-    if (!authHeader || !authHeader.startsWith('Bearer ')) return undefined;
-    try {
-      const payload = this.jwtService.verify<{ sub?: string }>(
-        authHeader.substring(7),
-      );
-      return typeof payload?.sub === 'string' ? payload.sub : undefined;
-    } catch {
-      return undefined;
-    }
+    return this.copilotService.chat(dto, {
+      userId,
+      visitorId: readVisitorId(req),
+      abortSignal: abortController.signal,
+    });
   }
 }

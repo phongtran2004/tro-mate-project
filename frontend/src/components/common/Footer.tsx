@@ -152,7 +152,13 @@ export function Footer() {
       {/* Copyright & Trademark */}
       <div className="bg-slate-50 py-4 border-t border-slate-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px] text-slate-500">
-          <p>© 2026 Trọ Mate - Bản quyền thuộc Công ty Cổ phần Công nghệ Trọ Mate Việt Nam.</p>
+          <div className="space-y-1 text-center sm:text-left">
+            <p>© 2026 Trọ Mate - Bản quyền thuộc Công ty Cổ phần Công nghệ Trọ Mate Việt Nam.</p>
+            <p>
+              Trọ Mate ghi nhận các tin bạn xem và tìm kiếm để gợi ý phòng phù hợp hơn. Dữ liệu này
+              không chứa thông tin cá nhân và không chia sẻ cho bên thứ ba.
+            </p>
+          </div>
           <div className="flex items-center gap-2">
             <span className="bg-rose-50 text-rose-800 px-2 py-0.5 rounded font-bold text-[10px] border border-rose-200">
               ĐÃ ĐĂNG KÝ BỘ CÔNG THƯƠNG
