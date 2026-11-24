@@ -28,4 +28,8 @@ export class ReportQueryDto extends PaginationQueryDto {
   @IsOptional()
   @IsEnum(ReportStatus)
   status?: ReportStatus;
+  @ApiPropertyOptional({ enum: ReportReason, description: 'Lọc theo lý do (chỉ áp dụng cho quản trị viên)' })
+  @IsOptional()
+  @IsEnum(ReportReason)
+  reason?: ReportReason;
 }

@@ -3,6 +3,8 @@ import { ConfigModule } from '@nestjs/config';
 import { AuthModule } from '../auth/auth.module';
 import { DiscoveryModule } from '../discovery/discovery.module';
 import { AiController } from './ai.controller';
+import { AmenitySuggestionService } from './amenity/amenity-suggestion.service';
+import { ListingQaService } from './listing-qa/listing-qa.service';
 import { ConversationStore } from './copilot/conversation-store';
 import { COPILOT_BREAKER, CopilotLlmService } from './copilot/copilot-llm.service';
 import { CopilotOrchestrator } from './copilot/copilot-orchestrator.service';
@@ -32,6 +34,8 @@ import { AiModerationService } from './services/ai-moderation.service';
     AiListingGeneratorService,
     AiCopilotService,
     AiModerationService,
+    AmenitySuggestionService,
+    ListingQaService,
   ],
   exports: [
     CircuitBreakerService,

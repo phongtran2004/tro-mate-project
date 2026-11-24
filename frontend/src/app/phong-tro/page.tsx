@@ -187,6 +187,30 @@ function SearchContent() {
         totalResults={totalResults}
       />
 
+      {/* Cách hệ thống hiểu câu tìm kiếm tự do, để người dùng thấy ngay nếu bị hiểu sai */}
+      {data?.interpretation && filters.keyword && (
+        <div className="flex flex-wrap items-center gap-1.5 mb-4 text-xs" aria-live="polite">
+          <span className="text-slate-500">
+            {data.interpretation.matchedByTitle ? "Không có tin khớp các điều kiện:" : "Trọ Mate hiểu bạn đang tìm:"}
+          </span>
+          {data.interpretation.chips.map((chip) => (
+            <span
+              key={`${chip.kind}-${chip.label}`}
+              className={`inline-flex items-center rounded-full border px-2.5 py-1 font-medium ${
+                data.interpretation?.matchedByTitle
+                  ? "border-slate-200 bg-slate-50 text-slate-400 line-through"
+                  : "border-slate-200 bg-white text-slate-700"
+              }`}
+            >
+              {chip.label}
+            </span>
+          ))}
+          {data.interpretation.matchedByTitle && (
+            <span className="text-slate-500">nên đang hiển thị tin có tiêu đề trùng với câu bạn gõ.</span>
+          )}
+        </div>
+      )}
+
       {/* Result Header & Controls */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
         <div>

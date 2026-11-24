@@ -38,6 +38,7 @@ import { consumeListingClickTicket } from "@/lib/viewTracking";
 import { trackInteraction } from "@/lib/behaviorTracker";
 import { useListingViewTracking } from "@/hooks/useListingViewTracking";
 import { PriceInsightNote } from "@/components/listing/PriceInsightNote";
+import { ListingQuickAsk } from "@/components/listing/ListingQuickAsk";
 import { useListings } from "@/context/ListingContext";
 import { useSaved } from "@/context/SavedContext";
 import { useAuth } from "@/context/AuthContext";
@@ -639,6 +640,11 @@ export default function ListingDetailPage() {
               )}
             </div>
           </div>
+
+          {/* Hỏi nhanh về tin: chỉ với tin đang hiển thị và người xem không phải chủ tin */}
+          {listing.status === "PUBLISHED" && !isOwner && (
+            <ListingQuickAsk listingId={listing.id} onContact={handleOpenAppointment} />
+          )}
 
           {/* Map Preview on Detail Page — Góp ý cô giáo: So sánh vị trí user vs phòng trọ */}
           <MapPreviewSection listing={listing} />

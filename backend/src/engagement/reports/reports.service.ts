@@ -14,6 +14,41 @@ import {
 } from '../dto/engagement.dto';
 
 import { RealtimeGateway } from '../../realtime/realtime.gateway';
+import { compareTriaged, Triage, triageReport } from './report-triage';
+
+/** Giới hạn số khiếu nại chờ xử lý được nạp để xếp ưu tiên trong một lần. */
+const MAX_TRIAGE_QUEUE = 500;
+
+const REPORT_INCLUDE = {
+  listing: {
+    select: {
+      id: true,
+      title: true,
+      status: true,
+      aiTrustScore: true,
+      aiFlags: true,
+      isVerified: true,
+      contactName: true,
+      contactPhone: true,
+      poster: {
+        select: {
+          id: true,
+          fullName: true,
+          phoneNumber: { select: { number: true } },
+        },
+      },
+    },
+  },
+  reporter: {
+    select: {
+      id: true,
+      fullName: true,
+      phoneNumber: { select: { number: true } },
+    },
+  },
+} satisfies Prisma.ReportInclude;
+
+type ReportRow = Prisma.ReportGetPayload<{ include: typeof REPORT_INCLUDE }>;
 
 @Injectable()
 export class ReportsService {
@@ -93,48 +128,109 @@ export class ReportsService {
 
     return report;
   }
+  /**
+   * Danh sách khiếu nại. Người dùng thường chỉ thấy khiếu nại của mình. Với quản trị viên, khiếu nại
+   * chờ xử lý được gắn mức ưu tiên kèm căn cứ (xem report-triage.ts); riêng hàng chờ (status = PENDING)
+   * được xếp theo mức ưu tiên thay vì theo thời gian gửi.
+   */
   async findAll(userId: string, role: UserRole, query: ReportQueryDto) {
-    const where: Prisma.ReportWhereInput =
-      role === UserRole.ADMIN
-        ? query.status
-          ? { status: query.status }
-          : {}
-        : { reporterId: userId };
+    const isAdmin = role === UserRole.ADMIN;
+    const where: Prisma.ReportWhereInput = isAdmin
+      ? {
+          ...(query.status ? { status: query.status } : {}),
+          ...(query.reason ? { reason: query.reason } : {}),
+        }
+      : { reporterId: userId };
+
+    if (isAdmin && query.status === ReportStatus.PENDING) {
+      const pending = await this.prisma.report.findMany({
+        where,
+        orderBy: { createdAt: 'asc' },
+        take: MAX_TRIAGE_QUEUE,
+        include: REPORT_INCLUDE,
+      });
+      const triaged = (await this.attachTriage(pending ?? [])).sort(compareTriaged);
+      const start = (query.page - 1) * query.limit;
+      return paginate(triaged.slice(start, start + query.limit), triaged.length, query.page, query.limit);
+    }
+
     const [items, total] = await this.prisma.$transaction([
       this.prisma.report.findMany({
         where,
         skip: query.skip,
         take: query.limit,
         orderBy: { createdAt: 'desc' },
-        include: {
-          listing: {
-            select: {
-              id: true,
-              title: true,
-              contactName: true,
-              contactPhone: true,
-              poster: {
-                select: {
-                  id: true,
-                  fullName: true,
-                  phoneNumber: { select: { number: true } },
-                },
-              },
-            },
-          },
-          reporter: {
-            select: {
-              id: true,
-              fullName: true,
-              phoneNumber: { select: { number: true } },
-            },
-          },
-        },
+        include: REPORT_INCLUDE,
       }),
       this.prisma.report.count({ where }),
     ]);
-    return paginate(items, total, query.page, query.limit);
+    return paginate(isAdmin ? await this.attachTriage(items) : items, total, query.page, query.limit);
   }
+
+  /**
+   * Tính mức ưu tiên cho các khiếu nại chờ xử lý trong danh sách. Ngữ cảnh (số người cùng phản ánh,
+   * lịch sử người đăng, lịch sử người phản ánh) được lấy bằng ba truy vấn gộp cho cả danh sách.
+   */
+  private async attachTriage<T extends ReportRow>(items: T[]): Promise<Array<T & { triage?: Triage }>> {
+    const pending = items.filter((item) => item.status === ReportStatus.PENDING);
+    if (pending.length === 0) return items;
+
+    const listingIds = [...new Set(pending.map((item) => item.listingId))];
+    const posterIds = [...new Set(pending.map((item) => item.listing?.poster?.id).filter((id): id is string => Boolean(id)))];
+    const reporterIds = [...new Set(pending.map((item) => item.reporterId))];
+
+    const [sameListing, posterHistory, reporterHistory] = await Promise.all([
+      this.prisma.report.findMany({
+        where: { status: ReportStatus.PENDING, listingId: { in: listingIds } },
+        select: { listingId: true, reporterId: true },
+      }),
+      posterIds.length
+        ? this.prisma.report.findMany({
+            where: { status: ReportStatus.RESOLVED, listing: { posterId: { in: posterIds } } },
+            select: { listing: { select: { posterId: true } } },
+          })
+        : Promise.resolve([]),
+      this.prisma.report.findMany({
+        where: { reporterId: { in: reporterIds }, status: { in: [ReportStatus.RESOLVED, ReportStatus.REJECTED] } },
+        select: { reporterId: true, status: true },
+      }),
+    ]);
+
+    const reportersByListing = new Map<string, Set<string>>();
+    for (const row of sameListing) {
+      const set = reportersByListing.get(row.listingId) ?? new Set<string>();
+      set.add(row.reporterId);
+      reportersByListing.set(row.listingId, set);
+    }
+    const upheldByPoster = new Map<string, number>();
+    for (const row of posterHistory) {
+      upheldByPoster.set(row.listing.posterId, (upheldByPoster.get(row.listing.posterId) ?? 0) + 1);
+    }
+    const reporterStats = new Map<string, { rejected: number; upheld: number }>();
+    for (const row of reporterHistory) {
+      const stats = reporterStats.get(row.reporterId) ?? { rejected: 0, upheld: 0 };
+      if (row.status === ReportStatus.REJECTED) stats.rejected += 1;
+      else stats.upheld += 1;
+      reporterStats.set(row.reporterId, stats);
+    }
+
+    return items.map((item) => {
+      if (item.status !== ReportStatus.PENDING || !item.listing) return item;
+      const reporters = reportersByListing.get(item.listingId) ?? new Set<string>();
+      const history = reporterStats.get(item.reporterId) ?? { rejected: 0, upheld: 0 };
+      const triage = triageReport({
+        reason: item.reason,
+        description: item.description,
+        listing: item.listing,
+        otherPendingReporters: [...reporters].filter((id) => id !== item.reporterId).length,
+        posterUpheldReports: item.listing.poster ? (upheldByPoster.get(item.listing.poster.id) ?? 0) : 0,
+        reporterRejected: history.rejected,
+        reporterUpheld: history.upheld,
+      });
+      return { ...item, triage };
+    });
+  }
+
   resolve(id: string, dto: ResolveReportDto) {
     if (dto.status === ReportStatus.PENDING)
       throw new BadRequestException('Trạng thái xử lý không thể là Đang chờ');

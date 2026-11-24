@@ -62,6 +62,21 @@ export interface CopilotChatResponse {
   understoodBy?: 'LLM' | 'RULES';
 }
 
+export interface ListingAnswer {
+  answer: string;
+  /** Nguồn của câu trả lời: dữ liệu của tin, trích mô tả, tin không nêu, hoặc cảnh báo an toàn. */
+  basis: 'LISTING_DATA' | 'DESCRIPTION' | 'NOT_STATED' | 'SAFETY';
+  topics: string[];
+  suggestContact: boolean;
+}
+
+export interface AmenitySuggestion {
+  name: string;
+  sources: Array<'DESCRIPTION' | 'PHOTO'>;
+  /** Căn cứ của gợi ý: cụm từ trong mô tả hoặc điều nhìn thấy trong ảnh. */
+  evidence: string;
+}
+
 export const aiApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     getAiStatus: builder.query<{ success: boolean; data: { activeProvider: string; available: boolean } }, void>({
@@ -76,6 +91,27 @@ export const aiApi = baseApi.injectEndpoints({
         url: '/ai/generate-listing-content',
         method: 'POST',
         body,
+      }),
+    }),
+
+    /** Gợi ý tiện ích còn thiếu từ mô tả và ảnh của tin đang soạn (cần đăng nhập). */
+    suggestAmenities: builder.mutation<
+      { success: boolean; data: { suggestions: AmenitySuggestion[]; photoScan: 'NOT_REQUESTED' | 'DONE' | 'UNAVAILABLE' } },
+      { title?: string; description?: string; imageUrls?: string[]; selected?: string[] }
+    >({
+      query: (body) => ({
+        url: '/ai/suggest-amenities',
+        method: 'POST',
+        body,
+      }),
+    }),
+
+    /** Hỏi nhanh về một tin đăng; máy chủ chỉ trả lời bằng thông tin có trong tin. */
+    askListing: builder.mutation<{ success: boolean; data: ListingAnswer }, { listingId: string; question: string }>({
+      query: ({ listingId, question }) => ({
+        url: `/ai/listings/${listingId}/ask`,
+        method: 'POST',
+        body: { question },
       }),
     }),
 
@@ -97,4 +133,6 @@ export const {
   useGetAiStatusQuery,
   useGenerateListingContentMutation,
   useCopilotChatMutation,
+  useSuggestAmenitiesMutation,
+  useAskListingMutation,
 } = aiApi;

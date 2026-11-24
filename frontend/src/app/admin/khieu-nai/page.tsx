@@ -39,6 +39,12 @@ const REASON_LABELS: Record<string, { label: string; color: string }> = {
   OTHER: { label: "Lý do khác", color: "bg-slate-100 text-slate-700 border-slate-200/80" },
 };
 
+const PRIORITY_STYLES: Record<string, { label: string; className: string }> = {
+  HIGH: { label: "Ưu tiên cao", className: "border-rose-200 bg-rose-50 text-rose-700" },
+  MEDIUM: { label: "Ưu tiên vừa", className: "border-amber-200 bg-amber-50 text-amber-700" },
+  LOW: { label: "Ưu tiên thấp", className: "border-slate-200 bg-slate-50 text-slate-600" },
+};
+
 function formatPhone(phone?: string | null): string {
   if (!phone || phone.trim() === "") return "";
   const digits = phone.replace(/\D/g, "");
@@ -172,6 +178,7 @@ function AdminReportsContent() {
           </h1>
           <p className="text-xs text-slate-500 mt-1">
             Tiếp nhận và phán quyết các báo cáo phòng ảo, lừa tiền cọc và sai thông tin từ khách thuê.
+            {activeTab === "PENDING" && " Hàng chờ được xếp theo mức ưu tiên do hệ thống gợi ý; quyết định vẫn do bạn đưa ra."}
           </p>
         </div>
       </div>
@@ -341,6 +348,26 @@ function AdminReportsContent() {
                         <div className="text-[11px] text-slate-400 mt-1">
                           Bởi: {reporterName} {reporterPhone && `· ${formatPhone(reporterPhone)}`}
                         </div>
+                        {item.triage && (
+                          <div className="mt-2 rounded-md border border-slate-200 bg-slate-50/70 px-2.5 py-2">
+                            <span
+                              className={cn(
+                                "inline-flex items-center rounded border px-1.5 py-0.5 text-[10.5px] font-semibold",
+                                PRIORITY_STYLES[item.triage.priority]?.className,
+                              )}
+                            >
+                              {PRIORITY_STYLES[item.triage.priority]?.label}
+                            </span>
+                            <ul className="mt-1.5 space-y-0.5 text-[11px] text-slate-600 list-disc pl-4">
+                              {item.triage.reasons.map((reason) => (
+                                <li key={reason}>{reason}</li>
+                              ))}
+                            </ul>
+                            <p className="mt-1.5 text-[11px] text-slate-500">
+                              <span className="font-semibold text-slate-600">Gợi ý:</span> {item.triage.suggestion}
+                            </p>
+                          </div>
+                        )}
                         {item.resolutionNote && (
                           <p className="text-[11px] text-emerald-700 mt-1 font-medium break-words">
                             Admin: {item.resolutionNote}

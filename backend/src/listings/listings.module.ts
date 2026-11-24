@@ -4,6 +4,7 @@ import { ListingsController } from './listings.controller';
 import { ListingsService } from './listings.service';
 import { QueryParserService } from './search/query-parser.service';
 import { AutoRepostCronService } from './auto-repost.cron';
+import { DuplicateDetectionService } from './duplicate/duplicate-detection.service';
 import { AccountsModule } from '../accounts/accounts.module';
 import { AiModule } from '../ai/ai.module';
 import { AuthModule } from '../auth/auth.module';
@@ -12,6 +13,6 @@ import { DiscoveryModule } from '../discovery/discovery.module';
 @Module({
   imports: [ScheduleModule.forRoot(), AccountsModule, AiModule, AuthModule, DiscoveryModule],
   controllers: [ListingsController],
-  providers: [ListingsService, QueryParserService, AutoRepostCronService],
+  providers: [ListingsService, QueryParserService, AutoRepostCronService, DuplicateDetectionService],
 })
 export class ListingsModule {}

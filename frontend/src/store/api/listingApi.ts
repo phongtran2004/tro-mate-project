@@ -377,6 +377,13 @@ export function transformApiListing(api: ApiListing): RoomListing {
 
 // ===== API Endpoints =====
 
+/** Cách máy chủ hiểu câu tìm kiếm tự do: các điều kiện đã tách và thực sự áp dụng. */
+export interface SearchInterpretation {
+  chips: Array<{ kind: 'LOCATION' | 'PRICE' | 'AREA' | 'ROOM_TYPE' | 'AMENITY' | 'KEYWORD'; label: string }>;
+  /** Kết quả là các tin khớp nguyên văn tiêu đề, không theo các điều kiện đã tách. */
+  matchedByTitle: boolean;
+}
+
 export interface HomeFeedArgs {
   page: number;
   limit: number;
@@ -442,7 +449,7 @@ export const listingApi = baseApi.injectEndpoints({
      * GET /listings?search=...&province=...&page=1&limit=20
      */
     searchListings: builder.query<
-      PaginatedResponse<RoomListing>,
+      PaginatedResponse<RoomListing> & { interpretation?: SearchInterpretation },
       ListingSearchParams
     >({
       query: (params) => {
@@ -468,9 +475,12 @@ export const listingApi = baseApi.injectEndpoints({
 
         return `/listings?${queryParams.toString()}`;
       },
-      transformResponse: (response: BackendResponse<PaginatedResponse<ApiListing>>) => ({
+      transformResponse: (
+        response: BackendResponse<PaginatedResponse<ApiListing> & { interpretation?: SearchInterpretation }>,
+      ) => ({
         items: response.data.items.map(transformApiListing),
         meta: response.data.meta,
+        interpretation: response.data.interpretation,
       }),
       providesTags: (result) =>
         result

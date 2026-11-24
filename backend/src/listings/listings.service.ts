@@ -23,6 +23,8 @@ import { UpgradeListingDto } from './dto/upgrade-listing.dto';
 import { paginate } from '../common/interfaces/paginated-result.interface';
 import { randomUUID } from 'node:crypto';
 import { rethrowPrismaError } from '../common/prisma-error.util';
+import { describeSearch } from './search/search-interpretation';
+import { applyDuplicateFinding, DuplicateDetectionService } from './duplicate/duplicate-detection.service';
 import {
   assertOwnerStatusChange,
   decideModerationOutcome,
@@ -101,6 +103,12 @@ const MODERATION_AUDIT_ACTION: Record<ModerationOutcome, string> = {
   PUBLISHED: 'AUTO_PUBLISH_AI',
 };
 
+/** Thông tin phụ thu được trong lúc tìm kiếm, dùng để diễn giải lại cho người dùng. */
+interface SearchTrace {
+  parsed?: ParsedSearchQuery;
+  matchedByTitle?: boolean;
+}
+
 @Injectable()
 export class ListingsService {
   private readonly logger = new Logger(ListingsService.name);
@@ -111,9 +119,21 @@ export class ListingsService {
     private readonly entitlementService: EntitlementService,
     private readonly realtimeGateway?: RealtimeGateway,
     private readonly aiModerationService?: AiModerationService,
+    private readonly duplicateDetection?: DuplicateDetectionService,
   ) { }
 
+  /**
+   * Tìm kiếm tin công khai. Khi người dùng gõ câu tự do, kết quả kèm `interpretation`: các điều kiện hệ
+   * thống đã tách từ câu đó và thực sự áp dụng, để giao diện hiển thị lại cho người dùng.
+   */
   async findAll(query: ListingQueryDto) {
+    const trace: SearchTrace = {};
+    const result = await this.runSearch(query, trace);
+    const interpretation = describeSearch(trace.parsed, query, trace.matchedByTitle);
+    return interpretation ? { ...result, interpretation } : result;
+  }
+
+  private async runSearch(query: ListingQueryDto, trace: SearchTrace) {
     if (
       query.minPrice !== undefined &&
       query.maxPrice !== undefined &&
@@ -131,6 +151,7 @@ export class ListingsService {
 
     if (query.search?.trim()) {
       parsed = this.queryParser.parse(query.search);
+      trace.parsed = parsed;
       this.logger.debug(`Search parsed: ${JSON.stringify(parsed)}`);
     }
 
@@ -330,6 +351,7 @@ export class ListingsService {
       });
       // Nếu metadata parse không đồng bộ với nội dung tiêu đề, vẫn trả về tin
       // khớp nguyên tiêu đề thay vì hiển thị trạng thái "không tìm thấy".
+      if (allMatchingIds.length === 0 && canUseExactTitleFallback) trace.matchedByTitle = true;
       const matchingIds = allMatchingIds.length > 0 || !canUseExactTitleFallback
         ? allMatchingIds
         : await this.prisma.listing.findMany({
@@ -407,6 +429,7 @@ export class ListingsService {
     // Explicit sort (ví dụ frontend gửi `newest`) bỏ qua nhánh relevance;
     // vẫn cần fallback tiêu đề chính xác trong trường hợp metadata lệch.
     if (total === 0 && canUseExactTitleFallback && exactTitleListingIds?.length) {
+      trace.matchedByTitle = true;
       const exactItems = await this.prisma.listing.findMany({
         where: {
           status: ListingStatus.PUBLISHED,
@@ -821,6 +844,8 @@ export class ListingsService {
             ward: true,
             district: true,
             province: true,
+            latitude: true,
+            longitude: true,
           },
         },
       },
@@ -854,6 +879,24 @@ export class ListingsService {
         this.logger.error(`AI moderation error on listing creation: ${err.message}`);
       }
     }
+
+    // Kiểm tra trùng lặp với các tin đang hoạt động. Tin nghi trùng không bị từ chối mà chuyển cho
+    // quản trị viên xem (xem duplicate-detector.ts).
+    const duplicates = this.duplicateDetection
+      ? await this.duplicateDetection.check({
+          posterId: userId,
+          roomId: dto.roomId,
+          title: data.title,
+          description: data.description,
+          rentalPrice: Number(data.rentalPrice),
+          area: room.area ? Number(room.area) : null,
+          latitude: coordinateLat ?? room.property.latitude,
+          longitude: coordinateLng ?? room.property.longitude,
+          province: room.property.province,
+          imageUrls: images?.map((image) => image.imageUrl),
+        })
+      : [];
+    moderation = applyDuplicateFinding(moderation, duplicates);
 
     // Ba kết cục sau kiểm duyệt:
     //   REJECTED  - phát hiện vi phạm, từ chối tự động;
@@ -964,6 +1007,7 @@ export class ListingsService {
           outcome,
           rejectionReason: initialRejectionReason,
           vipDeferred,
+          duplicateSuspected: duplicates.length > 0,
         });
 
         return Object.assign(createdListing, { _moderation: { outcome, vipDeferred } });
@@ -1158,6 +1202,7 @@ export class ListingsService {
         outcome,
         rejectionReason: initialRejectionReason,
         vipDeferred: false,
+        duplicateSuspected: duplicates.length > 0,
       });
 
       return Object.assign(listingResult, {
@@ -1183,6 +1228,8 @@ export class ListingsService {
       outcome: ModerationOutcome;
       rejectionReason: string | null;
       vipDeferred: boolean;
+      /** Tin vào hàng chờ vì nghi trùng với tin khác, không phải vì AI chưa kiểm được. */
+      duplicateSuspected?: boolean;
     },
   ): Promise<void> {
     const vipNote = params.vipDeferred
@@ -1195,7 +1242,9 @@ export class ListingsService {
       },
       PENDING: {
         title: 'Tin đăng đang chờ quản trị viên duyệt ⏳',
-        content: `Tin đăng "${params.title}" chưa được hệ thống AI kiểm duyệt đầy đủ nên đã được chuyển cho quản trị viên duyệt thủ công. Tin sẽ hiển thị ngay sau khi được duyệt.${vipNote}`,
+        content: params.duplicateSuspected
+          ? `Tin đăng "${params.title}" có nội dung rất giống một tin đang hoạt động nên đã được chuyển cho quản trị viên xem lại. Nếu đây là một phòng khác, tin sẽ hiển thị sau khi được duyệt; nếu là tin đăng lại, bạn nên dùng tính năng làm mới tin cũ.${vipNote}`
+          : `Tin đăng "${params.title}" chưa được hệ thống AI kiểm duyệt đầy đủ nên đã được chuyển cho quản trị viên duyệt thủ công. Tin sẽ hiển thị ngay sau khi được duyệt.${vipNote}`,
       },
       PUBLISHED: {
         title: 'Tin đăng đã được xuất bản thành công! 🎉',
@@ -1281,7 +1330,11 @@ export class ListingsService {
         deposit: true,
         videoUrl: true,
         rejectionReason: true,
+        roomId: true,
         images: { select: { imageUrl: true } },
+        room: {
+          select: { area: true, property: { select: { province: true, latitude: true, longitude: true } } },
+        },
       },
     });
     if (!currentListing) throw new NotFoundException('Không tìm thấy tin đăng');
@@ -1370,11 +1423,28 @@ export class ListingsService {
         (contentChanged && resultingStatus === ListingStatus.PUBLISHED);
 
       if (needsModeration) {
-        const recheckModeration = await this.moderateUpdatedContent(
+        let recheckModeration = await this.moderateUpdatedContent(
           currentListing,
           data,
           images,
         );
+        if (this.duplicateDetection) {
+          const property = currentListing.room?.property;
+          const duplicates = await this.duplicateDetection.check({
+            id: currentListing.id,
+            posterId: currentListing.posterId,
+            roomId: currentListing.roomId,
+            title: data.title ?? currentListing.title,
+            description: data.description ?? currentListing.description ?? '',
+            rentalPrice: Number(data.rentalPrice ?? currentListing.rentalPrice),
+            area: currentListing.room?.area ?? null,
+            latitude: coordinateLat ?? property?.latitude,
+            longitude: coordinateLng ?? property?.longitude,
+            province: property?.province,
+            imageUrls: (images ?? currentListing.images).map((image) => image.imageUrl),
+          });
+          recheckModeration = applyDuplicateFinding(recheckModeration, duplicates);
+        }
 
         const recheckOutcome = decideModerationOutcome(recheckModeration);
         if (recheckOutcome === 'REJECTED') {

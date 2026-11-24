@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { PostListingFormData, FormErrors, UploadedImageItem } from "./types";
 import { AITitleDescModal } from "@/components/ai/AITitleDescModal";
+import { AmenitySuggestions } from "./AmenitySuggestions";
 import { formatPrice, cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/Input";
@@ -518,6 +519,11 @@ export const Step3ContentMedia: React.FC<Step3Props> = ({
           </div>
         )}
       </div>
+
+      <AmenitySuggestions
+        formData={formData}
+        onAdd={(name) => onChange("amenities", (prev) => (prev.includes(name) ? prev : [...prev, name]))}
+      />
 
       {/* 3. THÔNG TIN LIÊN HỆ */}
       <div className="pt-4 border-t border-slate-100 space-y-3">

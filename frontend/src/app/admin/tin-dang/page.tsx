@@ -63,6 +63,7 @@ const FLAG_VIETNAMESE_MAP: Record<string, string> = {
   AREA_TOO_SMALL: "Diện tích phòng quá nhỏ (< 5m²)",
   AREA_TOO_LARGE: "Diện tích phòng quá lớn (> 500m²)",
   CONTENT_TOO_SHORT: "Mô tả bài đăng quá ngắn, sơ sài",
+  DUPLICATE_SUSPECTED: "Nghi trùng với một tin đang hoạt động (xem ghi chú để biết tin nào)",
   NO_IMAGES: "Bài đăng chưa có hình ảnh thực tế",
   MISSING_IMAGES: "Bài đăng chưa có hình ảnh thực tế",
   UNRELATED_IMAGE: "Hình ảnh không phù hợp với quy chuẩn đăng tin Trọ Mate",

@@ -152,6 +152,13 @@ export interface AdminReport {
   resolutionNote?: string | null;
   resolvedAt?: string | null;
   createdAt: string;
+  /** Mức ưu tiên do máy chủ tính cho khiếu nại đang chờ xử lý, kèm căn cứ. */
+  triage?: {
+    priority: 'HIGH' | 'MEDIUM' | 'LOW';
+    score: number;
+    reasons: string[];
+    suggestion: string;
+  };
   reporter?: {
     id: string;
     fullName: string;

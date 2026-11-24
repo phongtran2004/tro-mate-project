@@ -128,7 +128,7 @@ describe('ReportsService - Listing Violation Reports', () => {
     });
 
     it('should allow ADMIN to query across all reports with optional status filter', async () => {
-      prisma.$transaction.mockResolvedValue([[], 0]);
+      prisma.report.findMany.mockResolvedValue([]);
 
       await service.findAll(userId, UserRole.ADMIN, {
         status: ReportStatus.PENDING,
@@ -141,6 +141,46 @@ describe('ReportsService - Listing Violation Reports', () => {
           where: { status: ReportStatus.PENDING },
         }),
       );
+    });
+  });
+
+  describe('findAll - admin queue triage', () => {
+    const row = (id: string, data: Record<string, unknown>) => ({
+      id,
+      status: ReportStatus.PENDING,
+      reason: 'WRONG_INFO',
+      description: '',
+      listingId: `listing-${id}`,
+      reporterId: `reporter-${id}`,
+      createdAt: new Date('2026-11-20T00:00:00Z'),
+      listing: { id: `listing-${id}`, status: 'PUBLISHED', aiTrustScore: 90, aiFlags: [], isVerified: false, poster: { id: 'poster-1' } },
+      ...data,
+    });
+
+    it('orders the pending queue by priority and explains why, instead of by submission time', async () => {
+      const queue = [
+        row('old-minor', { createdAt: new Date('2026-11-01T00:00:00Z') }),
+        row('fraud', { reason: 'FAKE_LISTING', description: 'Tôi đã chuyển khoản cọc rồi bị chặn số' }),
+        row('second-voice', { listingId: 'listing-fraud', reason: 'ALREADY_RENTED' }),
+      ];
+      prisma.report.findMany
+        .mockResolvedValueOnce(queue) // hàng chờ
+        .mockResolvedValueOnce(queue.map(({ listingId, reporterId }) => ({ listingId, reporterId }))) // cùng tin
+        .mockResolvedValueOnce([]) // lịch sử người đăng
+        .mockResolvedValueOnce([]); // lịch sử người phản ánh
+
+      const result: any = await service.findAll('admin', UserRole.ADMIN, { status: ReportStatus.PENDING, page: 1, limit: 10, skip: 0 } as any);
+
+      expect(result.items.map((item: any) => item.id)).toEqual(['fraud', 'second-voice', 'old-minor']);
+      expect(result.items[0].triage.priority).toBe('HIGH');
+      expect(result.items[0].triage.reasons.join(' ')).toContain('1 người khác');
+      expect(result.meta.total).toBe(3);
+    });
+
+    it('does not expose triage to ordinary users', async () => {
+      prisma.$transaction.mockResolvedValue([[row('mine', {})], 1]);
+      const result: any = await service.findAll('reporter-mine', UserRole.USER, { page: 1, limit: 10, skip: 0 } as any);
+      expect(result.items[0].triage).toBeUndefined();
     });
   });
 
