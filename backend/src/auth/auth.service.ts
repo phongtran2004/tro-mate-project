@@ -32,6 +32,7 @@ import {
 } from './interfaces/auth-response.interface';
 import { JwtPayload } from './interfaces/jwt-payload.interface';
 import { IOtpService, OTP_SERVICE } from './interfaces/otp-service.interface';
+import { FirebaseTokenVerifierService } from './services/firebase-token-verifier.service';
 
 @Injectable()
 export class AuthService {
@@ -46,6 +47,7 @@ export class AuthService {
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
     @Inject(OTP_SERVICE) private readonly otpService: IOtpService,
+    private readonly firebaseTokenVerifier: FirebaseTokenVerifierService,
   ) {
     this.accessSecret =
       this.configService.get<string>('app.jwt.accessSecret') ||
@@ -91,6 +93,23 @@ export class AuthService {
   }
 
   /**
+   * Số điện thoại chỉ được coi là đã xác minh qua Firebase khi ID token có chữ ký hợp lệ của
+   * Google, còn hạn, thuộc đúng dự án Firebase của hệ thống và chứa đúng số điện thoại đó.
+   */
+  private async isPhoneVerifiedByFirebase(
+    firebaseIdToken: string,
+    phoneNumber: string,
+  ): Promise<boolean> {
+    const verifiedPhone =
+      await this.firebaseTokenVerifier.verifyPhoneNumber(firebaseIdToken);
+    if (!verifiedPhone) {
+      this.logger.warn(`Firebase ID token rejected for ${phoneNumber}`);
+      return false;
+    }
+    return verifiedPhone === phoneNumber.replace(/^\+84/, '0');
+  }
+
+  /**
    * 2. Complete Phone Registration with Verified OTP
    */
   async register(dto: RegisterDto): Promise<AuthTokensResponse> {
@@ -98,28 +117,10 @@ export class AuthService {
     let isOtpValid = false;
 
     if (dto.firebaseIdToken) {
-      try {
-        const payloadBase64 = dto.firebaseIdToken.split('.')[1];
-        if (payloadBase64) {
-          const parsed = JSON.parse(
-            Buffer.from(payloadBase64, 'base64').toString('utf-8'),
-          );
-          if (parsed?.phone_number) {
-            const normalizedFirebasePhone = parsed.phone_number.replace(
-              /^\+84/,
-              '0',
-            );
-            if (
-              normalizedFirebasePhone === dto.phoneNumber ||
-              parsed.phone_number === dto.phoneNumber
-            ) {
-              isOtpValid = true;
-            }
-          }
-        }
-      } catch {
-        isOtpValid = false;
-      }
+      isOtpValid = await this.isPhoneVerifiedByFirebase(
+        dto.firebaseIdToken,
+        dto.phoneNumber,
+      );
     }
 
     if (!isOtpValid) {
@@ -495,31 +496,10 @@ export class AuthService {
     let isValid = false;
 
     if (dto.firebaseIdToken) {
-      try {
-        const payloadBase64 = dto.firebaseIdToken.split('.')[1];
-        if (payloadBase64) {
-          const parsed = JSON.parse(
-            Buffer.from(payloadBase64, 'base64').toString('utf-8'),
-          );
-          if (parsed?.phone_number) {
-            const normalizedFirebasePhone = parsed.phone_number.replace(
-              /^\+84/,
-              '0',
-            );
-            if (
-              normalizedFirebasePhone === dto.phoneNumber ||
-              parsed.phone_number === dto.phoneNumber
-            ) {
-              isValid = true;
-              this.logger.log(
-                `✅ [verifyAndAddPhone] Firebase token verified for ${dto.phoneNumber}`,
-              );
-            }
-          }
-        }
-      } catch {
-        isValid = false;
-      }
+      isValid = await this.isPhoneVerifiedByFirebase(
+        dto.firebaseIdToken,
+        dto.phoneNumber,
+      );
     }
 
     // 2. Fallback: verify via in-memory OTP service
@@ -610,31 +590,10 @@ export class AuthService {
 
     // 1. Try Firebase ID Token verification first (if provided)
     if (dto.firebaseIdToken) {
-      try {
-        const payloadBase64 = dto.firebaseIdToken.split('.')[1];
-        if (payloadBase64) {
-          const parsed = JSON.parse(
-            Buffer.from(payloadBase64, 'base64').toString('utf-8'),
-          );
-          if (parsed?.phone_number) {
-            const normalizedFirebasePhone = parsed.phone_number.replace(
-              /^\+84/,
-              '0',
-            );
-            if (
-              normalizedFirebasePhone === dto.newPhoneNumber ||
-              parsed.phone_number === dto.newPhoneNumber
-            ) {
-              isValid = true;
-              this.logger.log(
-                `✅ [changePhone] Firebase token verified for ${dto.newPhoneNumber}`,
-              );
-            }
-          }
-        }
-      } catch {
-        isValid = false;
-      }
+      isValid = await this.isPhoneVerifiedByFirebase(
+        dto.firebaseIdToken,
+        dto.newPhoneNumber,
+      );
     }
 
     // 2. Fallback: verify via in-memory OTP service

@@ -22,6 +22,7 @@ import {
   Printer,
   Copy,
 } from "lucide-react";
+import { ExperimentalNotice } from "@/components/common/ExperimentalNotice";
 import { useInvoice } from "@/context/InvoiceContext";
 import { useProperty } from "@/context/PropertyContext";
 import { InvoiceItem, InvoiceStatus } from "@/types/invoice";
@@ -155,6 +156,12 @@ export function InvoiceManager() {
         </div>
       </div>
 
+      <ExperimentalNotice>
+        Hóa đơn và cấu hình tài khoản nhận tiền hiện chỉ lưu trên trình duyệt này, chưa đồng bộ lên máy
+        chủ, nên sẽ không xuất hiện trên thiết bị khác và bị xóa khi đăng xuất. Chức năng gửi hóa đơn
+        qua Zalo đang ở chế độ mô phỏng, chưa gửi tin nhắn thật.
+      </ExperimentalNotice>
+
       {/* 4 Stat Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs space-y-1">
@@ -162,8 +169,8 @@ export function InvoiceManager() {
           <p className="text-xl sm:text-2xl font-bold text-slate-900">
             {formatCurrency(revenueSummary.totalExpectedRevenue)}
           </p>
-          <span className="text-[11px] text-emerald-600 font-semibold flex items-center gap-1">
-            <TrendingUp className="w-3.5 h-3.5" /> {revenueSummary.occupancyRate}% tỷ lệ lấp đầy phòng
+          <span className="text-[11px] text-slate-500 font-medium flex items-center gap-1">
+            <TrendingUp className="w-3.5 h-3.5" /> {revenueSummary.totalInvoicesCount} hóa đơn đã lập
           </span>
         </div>
 
@@ -455,16 +462,23 @@ export function InvoiceManager() {
             </div>
 
             {/* QR Image */}
-            <div className="bg-white p-3 rounded-2xl border-2 border-emerald-500 shadow-md inline-block">
-              <div className="w-64 h-64 relative mx-auto">
-                <Image
-                  src={generateVietQrUrl(activeQrInvoice)}
-                  alt="VietQR Napas 247"
-                  fill
-                  className="object-contain"
-                />
+            {generateVietQrUrl(activeQrInvoice) ? (
+              <div className="bg-white p-3 rounded-2xl border-2 border-emerald-500 shadow-md inline-block">
+                <div className="w-64 h-64 relative mx-auto">
+                  <Image
+                    src={generateVietQrUrl(activeQrInvoice)}
+                    alt="VietQR Napas 247"
+                    fill
+                    className="object-contain"
+                  />
+                </div>
               </div>
-            </div>
+            ) : (
+              <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs leading-5 text-amber-900">
+                Chưa thể tạo mã QR vì bạn chưa thiết lập tài khoản ngân hàng nhận tiền. Vui lòng cấu
+                hình ngân hàng và số tài khoản của bạn trước.
+              </div>
+            )}
 
             {/* Info Box */}
             <div className="bg-emerald-50 p-3 rounded-xl border border-emerald-200 text-left text-xs space-y-1.5">

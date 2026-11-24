@@ -149,69 +149,46 @@ export default function DashboardAnalyticsCharts({
     };
   }, [leads]);
 
+  // Chuỗi thời gian chỉ gồm số khách liên hệ, đếm trực tiếp từ ngày tạo của từng khách trong
+  // cơ sở dữ liệu. Hệ thống chỉ lưu TỔNG lượt xem của mỗi tin (không lưu theo ngày), nên lượt xem
+  // được hiển thị là một con số tổng, không vẽ thành đường theo ngày.
   const currentData = useMemo(() => {
-    const today = new Date();
-    const baseViews = Math.max(totalViews, 0);
+    const startOfDay = (date: Date) =>
+      new Date(date.getFullYear(), date.getMonth(), date.getDate());
+    const today = startOfDay(new Date());
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    const leadDays = leads
+      .filter((lead) => lead.createdAt)
+      .map((lead) => startOfDay(new Date(lead.createdAt as string)).getTime());
+    const countBetween = (fromMs: number, toMs: number) =>
+      leadDays.filter((time) => time >= fromMs && time <= toMs).length;
+    const formatDay = (date: Date) =>
+      `${String(date.getDate()).padStart(2, "0")}/${String(date.getMonth() + 1).padStart(2, "0")}`;
 
     if (timeRange === "7d") {
-      const viewWeights = [0.10, 0.12, 0.11, 0.16, 0.18, 0.21, 0.12];
-      const days = [];
-
-      for (let i = 6; i >= 0; i--) {
-        const d = new Date(today);
-        d.setDate(today.getDate() - i);
-        const dayStr = `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`;
-        const dayName = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"][d.getDay()];
-        const fullDayName = ["Chủ Nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"][d.getDay()];
-        const fullDate = `${fullDayName}, ${dayStr}`;
-
-        // Đếm số khách hàng thật có ngày tạo trong ngày này từ Database
-        const dayLeads = leads.filter((lead) => {
-          if (!lead.createdAt) return false;
-          const ld = new Date(lead.createdAt);
-          return (
-            ld.getDate() === d.getDate() &&
-            ld.getMonth() === d.getMonth() &&
-            ld.getFullYear() === d.getFullYear()
-          );
-        }).length;
-
-        const weightIdx = 6 - i;
-        const dayViews = Math.round(baseViews * viewWeights[weightIdx]);
-
-        days.push({
-          day: dayName,
-          fullDate,
-          views: dayViews,
-          leads: dayLeads,
-        });
-      }
-
-      // Phân bổ các lead đã có trong database vào các ngày để đảm bảo tổng số khớp với totalLeads
-      const currentSumLeads = days.reduce((acc, d) => acc + d.leads, 0);
-      const missingLeads = Math.max(0, leads.length - currentSumLeads);
-      if (missingLeads > 0) {
-        const targetIndices = [6, 5, 4, 3, 2];
-        let remaining = missingLeads;
-        for (const idx of targetIndices) {
-          if (remaining <= 0) break;
-          days[idx].leads += 1;
-          remaining -= 1;
-        }
-      }
-
-      return days;
-    } else {
-      // 30 ngày qua (4 tuần)
-      const weekWeights = [0.18, 0.22, 0.28, 0.32];
-      return [
-        { day: "Tuần 1", fullDate: "Tuần 1 (3 tuần trước)", views: Math.round(baseViews * weekWeights[0]), leads: Math.max(1, Math.round(leads.length * 0.15)) },
-        { day: "Tuần 2", fullDate: "Tuần 2 (2 tuần trước)", views: Math.round(baseViews * weekWeights[1]), leads: Math.max(1, Math.round(leads.length * 0.22)) },
-        { day: "Tuần 3", fullDate: "Tuần 3 (Tuần trước)", views: Math.round(baseViews * weekWeights[2]), leads: Math.max(2, Math.round(leads.length * 0.30)) },
-        { day: "Tuần 4", fullDate: "Tuần 4 (Tuần này)", views: Math.round(baseViews * weekWeights[3]), leads: Math.max(3, Math.round(leads.length * 0.33)) },
-      ];
+      const dayNames = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
+      const fullDayNames = ["Chủ Nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"];
+      return Array.from({ length: 7 }, (_, index) => {
+        const date = new Date(today.getTime() - (6 - index) * DAY_MS);
+        return {
+          day: dayNames[date.getDay()],
+          fullDate: `${fullDayNames[date.getDay()]}, ${formatDay(date)}`,
+          leads: countBetween(date.getTime(), date.getTime()),
+        };
+      });
     }
-  }, [timeRange, totalViews, leads]);
+
+    // 28 ngày gần nhất, chia thành 4 tuần (mỗi tuần 7 ngày, tuần 4 kết thúc hôm nay)
+    return Array.from({ length: 4 }, (_, index) => {
+      const weekEnd = new Date(today.getTime() - (3 - index) * 7 * DAY_MS);
+      const weekStart = new Date(weekEnd.getTime() - 6 * DAY_MS);
+      return {
+        day: `Tuần ${index + 1}`,
+        fullDate: `${formatDay(weekStart)} - ${formatDay(weekEnd)}`,
+        leads: countBetween(weekStart.getTime(), weekEnd.getTime()),
+      };
+    });
+  }, [timeRange, leads]);
 
   if (isEmpty || (totalViews === 0 && totalLeads === 0)) {
     return (
@@ -222,7 +199,7 @@ export default function DashboardAnalyticsCharts({
         <div>
           <h3 className="font-bold text-sm sm:text-base text-slate-800">Chưa có dữ liệu phân tích tương tác</h3>
           <p className="text-xs text-slate-500 max-w-md mx-auto mt-1">
-            Biểu đồ xu hướng lượt xem và khách liên hệ theo ngày sẽ bắt đầu ghi nhận và hiển thị ngay khi bạn đăng bài phòng trọ đầu tiên.
+            Biểu đồ khách liên hệ theo ngày sẽ bắt đầu ghi nhận và hiển thị ngay khi bạn đăng bài phòng trọ đầu tiên.
           </p>
         </div>
         <div className="pt-2">
@@ -237,7 +214,6 @@ export default function DashboardAnalyticsCharts({
     );
   }
 
-  const maxViews = Math.max(...currentData.map((d) => d.views), 1);
   const maxLeads = Math.max(...currentData.map((d) => d.leads), 1);
 
   const svgWidth = 600;
@@ -250,9 +226,8 @@ export default function DashboardAnalyticsCharts({
 
   const points = currentData.map((item, idx) => {
     const x = paddingX + (idx / (currentData.length - 1)) * chartWidth;
-    const yViews = paddingTop + chartHeight - (item.views / maxViews) * (chartHeight * 0.9);
-    const yLeads = paddingTop + chartHeight - (item.leads / maxLeads) * (chartHeight * 0.7);
-    return { ...item, x, yViews, yLeads };
+    const yLeads = paddingTop + chartHeight - (item.leads / maxLeads) * (chartHeight * 0.9);
+    return { ...item, x, yLeads };
   });
 
   const createSmoothPath = (pts: { x: number; y: number }[]) => {
@@ -270,10 +245,9 @@ export default function DashboardAnalyticsCharts({
     return d;
   };
 
-  const viewsPath = createSmoothPath(points.map((p) => ({ x: p.x, y: p.yViews })));
   const leadsPath = createSmoothPath(points.map((p) => ({ x: p.x, y: p.yLeads })));
 
-  const viewsAreaPath = `${viewsPath} L ${points[points.length - 1].x} ${
+  const leadsAreaPath = `${leadsPath} L ${points[points.length - 1].x} ${
     paddingTop + chartHeight
   } L ${points[0].x} ${paddingTop + chartHeight} Z`;
 
@@ -290,10 +264,10 @@ export default function DashboardAnalyticsCharts({
             </div>
             <div>
               <h2 className="font-bold text-sm sm:text-base text-slate-900">
-                Xu hướng tương tác & Khách liên hệ hằng ngày
+                Khách liên hệ theo thời gian
               </h2>
               <p className="text-[11px] text-slate-500">
-                Theo dõi biến động lượt xem tin và cuộc gọi từ khách thuê để tối ưu giờ đẩy tin
+Số khách thuê liên hệ theo ngày, tính từ dữ liệu thực tế của các tin đăng
               </p>
             </div>
           </div>
@@ -325,7 +299,7 @@ export default function DashboardAnalyticsCharts({
                 : "text-slate-600 hover:text-slate-900"
             }`}
           >
-            30 ngày qua
+            4 tuần qua
           </button>
         </div>
       </div>
@@ -338,21 +312,21 @@ export default function DashboardAnalyticsCharts({
           <div className="flex items-center justify-between flex-wrap gap-2 text-xs">
             <div className="flex items-center gap-4">
               <div className="flex items-center gap-1.5">
-                <span className="w-3 h-3 rounded-full bg-[#e03c31]" />
-                <span className="text-slate-600 font-medium">Lượt xem tin (Views)</span>
-              </div>
-              <div className="flex items-center gap-1.5">
                 <span className="w-3 h-3 rounded-full bg-blue-600" />
-                <span className="text-slate-600 font-medium">Khách liên hệ (Leads)</span>
+                <span className="text-slate-600 font-medium">Khách liên hệ</span>
               </div>
+              <span className="text-slate-500">
+                Tổng lượt xem các tin:{" "}
+                <span className="font-bold text-slate-800">
+                  {totalViews.toLocaleString("vi-VN")}
+                </span>
+              </span>
             </div>
 
             {/* Tooltip tóm tắt ngày */}
             {activePoint && (
               <div className="bg-slate-50 border border-slate-200 px-2.5 py-1 rounded-md text-[11px] font-semibold text-slate-700 flex items-center gap-2">
                 <span>{activePoint.fullDate}:</span>
-                <span className="text-[#e03c31] font-bold">{activePoint.views} lượt xem</span>
-                <span>·</span>
                 <span className="text-blue-600 font-bold">{activePoint.leads} khách liên hệ</span>
               </div>
             )}
@@ -366,11 +340,6 @@ export default function DashboardAnalyticsCharts({
               preserveAspectRatio="none"
             >
               <defs>
-                <linearGradient id="viewsGradient" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#e03c31" stopOpacity="0.25" />
-                  <stop offset="100%" stopColor="#e03c31" stopOpacity="0.0" />
-                </linearGradient>
-
                 <linearGradient id="leadsGradient" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stopColor="#2563eb" stopOpacity="0.2" />
                   <stop offset="100%" stopColor="#2563eb" stopOpacity="0.0" />
@@ -393,16 +362,7 @@ export default function DashboardAnalyticsCharts({
                 );
               })}
 
-              <path d={viewsAreaPath} fill="url(#viewsGradient)" />
-
-              <path
-                d={viewsPath}
-                fill="none"
-                stroke="#e03c31"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
+              <path d={leadsAreaPath} fill="url(#leadsGradient)" />
 
               <path
                 d={leadsPath}
@@ -445,16 +405,6 @@ export default function DashboardAnalyticsCharts({
 
                     <circle
                       cx={pt.x}
-                      cy={pt.yViews}
-                      r={isHovered ? 5 : 3.5}
-                      fill="#ffffff"
-                      stroke="#e03c31"
-                      strokeWidth={isHovered ? 2.5 : 2}
-                      className="transition-all duration-150"
-                    />
-
-                    <circle
-                      cx={pt.x}
                       cy={pt.yLeads}
                       r={isHovered ? 4.5 : 3}
                       fill="#ffffff"
@@ -480,7 +430,7 @@ export default function DashboardAnalyticsCharts({
           </div>
 
           <p className="text-[11px] text-slate-400 italic text-right">
-            * Di chuột vào từng mốc thời gian để xem chi tiết lượt xem và số khách liên hệ
+            * Di chuột vào từng mốc thời gian để xem số khách liên hệ
           </p>
         </div>
 

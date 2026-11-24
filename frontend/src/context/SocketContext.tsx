@@ -39,7 +39,6 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
     const newSocket = io(`${socketHost}/realtime`, {
       transports: ["polling", "websocket"],
       auth: { token },
-      query: { token },
       reconnection: true,
       reconnectionAttempts: 10,
       reconnectionDelay: 2000,

@@ -1,19 +1,45 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { randomInt } from 'node:crypto';
+import {
+  HttpException,
+  HttpStatus,
+  Injectable,
+  Logger,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { IOtpService } from '../interfaces/otp-service.interface';
 
 interface OtpEntry {
   code: string;
   expiresAt: number;
+  sentAt: number;
+  failedAttempts: number;
 }
+
+/** Mã thử cố định, chỉ có hiệu lực khi bật OTP_DEV_BYPASS ở môi trường không phải production. */
+const DEV_TEST_CODE = '123456';
 
 @Injectable()
 export class NotificationOtpService implements IOtpService {
   private readonly logger = new Logger(NotificationOtpService.name);
   private readonly storage = new Map<string, OtpEntry>();
   private readonly ttlMs = 5 * 60 * 1000; // 5 minutes
+  private readonly resendCooldownMs = 60 * 1000;
+  private readonly maxFailedAttempts = 5;
 
   constructor(private readonly configService: ConfigService) {}
+
+  /**
+   * Chế độ thử nghiệm phải được bật tường minh bằng OTP_DEV_BYPASS=true và không bao giờ có
+   * hiệu lực khi NODE_ENV=production. Mặc định (không cấu hình gì) là tắt, nên một bản triển khai
+   * quên đặt NODE_ENV cũng không mở cửa hậu.
+   */
+  private isDevBypassEnabled(): boolean {
+    return (
+      this.configService.get<string>('OTP_DEV_BYPASS') === 'true' &&
+      this.configService.get<string>('NODE_ENV') !== 'production'
+    );
+  }
 
   /**
    * Generates a 6-digit OTP and dispatches via SMS Gateway (SpeedSMS, eSMS, Twilio)
@@ -23,34 +49,57 @@ export class NotificationOtpService implements IOtpService {
     purpose: string,
   ): Promise<{ success: boolean; message: string; debugOtp?: string }> {
     const key = `${purpose}:${phoneNumber}`;
-    // Generate secure 6-digit OTP (100000 - 999999)
-    const code = Math.floor(100000 + Math.random() * 900000).toString();
-    const expiresAt = Date.now() + this.ttlMs;
+    const devBypass = this.isDevBypassEnabled();
 
-    this.storage.set(key, { code, expiresAt });
+    // Chống gửi dồn dập: mỗi số chỉ được yêu cầu mã mới sau một khoảng chờ
+    const existing = this.storage.get(key);
+    if (existing && Date.now() - existing.sentAt < this.resendCooldownMs) {
+      const waitSeconds = Math.ceil(
+        (this.resendCooldownMs - (Date.now() - existing.sentAt)) / 1000,
+      );
+      throw new HttpException(
+        `Vui lòng chờ ${waitSeconds} giây trước khi yêu cầu mã OTP mới.`,
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
 
-    // Attempt delivery via SMS Gateway (SpeedSMS / eSMS / Twilio)
+    // Mã 6 chữ số sinh bằng bộ sinh số ngẫu nhiên an toàn mật mã
+    const code = randomInt(100000, 1000000).toString();
+    const now = Date.now();
+    this.storage.set(key, {
+      code,
+      expiresAt: now + this.ttlMs,
+      sentAt: now,
+      failedAttempts: 0,
+    });
+
     const sentViaSms = await this.dispatchSmsGateway(phoneNumber, code);
 
-    // Fallback / Dev Mode Logging
     if (!sentViaSms) {
+      if (!devBypass) {
+        // Không gửi được SMS thì không báo thành công và không ghi mã ra log
+        this.storage.delete(key);
+        this.logger.error(
+          `SMS gateway could not deliver the OTP to ${phoneNumber} (${purpose})`,
+        );
+        throw new ServiceUnavailableException(
+          'Hệ thống chưa gửi được mã OTP qua SMS. Vui lòng thử lại sau.',
+        );
+      }
       this.logger.log(
         `\n======================================================\n` +
-          `📲 [SMS OTP DISPATCH]\n` +
+          `📲 [SMS OTP DISPATCH - OTP_DEV_BYPASS]\n` +
           `🎯 Đến số điện thoại: ${phoneNumber}\n` +
           `🔐 Mã OTP xác thực (6 số): [ ${code} ]\n` +
           `⏱️ Thời hạn: 5 phút\n` +
-          `📢 Cần cấu hình SPEEDSMS_AUTH_TOKEN hoặc ESMS_API_KEY trong .env để bắn SMS thật ra điện thoại\n` +
           `======================================================\n`,
       );
     }
 
-    const isDevOrTest = process.env.NODE_ENV !== 'production';
-
     return {
       success: true,
       message: `Mã OTP đã được gửi đến số điện thoại ${phoneNumber} qua tin nhắn SMS.`,
-      ...(isDevOrTest && { debugOtp: code }),
+      ...(devBypass && { debugOtp: code }),
     };
   }
 
@@ -64,10 +113,9 @@ export class NotificationOtpService implements IOtpService {
   ): Promise<boolean> {
     const cleanCode = code ? code.trim() : '';
 
-    // Universal testing fallback in development mode
-    if (process.env.NODE_ENV !== 'production' && cleanCode === '123456') {
-      this.logger.log(
-        `🔑 [OTP Verified] Accepted test code 123456 for ${phoneNumber}`,
+    if (this.isDevBypassEnabled() && cleanCode === DEV_TEST_CODE) {
+      this.logger.warn(
+        `🔑 [OTP_DEV_BYPASS] Accepted test code for ${phoneNumber} (${purpose})`,
       );
       return true;
     }
@@ -96,8 +144,18 @@ export class NotificationOtpService implements IOtpService {
         `✅ [OTP Verified] Xác thực thành công cho ${phoneNumber}`,
       );
       this.storage.delete(key); // Invalidate once verified
+      return true;
     }
-    return isValid;
+
+    // Chống dò mã: sai quá số lần cho phép thì hủy mã, người dùng phải yêu cầu mã mới
+    entry.failedAttempts += 1;
+    if (entry.failedAttempts >= this.maxFailedAttempts) {
+      this.storage.delete(key);
+      this.logger.warn(
+        `❌ [OTP Locked] Hủy mã OTP của ${phoneNumber} (${purpose}) sau ${this.maxFailedAttempts} lần nhập sai`,
+      );
+    }
+    return false;
   }
 
   /**

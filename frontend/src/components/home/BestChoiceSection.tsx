@@ -9,165 +9,17 @@ import { formatArea, formatPrice } from "@/lib/utils";
 import { VerifiedBadge, VipBadge } from "@/components/common/Badge";
 import { markListingClicked } from "@/lib/viewTracking";
 
-// Dữ liệu tin đăng mẫu chất lượng cao (dùng khi danh sách đang tải hoặc chưa đủ 5 bài)
-const FALLBACK_TOP_LISTINGS: RoomListing[] = [
-  {
-    id: "top-1",
-    slug: "phong-studio-full-noi-that-quan-1-gan-dh-su-pham",
-    title: "Phòng studio full nội thất Quận 1 gần ĐH Sư Phạm, ĐH Sài Gòn",
-    description: "Phòng mới 100%, ban công thoáng mát, bảo vệ 24/7, giờ giấc tự do.",
-    category: "CAN_HO_MINI",
-    price: { monthly: 3800000 },
-    area: 28,
-    images: ["https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=1200&q=80"],
-    location: {
-      province: "TP. Hồ Chí Minh",
-      district: "Quận 1",
-      ward: "Phường Bến Nghé",
-      street: "Nguyễn Thị Minh Khai",
-      fullAddress: "Nguyễn Thị Minh Khai, Quận 1, TP. Hồ Chí Minh",
-      coordinates: { lat: 10.7769, lng: 106.7009 },
-    },
-    status: "PUBLISHED",
-    vipTier: "VIP_DIAMOND",
-    isVerified: true,
-    isDirectOwner: true,
-    landlord: { id: "u1", name: "Chủ trọ Minh Khang", phoneNumber: "0901234567", isVerified: true },
-    amenities: [],
-    performance: { views: 420, leadsCount: 18, savedCount: 45 },
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-    expiresAt: new Date().toISOString(),
-  },
-  {
-    id: "top-2",
-    slug: "quan-thanh-xuan-phong-studio-an-ninh-24-7",
-    title: "Quận Thanh Xuân: phòng studio an ninh 24/7",
-    description: "Khép kín hoàn toàn, điều hòa, nóng lạnh, gần bến xe buýt.",
-    category: "PHONG_TRO",
-    price: { monthly: 2600000 },
-    area: 23,
-    images: ["https://images.unsplash.com/photo-1555939594-58d7cb561ad1?auto=format&fit=crop&w=800&q=80"],
-    location: {
-      province: "Hà Nội",
-      district: "Quận Thanh Xuân",
-      ward: "Phường Khương Mai",
-      street: "Nguyễn Trãi",
-      fullAddress: "Nguyễn Trãi, Quận Thanh Xuân, Hà Nội",
-      coordinates: { lat: 20.998, lng: 105.815 },
-    },
-    status: "PUBLISHED",
-    vipTier: "VIP_GOLD",
-    isVerified: true,
-    isDirectOwner: true,
-    landlord: { id: "u2", name: "Cô Hoa", phoneNumber: "0912345678", isVerified: true },
-    amenities: [],
-    performance: { views: 310, leadsCount: 12, savedCount: 28 },
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-    expiresAt: new Date().toISOString(),
-  },
-  {
-    id: "top-3",
-    slug: "sleepbox-cao-cap-may-lanh-24-7-ke-ben-dh-hutech",
-    title: "Sleepbox cao cấp máy lạnh 24/7 kế bên ĐH Hutech, ngã tư Hàng Xanh",
-    description: "Bao trọn gói điện nước, khóa vân tay, không gian yên tĩnh học tập.",
-    category: "KTX_SLEEPBOX",
-    price: { monthly: 1800000 },
-    area: 12,
-    images: ["https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?auto=format&fit=crop&w=800&q=80"],
-    location: {
-      province: "TP. Hồ Chí Minh",
-      district: "Quận Bình Thạnh",
-      ward: "Phường 25",
-      street: "Điện Biên Phủ",
-      fullAddress: "Điện Biên Phủ, Quận Bình Thạnh, TP. Hồ Chí Minh",
-      coordinates: { lat: 10.801, lng: 106.711 },
-    },
-    status: "PUBLISHED",
-    vipTier: "VIP_DIAMOND",
-    isVerified: true,
-    isDirectOwner: true,
-    landlord: { id: "u3", name: "Quản lý Tuấn", phoneNumber: "0933445566", isVerified: true },
-    amenities: [],
-    performance: { views: 540, leadsCount: 25, savedCount: 60 },
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-    expiresAt: new Date().toISOString(),
-  },
-  {
-    id: "top-4",
-    slug: "phong-tro-19m2-quan-binh-thanh-khep-kin",
-    title: "Phòng trọ 19m² Quận Bình Thạnh — khép kín, gần ĐH Ngoại Thương",
-    description: "Phòng thoáng có gác lửng, nấu ăn thoải mái, không chung chủ.",
-    category: "PHONG_TRO",
-    price: { monthly: 2800000 },
-    area: 19,
-    images: ["https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=800&q=80"],
-    location: {
-      province: "TP. Hồ Chí Minh",
-      district: "Quận Bình Thạnh",
-      ward: "Phường 25",
-      street: "D2 (Nguyễn Gia Trí)",
-      fullAddress: "Nguyễn Gia Trí, Quận Bình Thạnh, TP. Hồ Chí Minh",
-      coordinates: { lat: 10.803, lng: 106.714 },
-    },
-    status: "PUBLISHED",
-    vipTier: "VIP_GOLD",
-    isVerified: true,
-    isDirectOwner: true,
-    landlord: { id: "u4", name: "Anh Nam", phoneNumber: "0944556677", isVerified: true },
-    amenities: [],
-    performance: { views: 290, leadsCount: 9, savedCount: 31 },
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-    expiresAt: new Date().toISOString(),
-  },
-  {
-    id: "top-5",
-    slug: "quan-binh-tan-phong-tro-an-ninh-24-7",
-    title: "Quận Bình Tân: phòng trọ an ninh 24/7 giá 1.6 triệu",
-    description: "Nhà xe rộng rãi, camera an ninh, gần chợ và siêu thị Aeon Mall.",
-    category: "PHONG_TRO",
-    price: { monthly: 1600000 },
-    area: 15,
-    images: ["https://images.unsplash.com/photo-1571003123894-1f0594d2b5d9?auto=format&fit=crop&w=800&q=80"],
-    location: {
-      province: "TP. Hồ Chí Minh",
-      district: "Quận Bình Tân",
-      ward: "Phường Bình Trị Đông B",
-      street: "Tên Lửa",
-      fullAddress: "Đường Tên Lửa, Quận Bình Tân, TP. Hồ Chí Minh",
-      coordinates: { lat: 10.758, lng: 106.611 },
-    },
-    status: "PUBLISHED",
-    vipTier: "NORMAL",
-    isVerified: true,
-    isDirectOwner: true,
-    landlord: { id: "u5", name: "Chị Hạnh", phoneNumber: "0977889900", isVerified: true },
-    amenities: [],
-    performance: { views: 180, leadsCount: 7, savedCount: 19 },
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-    expiresAt: new Date().toISOString(),
-  },
-];
-
 interface BestChoiceSectionProps {
   listings?: RoomListing[];
 }
 
 export function BestChoiceSection({ listings = [] }: BestChoiceSectionProps) {
-  // Lấy Top 5 tin đăng phòng trọ (ưu tiên từ DB thật, nếu chưa có thì dùng bộ mock chuẩn)
-  const topListings = useMemo(() => {
-    if (listings && listings.length >= 5) {
-      return listings.slice(0, 5);
-    }
-    if (listings && listings.length > 0) {
-      return [...listings, ...FALLBACK_TOP_LISTINGS].slice(0, 5);
-    }
-    return FALLBACK_TOP_LISTINGS;
-  }, [listings]);
+  // Chỉ hiển thị tin đăng thật từ hệ thống (tối đa 5 tin). Không chèn tin mẫu: một tin không tồn tại
+  // sẽ dẫn người xem tới trang "Không tìm thấy" và làm sai lệch nội dung của sàn.
+  const topListings = useMemo(() => listings.slice(0, 5), [listings]);
+
+  // Chưa có tin nào (đang tải hoặc sàn chưa có dữ liệu) thì ẩn cả mục
+  if (topListings.length === 0) return null;
 
   const heroListing = topListings[0];
   const gridListings = topListings.slice(1, 5);

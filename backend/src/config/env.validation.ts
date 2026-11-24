@@ -4,6 +4,7 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  MinLength,
   validateSync,
 } from 'class-validator';
 
@@ -29,17 +30,18 @@ export class EnvironmentVariables {
   @IsOptional()
   CORS_ORIGIN: string = 'http://localhost:3000';
 
+  // Khóa ký token là bắt buộc: thiếu thì ứng dụng dừng ngay khi khởi động thay vì chạy với khóa mặc định
   @IsString()
-  @IsOptional()
-  JWT_ACCESS_SECRET: string = 'default_jwt_access_secret_tro_mate_2026';
+  @MinLength(32)
+  JWT_ACCESS_SECRET: string;
 
   @IsString()
   @IsOptional()
   JWT_ACCESS_EXPIRES_IN: string = '15m';
 
   @IsString()
-  @IsOptional()
-  JWT_REFRESH_SECRET: string = 'default_jwt_refresh_secret_tro_mate_2026';
+  @MinLength(32)
+  JWT_REFRESH_SECRET: string;
 
   @IsString()
   @IsOptional()

@@ -253,8 +253,12 @@ export class PayosService {
 
   async verifyWebhook(webhookBody: any): Promise<any> {
     if (this.isMock || !this.payosInstance) {
-      // In mock mode, we accept valid payload structure directly
-      return webhookBody?.data || webhookBody;
+      // Chế độ giả lập không có cổng nào gửi webhook thật và không có khóa để kiểm chữ ký,
+      // nên mọi webhook đều bị từ chối. Nạp tiền thử nghiệm đi qua endpoint mock-complete
+      // (yêu cầu đăng nhập và đúng chủ giao dịch).
+      throw new BadRequestException(
+        'Webhook is not accepted while PayOS runs in mock mode',
+      );
     }
 
     return await this.payosInstance.webhooks.verify(webhookBody);
@@ -276,6 +280,16 @@ export class PayosService {
       this.logger.warn(`Failed to get payment info for ${orderCode}: ${error.message}`);
       return null;
     }
+  }
+
+  /**
+   * Phân biệt lỗi chi tiền: cổng trả lời từ chối (HTTP 4xx) nghĩa là chắc chắn chưa chi,
+   * có thể hoàn tiền an toàn. Lỗi kết nối, hết thời gian hoặc 5xx là chưa rõ kết quả.
+   */
+  isDefinitePayoutRejection(error: any): boolean {
+    if (error instanceof BadRequestException) return true;
+    const status = error?.status;
+    return typeof status === 'number' && status >= 400 && status < 500;
   }
 
   /**

@@ -10,6 +10,7 @@ import {
 import { Request } from 'express';
 import { Throttle } from '@nestjs/throttler';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { JwtService } from '@nestjs/jwt';
 import { Public } from '../auth/decorators/public.decorator';
 import { AiListingGeneratorService } from './services/ai-listing-generator.service';
 import { AiCopilotService } from './services/ai-copilot.service';
@@ -25,6 +26,7 @@ export class AiController {
     private readonly listingGenerator: AiListingGeneratorService,
     private readonly copilotService: AiCopilotService,
     private readonly circuitBreaker: CircuitBreakerService,
+    private readonly jwtService: JwtService,
   ) {}
 
   @Public()
@@ -61,25 +63,26 @@ export class AiController {
       abortController.abort();
     });
 
-    // Trích xuất userId nếu người dùng đã đăng nhập (Optional Auth)
-    let userId: string | undefined;
-    const authHeader = req.headers.authorization;
-    if (authHeader && authHeader.startsWith('Bearer ')) {
-      const token = authHeader.substring(7);
-      try {
-        const payloadBase64 = token.split('.')[1];
-        if (payloadBase64) {
-          const decodedJson = Buffer.from(payloadBase64, 'base64').toString('utf8');
-          const payload = JSON.parse(decodedJson);
-          if (payload && payload.sub) {
-            userId = payload.sub;
-          }
-        }
-      } catch {
-        // Token không hợp lệ hoặc hết hạn, xử lý dạng khách vãng lai an toàn
-      }
-    }
+    const userId = this.resolveOptionalUserId(req);
 
     return this.copilotService.chat(dto, abortController.signal, userId);
+  }
+
+  /**
+   * Xác thực tùy chọn cho endpoint công khai: chỉ nhận diện người dùng khi access token có chữ ký
+   * hợp lệ và còn hạn. Token sai, hết hạn hoặc tự chế đều được coi là khách vãng lai, nên không ai
+   * có thể mạo danh người khác để hỏi thông tin cá nhân (số dư ví, lịch hẹn).
+   */
+  private resolveOptionalUserId(req: Request): string | undefined {
+    const authHeader = req.headers.authorization;
+    if (!authHeader || !authHeader.startsWith('Bearer ')) return undefined;
+    try {
+      const payload = this.jwtService.verify<{ sub?: string }>(
+        authHeader.substring(7),
+      );
+      return typeof payload?.sub === 'string' ? payload.sub : undefined;
+    } catch {
+      return undefined;
+    }
   }
 }

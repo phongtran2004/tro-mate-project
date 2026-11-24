@@ -562,16 +562,6 @@ export default function ListingDetailPage() {
               </div>
             </div>
 
-            {/* Price Stability Indicator */}
-            <div className="p-3 bg-slate-50 rounded-lg border border-slate-200 flex items-center justify-between text-xs">
-              <div className="flex items-center gap-2 text-slate-700">
-                <span className="font-bold text-[#e03c31] bg-red-50 px-2 py-0.5 rounded border border-red-100">0%</span>
-                <span>Giá tại khu vực này tương đối ổn định trong vòng 1 năm qua</span>
-              </div>
-              <button onClick={() => toast.info("Biểu đồ biến động giá theo quý chuẩn bị ra mắt.")} className="text-blue-600 font-semibold hover:underline cursor-pointer">
-                Xem lịch sử giá →
-              </button>
-            </div>
           </div>
 
           {/* Detailed Description */}

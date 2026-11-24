@@ -37,6 +37,7 @@ import {
   Settings,
   X,
 } from "lucide-react";
+import { ExperimentalNotice } from "@/components/common/ExperimentalNotice";
 import { useProperty } from "@/context/PropertyContext";
 import { useInvoice } from "@/context/InvoiceContext";
 import {
@@ -664,6 +665,11 @@ export function PropertyManager() {
           </Button>
         </div>
       </div>
+
+      <ExperimentalNotice>
+        Dãy trọ và phòng được lưu trên hệ thống. Riêng thông tin người thuê, chỉ số điện nước, trả
+        phòng và xóa phòng hiện chỉ lưu tạm trong phiên làm việc này và sẽ mất khi tải lại trang.
+      </ExperimentalNotice>
 
       {/* 2. Sơ Đồ Chọn Cơ Sở Dạng Các Ô Card Trực Quan */}
       <div className="space-y-1.5">

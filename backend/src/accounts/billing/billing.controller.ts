@@ -63,16 +63,19 @@ export class BillingController {
 
   @Get('billing/transactions/:orderCode/status')
   @ApiOperation({ summary: 'Get payment status of a transaction by orderCode' })
-  status(@Param('orderCode') orderCode: string) {
-    return this.service.getTransactionStatus(orderCode);
+  status(@CurrentUser('id') id: string, @Param('orderCode') orderCode: string) {
+    return this.service.getTransactionStatus(id, orderCode);
   }
 
   @Post('billing/transactions/:orderCode/mock-complete')
   @ApiOperation({
     summary: 'Simulate successful payment for local testing / mock mode',
   })
-  mockComplete(@Param('orderCode') orderCode: string) {
-    return this.service.simulatePaymentSuccess(orderCode);
+  mockComplete(
+    @CurrentUser('id') id: string,
+    @Param('orderCode') orderCode: string,
+  ) {
+    return this.service.simulatePaymentSuccess(id, orderCode);
   }
 
   @Post('subscriptions')

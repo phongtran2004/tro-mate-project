@@ -30,20 +30,22 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
 
   async handleConnection(client: Socket) {
     try {
+      // Token chỉ được nhận qua handshake auth hoặc header, không nhận qua query string
+      // (query string nằm trong URL nên dễ bị ghi lại ở log máy chủ và proxy).
       const token =
         client.handshake.auth?.token ||
-        client.handshake.headers?.authorization?.replace('Bearer ', '') ||
-        client.handshake.query?.token;
+        client.handshake.headers?.authorization?.replace('Bearer ', '');
 
-      if (token) {
-        const secret =
-          this.configService.get<string>('JWT_ACCESS_SECRET') ||
-          this.configService.get<string>('app.jwt.accessSecret') ||
-          'tro_mate_access_jwt_secret_dev_2026_super_secure_key';
+      const secret =
+        this.configService.get<string>('app.jwt.accessSecret') ||
+        this.configService.get<string>('JWT_ACCESS_SECRET');
+
+      if (token && secret) {
         const payload = this.jwtService.verify(token as string, { secret });
         const userId = payload.sub || payload.id;
         if (userId) {
           client.data.userId = userId;
+          client.data.role = payload.role;
           await client.join(`user_${userId}`);
           if (payload.role === 'ADMIN') {
             await client.join('admin_room');
@@ -63,18 +65,31 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
     this.logger.log(`⚡ Realtime Client disconnected: ${client.id}`);
   }
 
+  /**
+   * Phòng của socket được quyết định bởi access token đã kiểm chữ ký lúc kết nối (handleConnection),
+   * không phải bởi dữ liệu client gửi lên. Hai sự kiện dưới đây chỉ cho phép vào lại đúng phòng mà
+   * token đó được phép: phòng của chính người dùng và, với quản trị viên, phòng quản trị.
+   */
   @SubscribeMessage('join_user')
   async handleJoinUser(client: Socket, userId: string) {
-    if (userId) {
-      await client.join(`user_${userId}`);
-      this.logger.log(`⚡ Realtime Client ${client.id} joined user_${userId}`);
+    if (!userId || client.data?.userId !== userId) {
+      this.logger.warn(
+        `Realtime Client ${client.id} was refused joining user_${userId}`,
+      );
+      return { joined: false };
     }
+    await client.join(`user_${userId}`);
+    return { joined: true };
   }
 
   @SubscribeMessage('join_admin')
   async handleJoinAdmin(client: Socket) {
+    if (client.data?.role !== 'ADMIN') {
+      this.logger.warn(`Realtime Client ${client.id} was refused joining admin_room`);
+      return { joined: false };
+    }
     await client.join('admin_room');
-    this.logger.log(`⚡ Realtime Client ${client.id} manually joined admin_room`);
+    return { joined: true };
   }
 
   /**

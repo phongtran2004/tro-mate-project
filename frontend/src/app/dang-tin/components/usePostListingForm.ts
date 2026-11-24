@@ -757,6 +757,12 @@ export function usePostListingForm(options?: UsePostListingFormOptions) {
       // 2. Giải quyết phòng (Room)
       let targetRoomId = formData.selectedRoomId;
 
+      // Tiện ích người dùng đã chọn ở Bước 2, đổi từ tên sang ID để lưu vào phòng
+      const selectedAmenityIds = formData.amenities
+        .map((name) => allAmenities.find((a) => a.name === name)?.id)
+        .filter(Boolean) as string[];
+      let roomCreatedWithAmenities = false;
+
       if (!targetRoomId) {
         // Kiểm tra xem phòng số này đã tồn tại trong toà nhà chưa
         const latestProperties = await refetchProperties();
@@ -779,9 +785,11 @@ export function usePostListingForm(options?: UsePostListingFormOptions) {
                 maxOccupants: 2,
                 roomType,
                 rentalType,
+                amenityIds: selectedAmenityIds,
               },
             }).unwrap();
             targetRoomId = newRoom?.id || newRoom?.data?.id;
+            roomCreatedWithAmenities = true;
           } catch (roomErr: any) {
             const errMsg = roomErr?.data?.message || roomErr?.message || "Không thể tạo phòng trọ trong toà nhà.";
             throw new Error(Array.isArray(errMsg) ? errMsg.join(", ") : errMsg);
@@ -791,6 +799,20 @@ export function usePostListingForm(options?: UsePostListingFormOptions) {
 
       if (!targetRoomId) {
         throw new Error("Không thể liên kết phòng trọ. Vui lòng kiểm tra lại thông tin phòng.");
+      }
+
+      // Đăng tin cho phòng đã có sẵn: lưu lại tiện ích vừa chọn để trang chi tiết và bộ lọc
+      // tiện ích phản ánh đúng những gì chủ trọ đã tick.
+      if (!roomCreatedWithAmenities) {
+        try {
+          await updateRoomApi({
+            roomId: targetRoomId,
+            body: { amenityIds: selectedAmenityIds },
+          }).unwrap();
+        } catch (amenityErr: any) {
+          const errMsg = amenityErr?.data?.message || amenityErr?.message || "Không thể lưu tiện ích của phòng.";
+          throw new Error(Array.isArray(errMsg) ? errMsg.join(", ") : errMsg);
+        }
       }
 
       // 3. Chuẩn bị upload ảnh và video SONG SONG (Parallel Execution) để tối đa hoá tốc độ

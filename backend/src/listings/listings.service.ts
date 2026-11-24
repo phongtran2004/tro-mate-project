@@ -4,6 +4,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import {
   ListingPackageTier,
@@ -22,6 +23,11 @@ import {
 import { UpgradeListingDto } from './dto/upgrade-listing.dto';
 import { paginate } from '../common/interfaces/paginated-result.interface';
 import { rethrowPrismaError } from '../common/prisma-error.util';
+import {
+  assertOwnerStatusChange,
+  hasModeratedContentChange,
+  isModerationViolating,
+} from './listing-moderation.policy';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   CreateListingDto,
@@ -584,18 +590,14 @@ export class ListingsService {
     const authHeader = req?.headers?.authorization;
     if (authHeader && authHeader.startsWith('Bearer ')) {
       const token = authHeader.substring(7);
-      try {
-        const decoded: any = jwt.verify(
-          token,
-          process.env.JWT_ACCESS_SECRET || 'tro_mate_access_jwt_secret_dev_2026_super_secure_key',
-        );
-        userRole = decoded?.role;
-      } catch {
+      // Chỉ tin vai trò trong token khi chữ ký hợp lệ; token sai hoặc tự chế được coi là khách
+      const accessSecret = process.env.JWT_ACCESS_SECRET;
+      if (accessSecret) {
         try {
-          const decoded: any = jwt.decode(token);
+          const decoded: any = jwt.verify(token, accessSecret);
           userRole = decoded?.role;
         } catch {
-          // ignore
+          // token không hợp lệ hoặc hết hạn
         }
       }
     }
@@ -814,25 +816,7 @@ export class ListingsService {
     // -> TỰ ĐỘNG TỪ CHỐI (REJECTED).
     // Nếu hợp lệ: TỰ ĐỘNG XUẤT BẢN CÔNG KHAI (PUBLISHED). Không cần Admin duyệt bài thủ công.
     // Admin chỉ phụ trách thẩm định hồ sơ cấp tích xanh xác thực.
-    const isAiViolating = Boolean(
-      moderation.autoReject ||
-      moderation.riskLevel === 'HIGH' ||
-      moderation.riskLevel === 'CRITICAL' ||
-      (moderation.trustScore !== undefined && moderation.trustScore < 60) ||
-      (moderation.flags &&
-        moderation.flags.some((flag) =>
-          [
-            'SENSITIVE_CONTENT',
-            'PROFANITY',
-            'GAMBLING',
-            'FRAUD_SCAM',
-            'PRICE_ANOMALY_TOO_LOW',
-            'PRICE_ANOMALY_TOO_HIGH',
-            'VIOLATING_VIDEO',
-            'UNRELATED_VIDEO',
-          ].includes(flag),
-        ))
-    );
+    const isAiViolating = isModerationViolating(moderation);
 
     const initialStatus = isAiViolating ? ListingStatus.REJECTED : ListingStatus.PUBLISHED;
     const initialRejectionReason = isAiViolating
@@ -1191,22 +1175,52 @@ export class ListingsService {
     dto: UpdateListingDto,
   ) {
     await this.assertOwner(id, userId, role);
-    const { images, availableFrom, roomId, durationDays, packageCode, vipTier, coordinateLat, coordinateLng, ...data } = dto;
+    const isAdmin = role === UserRole.ADMIN;
+    // Các trường xác thực / kiểm duyệt (isVerified, verificationStatus, lý do từ chối) được tách khỏi
+    // `data` cho MỌI vai trò, nên không bao giờ đi thẳng từ request vào câu lệnh cập nhật.
+    // Chỉ khối dành cho quản trị viên bên dưới mới gán lại chúng.
+    const {
+      images,
+      availableFrom,
+      roomId,
+      durationDays,
+      packageCode,
+      vipTier,
+      coordinateLat,
+      coordinateLng,
+      isVerified: _isVerified,
+      verificationStatus: _verificationStatus,
+      verificationRejectionReason: _verificationRejectionReason,
+      rejectionReason: _rejectionReason,
+      ...data
+    } = dto;
     if (roomId) throw new BadRequestException('roomId cannot be changed');
-    const userStatuses: ListingStatus[] = [
-      ListingStatus.DRAFT,
-      ListingStatus.PENDING,
-      ListingStatus.HIDDEN,
-      ListingStatus.PUBLISHED, // Cho phép user Đăng lại (HIDDEN → PUBLISHED)
-    ];
-    if (
-      role !== UserRole.ADMIN &&
-      data.status &&
-      !userStatuses.includes(data.status)
-    ) {
-      throw new ForbiddenException(
-        'Only administrators can reject or expire listings',
-      );
+
+    this.validateCoverImages(images);
+
+    // Lấy thông tin bài đăng hiện tại để xác định trạng thái cũ, poster và nội dung đang lưu
+    const currentListing = await this.prisma.listing.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        status: true,
+        posterId: true,
+        title: true,
+        description: true,
+        rentalPrice: true,
+        deposit: true,
+        videoUrl: true,
+        rejectionReason: true,
+        images: { select: { imageUrl: true } },
+      },
+    });
+    if (!currentListing) throw new NotFoundException('Không tìm thấy tin đăng');
+
+    if (!isAdmin && data.status) {
+      assertOwnerStatusChange(data.status, {
+        currentStatus: currentListing.status,
+        hiddenByModeration: await this.isHiddenByModeration(currentListing),
+      });
     }
 
     if (role === UserRole.ADMIN) {
@@ -1242,14 +1256,6 @@ export class ListingsService {
       }
     }
 
-    this.validateCoverImages(images);
-
-    // Lấy thông tin bài đăng hiện tại để xác định trạng thái cũ & poster
-    const currentListing = await this.prisma.listing.findUnique({
-      where: { id },
-      select: { id: true, status: true, posterId: true, title: true },
-    });
-
     // Xử lý chuyển đổi trạng thái (Admin duyệt/từ chối hoặc Chủ trọ đăng lại)
     const isPublishing = data.status === ListingStatus.PUBLISHED;
     const now = new Date();
@@ -1283,62 +1289,41 @@ export class ListingsService {
       };
     }
 
-    // Nếu chủ nhà chỉnh sửa bài đăng đang bị REJECTED -> tự động quét lại AI
-    if (role !== UserRole.ADMIN && !data.status) {
-      if (currentListing?.status === ListingStatus.REJECTED) {
-        let recheckModeration: ModerationResult | null = null;
-        if (this.aiModerationService) {
-          try {
-            recheckModeration = await this.aiModerationService.moderateListing({
-              title: data.title || currentListing.title,
-              description: data.description || '',
-              rentalPrice: Number(data.rentalPrice || 0),
-              deposit: Number(data.deposit || 0),
-              images: images || undefined,
-              videoUrl: (data as any).videoUrl || (currentListing as any)?.videoUrl || undefined,
-            });
-          } catch (err: any) {
-            this.logger.warn(`AI moderation recheck error: ${err.message}`);
-          }
-        }
+    // Kiểm duyệt lại khi chủ trọ thay đổi nội dung của tin đang hiển thị hoặc sắp hiển thị, và khi
+    // chủ trọ gửi lại tin đang bị từ chối. Luôn chấm trên nội dung ĐẦY ĐỦ sau chỉnh sửa (giá trị
+    // đang lưu + phần vừa sửa), không chỉ trên các trường được gửi lên.
+    if (!isAdmin) {
+      const contentChanged = hasModeratedContentChange(dto as Record<string, unknown>);
+      const resultingStatus = data.status ?? currentListing.status;
+      const needsModeration =
+        currentListing.status === ListingStatus.REJECTED ||
+        (contentChanged && resultingStatus === ListingStatus.PUBLISHED);
 
-        const isStillViolating = Boolean(
-          recheckModeration?.autoReject ||
-          recheckModeration?.riskLevel === 'HIGH' ||
-          recheckModeration?.riskLevel === 'CRITICAL' ||
-          (recheckModeration?.trustScore !== undefined && recheckModeration.trustScore < 60) ||
-          (recheckModeration?.flags &&
-            recheckModeration.flags.some((flag) =>
-              [
-                'SENSITIVE_CONTENT',
-                'PROFANITY',
-                'GAMBLING',
-                'FRAUD_SCAM',
-                'PRICE_ANOMALY_TOO_LOW',
-                'PRICE_ANOMALY_TOO_HIGH',
-                'VIOLATING_VIDEO',
-                'UNRELATED_VIDEO',
-              ].includes(flag),
-            ))
+      if (needsModeration) {
+        const recheckModeration = await this.moderateUpdatedContent(
+          currentListing,
+          data,
+          images,
         );
 
-        if (isStillViolating) {
-          statusTransitionData.status = ListingStatus.REJECTED;
-          statusTransitionData.rejectionReason =
-            recheckModeration?.rejectionReason ||
-            recheckModeration?.summary ||
-            'Nội dung, hình ảnh hoặc video chỉnh sửa vẫn vi phạm tiêu chuẩn cộng đồng do AI phát hiện.';
-        } else {
+        if (isModerationViolating(recheckModeration)) {
+          statusTransitionData = {
+            status: ListingStatus.REJECTED,
+            publishedAt: null,
+            rejectionReason:
+              recheckModeration.rejectionReason ||
+              recheckModeration.summary ||
+              'Nội dung, hình ảnh hoặc video chỉnh sửa vẫn vi phạm tiêu chuẩn cộng đồng do AI phát hiện.',
+          };
+        } else if (currentListing.status === ListingStatus.REJECTED) {
           statusTransitionData.status = ListingStatus.PUBLISHED;
           statusTransitionData.publishedAt = new Date();
           statusTransitionData.rejectionReason = null;
         }
 
-        if (recheckModeration) {
-          (data as any).aiTrustScore = recheckModeration.trustScore;
-          (data as any).aiSummary = recheckModeration.summary;
-          (data as any).aiFlags = recheckModeration.flags;
-        }
+        (data as any).aiTrustScore = recheckModeration.trustScore;
+        (data as any).aiSummary = recheckModeration.summary;
+        (data as any).aiFlags = recheckModeration.flags;
       }
     }
 
@@ -1372,7 +1357,7 @@ export class ListingsService {
             ...data,
             ...statusTransitionData,
             availableFrom: availableFrom ? new Date(availableFrom) : undefined,
-          },
+          } as Prisma.ListingUncheckedUpdateInput,
           include: listingInclude,
         });
       });
@@ -1905,6 +1890,66 @@ export class ListingsService {
           'Hình ảnh chưa được tải lên hệ thống hoàn tất. Vui lòng chờ ảnh tải xong và thử lại.',
         );
       }
+    }
+  }
+
+  /**
+   * Tin đang HIDDEN do kiểm duyệt (quản trị viên ẩn hoặc khiếu nại được chấp thuận) chứ không phải
+   * do chủ trọ tự ẩn. Hai dấu hiệu: tin ẩn có kèm lý do (chủ trọ tự ẩn không ghi lý do), hoặc lần
+   * ẩn gần nhất trong lịch sử kiểm duyệt do một quản trị viên thực hiện.
+   */
+  private async isHiddenByModeration(listing: {
+    id: string;
+    status: ListingStatus;
+    rejectionReason: string | null;
+  }): Promise<boolean> {
+    if (listing.status !== ListingStatus.HIDDEN) return false;
+    if (listing.rejectionReason) return true;
+    const lastHide = await (this.prisma as any).listingModerationHistory.findFirst({
+      where: { listingId: listing.id, newStatus: ListingStatus.HIDDEN },
+      orderBy: { createdAt: 'desc' },
+      select: { moderatorId: true },
+    });
+    return Boolean(lastHide?.moderatorId);
+  }
+
+  /**
+   * Chạy kiểm duyệt trên nội dung đầy đủ của tin sau khi áp dụng phần chỉnh sửa. Nếu dịch vụ kiểm
+   * duyệt không chạy được thì từ chối thao tác (fail closed) thay vì cho tin lên sàn khi chưa kiểm.
+   */
+  private async moderateUpdatedContent(
+    current: {
+      title: string;
+      description: string | null;
+      rentalPrice: Prisma.Decimal | number;
+      deposit: Prisma.Decimal | number | null;
+      videoUrl: string | null;
+      images: { imageUrl: string }[];
+    },
+    patch: Partial<UpdateListingDto>,
+    patchImages: { imageUrl: string }[] | undefined,
+  ): Promise<ModerationResult> {
+    if (!this.aiModerationService) {
+      throw new ServiceUnavailableException(
+        'Hệ thống kiểm duyệt tạm thời gián đoạn. Vui lòng thử lại sau.',
+      );
+    }
+    const videoUrl =
+      patch.videoUrl !== undefined ? patch.videoUrl : (current.videoUrl ?? undefined);
+    try {
+      return await this.aiModerationService.moderateListing({
+        title: patch.title ?? current.title,
+        description: patch.description ?? current.description ?? '',
+        rentalPrice: Number(patch.rentalPrice ?? current.rentalPrice),
+        deposit: Number(patch.deposit ?? current.deposit ?? 0),
+        images: patchImages ?? current.images,
+        videoUrl: videoUrl || undefined,
+      });
+    } catch (err: any) {
+      this.logger.error(`AI moderation failed while updating a listing: ${err?.message}`);
+      throw new ServiceUnavailableException(
+        'Hệ thống kiểm duyệt tạm thời gián đoạn. Vui lòng thử lại sau.',
+      );
     }
   }
 

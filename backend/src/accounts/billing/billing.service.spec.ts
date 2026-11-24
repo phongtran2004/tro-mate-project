@@ -50,7 +50,9 @@ describe('BillingService - Deposit & Payment Flow', () => {
         checkoutUrl: 'http://localhost:3000/bang-gia',
         isMock: true,
       }),
-      verifyWebhook: vi.fn((body) => body.data || body),
+      // stands for a webhook whose signature the live gateway SDK has verified
+      verifyWebhook: vi.fn(async (body) => body.data || body),
+      isDefinitePayoutRejection: vi.fn().mockReturnValue(false),
       createPayout: vi.fn().mockResolvedValue({
         payoutId: 'payout-123',
         referenceId: 'WDR-123',
@@ -114,6 +116,7 @@ describe('BillingService - Deposit & Payment Flow', () => {
         walletId: 'wallet-1',
         amount: 200000,
         status: TransactionStatus.PENDING,
+        type: TransactionType.DEPOSIT,
         orderCode: BigInt(orderCodeNum),
         referenceCode: 'DEP-1234567890',
       });
@@ -140,7 +143,11 @@ describe('BillingService - Deposit & Payment Flow', () => {
       // the deposit is claimed with a conditional update: only a PENDING transaction can be completed
       expect(mockPrisma.transaction.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { id: 'tx-1', status: TransactionStatus.PENDING },
+          where: {
+            id: 'tx-1',
+            type: TransactionType.DEPOSIT,
+            status: TransactionStatus.PENDING,
+          },
           data: expect.objectContaining({
             status: TransactionStatus.COMPLETED,
           }),
@@ -155,6 +162,7 @@ describe('BillingService - Deposit & Payment Flow', () => {
         walletId: 'wallet-1',
         amount: 200000,
         status: TransactionStatus.PENDING, // read before the concurrent request committed
+        type: TransactionType.DEPOSIT,
         orderCode: BigInt(orderCodeNum),
         referenceCode: 'DEP-1234567890',
       });
@@ -190,6 +198,66 @@ describe('BillingService - Deposit & Payment Flow', () => {
       expect(result.success).toBe(true);
       expect(mockPrisma.wallet.update).not.toHaveBeenCalled();
     });
+
+    const pendingDeposit = {
+      id: 'tx-1',
+      walletId: 'wallet-1',
+      amount: 200000,
+      status: TransactionStatus.PENDING,
+      type: TransactionType.DEPOSIT,
+      orderCode: BigInt(1234567890),
+      referenceCode: 'DEP-1234567890',
+    };
+
+    it('rejects the webhook and credits nothing when the signature cannot be verified', async () => {
+      mockPayos.verifyWebhook.mockRejectedValue(new Error('invalid signature'));
+      mockPrisma.transaction.findUnique.mockResolvedValue(pendingDeposit);
+
+      await expect(
+        billingService.handleWebhook({ data: { orderCode: 1234567890, amount: 200000 } }),
+      ).rejects.toThrow('Chữ ký Webhook không hợp lệ');
+      expect(mockPrisma.wallet.update).not.toHaveBeenCalled();
+    });
+
+    it('does not credit when the gateway reports a non-success code', async () => {
+      mockPrisma.transaction.findUnique.mockResolvedValue(pendingDeposit);
+
+      await billingService.handleWebhook({
+        code: '01',
+        success: false,
+        data: { orderCode: 1234567890, amount: 200000, code: '01' },
+      });
+
+      expect(mockPrisma.transaction.updateMany).not.toHaveBeenCalled();
+      expect(mockPrisma.wallet.update).not.toHaveBeenCalled();
+    });
+
+    it('does not credit when the paid amount differs from the deposit order', async () => {
+      mockPrisma.transaction.findUnique.mockResolvedValue(pendingDeposit);
+
+      const result = await billingService.handleWebhook({
+        code: '00',
+        data: { orderCode: 1234567890, amount: 1000 },
+      });
+
+      expect(result.success).toBe(false);
+      expect(mockPrisma.transaction.updateMany).not.toHaveBeenCalled();
+      expect(mockPrisma.wallet.update).not.toHaveBeenCalled();
+    });
+
+    it('never completes a pending withdrawal through the deposit webhook', async () => {
+      mockPrisma.transaction.findUnique.mockResolvedValue({
+        ...pendingDeposit,
+        type: TransactionType.WITHDRAWAL,
+      });
+
+      await billingService.handleWebhook({
+        code: '00',
+        data: { orderCode: 1234567890, amount: 200000 },
+      });
+
+      expect(mockPrisma.wallet.update).not.toHaveBeenCalled();
+    });
   });
 
   describe('getTransactionStatus (client polling)', () => {
@@ -200,12 +268,12 @@ describe('BillingService - Deposit & Payment Flow', () => {
       status: TransactionStatus.PENDING,
       referenceCode: 'DEP-2',
       completedAt: null,
-      wallet: { id: 'wallet-1', balance: 50000 },
+      wallet: { id: 'wallet-1', balance: 50000, userId: 'user-1' },
     };
     const completed = {
       ...pending,
       status: TransactionStatus.COMPLETED,
-      wallet: { id: 'wallet-1', balance: 150000 },
+      wallet: { id: 'wallet-1', balance: 150000, userId: 'user-1' },
     };
 
     it('credits the wallet once when the gateway confirms payment during polling', async () => {
@@ -214,7 +282,7 @@ describe('BillingService - Deposit & Payment Flow', () => {
         .mockResolvedValueOnce(pending)
         .mockResolvedValueOnce(completed);
 
-      const result = await billingService.getTransactionStatus('222');
+      const result = await billingService.getTransactionStatus('user-1', '222');
 
       expect(mockPrisma.wallet.update).toHaveBeenCalledTimes(1);
       expect(result.status).toBe(TransactionStatus.COMPLETED);
@@ -228,32 +296,82 @@ describe('BillingService - Deposit & Payment Flow', () => {
         .mockResolvedValueOnce(pending)
         .mockResolvedValueOnce(completed);
 
-      const result = await billingService.getTransactionStatus('222');
+      const result = await billingService.getTransactionStatus('user-1', '222');
 
       expect(mockPrisma.wallet.update).not.toHaveBeenCalled();
       expect(result.status).toBe(TransactionStatus.COMPLETED);
     });
+
+    it("hides another user's transaction as not found", async () => {
+      mockPayos.getPaymentInfo = vi.fn();
+      mockPrisma.transaction.findUnique.mockResolvedValue(pending);
+
+      await expect(
+        billingService.getTransactionStatus('attacker', '222'),
+      ).rejects.toThrow('Không tìm thấy giao dịch với mã này');
+      expect(mockPayos.getPaymentInfo).not.toHaveBeenCalled();
+    });
+
+    it('answers a malformed order code with a validation error', async () => {
+      await expect(
+        billingService.getTransactionStatus('user-1', 'abc'),
+      ).rejects.toThrow('Mã giao dịch không hợp lệ');
+    });
   });
 
   describe('simulatePaymentSuccess', () => {
-    it('should simulate payment completion for test environment', async () => {
-      const orderCodeNum = '1234567890';
-      mockPrisma.transaction.findUnique.mockResolvedValue({
-        id: 'tx-1',
-        walletId: 'wallet-1',
-        amount: 200000,
-        status: TransactionStatus.PENDING,
-      });
+    const ownDeposit = {
+      id: 'tx-1',
+      walletId: 'wallet-1',
+      amount: 200000,
+      status: TransactionStatus.PENDING,
+      type: TransactionType.DEPOSIT,
+      wallet: { userId: 'user-1' },
+    };
 
+    it('should simulate payment completion for test environment', async () => {
+      mockPrisma.transaction.findUnique.mockResolvedValue(ownDeposit);
       mockPrisma.wallet.findUnique.mockResolvedValue({
         id: 'wallet-1',
         balance: 300000,
       });
 
-      const result = await billingService.simulatePaymentSuccess(orderCodeNum);
+      const result = await billingService.simulatePaymentSuccess('user-1', '1234567890');
 
       expect(result.status).toBe(TransactionStatus.COMPLETED);
       expect(result.newBalance).toBe(300000);
+    });
+
+    it('is refused when the real payment gateway is active', async () => {
+      mockPayos.isMockMode.mockReturnValue(false);
+      mockPrisma.transaction.findUnique.mockResolvedValue(ownDeposit);
+
+      await expect(
+        billingService.simulatePaymentSuccess('user-1', '1234567890'),
+      ).rejects.toThrow('chỉ khả dụng ở chế độ thử nghiệm');
+      expect(mockPrisma.transaction.updateMany).not.toHaveBeenCalled();
+      expect(mockPrisma.wallet.update).not.toHaveBeenCalled();
+    });
+
+    it("cannot complete another user's deposit", async () => {
+      mockPrisma.transaction.findUnique.mockResolvedValue(ownDeposit);
+
+      await expect(
+        billingService.simulatePaymentSuccess('attacker', '1234567890'),
+      ).rejects.toThrow('Không tìm thấy giao dịch');
+      expect(mockPrisma.wallet.update).not.toHaveBeenCalled();
+    });
+
+    it('cannot complete a transaction that is not a deposit', async () => {
+      mockPrisma.transaction.findUnique.mockResolvedValue({
+        ...ownDeposit,
+        type: TransactionType.WITHDRAWAL,
+      });
+
+      await expect(
+        billingService.simulatePaymentSuccess('user-1', '1234567890'),
+      ).rejects.toThrow('Không tìm thấy giao dịch');
+      expect(mockPrisma.wallet.update).not.toHaveBeenCalled();
     });
   });
 
@@ -398,31 +516,35 @@ describe('BillingService - Deposit & Payment Flow', () => {
       accountHolderName: 'NGUYEN VAN A',
     };
 
-    it('should successfully withdraw funds and decrement wallet balance when balance is sufficient', async () => {
-      mockPrisma.user.findUnique.mockResolvedValue({
-        id: 'user-1',
-        bankCode: 'MB',
-        bankName: 'MBBank',
-        bankAccountNumber: '0987654321',
-        bankAccountHolder: 'NGUYEN VAN A',
-      });
+    const registeredUser = {
+      id: 'user-1',
+      bankCode: 'MB',
+      bankName: 'MBBank',
+      bankAccountNumber: '0987654321',
+      bankAccountHolder: 'NGUYEN VAN A',
+    };
+    const activeWallet = {
+      id: 'wallet-1',
+      userId: 'user-1',
+      balance: 500000,
+      status: WalletStatus.ACTIVE,
+    };
+    const pendingWithdrawal = {
+      id: 'tx-wdr-1',
+      referenceCode: 'WDR-12345678',
+      amount: 400000,
+      status: TransactionStatus.PENDING,
+    };
 
-      mockPrisma.wallet.findUnique.mockResolvedValue({
-        id: 'wallet-1',
-        userId: 'user-1',
-        balance: 500000,
-        status: WalletStatus.ACTIVE,
-      });
-
-      mockPrisma.wallet.update.mockResolvedValue({
-        id: 'wallet-1',
-        balance: 100000,
-      });
-
-      mockPrisma.transaction.create.mockResolvedValue({
-        id: 'tx-wdr-1',
-        referenceCode: 'WDR-12345678',
-        amount: 400000,
+    it('holds the money with a conditional debit before paying out, then completes the transaction', async () => {
+      mockPrisma.user.findUnique.mockResolvedValue(registeredUser);
+      mockPrisma.wallet.findUnique
+        .mockResolvedValueOnce(activeWallet)
+        .mockResolvedValueOnce({ balance: 100000 });
+      mockPrisma.wallet.updateMany.mockResolvedValue({ count: 1 });
+      mockPrisma.transaction.create.mockResolvedValue(pendingWithdrawal);
+      mockPrisma.transaction.update.mockResolvedValue({
+        ...pendingWithdrawal,
         status: TransactionStatus.COMPLETED,
         completedAt: new Date(),
       });
@@ -432,24 +554,89 @@ describe('BillingService - Deposit & Payment Flow', () => {
       expect(result.success).toBe(true);
       expect(result.amount).toBe(400000);
       expect(result.newBalance).toBe(100000);
+      expect(result.status).toBe(TransactionStatus.COMPLETED);
       expect(result.accountHolderName).toBe('NGUYEN VAN A');
-      expect(mockPrisma.wallet.update).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: { id: 'wallet-1' },
-          data: { balance: { decrement: 400000 } },
-        }),
-      );
+      // the debit only succeeds while the balance still covers the amount
+      expect(mockPrisma.wallet.updateMany).toHaveBeenCalledWith({
+        where: {
+          id: 'wallet-1',
+          status: WalletStatus.ACTIVE,
+          balance: { gte: 400000 },
+        },
+        data: { balance: { decrement: 400000 } },
+      });
       expect(mockPrisma.transaction.create).toHaveBeenCalledWith(
         expect.objectContaining({
           data: expect.objectContaining({
             walletId: 'wallet-1',
             amount: 400000,
             type: TransactionType.WITHDRAWAL,
-            status: TransactionStatus.COMPLETED,
+            status: TransactionStatus.PENDING,
             paymentMethod: 'BANK_TRANSFER',
           }),
         }),
       );
+      // money is held before the gateway is called
+      expect(mockPrisma.wallet.updateMany.mock.invocationCallOrder[0]).toBeLessThan(
+        mockPayos.createPayout.mock.invocationCallOrder[0],
+      );
+    });
+
+    it('pays out nothing when a concurrent withdrawal already used the balance', async () => {
+      mockPrisma.user.findUnique.mockResolvedValue(registeredUser);
+      // the balance read still shows enough money, but the conditional debit matches no row
+      mockPrisma.wallet.findUnique
+        .mockResolvedValueOnce(activeWallet)
+        .mockResolvedValueOnce({ balance: 100000 });
+      mockPrisma.wallet.updateMany.mockResolvedValue({ count: 0 });
+
+      await expect(
+        billingService.createWithdrawal('user-1', validDto),
+      ).rejects.toThrow(/Số dư ví không đủ/);
+      expect(mockPayos.createPayout).not.toHaveBeenCalled();
+      expect(mockPrisma.transaction.create).not.toHaveBeenCalled();
+    });
+
+    it('refunds the wallet once when the gateway rejects the payout', async () => {
+      mockPrisma.user.findUnique.mockResolvedValue(registeredUser);
+      mockPrisma.wallet.findUnique.mockResolvedValue(activeWallet);
+      mockPrisma.wallet.updateMany.mockResolvedValue({ count: 1 });
+      mockPrisma.transaction.create.mockResolvedValue(pendingWithdrawal);
+      mockPayos.createPayout.mockRejectedValue(new Error('insufficient merchant balance'));
+      mockPayos.isDefinitePayoutRejection.mockReturnValue(true);
+
+      await expect(
+        billingService.createWithdrawal('user-1', validDto),
+      ).rejects.toThrow(/đã được hoàn lại vào ví/);
+      expect(mockPrisma.transaction.updateMany).toHaveBeenCalledWith({
+        where: {
+          id: 'tx-wdr-1',
+          type: TransactionType.WITHDRAWAL,
+          status: TransactionStatus.PENDING,
+        },
+        data: expect.objectContaining({ status: TransactionStatus.FAILED }),
+      });
+      expect(mockPrisma.wallet.update).toHaveBeenCalledTimes(1);
+      expect(mockPrisma.wallet.update).toHaveBeenCalledWith({
+        where: { id: 'wallet-1' },
+        data: { balance: { increment: 400000 } },
+      });
+    });
+
+    it('keeps the money held and does not refund when the payout outcome is unknown', async () => {
+      mockPrisma.user.findUnique.mockResolvedValue(registeredUser);
+      mockPrisma.wallet.findUnique.mockResolvedValue(activeWallet);
+      mockPrisma.wallet.updateMany.mockResolvedValue({ count: 1 });
+      mockPrisma.transaction.create.mockResolvedValue(pendingWithdrawal);
+      mockPayos.createPayout.mockRejectedValue(new Error('connection timeout'));
+      mockPayos.isDefinitePayoutRejection.mockReturnValue(false);
+
+      await expect(
+        billingService.createWithdrawal('user-1', validDto),
+      ).rejects.toThrow(/đang chờ cổng thanh toán xác nhận/);
+      expect(mockPrisma.wallet.update).not.toHaveBeenCalled();
+      expect(mockPrisma.transaction.updateMany).not.toHaveBeenCalled();
+      expect(mockPrisma.transaction.update).not.toHaveBeenCalled();
     });
 
     it('should reject withdrawal if amount is less than 10,000 VND', async () => {
@@ -476,6 +663,7 @@ describe('BillingService - Deposit & Payment Flow', () => {
         balance: 200000,
         status: WalletStatus.ACTIVE,
       });
+      mockPrisma.wallet.updateMany.mockResolvedValue({ count: 0 });
 
       await expect(
         billingService.createWithdrawal('user-1', validDto),

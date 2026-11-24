@@ -1336,13 +1336,6 @@ export default function AccountSettingsPage() {
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => toast.info("Đã gửi yêu cầu tạm khóa tài khoản tới Ban Quản Trị")}
-                  className="text-xs font-semibold text-slate-700 hover:text-slate-900 border border-slate-300 bg-white px-3 py-1.5 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
-                >
-                  Tạm khóa tài khoản
-                </button>
-                <button
-                  type="button"
                   onClick={() =>
                     toast.error("Vui lòng liên hệ Hotline 1900 6868 nếu muốn xóa tài khoản vĩnh viễn")
                   }

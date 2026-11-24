@@ -485,7 +485,7 @@ export default function DashboardOverviewPage() {
               <Layers className="w-7 h-7 mx-auto text-slate-300 mb-2" />
               <p className="font-semibold text-slate-600">Bạn chưa có bài đăng nào</p>
               <p className="text-[11px] text-slate-400 mt-0.5 mb-2.5">
-                Đăng tin để tiếp cận hơn 50.000+ người đang tìm phòng
+                Đăng tin để tiếp cận sinh viên và người đi làm đang tìm phòng
               </p>
               <Link
                 href="/dang-tin"

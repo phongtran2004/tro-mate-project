@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
@@ -27,6 +28,15 @@ export class BillingService {
     private readonly entitlementService: EntitlementService,
   ) {}
 
+  /** Chuyển mã đơn hàng từ client thành BigInt; mã không phải số nguyên dương trả lỗi 400 thay vì 500. */
+  private parseOrderCode(value: unknown): bigint {
+    const text = String(value ?? '').trim();
+    if (!/^\d{1,18}$/.test(text)) {
+      throw new BadRequestException('Mã giao dịch không hợp lệ');
+    }
+    return BigInt(text);
+  }
+
   async wallet(userId: string) {
     let wallet = await this.prisma.wallet.findUnique({ where: { userId } });
     if (!wallet) {
@@ -50,7 +60,7 @@ export class BillingService {
       where: { userId },
       select: { id: true },
     });
-    if (!wallet) throw new NotFoundException('Không tìm thấy thông tin ví của bạn');
+    if (!wallet) throw new NotFoundException('Không tìm thấy ví người dùng');
 
     const where = { walletId: wallet.id };
     const [items, total] = await this.prisma.$transaction([
@@ -184,18 +194,49 @@ export class BillingService {
       throw new BadRequestException('Ví của bạn đang bị khóa, không thể thực hiện rút tiền');
     }
 
-    const currentBalance = Number(wallet.balance);
-    if (currentBalance < amount) {
+    const timestampSuffix = Date.now().toString().slice(-6);
+    const randomSuffix = Math.floor(1000 + Math.random() * 9000).toString();
+    const referenceCode = `WDR-${timestampSuffix}${randomSuffix}`;
+
+    // 2. Giữ tiền trước khi chi: trừ ví có điều kiện (số dư >= số tiền rút) và ghi giao dịch
+    //    PENDING trong cùng một transaction. Khi nhiều yêu cầu rút gửi đồng thời, chỉ những
+    //    yêu cầu còn đủ số dư mới trừ được, nên ví không thể âm và không thể chi quá số dư.
+    const pending = await this.prisma.$transaction(async (tx) => {
+      const debited = await tx.wallet.updateMany({
+        where: {
+          id: wallet.id,
+          status: WalletStatus.ACTIVE,
+          balance: { gte: amount },
+        },
+        data: { balance: { decrement: amount } },
+      });
+      if (debited.count === 0) {
+        return null;
+      }
+      return tx.transaction.create({
+        data: {
+          walletId: wallet.id,
+          amount,
+          type: TransactionType.WITHDRAWAL,
+          status: TransactionStatus.PENDING,
+          paymentMethod: PaymentMethod.BANK_TRANSFER,
+          referenceCode,
+        },
+      });
+    });
+
+    if (!pending) {
+      const latest = await this.prisma.wallet.findUnique({
+        where: { id: wallet.id },
+        select: { balance: true },
+      });
+      const currentBalance = Number(latest?.balance ?? 0);
       throw new BadRequestException(
         `Số dư ví không đủ. Số dư hiện tại: ${new Intl.NumberFormat('vi-VN').format(currentBalance)} VNĐ, số tiền yêu cầu rút: ${new Intl.NumberFormat('vi-VN').format(amount)} VNĐ`,
       );
     }
 
-    const timestampSuffix = Date.now().toString().slice(-6);
-    const randomSuffix = Math.floor(1000 + Math.random() * 9000).toString();
-    const referenceCode = `WDR-${timestampSuffix}${randomSuffix}`;
-
-    // 2. Thực hiện lệnh chi qua PayOS Payout (Kênh Bảo Kim)
+    // 3. Thực hiện lệnh chi qua PayOS Payout sau khi tiền đã được giữ
     let payoutResult;
     try {
       payoutResult = await this.payosService.createPayout({
@@ -207,36 +248,43 @@ export class BillingService {
         toAccountName: targetAccountHolder,
       });
     } catch (error: any) {
-      this.logger.error(`Failed to process payout via PayOS: ${error.message}`);
+      if (this.payosService.isDefinitePayoutRejection(error)) {
+        // Cổng từ chối rõ ràng (chưa chi tiền): hoàn lại ví đúng một lần
+        await this.refundPendingWithdrawal(pending.id, wallet.id, amount);
+        this.logger.error(
+          `Payout ${referenceCode} rejected by PayOS, wallet refunded: ${error?.message}`,
+        );
+        throw new BadRequestException(
+          `Không thể thực hiện chi tiền qua PayOS: ${error?.message || 'Cổng thanh toán từ chối lệnh chi'}. Số tiền đã được hoàn lại vào ví.`,
+        );
+      }
+      // Lỗi kết nối / hết thời gian: không biết cổng đã chi hay chưa, nên KHÔNG hoàn tiền tự động
+      // để tránh trả hai lần. Giao dịch giữ trạng thái PENDING chờ đối soát.
+      this.logger.error(
+        `Payout ${referenceCode} has an unknown outcome and needs reconciliation: ${error?.message}`,
+      );
       throw new BadRequestException(
-        `Không thể thực hiện chi tiền qua PayOS: ${error?.message || 'Lỗi kết nối cổng thanh toán'}`,
+        `Lệnh rút tiền ${referenceCode} đang chờ cổng thanh toán xác nhận. Số tiền được tạm giữ, vui lòng liên hệ hỗ trợ nếu chưa nhận được sau 24 giờ.`,
       );
     }
 
-    // 2. Ghi nhận trừ tiền ví và tạo giao dịch thành công
-    const [updatedWallet, transaction] = await this.prisma.$transaction([
-      this.prisma.wallet.update({
-        where: { id: wallet.id },
-        data: {
-          balance: { decrement: amount },
-        },
-      }),
-      this.prisma.transaction.create({
-        data: {
-          walletId: wallet.id,
-          amount,
-          type: TransactionType.WITHDRAWAL,
-          status: TransactionStatus.COMPLETED,
-          paymentMethod: PaymentMethod.BANK_TRANSFER,
-          referenceCode,
-          completedAt: new Date(),
-          providerTransactionId: payoutResult.payoutId,
-        },
-      }),
-    ]);
+    // 4. Cổng đã nhận lệnh chi: hoàn tất giao dịch
+    const transaction = await this.prisma.transaction.update({
+      where: { id: pending.id },
+      data: {
+        status: TransactionStatus.COMPLETED,
+        completedAt: new Date(),
+        providerTransactionId: payoutResult.payoutId,
+      },
+    });
+    const updatedWallet = await this.prisma.wallet.findUnique({
+      where: { id: wallet.id },
+      select: { balance: true },
+    });
+    const newBalance = Number(updatedWallet?.balance ?? 0);
 
     this.logger.log(
-      `💸 Withdrawal completed: -${amount} VND from wallet ${wallet.id} to ${dto.bankCode} ${dto.accountNumber} (${dto.accountHolderName.toUpperCase()}). Remaining balance: ${updatedWallet.balance}`,
+      `💸 Withdrawal completed: -${amount} VND from wallet ${wallet.id} to ${targetBankCode} ${targetAccountNumber}. Remaining balance: ${newBalance}`,
     );
 
     return {
@@ -249,9 +297,38 @@ export class BillingService {
       bankName: targetBankName,
       accountNumber: targetAccountNumber,
       accountHolderName: targetAccountHolder,
-      newBalance: Number(updatedWallet.balance),
+      newBalance,
       completedAt: transaction.completedAt,
     };
+  }
+
+  /**
+   * Hoàn tiền cho một lệnh rút đang PENDING. Chỉ lệnh còn PENDING mới được chuyển sang FAILED
+   * (cập nhật có điều kiện), nên dù được gọi nhiều lần ví cũng chỉ được cộng lại một lần.
+   */
+  private async refundPendingWithdrawal(
+    transactionId: string,
+    walletId: string,
+    amount: number,
+  ): Promise<boolean> {
+    return this.prisma.$transaction(async (tx) => {
+      const claimed = await tx.transaction.updateMany({
+        where: {
+          id: transactionId,
+          type: TransactionType.WITHDRAWAL,
+          status: TransactionStatus.PENDING,
+        },
+        data: { status: TransactionStatus.FAILED, completedAt: new Date() },
+      });
+      if (claimed.count === 0) {
+        return false;
+      }
+      await tx.wallet.update({
+        where: { id: walletId },
+        data: { balance: { increment: amount } },
+      });
+      return true;
+    });
   }
 
   /**
@@ -403,7 +480,11 @@ export class BillingService {
   ): Promise<boolean> {
     return this.prisma.$transaction(async (tx) => {
       const claimed = await tx.transaction.updateMany({
-        where: { id: transaction.id, status: TransactionStatus.PENDING },
+        where: {
+          id: transaction.id,
+          type: TransactionType.DEPOSIT,
+          status: TransactionStatus.PENDING,
+        },
         data: {
           status: TransactionStatus.COMPLETED,
           completedAt: new Date(),
@@ -440,7 +521,16 @@ export class BillingService {
       return { success: false, message: 'Missing orderCode' };
     }
 
-    const orderCodeBigInt = BigInt(webhookData.orderCode);
+    // Chỉ cộng tiền khi cổng báo thanh toán thành công (code "00")
+    const gatewayCode = webhookData.code ?? webhookBody?.code;
+    if (webhookBody?.success === false || (gatewayCode && gatewayCode !== '00')) {
+      this.logger.warn(
+        `Webhook for orderCode ${webhookData.orderCode} is not a successful payment (code=${gatewayCode}). Ignored.`,
+      );
+      return { success: true, message: 'Not a successful payment, ignored' };
+    }
+
+    const orderCodeBigInt = this.parseOrderCode(webhookData.orderCode);
     const transaction = await this.prisma.transaction.findUnique({
       where: { orderCode: orderCodeBigInt },
     });
@@ -460,13 +550,21 @@ export class BillingService {
       return { success: true, message: 'Transaction already completed' };
     }
 
-    // Kiểm tra số tiền nhận được
+    if (transaction.type !== TransactionType.DEPOSIT) {
+      this.logger.warn(
+        `Webhook orderCode ${webhookData.orderCode} does not belong to a deposit. Ignored.`,
+      );
+      return { success: true, message: 'Not a deposit transaction, ignored' };
+    }
+
+    // Số tiền cổng báo phải khớp với lệnh nạp; lệch thì không cộng tiền, chờ đối soát thủ công
     const paidAmount = Number(webhookData.amount);
     const requiredAmount = Number(transaction.amount);
-    if (paidAmount < requiredAmount) {
-      this.logger.warn(
-        `Payment underpaid: expected ${requiredAmount}, received ${paidAmount}`,
+    if (!Number.isFinite(paidAmount) || paidAmount !== requiredAmount) {
+      this.logger.error(
+        `Payment amount mismatch for ${transaction.referenceCode}: expected ${requiredAmount}, received ${webhookData.amount}. Wallet NOT credited.`,
       );
+      return { success: false, message: 'Amount mismatch, not credited' };
     }
 
     // Hoàn tất giao dịch và cộng tiền ví đúng một lần (an toàn khi có nhiều yêu cầu đồng thời)
@@ -495,16 +593,17 @@ export class BillingService {
    * Tra cứu trạng thái giao dịch theo orderCode (Phục vụ client polling)
    * Nếu PENDING → tự động query PayOS API để kiểm tra thanh toán và cộng tiền
    */
-  async getTransactionStatus(orderCodeStr: string) {
-    const orderCodeBigInt = BigInt(orderCodeStr);
+  async getTransactionStatus(userId: string, orderCodeStr: string) {
+    const orderCodeBigInt = this.parseOrderCode(orderCodeStr);
     let transaction = await this.prisma.transaction.findUnique({
       where: { orderCode: orderCodeBigInt },
       include: {
-        wallet: { select: { id: true, balance: true } },
+        wallet: { select: { id: true, balance: true, userId: true } },
       },
     });
 
-    if (!transaction) {
+    // Giao dịch của người khác được trả lời giống như không tồn tại để không lộ thông tin
+    if (!transaction || transaction.wallet.userId !== userId) {
       throw new NotFoundException('Không tìm thấy giao dịch với mã này');
     }
 
@@ -535,7 +634,7 @@ export class BillingService {
         transaction = await this.prisma.transaction.findUnique({
           where: { orderCode: orderCodeBigInt },
           include: {
-            wallet: { select: { id: true, balance: true } },
+            wallet: { select: { id: true, balance: true, userId: true } },
           },
         }) as typeof transaction;
       }
@@ -554,13 +653,26 @@ export class BillingService {
   /**
    * Giả lập thanh toán thành công (Phục vụ Test / Mock Mode)
    */
-  async simulatePaymentSuccess(orderCodeStr: string) {
-    const orderCodeBigInt = BigInt(orderCodeStr);
+  async simulatePaymentSuccess(userId: string, orderCodeStr: string) {
+    // Chỉ tồn tại ở chế độ giả lập: khi cổng thanh toán thật đang bật, không ai được tự cộng tiền
+    if (!this.payosService.isMockMode()) {
+      throw new ForbiddenException(
+        'Chức năng giả lập thanh toán chỉ khả dụng ở chế độ thử nghiệm',
+      );
+    }
+
+    const orderCodeBigInt = this.parseOrderCode(orderCodeStr);
     const transaction = await this.prisma.transaction.findUnique({
       where: { orderCode: orderCodeBigInt },
+      include: { wallet: { select: { userId: true } } },
     });
 
-    if (!transaction) {
+    // Chỉ chủ giao dịch nạp tiền mới được giả lập hoàn tất giao dịch của mình
+    if (
+      !transaction ||
+      transaction.wallet.userId !== userId ||
+      transaction.type !== TransactionType.DEPOSIT
+    ) {
       throw new NotFoundException('Không tìm thấy giao dịch');
     }
 
@@ -733,15 +845,15 @@ export class BillingService {
 
 
   /**
-   * Nâng c?p gói H?i viên ngay l?p t?c (Immediate Upgrade with Proration)
-   * - Tính credit t? ngày c̣n l?i c?a sub hi?n t?i (prorated by day)
-   * - Cancel sub cu ngay, t?o sub m?i b?t d?u t? now
-   * - User ch? tr? ph?n chênh l?ch sau khi tr? credit
+   * Nâng cấp gói Hội viên ngay lập tức (Immediate Upgrade with Proration)
+   * - Tính credit từ số ngày còn lại của sub hiện tại (prorated by day)
+   * - Cancel sub cũ ngay, tạo sub mới bắt đầu từ now
+   * - User chỉ trả phần chênh lệch sau khi trừ credit
    */
   async upgradeSubscription(userId: string, dto: UpgradeMembershipDto) {
     const now = new Date();
 
-    // 1. L?y sub ACTIVE hi?n t?i
+    // 1. Lấy sub ACTIVE hiện tại
     const activeSub = await this.prisma.subscription.findFirst({
       where: { userId, status: 'ACTIVE', endAt: { gt: now } },
       include: { membershipPackage: true },
@@ -752,44 +864,44 @@ export class BillingService {
     });
     if (!activeSub) {
       throw new BadRequestException(
-        'B?n chua có gói h?i viên dang ho?t d?ng. Vui ḷng mua gói m?i thay v́ nâng c?p.',
+        'Bạn chưa có gói hội viên đang hoạt động. Vui lòng mua gói mới thay vì nâng cấp.',
       );
     }
 
-    // 2. L?y thông tin gói m?i
+    // 2. Lấy thông tin gói mới
     const newPkg = await this.prisma.membershipPackage.findUnique({
       where: { id: dto.newPackageId },
       include: { benefits: true },
     });
-    if (!newPkg) throw new NotFoundException('Không t́m th?y gói h?i viên m?i');
+    if (!newPkg) throw new NotFoundException('Không tìm thấy gói hội viên mới');
     if (newPkg.status !== 'ACTIVE')
-      throw new BadRequestException('Gói h?i viên này hi?n không kh? d?ng');
+      throw new BadRequestException('Gói hội viên này hiện không khả dụng');
     if (newPkg.id === activeSub.membershipPackageId)
-      throw new BadRequestException('B?n dang dùng gói này r?i.');
+      throw new BadRequestException('Bạn đang dùng gói này rồi.');
     if (newPkg.priorityLevel <= activeSub.membershipPackage.priorityLevel)
       throw new BadRequestException(
-        'Ch? có th? nâng c?p lên gói có d? uu tiên cao hon. Đ? h? c?p, vui ḷng d?i gói hi?n t?i h?t h?n.',
+        'Chỉ có thể nâng cấp lên gói có độ ưu tiên cao hơn. Để hạ cấp, vui lòng đợi gói hiện tại hết hạn.',
       );
 
-    // 3. Tính prorated credit (làm tṛn xu?ng có l?i cho business)
+    // 3. Tính prorated credit (làm tròn xuống, có lợi cho business)
     const totalDays = activeSub.membershipPackage.durationDays;
     const msRemaining = activeSub.endAt.getTime() - now.getTime();
     const daysRemaining = Math.max(0, msRemaining / (24 * 60 * 60 * 1000));
     const dailyRate = Number(activeSub.membershipPackage.price) / totalDays;
     const proratedCredit = Math.floor(dailyRate * daysRemaining);
 
-    // 4. Tính s? ti?n th?c ph?i tr?
+    // 4. Tính số tiền thực phải trả
     const newPkgPrice = Number(newPkg.price);
     const amountDue = Math.max(0, newPkgPrice - proratedCredit);
 
-    // 5. L?y ví và ki?m tra s? du
+    // 5. Lấy ví và kiểm tra số dư
     const wallet = await this.prisma.wallet.findUnique({ where: { userId } });
-    if (!wallet) throw new NotFoundException('Không t́m th?y ví ngu?i dùng');
+    if (!wallet) throw new NotFoundException('Không tìm thấy ví người dùng');
     if (wallet.status !== WalletStatus.ACTIVE)
-      throw new BadRequestException('Ví c?a b?n dang b? khóa');
+      throw new BadRequestException('Ví của bạn đang bị khóa');
     if (Number(wallet.balance) < amountDue) {
       throw new BadRequestException(
-        `S? du ví không d?. C?n thêm ${amountDue.toLocaleString('vi-VN')}d d? nâng c?p, hi?n có ${Number(wallet.balance).toLocaleString('vi-VN')}d`,
+        `Số dư ví không đủ. Cần thêm ${amountDue.toLocaleString('vi-VN')}đ để nâng cấp, hiện có ${Number(wallet.balance).toLocaleString('vi-VN')}đ`,
       );
     }
 
@@ -801,23 +913,23 @@ export class BillingService {
     const referenceCode = `UPG-${orderCodeNum}`;
 
     const result = await this.prisma.$transaction(async (tx) => {
-      // Cancel sub cu ngay l?p t?c
+      // Cancel sub cũ ngay lập tức
       await tx.subscription.update({
         where: { id: activeSub.id },
         data: { status: 'CANCELLED', endAt: now },
       });
 
-      // Tr? ví (ch? khi amountDue > 0)
+      // Trừ ví (chỉ khi amountDue > 0)
       if (amountDue > 0) {
         const debit = await tx.wallet.updateMany({
           where: { id: wallet.id, status: WalletStatus.ACTIVE, balance: { gte: amountDue } },
           data: { balance: { decrement: amountDue } },
         });
         if (debit.count !== 1)
-          throw new BadRequestException('S? du ví không d? ho?c ví dă b? khóa');
+          throw new BadRequestException('Số dư ví không đủ hoặc ví đã bị khóa');
       }
 
-      // T?o sub m?i b?t d?u t? now
+      // Tạo sub mới bắt đầu từ now
       const newSub = await tx.subscription.create({
         data: {
           userId,
@@ -828,7 +940,7 @@ export class BillingService {
         },
       });
 
-      // Ghi nh?n transaction dù amountDue = 0
+      // Ghi nhận transaction dù amountDue = 0
       const transaction = await tx.transaction.create({
         data: {
           walletId: wallet.id,

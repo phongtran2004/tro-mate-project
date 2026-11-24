@@ -9,6 +9,7 @@ import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { PhoneVerificationGuard } from './guards/phone-verification.guard';
 import { RolesGuard } from './guards/roles.guard';
 import { OTP_SERVICE } from './interfaces/otp-service.interface';
+import { FirebaseTokenVerifierService } from './services/firebase-token-verifier.service';
 import { NotificationOtpService } from './services/notification-otp.service';
 import { JwtStrategy } from './strategies/jwt.strategy';
 
@@ -37,6 +38,7 @@ import { JwtStrategy } from './strategies/jwt.strategy';
     JwtAuthGuard,
     RolesGuard,
     PhoneVerificationGuard,
+    FirebaseTokenVerifierService,
     {
       provide: OTP_SERVICE,
       useClass: NotificationOtpService,

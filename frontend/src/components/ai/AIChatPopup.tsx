@@ -3,6 +3,7 @@
 import React, { useState, useRef, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { AiMessageContent } from "@/components/ai/AiMessageContent";
 import { X, Send, Sparkles, ArrowUpRight, Smile, RotateCcw } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { AI_INITIAL_MESSAGES, AI_KNOWLEDGE_BASE, AIChatMessage, matchRealListings } from "@/data/aiData";
@@ -204,68 +205,6 @@ export function AIChatPopup() {
     }
   };
 
-  const renderMessageContent = (content: string) => {
-    const lines = content.split('\n');
-    return lines.map((line, lineIdx) => {
-      const isH3 = line.startsWith('### ');
-      const isH2 = line.startsWith('## ');
-      const cleanLine = isH3 ? line.replace('### ', '') : isH2 ? line.replace('## ', '') : line;
-
-      const parts: React.ReactNode[] = [];
-      let lastIndex = 0;
-      const tokenRegex = /(\[([^\]]+)\]\(([^)]+)\)|\*\*([^*]+)\*\*)/g;
-      let match: RegExpExecArray | null;
-
-      while ((match = tokenRegex.exec(cleanLine)) !== null) {
-        if (match.index > lastIndex) {
-          parts.push(cleanLine.substring(lastIndex, match.index));
-        }
-        if (match[2] && match[3]) {
-          const isExternal = match[3].startsWith('http');
-          parts.push(
-            <Link
-              key={`link-${lineIdx}-${match.index}`}
-              href={match[3]}
-              onClick={() => {
-                if (!isExternal) setIsOpen(false);
-              }}
-              target={isExternal ? '_blank' : undefined}
-              rel={isExternal ? 'noopener noreferrer' : undefined}
-              className="text-blue-600 hover:text-blue-800 underline font-semibold transition-colors"
-            >
-              {match[2]}
-            </Link>
-          );
-        } else if (match[4]) {
-          parts.push(
-            <strong key={`bold-${lineIdx}-${match.index}`} className="font-semibold text-slate-900">
-              {match[4]}
-            </strong>
-          );
-        }
-        lastIndex = tokenRegex.lastIndex;
-      }
-
-      if (lastIndex < cleanLine.length) {
-        parts.push(cleanLine.substring(lastIndex));
-      }
-
-      if (isH3 || isH2) {
-        return (
-          <div key={lineIdx} className="font-bold text-slate-900 text-xs sm:text-sm mt-1 mb-1 border-b border-slate-200/60 pb-0.5">
-            {parts}
-          </div>
-        );
-      }
-
-      return (
-        <div key={lineIdx} className="min-h-[1.25em]">
-          {parts.length > 0 ? parts : <span>&nbsp;</span>}
-        </div>
-      );
-    });
-  };
-
   return (
     <div className="fixed bottom-5 right-5 z-40">
       {/* Floating Trigger Button */}
@@ -355,7 +294,7 @@ export function AIChatPopup() {
                   }`}
                 >
                   <div className="leading-relaxed text-xs">
-                    {renderMessageContent(msg.text)}
+                    <AiMessageContent content={msg.text} onInternalLinkClick={() => setIsOpen(false)} />
                   </div>
                 </div>
 

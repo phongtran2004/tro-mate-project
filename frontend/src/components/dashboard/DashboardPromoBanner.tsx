@@ -23,7 +23,7 @@ const DASHBOARD_SERVICES: DashboardSlide[] = [
     badge: "GÓI HỘI VIÊN TIẾT KIỆM • GIẢM ĐẾN 35%",
     badgeColor: "bg-amber-300 text-slate-900",
     title: "Tăng 5x Lượt Xem Với Gói Đẩy Tin VIP & Ghim Tin Trang Chủ",
-    subtitle: "Tin đăng luôn dẫn đầu danh sách tìm kiếm, tiếp cận hơn 50.000+ sinh viên & người đi làm, lấp phòng nhanh chóng.",
+    subtitle: "Tin đăng luôn dẫn đầu danh sách tìm kiếm, tiếp cận sinh viên & người đi làm đang tìm phòng, lấp phòng nhanh chóng.",
     ctaText: "Xem gói VIP & Dịch vụ",
     link: "/quan-ly/goi-dich-vu",
     image: "https://images.unsplash.com/photo-1560518883-ce09059eeffa?auto=format&fit=crop&w=1200&q=80",

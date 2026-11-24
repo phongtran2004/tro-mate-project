@@ -139,9 +139,12 @@ export function InvoiceProvider({ children }: { children: React.ReactNode }) {
 
   const generateVietQrUrl = (invoice: InvoiceItem) => {
     // Chuẩn API VietQR: https://img.vietqr.io/image/{bankId}-{accountNo}-compact2.png?amount={amount}&addInfo={desc}&accountName={name}
-    const bankId = bankConfig.bankId || "MB";
-    const accountNo = bankConfig.accountNumber || "0336329220";
-    const accountName = encodeURIComponent(bankConfig.accountHolderName || "TRAN PHONG");
+    // Chỉ tạo mã QR khi chủ trọ đã khai báo tài khoản nhận tiền của chính mình. Không dùng tài khoản
+    // mặc định: một mã QR trỏ tới tài khoản khác sẽ khiến khách thuê chuyển tiền nhầm người.
+    const accountNo = (bankConfig.accountNumber || "").trim();
+    if (!bankConfig.bankId || !accountNo) return "";
+    const bankId = bankConfig.bankId;
+    const accountName = encodeURIComponent(bankConfig.accountHolderName || "");
     const amount = invoice.totalAmount;
     const addInfo = encodeURIComponent(invoice.paymentRefCode || `TROMATE ${invoice.roomNumber}`);
 
@@ -168,7 +171,7 @@ export function InvoiceProvider({ children }: { children: React.ReactNode }) {
     totalInvoicesCount: invoices.length,
     paidInvoicesCount: invoices.filter((i) => i.status === "PAID").length,
     unpaidInvoicesCount: invoices.filter((i) => i.status === "UNPAID" || i.status === "OVERDUE").length,
-    occupancyRate: 92, // 92% tỷ lệ phòng đã thuê
+    occupancyRate: 0, // chưa có nguồn dữ liệu thật về tỷ lệ lấp đầy, giao diện không hiển thị chỉ số này
   };
 
   return (

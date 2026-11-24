@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { AuthModule } from '../auth/auth.module';
 import { AiController } from './ai.controller';
 import { GeminiProvider } from './core/providers/gemini.provider';
 import { MockLlmProvider } from './core/providers/mock.provider';
@@ -11,7 +12,7 @@ import { SemanticQueryParser } from './parsers/semantic-query.parser';
 import { AiModerationService } from './services/ai-moderation.service';
 
 @Module({
-  imports: [ConfigModule],
+  imports: [ConfigModule, AuthModule],
   controllers: [AiController],
   providers: [
     GeminiProvider,

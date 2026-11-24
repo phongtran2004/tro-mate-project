@@ -11,6 +11,19 @@ import {
 } from '../parsers/semantic-query.parser';
 import { DistrictEntity, ProvinceEntity, UniversityEntity } from '../constants/vietnam-geo.constants';
 
+/**
+ * Khoảng cách hiển thị cho người dùng: dưới 1 km đổi sang mét (làm tròn 50 m) để không hiện "~0 km",
+ * từ 1 km trở lên giữ một chữ số thập phân.
+ */
+export function formatDistanceLabel(distanceKm: number): string {
+  if (!Number.isFinite(distanceKm) || distanceKm < 0) return '';
+  if (distanceKm < 1) {
+    const meters = Math.max(50, Math.round((distanceKm * 1000) / 50) * 50);
+    return meters >= 1000 ? '~1,0 km' : `~${meters} m`;
+  }
+  return `~${distanceKm.toFixed(1).replace('.', ',')} km`;
+}
+
 @Injectable()
 export class AiCopilotService {
   private readonly logger = new Logger(AiCopilotService.name);
@@ -1132,7 +1145,7 @@ Tư vấn súc tích, khách quan, chính xác theo Luật Nhà Ở và Bộ lu�
       .slice(0, 4)
       .map(
         (l, i) =>
-          `[Phòng ${i + 1}] ID: ${l.id} | Tiêu đề: ${l.title} | Giá: ${Number(l.rentalPrice).toLocaleString('vi-VN')} đ/tháng | DT: ${l.room?.area || 25}m² | Cự ly: ${l.distanceKm !== undefined ? `Cách vị trí của bạn ~${l.distanceKm} km` : 'Trong khu vực'} | Địa chỉ: ${l.room?.property?.address}, ${l.room?.property?.ward}, ${l.room?.property?.district}, ${l.room?.property?.province} | Tiện ích: ${l.room?.amenities?.map((a: any) => a.name).join(', ') || 'Cơ bản'} | VIP: ${l.vipTier}`,
+          `[Phòng ${i + 1}] ID: ${l.id} | Tiêu đề: ${l.title} | Giá: ${Number(l.rentalPrice).toLocaleString('vi-VN')} đ/tháng | DT: ${l.room?.area || 25}m² | Cự ly: ${l.distanceKm !== undefined ? `Cách vị trí của bạn ${formatDistanceLabel(l.distanceKm)}` : 'Trong khu vực'} | Địa chỉ: ${l.room?.property?.address}, ${l.room?.property?.ward}, ${l.room?.property?.district}, ${l.room?.property?.province} | Tiện ích: ${l.room?.amenities?.map((a: any) => a.name).join(', ') || 'Cơ bản'} | VIP: ${l.vipTier}`,
       )
       .join('\n');
 
@@ -1192,7 +1205,7 @@ Hãy trả lời người dùng thật chu đáo và đưa ra lời khuyên thi�
 
     const totalMatches = filteredListings.length;
     const formattedListings = filteredListings.slice(0, 3).map((l) => {
-      const distStr = l.distanceKm !== undefined ? ` • Cách ~${l.distanceKm} km` : '';
+      const distStr = l.distanceKm !== undefined ? ` • Cách ${formatDistanceLabel(l.distanceKm)}` : '';
       return {
         id: l.id,
         title: l.title,

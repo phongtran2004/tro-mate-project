@@ -15,6 +15,7 @@ describe('AuthService', () => {
   let jwtService: any;
   let configService: any;
   let otpService: IOtpService;
+  let firebaseTokenVerifier: any;
 
   beforeEach(() => {
     prisma = {
@@ -68,11 +69,16 @@ describe('AuthService', () => {
       verifyOtp: vi.fn().mockResolvedValue(true),
     };
 
+    firebaseTokenVerifier = {
+      verifyPhoneNumber: vi.fn().mockResolvedValue(null),
+    };
+
     authService = new AuthService(
       prisma,
       jwtService,
       configService,
       otpService,
+      firebaseTokenVerifier,
     );
   });
 
@@ -114,6 +120,41 @@ describe('AuthService', () => {
       await expect(authService.register(registerDto)).rejects.toThrow(
         BadRequestException,
       );
+    });
+
+    it('rejects a forged Firebase token: an unverified token does not replace the OTP', async () => {
+      const forgedToken = `x.${Buffer.from(
+        JSON.stringify({ phone_number: '+84901234567' }),
+      ).toString('base64')}.x`;
+      firebaseTokenVerifier.verifyPhoneNumber.mockResolvedValue(null);
+      vi.spyOn(otpService, 'verifyOtp').mockResolvedValue(false);
+
+      await expect(
+        authService.register({ ...registerDto, firebaseIdToken: forgedToken }),
+      ).rejects.toThrow('Mã OTP không chính xác hoặc đã hết hạn');
+      expect(firebaseTokenVerifier.verifyPhoneNumber).toHaveBeenCalledWith(forgedToken);
+      expect(prisma.user.create).not.toHaveBeenCalled();
+    });
+
+    it('rejects a genuine Firebase token that was issued for a different phone number', async () => {
+      firebaseTokenVerifier.verifyPhoneNumber.mockResolvedValue('0999999999');
+      vi.spyOn(otpService, 'verifyOtp').mockResolvedValue(false);
+
+      await expect(
+        authService.register({ ...registerDto, firebaseIdToken: 'genuine.token.other' }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('accepts a verified Firebase token for the same phone number without an SMS OTP', async () => {
+      firebaseTokenVerifier.verifyPhoneNumber.mockResolvedValue('0901234567');
+      const verifyOtp = vi.spyOn(otpService, 'verifyOtp').mockResolvedValue(false);
+      prisma.user.findUnique.mockResolvedValue({ id: 'existing-user' });
+
+      // passes the OTP gate and reaches the next check (email uniqueness)
+      await expect(
+        authService.register({ ...registerDto, firebaseIdToken: 'genuine.token.same' }),
+      ).rejects.toThrow(ConflictException);
+      expect(verifyOtp).not.toHaveBeenCalled();
     });
 
     it('should throw ConflictException if email is already taken', async () => {

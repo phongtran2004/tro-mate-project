@@ -31,8 +31,14 @@ export class FavoritesService {
                   amenities: true,
                 },
               },
+              // Chỉ trả về thông tin liên hệ công khai của người đăng (không lộ email, ngân hàng, vai trò)
               poster: {
-                include: { phoneNumber: true },
+                select: {
+                  id: true,
+                  fullName: true,
+                  avatarUrl: true,
+                  phoneNumber: { select: { number: true } },
+                },
               },
               _count: {
                 select: { favorites: true, leads: true },
