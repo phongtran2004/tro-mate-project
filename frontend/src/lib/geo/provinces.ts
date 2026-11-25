@@ -16,10 +16,8 @@ export interface ProvinceItem {
   districts: string[];
 }
 
-export interface FeaturedProvinceItem extends ProvinceItem {
-  image: string;
-  totalCount: number;
-}
+/** Số tin và ảnh của từng tỉnh thành được lấy từ máy chủ (tin thật), không ghi cứng ở đây. */
+export type FeaturedProvinceItem = ProvinceItem;
 
 /**
  * Top 5 Tỉnh/Thành phố nổi bật nhất có hình ảnh banner phục vụ LocationSection trên Trang chủ
@@ -28,8 +26,6 @@ export const FEATURED_PROVINCES: FeaturedProvinceItem[] = [
   {
     name: "TP. Hồ Chí Minh",
     code: "hcm",
-    image: "https://images.unsplash.com/photo-1583417319070-4a69db38a482?auto=format&fit=crop&w=800&q=80",
-    totalCount: 52125,
     coordinates: { lat: 10.7769, lng: 106.7009 },
     districts: [
       "Quận 1", "Quận 3", "Quận 4", "Quận 5", "Quận 6", "Quận 7", "Quận 8", "Quận 10",
@@ -41,8 +37,6 @@ export const FEATURED_PROVINCES: FeaturedProvinceItem[] = [
   {
     name: "Hà Nội",
     code: "hn",
-    image: "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?auto=format&fit=crop&w=800&q=80",
-    totalCount: 38412,
     coordinates: { lat: 21.0285, lng: 105.8542 },
     districts: [
       "Quận Cầu Giấy", "Quận Đống Đa", "Quận Ba Đình", "Quận Hai Bà Trưng", "Quận Hoàng Mai",
@@ -54,8 +48,6 @@ export const FEATURED_PROVINCES: FeaturedProvinceItem[] = [
   {
     name: "Đà Nẵng",
     code: "dn",
-    image: "https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?auto=format&fit=crop&w=800&q=80",
-    totalCount: 6984,
     coordinates: { lat: 16.0544, lng: 108.2208 },
     districts: [
       "Quận Hải Châu", "Quận Thanh Khê", "Quận Sơn Trà", "Quận Ngũ Hành Sơn",
@@ -65,8 +57,6 @@ export const FEATURED_PROVINCES: FeaturedProvinceItem[] = [
   {
     name: "Bình Dương",
     code: "bd",
-    image: "https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=800&q=80",
-    totalCount: 4210,
     coordinates: { lat: 10.9804, lng: 106.6519 },
     districts: [
       "TP. Thủ Dầu Một", "TP. Thuận An", "TP. Dĩ An", "TP. Bến Cát", "TP. Tân Uyên",
@@ -76,8 +66,6 @@ export const FEATURED_PROVINCES: FeaturedProvinceItem[] = [
   {
     name: "Cần Thơ",
     code: "ct",
-    image: "https://images.unsplash.com/photo-1571003123894-1f0594d2b5d9?auto=format&fit=crop&w=800&q=80",
-    totalCount: 2850,
     coordinates: { lat: 10.0333, lng: 105.7833 },
     districts: [
       "Quận Ninh Kiều", "Quận Bình Thủy", "Quận Cái Răng", "Quận Ô Môn",

@@ -78,22 +78,43 @@
   + Thử vào mua gói VIP -> Hệ thống báo số dư không đủ và mở popup nạp tiền tự động.
 
 --------------------------------------------------------------------------------
-7. CÁC KHÁCH THUÊ ĐÃ CÓ LỊCH HẸN TRONG CRM (DÙNG ĐỂ TEST ĐA DẠNG TRẠNG THÁI)
+7. DỮ LIỆU KỊCH BẢN DEMO (LỊCH HẸN, KHÁCH, HỎI ĐÁP, THÔNG BÁO...)
 --------------------------------------------------------------------------------
-- Khách 1: Phạm Thùy Dung (Lịch hẹn 15:00 18/09/2026 - Đã xác nhận)
-  + SĐT:      0394567890
-  + Mật khẩu: User@123456
-  + Email:    dung.pham@student.vn
+Các dữ liệu có yếu tố thời gian được tạo bằng lệnh sau, chạy trong thư mục backend:
 
-- Khách 2: Đặng Văn Hải (Lịch hẹn 17:30 16/09/2026)
-  + SĐT:      0705678901
-  + Mật khẩu: User@123456
-  + Email:    hai.dang@student.vn
+    npm run seed:demo
 
-- Khách 3: Nguyễn Minh Phúc (Khách mới liên hệ)
-  + SĐT:      0361234567
-  + Mật khẩu: User@123456
-  + Email:    phuc.nguyen@student.vn
+- Mọi mốc thời gian tính theo LÚC CHẠY LỆNH: lịch hẹn "ngày mai", tin "mới đăng hôm qua", tin "sắp hết hạn".
+  => Chạy lại lệnh này trong ngày demo (hoặc tối hôm trước) để dữ liệu luôn đúng thời điểm.
+- Chạy lại nhiều lần cho cùng một kết quả. Lệnh XÓA rồi tạo lại: khách liên hệ, lịch hẹn, hành vi xem tin,
+  lượt tìm kiếm, tin đã lưu, khiếu nại, thông báo, hỏi đáp, lịch sử kiểm duyệt. Không đụng tới tài khoản,
+  ví, giao dịch tiền, dãy trọ, phòng.
+- Nếu cơ sở dữ liệu trống, chạy `npx prisma db seed` trước rồi mới chạy lệnh trên.
+
+Sau khi chạy, hai tài khoản chính có sẵn:
+
+- CHỦ TRỌ 0912345678:
+  + Tin ở đủ trạng thái: đang hiển thị (có VIP Kim Cương, Vàng, Bạc), hết hạn, chờ duyệt (nghi trùng),
+    bị từ chối (có lý do), bản nháp, tạm ẩn.
+  + 3 tin đang được hỏi "Phòng còn trống không?" và 2 tin đã tạm ẩn vì chưa trả lời
+    (vào Quản lý tin đăng, bấm "Còn trống" để hiện lại).
+  + Bảng "Câu hỏi của khách": 4 chủ đề đang chờ (thú cưng có 3 người hỏi, mức độ yên tĩnh, đối tượng thuê,
+    1 câu hỏi riêng). Một dãy trọ đã có câu trả lời dùng chung cho mọi phòng.
+  + Khách liên hệ ở mọi bước: mới, đã liên hệ, đã hẹn, đã thuê, từ chối; có lịch đã xác nhận sắp tới.
+  + Thông báo: hỏi còn phòng, tin tạm ẩn, câu hỏi của khách, nhắc lịch, kết quả kiểm duyệt.
+
+- NGƯỜI THUÊ 0923456789:
+  + Lịch sử xem và lưu tin quanh Quận Gò Vấp (gần ĐH Công nghiệp) => mục gợi ý trên trang chủ dựa theo hành vi.
+  + 4 lịch hẹn: đã xác nhận 17:00 ngày mai, chờ xác nhận sau 3 ngày, đã xem tuần trước, 1 lịch hệ thống tự hủy.
+  + Thông báo: tin mới phù hợp, chủ trọ đã trả lời câu hỏi, nhắc lịch, lịch tự hủy.
+  + Hỏi trợ lý AI "lịch hẹn của tôi" hoặc "hủy lịch xem phòng" để thử thao tác trong hội thoại.
+
+- QUẢN TRỊ VIÊN 0901234567:
+  + Hàng chờ duyệt có lý do từng tin (nghi trùng, giá thấp bất thường, mô tả quá ngắn, AI chưa kiểm được).
+  + 24 khiếu nại: 14 đang chờ với nhiều mức ưu tiên (một tin bị 3 người báo lừa cọc), 6 đã xử lý, 4 bị bác.
+
+Lưu ý: theo thời gian, hệ thống tự hỏi còn phòng (sau 14 ngày) rồi tạm ẩn tin không được trả lời (thêm 3 ngày),
+và tự hủy lịch chờ xác nhận đã quá giờ. Đó là hành vi đúng của hệ thống; chạy lại lệnh trên để làm mới.
 
 --------------------------------------------------------------------------------
 8. CÁC CHỦ NHÀ KHÁC TRÊN HỆ THỐNG (TEST TƯƠNG TÁC ĐỘC LẬP GIỮA CÁC CHỦ NHÀ)

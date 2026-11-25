@@ -7,6 +7,8 @@ import {
   ListingSignal,
   MAX_COMMERCIAL_BOOST,
   profileFromListing,
+  FIT_BAND,
+  rankScored,
   scoreListing,
   SearchSignal,
   selectRecommendations,
@@ -60,7 +62,8 @@ describe('recommendation engine', () => {
     const picked = selectRecommendations(pool, { profile, now: NOW }, { limit: 4 });
 
     expect(profile.evidence).toBe(0);
-    expect(ids(picked)).toEqual(['gold-verified', 'diamond', 'verified', 'plain']);
+    // Hạng VIP trước, rồi xác thực: Kim Cương đứng trên Vàng dù tin Vàng có thêm xác thực
+    expect(ids(picked)).toEqual(['diamond', 'gold-verified', 'verified', 'plain']);
     expect(picked[0].reason.text).toBe('Tin nổi bật');
   });
 
@@ -87,8 +90,70 @@ describe('recommendation engine', () => {
     const picked = selectRecommendations(pool, { profile, now: NOW }, { limit: 3, exclude: new Set(['seen']) });
 
     expect(ids(picked)).toEqual(['vip', 'verified', 'normal']);
-    expect(commercialBoost(listing('x', { vipTier: 'VIP_DIAMOND', isVerified: true, spotlightExpiresAt: new Date(NOW.getTime() + DAY) }), NOW)).toBe(MAX_COMMERCIAL_BOOST);
+    // Hệ số thương mại có trần, và tăng dần theo đúng thứ bậc: xác thực < đang đẩy < Bạc < Vàng < Kim Cương
+    const everything = commercialBoost(listing('x', { vipTier: 'VIP_DIAMOND', isVerified: true, spotlightExpiresAt: new Date(NOW.getTime() + DAY) }), NOW);
+    expect(everything).toBeLessThanOrEqual(MAX_COMMERCIAL_BOOST);
+    const boosts = [
+      listing('v', { isVerified: true }),
+      listing('s', { spotlightExpiresAt: new Date(NOW.getTime() + DAY) }),
+      listing('b', { vipTier: 'VIP_SILVER' }),
+      listing('g', { vipTier: 'VIP_GOLD' }),
+      listing('d', { vipTier: 'VIP_DIAMOND' }),
+    ].map((item) => commercialBoost(item, NOW));
+    expect([...boosts].sort((a, b) => a - b)).toEqual(boosts);
+    expect(new Set(boosts).size).toBe(boosts.length);
     expect(commercialBoost(listing('y', { spotlightExpiresAt: daysAgo(1) }), NOW)).toBe(1);
+  });
+
+  describe('ranking by level: relevance first, payment decides among equals', () => {
+    const profileFor = (pool: ListingCandidate[]) => buildProfile([view('seen', 0, 'SAVE')], [], index(pool), NOW);
+    const rank = (pool: ListingCandidate[]) =>
+      ids(selectRecommendations(pool, { profile: profileFor(pool), now: NOW }, { limit: pool.length, exclude: new Set(['seen']), maxPerPoster: 99 }));
+
+    it('a normal listing that is only slightly more relevant does not pass a paid one', () => {
+      // Tin thường mới đăng hôm qua (nhỉnh hơn vài phần trăm nhờ độ mới), tin Bạc đăng đã lâu
+      const pool = [listing('seen'), listing('normal-newer', { publishedAt: daysAgo(1) }), listing('silver', { vipTier: 'VIP_SILVER' })];
+      const scores = Object.fromEntries(pool.map((item) => [item.id, scoreListing(item, { profile: profileFor(pool), now: NOW })]));
+      expect(scores['normal-newer'].fit).toBeGreaterThan(scores.silver.fit);
+      expect(rank(pool)).toEqual(['silver', 'normal-newer']);
+    });
+
+    it('among equals: VIP tier, then boosted, then verified, then the rest', () => {
+      const pool = [
+        listing('seen'),
+        listing('plain'),
+        listing('verified', { isVerified: true }),
+        listing('boosted', { spotlightExpiresAt: new Date(NOW.getTime() + DAY) }),
+        listing('silver', { vipTier: 'VIP_SILVER' }),
+        listing('gold', { vipTier: 'VIP_GOLD' }),
+        listing('diamond', { vipTier: 'VIP_DIAMOND' }),
+      ];
+      expect(rank(pool)).toEqual(['diamond', 'gold', 'silver', 'boosted', 'verified', 'plain']);
+    });
+
+    it('a paid listing of the lowest tier still ranks above a free verified one', () => {
+      const pool = [listing('seen'), listing('verified', { isVerified: true }), listing('silver', { vipTier: 'VIP_SILVER' })];
+      expect(rank(pool)).toEqual(['silver', 'verified']);
+    });
+
+    it('a clearly more relevant normal listing still beats the top paid tier elsewhere', () => {
+      const pool = [listing('seen'), listing('normal-here'), listing('diamond-far', { ...HA_NOI, vipTier: 'VIP_DIAMOND', isVerified: true })];
+      expect(rank(pool)).toEqual(['normal-here', 'diamond-far']);
+    });
+
+    it('a paid listing in the wrong price range does not jump the queue either', () => {
+      const pool = [listing('seen'), listing('normal'), listing('gold-pricey', { rentalPrice: 9 * M, vipTier: 'VIP_GOLD' })];
+      expect(rank(pool)).toEqual(['normal', 'gold-pricey']);
+    });
+
+    it('levels are measured from the best match, so near-equal rooms never split by a hair', () => {
+      const a = { listing: listing('a'), score: 0.8, commercialRank: 0 };
+      const b = { listing: listing('b', { vipTier: 'VIP_GOLD' }), score: 0.75, commercialRank: 8 };
+      const c = { listing: listing('c', { vipTier: 'VIP_DIAMOND' }), score: 0.7, commercialRank: 12 };
+      // 0,75 nằm trong 7% của 0,80 nên cùng cấp với a; 0,70 thì không
+      expect(rankScored([a, b, c]).map((item) => item.listing.id)).toEqual(['b', 'a', 'c']);
+      expect(FIT_BAND).toBe(0.07);
+    });
   });
 
   it('weighs effortful and recent behaviour more than passive and old behaviour', () => {

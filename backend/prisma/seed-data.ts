@@ -8,6 +8,7 @@
  * ============================================================
  */
 
+import { composeDescription, composeTitle, ListingCopyFacts } from './listing-copy';
 import {
   RoomType,
   RentalType,
@@ -1436,10 +1437,39 @@ export function generateBulkProperties(): PropertySeed[] {
         }
         // DORMITORY & SLEEPBOX (KTX giường tầng): Giữ undefined (chuẩn thực tế: bao trọn gói chi phí trong giá phòng)
 
-        const listing: ListingSeed | undefined = hasListing
+        // Hai hàm soạn cũ vẫn được gọi để dãy số ngẫu nhiên không đổi (nếu bỏ, mọi dãy trọ sinh ra sau
+        // đó sẽ khác với dữ liệu đang có). Nội dung của chúng không còn được dùng: tiêu đề và mô tả lấy
+        // từ đúng dữ liệu của phòng, xem listing-copy.ts.
+        let copy: { title: string; description: string } | undefined;
+        if (hasListing) {
+          generateTitle(rng, roomType, area, rentalPrice, street, dist.district, dist.landmarks);
+          const legacy = generateDescription(rng, roomType, area, floor, rentalPrice, amenityNames, street, ward, dist.district, dist.province, dist.landmarks);
+          const facts: ListingCopyFacts = {
+            seedKey: `${propName}|${roomNumber}`,
+            roomType,
+            rentalType: config.rentalType,
+            area,
+            floor,
+            maxOccupants,
+            rentalPrice,
+            deposit: rentalPrice,
+            electricityPrice,
+            waterPrice,
+            internetPrice,
+            amenityNames,
+            address: `${houseNum} Đường ${street}`,
+            ward,
+            district: dist.district,
+            province: dist.province,
+            landmark: /cách (.+?) chỉ khoảng/.exec(legacy)?.[1],
+          };
+          copy = { title: composeTitle(facts), description: composeDescription(facts) };
+        }
+
+        const listing: ListingSeed | undefined = copy
           ? {
-            title: generateTitle(rng, roomType, area, rentalPrice, street, dist.district, dist.landmarks),
-            description: generateDescription(rng, roomType, area, floor, rentalPrice, amenityNames, street, ward, dist.district, dist.province, dist.landmarks),
+            title: copy.title,
+            description: copy.description,
             rentalPrice,
             deposit: rentalPrice,
             electricityPrice,

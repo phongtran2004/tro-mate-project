@@ -736,6 +736,13 @@ export const listingApi = baseApi.injectEndpoints({
       invalidatesTags: (_result, _error, { id }) => [{ type: 'Listing', id }, 'Listing'],
     }),
 
+    /** Các tỉnh thành có nhiều tin đang hiển thị nhất: số tin thật và ảnh của một tin ở đó. */
+    getTopAreas: builder.query<Array<{ province: string; count: number; minPrice: number; imageUrl: string | null }>, void>({
+      query: () => '/discovery/top-areas',
+      transformResponse: (response: any) => response?.data ?? response ?? [],
+      providesTags: ['Listing'],
+    }),
+
     /**
      * Lấy thông tin lượt đẩy tin (Spotlight 60 phút) của người dùng
      * GET /listings/boost/quota
@@ -818,6 +825,7 @@ export const {
   useGetUpgradeOptionsQuery,
   useUpdateAutoRepostMutation,
   useAnswerAvailabilityMutation,
+  useGetTopAreasQuery,
   useGetBoostQuotaQuery,
   useBoostListingMutation,
   useTrackListingViewMutation,

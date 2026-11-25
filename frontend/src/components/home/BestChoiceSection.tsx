@@ -99,12 +99,12 @@ export function BestChoiceSection({ listings = [] }: BestChoiceSectionProps) {
 
             {/* Góc trên: Badge TOP 1 và Loại gói tin VIP + Xác thực */}
             <div className="absolute top-3.5 left-3.5 right-3.5 flex items-center justify-between gap-2 z-10">
-              <span className="inline-flex items-center gap-1.5 bg-amber-500 text-white font-extrabold text-xs px-3 py-1 rounded-full shadow-sm">
-                <Trophy className="w-3.5 h-3.5" />
-                {heroListing.recommendationReason ?? "Nổi bật nhất"}
+              <span className="inline-flex min-w-0 items-center gap-1.5 bg-amber-500 text-white font-extrabold text-xs px-3 py-1 rounded-full shadow-sm">
+                <Trophy className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">{heroListing.recommendationReason ?? "Nổi bật nhất"}</span>
               </span>
 
-              <div className="flex items-center gap-1.5">
+              <div className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
                 {heroListing.isVerified && (
                   <VerifiedBadge overlay size="sm" label="Xác thực" />
                 )}
@@ -155,7 +155,7 @@ export function BestChoiceSection({ listings = [] }: BestChoiceSectionProps) {
             >
               {/* Ảnh phòng trọ thực tế */}
               <Image
-                src={listing.images[0] || "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?auto=format&fit=crop&w=800&q=80"}
+                src={listing.images[0] || "https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=800&q=80"}
                 alt={listing.title}
                 fill
                 sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
@@ -166,12 +166,8 @@ export function BestChoiceSection({ listings = [] }: BestChoiceSectionProps) {
               <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/60 via-45% to-transparent" />
 
               {/* Góc trên: Badge thứ tự #2, #3, #4, #5 + Loại gói tin VIP + Xác thực */}
-              <div className="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between gap-1.5 z-10">
-                <span className="inline-flex items-center bg-black/60 backdrop-blur-xs text-white font-bold text-[11px] px-2 py-0.5 rounded-full border border-white/20">
-                  {listing.recommendationReason ?? `#${rank}`}
-                </span>
-
-                <div className="flex items-center gap-1">
+              <div className="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-end z-10">
+                <div className="flex items-center gap-1 whitespace-nowrap">
                   {listing.isVerified && (
                     <VerifiedBadge overlay size="xs" label="Xác thực" />
                   )}
@@ -183,6 +179,9 @@ export function BestChoiceSection({ listings = [] }: BestChoiceSectionProps) {
 
               {/* Góc dưới: Giá (vàng ấm nổi bật), Tiêu đề, Vị trí */}
               <div className="absolute bottom-3.5 left-3.5 right-3.5 text-white z-10">
+                <p className="mb-1 truncate text-[11px] font-semibold text-white/90">
+                  {listing.recommendationReason ?? `#${rank}`}
+                </p>
                 <div className="flex items-baseline gap-1 mb-0.5">
                   <span className="text-sm font-bold text-amber-400 drop-shadow-xs">
                     {formatPrice(listing.price.monthly)}

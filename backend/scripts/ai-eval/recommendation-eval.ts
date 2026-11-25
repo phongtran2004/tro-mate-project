@@ -14,6 +14,7 @@ import { ListingCandidate } from '../../src/ai/copilot/listing-matcher';
 import {
   buildProfile,
   ListingSignal,
+  rankScored,
   scoreListing,
 } from '../../src/discovery/recommendation/recommendation-engine';
 
@@ -108,10 +109,8 @@ async function main() {
       const pool = candidates.filter((candidate) => !handled.has(candidate.id) && candidate.posterId !== userId);
       const profile = buildProfile(signals, [], byId, now);
 
-      const byEngine = pool
-        .map((candidate) => ({ candidate, score: scoreListing(candidate, { profile, now }).score }))
-        .sort((a, b) => b.score - a.score || a.candidate.id.localeCompare(b.candidate.id))
-        .map((item) => item.candidate);
+      // Cùng cách xếp theo bậc mà sản phẩm dùng (rankScored), để số đo phản ánh đúng thứ người dùng thấy
+      const byEngine = rankScored(pool.map((candidate) => scoreListing(candidate, { profile, now }))).map((item) => item.listing);
       const byDefault = [...pool].sort(
         (a, b) =>
           b.priorityLevel - a.priorityLevel ||
@@ -183,10 +182,8 @@ function simulate(candidates: ListingCandidate[]) {
       const handled = new Set(seen.map((listing) => listing.id));
       const pool = candidates.filter((candidate) => !handled.has(candidate.id));
       const profile = buildProfile(signals, [], byId, now);
-      const byEngine = pool
-        .map((candidate) => ({ candidate, score: scoreListing(candidate, { profile, now }).score }))
-        .sort((a, b) => b.score - a.score || a.candidate.id.localeCompare(b.candidate.id))
-        .map((item) => item.candidate);
+      // Cùng cách xếp theo bậc mà sản phẩm dùng (rankScored), để số đo phản ánh đúng thứ người dùng thấy
+      const byEngine = rankScored(pool.map((candidate) => scoreListing(candidate, { profile, now }))).map((item) => item.listing);
       const byDefault = [...pool].sort(
         (a, b) =>
           b.priorityLevel - a.priorityLevel ||

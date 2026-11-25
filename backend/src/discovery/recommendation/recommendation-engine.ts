@@ -41,9 +41,20 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** Trần của hệ số thương mại. */
 export const MAX_COMMERCIAL_BOOST = 1.3;
-export const VERIFIED_BOOST = 0.08;
-export const VIP_BOOST: Record<string, number> = { VIP_SILVER: 0.05, VIP_GOLD: 0.1, VIP_DIAMOND: 0.15 };
-export const SPOTLIGHT_BOOST = 0.1;
+// Các hệ số tăng dần theo đúng thứ bậc thương mại (xem commercialRank): xác thực < đang đẩy < Bạc < Vàng <
+// Kim Cương. Trước đây xác thực (miễn phí) được cộng nhiều hơn gói Bạc (trả tiền), ngược với thứ bậc đó.
+export const VERIFIED_BOOST = 0.04;
+export const SPOTLIGHT_BOOST = 0.06;
+export const VIP_BOOST: Record<string, number> = { VIP_SILVER: 0.08, VIP_GOLD: 0.12, VIP_DIAMOND: 0.16 };
+
+/**
+ * Hai tin có điểm chênh nhau dưới mức này (tính theo tin điểm cao nhất) được coi là CÙNG CẤP.
+ * Trong cùng một cấp, tin trả tiền và tin xác thực luôn đứng trên; giữa hai cấp khác nhau, điểm quyết định.
+ * Nới rộng con số này thì tin trả tiền lợi hơn nhưng gợi ý kém sát hơn. 7% được chọn bằng phép đo
+ * (scripts/ai-eval/recommendation-eval.ts): ở 10% tỉ lệ đoán trúng tin người dùng thật sự chọn giảm rõ hơn.
+ */
+export const FIT_BAND = 0.07;
+const VIP_LEVEL: Record<string, number> = { VIP_SILVER: 1, VIP_GOLD: 2, VIP_DIAMOND: 3 };
 
 const COMPONENT_WEIGHTS = { location: 0.35, price: 0.3, amenities: 0.13, roomType: 0.12, rentalType: 0.05, freshness: 0.05 };
 const NEUTRAL = 0.5;
@@ -185,9 +196,14 @@ export type ReasonCode = 'LOCATION' | 'PRICE' | 'ROOM_TYPE' | 'AMENITY' | 'NEAR_
 
 export interface ScoredListing {
   listing: ListingCandidate;
+  /** Điểm tổng hợp (độ phù hợp nhân hệ số thương mại), dùng để hiển thị và so ngưỡng. */
   score: number;
   relevance: number;
   commercial: number;
+  /** Độ phù hợp với người dùng sau khi tính chất lượng tin và độ "nhàm", CHƯA tính yếu tố thương mại. */
+  fit: number;
+  /** Thứ bậc thương mại: hạng VIP, rồi tin đang đẩy, rồi tin xác thực (cùng thứ tự với danh sách trang chủ). */
+  commercialRank: number;
   reason: { code: ReasonCode; text: string };
 }
 
@@ -238,6 +254,45 @@ export function commercialBoost(listing: ListingCandidate, now: Date): number {
   return Math.min(MAX_COMMERCIAL_BOOST, boost);
 }
 
+/**
+ * Thứ bậc thương mại của một tin. Hạng VIP nặng nhất, kế đến tin đang đẩy, rồi tin xác thực: tin trả
+ * tiền hạng thấp nhất vẫn đứng trên tin chỉ được xác thực (miễn phí).
+ */
+export function commercialRank(listing: ListingCandidate, now: Date): number {
+  const spotlight = listing.spotlightExpiresAt && listing.spotlightExpiresAt.getTime() > now.getTime() ? 1 : 0;
+  return (VIP_LEVEL[listing.vipTier] ?? 0) * 4 + spotlight * 2 + (listing.isVerified ? 1 : 0);
+}
+
+/**
+ * Xếp hạng theo bậc. Tin trả tiền và tin xác thực được ưu tiên ở hai chỗ:
+ *   1. Điểm của tin đã được nhân hệ số thương mại (tối đa MAX_COMMERCIAL_BOOST), nên tin trả tiền được
+ *      nâng lên cấp cao hơn so với một tin thường có cùng độ phù hợp.
+ *   2. Trong cùng một cấp (điểm chênh nhau dưới FIT_BAND so với tin đứng đầu), thứ tự là thứ bậc thương
+ *      mại rồi mới tới điểm. Một tin thường chỉ nhỉnh hơn vài phần trăm, thường do mới hơn vài ngày, không
+ *      vượt được tin trả tiền cùng cấp.
+ * Giới hạn của ưu tiên: hệ số thương mại có trần, nên tin VIP ở sai khu vực hoặc sai tầm giá vẫn nằm ở
+ * cấp thấp hơn và không chen lên trước tin đúng nhu cầu.
+ *
+ * Đã đo trên dữ liệu mẫu ngày 25/11/2026, so với cách cộng điểm đơn thuần trước đó:
+ *   - 5 ô gợi ý của 39 người dùng: ô dành cho tin trả tiền 47% -> 49%; số cặp "tin thường đứng trên tin
+ *     trả tiền có độ phù hợp gần bằng" 21 -> 4; độ phù hợp trung bình của 5 ô 0,805 -> 0,801.
+ *   - Đoán trúng tin bị giấu (20 người dùng): Hit@5 giữ 12/20, Hit@10 13/20 -> 12/20, MRR 0,389 -> 0,328.
+ * Tức là ưu tiên thương mại rõ ràng và nhất quán hơn, đổi lấy một mức giảm nhỏ về độ sát của gợi ý.
+ */
+export function rankScored<T extends Pick<ScoredListing, 'score' | 'commercialRank' | 'listing'>>(items: T[]): T[] {
+  if (items.length === 0) return [];
+  const top = Math.max(...items.map((item) => item.score));
+  const width = Math.max(top * FIT_BAND, 1e-9);
+  const bandOf = (item: T) => Math.floor((top - item.score) / width + 1e-9);
+  return [...items].sort(
+    (a, b) =>
+      bandOf(a) - bandOf(b) ||
+      b.commercialRank - a.commercialRank ||
+      b.score - a.score ||
+      a.listing.id.localeCompare(b.listing.id),
+  );
+}
+
 function freshness(listing: ListingCandidate, now: Date): number {
   if (!listing.publishedAt) return 0;
   const ageDays = Math.max(0, now.getTime() - listing.publishedAt.getTime()) / DAY_MS;
@@ -283,6 +338,8 @@ export function scoreListing(listing: ListingCandidate, context: ScoringContext)
     listing,
     relevance,
     commercial,
+    fit: relevance * quality * fatigue,
+    commercialRank: commercialRank(listing, now),
     score: relevance * quality * commercial * fatigue,
     reason: pickReason(listing, parts, gpsAffinity, profile, now),
   };
@@ -329,10 +386,11 @@ export function selectRecommendations(
   options: SelectionOptions,
 ): ScoredListing[] {
   const maxPerPoster = options.maxPerPoster ?? 2;
-  const scored = candidates
-    .filter((listing) => !options.exclude?.has(listing.id) && listing.posterId !== options.excludePosterId)
-    .map((listing) => scoreListing(listing, context))
-    .sort((a, b) => b.score - a.score || a.listing.id.localeCompare(b.listing.id));
+  const scored = rankScored(
+    candidates
+      .filter((listing) => !options.exclude?.has(listing.id) && listing.posterId !== options.excludePosterId)
+      .map((listing) => scoreListing(listing, context)),
+  );
 
   const picked: ScoredListing[] = [];
   const perPoster = new Map<string, number>();
@@ -350,12 +408,12 @@ export function selectRecommendations(
     tryPick(item);
   }
   if (picked.length < options.limit && picked.length > 0) {
-    // Ô khám phá: tin đăng trong 7 ngày, vẫn đủ phù hợp (ít nhất 70% điểm của tin đứng đầu)
-    const floor = picked[0].score * 0.7;
+    // Ô khám phá: tin đăng trong 7 ngày, vẫn đủ phù hợp (ít nhất 70% độ phù hợp của tin hợp nhất đã chọn)
+    const floor = Math.max(...picked.map((item) => item.fit)) * 0.7;
     const fresh = scored.find(
       (item) =>
         !picked.includes(item) &&
-        item.score >= floor &&
+        item.fit >= floor &&
         item.listing.publishedAt !== null &&
         context.now.getTime() - item.listing.publishedAt.getTime() <= 7 * DAY_MS,
     );

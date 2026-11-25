@@ -17,24 +17,28 @@ interface BannerSlide {
   bgGradient: string;
 }
 
+/**
+ * Nội dung banner chỉ nêu điều hệ thống thật sự làm, và ảnh đều là ảnh nhà ở. Không quảng cáo khuyến mãi
+ * hay cam kết mà sản phẩm không có.
+ */
 const BANNER_SLIDES: BannerSlide[] = [
   {
     id: 1,
-    badge: "ƯU ĐÃI THÀNH VIÊN MỚI • 2026",
+    badge: "DÀNH CHO CHỦ TRỌ",
     badgeColor: "bg-amber-300 text-slate-900",
-    title: "Tặng 100.000đ Vào Ví & Miễn Phí 3 Tin Đăng VIP",
-    subtitle: "Dành riêng cho Chủ trọ & Người đăng tin khi xác thực tài khoản lần đầu trên hệ thống Trọ Mate.",
-    ctaText: "Nhận ưu đãi ngay",
+    title: "Đăng Tin Cho Thuê Phòng Miễn Phí",
+    subtitle: "Quản lý dãy trọ, phòng và khách liên hệ ở một nơi. Nâng cấp tin VIP khi cần tiếp cận nhiều người thuê hơn.",
+    ctaText: "Xem bảng giá",
     link: "/bang-gia",
-    image: "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?auto=format&fit=crop&w=1400&q=80",
+    image: "https://images.unsplash.com/photo-1560518883-ce09059eeffa?auto=format&fit=crop&w=1400&q=80",
     bgGradient: "from-red-950/90 via-red-900/80 to-transparent",
   },
   {
     id: 2,
-    badge: "CAM KẾT MINH BẠCH 100%",
+    badge: "TIN ĐƯỢC KIỂM DUYỆT",
     badgeColor: "bg-emerald-400 text-slate-950",
-    title: "Phòng Trọ Xác Thực Tọa Độ & Hình Ảnh Thực Tế",
-    subtitle: "Rà soát 4 lớp, bảo vệ người thuê khỏi rủi ro lừa cọc. 100% tin đăng hiển thị vị trí chuẩn xác.",
+    title: "Mỗi Tin Đều Qua Kiểm Duyệt Trước Khi Hiển Thị",
+    subtitle: "Hệ thống kiểm tra nội dung, phát hiện tin trùng và định kỳ hỏi chủ trọ phòng còn trống hay không.",
     ctaText: "Khám phá phòng ngay",
     link: "/phong-tro",
     image: "https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=1400&q=80",
@@ -42,13 +46,13 @@ const BANNER_SLIDES: BannerSlide[] = [
   },
   {
     id: 3,
-    badge: "XU HƯỚNG SỐNG HIỆN ĐẠI",
+    badge: "CHO SINH VIÊN",
     badgeColor: "bg-cyan-300 text-slate-950",
-    title: "KTX & Sleepbox Cao Cấp Chỉ Từ 1.200.000đ/Tháng",
-    subtitle: "Full nội thất, điều hòa 24/7, bếp riêng và bao trọn gói chi phí dịch vụ cho sinh viên & người đi làm.",
-    ctaText: "Xem danh sách Sleepbox",
-    link: "/phong-tro?category=KTX",
-    image: "https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?auto=format&fit=crop&w=1400&q=80",
+    title: "Ký Túc Xá & Sleepbox Gần Trường",
+    subtitle: "Thuê theo giường, chi phí thấp, phù hợp sinh viên và người mới đi làm.",
+    ctaText: "Xem KTX & Sleepbox",
+    link: "/phong-tro?category=KTX_SLEEPBOX",
+    image: "https://res.cloudinary.com/di0mexkyu/image/upload/w_1400,c_limit,q_auto,f_auto/v1789155430/tro-mate/listings/sleepbox_capsule.jpg",
     bgGradient: "from-indigo-950/90 via-indigo-900/80 to-transparent",
   },
 ];
@@ -65,12 +69,12 @@ export default function HomePromoBanner() {
     setCurrentSlide((prev) => (prev - 1 + BANNER_SLIDES.length) % BANNER_SLIDES.length);
   }, []);
 
-  // Tự động chuyển banner sau mỗi 2 giây (1-2s như yêu cầu)
+  // Tự chuyển sau mỗi 6 giây: đủ để đọc hết tiêu đề và mô tả. Dừng khi người dùng rê chuột vào.
   useEffect(() => {
     if (isHovered) return;
     const timer = setInterval(() => {
       nextSlide();
-    }, 2000);
+    }, 6000);
 
     return () => clearInterval(timer);
   }, [isHovered, nextSlide]);
