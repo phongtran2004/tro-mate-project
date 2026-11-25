@@ -372,6 +372,12 @@ model Listing {
   spotlightExpiresAt DateTime?
   boostCount         Int       @default(0)
 
+  // Kiểm tra định kỳ "phòng còn trống không?": lần gần nhất chủ trọ xác nhận, và lần hỏi đang chờ trả lời
+  availabilityConfirmedAt DateTime?
+  availabilityAskedAt     DateTime?
+  // Đã xét gửi thông báo "tin mới phù hợp" cho người tìm phòng hay chưa
+  matchAlertSentAt        DateTime?
+
   createdAt       DateTime             @default(now())
   updatedAt       DateTime             @updatedAt
 
@@ -482,6 +488,8 @@ model ViewingAppointment {
   scheduledAt DateTime
   status      ViewingAppointmentStatus @default(PENDING)
   note        String?
+  // Thời điểm đã gửi lời nhắc trước giờ hẹn; đổi giờ hẹn thì xóa để nhắc lại theo giờ mới
+  reminderSentAt DateTime?
   createdAt   DateTime                 @default(now())
   updatedAt   DateTime                 @updatedAt
 
@@ -545,6 +553,9 @@ model Notification {
   createdAt   DateTime            @default(now())
   sendAt      DateTime            @default(now())
   referenceId String?
+  // Nhóm thông báo tự động (nhắc lịch hẹn, hỏi còn phòng, tin mới phù hợp...) và trang mở khi bấm vào
+  category    String?
+  actionUrl   String?
 
   userId      String
   user        User                @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -552,6 +563,7 @@ model Notification {
   @@index([userId])
   @@index([isRead])
   @@index([createdAt])
+  @@index([userId, category, createdAt])
 }
 
 model SearchQuery {

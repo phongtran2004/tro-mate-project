@@ -1391,6 +1391,9 @@ export class ListingsService {
         publishedAt: now,
         expiredAt,
         rejectionReason: null, // Xóa lý do từ chối nếu có trước đó
+        // Đăng lại hoặc được duyệt là một lần xác nhận phòng còn trống: chu kỳ hỏi tính lại từ đây
+        availabilityConfirmedAt: now,
+        availabilityAskedAt: null,
       };
       // Nếu là chủ trọ tự đăng lại tin đã ẩn hoặc hết hạn -> reset VIP về NORMAL
       if (role !== UserRole.ADMIN) {
@@ -1410,6 +1413,9 @@ export class ListingsService {
         publishedAt: null,
         rejectionReason: null,
       };
+    } else if (data.status === ListingStatus.HIDDEN) {
+      // Tin bị ẩn bằng tay (chủ trọ hoặc quản trị viên) thì không còn là "ẩn do chưa trả lời câu hỏi còn phòng"
+      statusTransitionData = { availabilityAskedAt: null };
     }
 
     // Kiểm duyệt lại khi chủ trọ thay đổi nội dung của tin đang hiển thị hoặc sắp hiển thị, và khi

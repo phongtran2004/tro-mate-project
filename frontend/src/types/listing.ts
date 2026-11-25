@@ -112,6 +112,8 @@ export interface RoomListing {
   expiresAt: string;
   autoRenew?: boolean;
   autoRepostEnabled?: boolean;
+  /** Thời điểm hệ thống hỏi "phòng còn trống không?" mà chủ trọ chưa trả lời. */
+  availabilityAskedAt?: string | null;
   
   // Spotlight Boost (Cơ chế 1)
   isSpotlight?: boolean;

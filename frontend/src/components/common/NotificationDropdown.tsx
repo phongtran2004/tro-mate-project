@@ -9,6 +9,7 @@ import {
   useMarkAllNotificationsReadMutation,
   useMarkNotificationReadMutation,
   ApiNotification,
+  notificationHref,
 } from "@/store/api/notificationApi";
 
 export function NotificationDropdown() {
@@ -50,11 +51,7 @@ export function NotificationDropdown() {
       ? notifications
       : notifications.filter((n) => n.type === activeTab);
 
-  const getLinkUrl = (item: ApiNotification) => {
-    if (item.type === "FINANCE") return "/quan-ly/goi-dich-vu";
-    if (item.referenceId) return `/phong-tro/${item.referenceId}`;
-    return "/quan-ly";
-  };
+  const getLinkUrl = notificationHref;
 
   return (
     <div className="relative">

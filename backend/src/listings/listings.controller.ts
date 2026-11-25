@@ -25,6 +25,8 @@ import {
   UpdateListingDto,
 } from './dto/listing.dto';
 import { UpgradeListingDto } from './dto/upgrade-listing.dto';
+import { AnswerAvailabilityDto } from './dto/availability.dto';
+import { AvailabilityCheckService } from './availability/availability-check.service';
 import { ListingsService } from './listings.service';
 import type { Request } from 'express';
 import { OptionalUserResolver } from '../auth/services/optional-user.resolver';
@@ -48,6 +50,7 @@ export class ListingsController {
     private readonly optionalUser: OptionalUserResolver,
     private readonly recommendations: RecommendationService,
     private readonly priceInsights: PriceInsightService,
+    private readonly availability: AvailabilityCheckService,
   ) {}
 
   @Roles(UserRole.ADMIN)
@@ -249,6 +252,17 @@ export class ListingsController {
       userId,
       body.enabled,
     );
+  }
+
+  @Post(':id/availability')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Chủ trọ xác nhận phòng còn trống hoặc đã cho thuê' })
+  answerAvailability(
+    @Param() params: IdParamDto,
+    @CurrentUser('id') userId: string,
+    @Body() body: AnswerAvailabilityDto,
+  ) {
+    return this.availability.answer(params.id, userId, body.available);
   }
 
   @RequirePhoneVerification()

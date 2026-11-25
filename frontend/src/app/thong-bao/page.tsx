@@ -18,6 +18,7 @@ import {
   useMarkAllNotificationsReadMutation,
   useMarkNotificationReadMutation,
   ApiNotification,
+  notificationHref,
 } from "@/store/api/notificationApi";
 
 export default function NotificationsPage() {
@@ -68,8 +69,7 @@ export default function NotificationsPage() {
       : notifications.filter((n) => n.type === activeTab);
 
   const getLinkUrl = (item: ApiNotification) => {
-    if (item.type === "FINANCE") return "/quan-ly/goi-dich-vu";
-    if (item.referenceId) return `/phong-tro/${item.referenceId}`;
+    if (item.actionUrl || item.type === "FINANCE" || item.referenceId) return notificationHref(item);
     return "/quan-ly";
   };
 

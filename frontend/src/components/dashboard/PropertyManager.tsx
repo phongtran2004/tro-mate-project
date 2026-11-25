@@ -62,6 +62,8 @@ export function PropertyManager() {
   const {
     properties,
     isLoading,
+    loadFailed,
+    reloadProperties,
     selectedProperty,
     setSelectedProperty,
     updateProperty,
@@ -783,6 +785,18 @@ export function PropertyManager() {
         <div className="flex gap-4" aria-busy="true" aria-label="Đang tải dãy trọ">
           <div className="hidden lg:block w-80 h-96 rounded-xl border border-slate-200 bg-white animate-pulse" />
           <div className="flex-1 h-96 rounded-xl border border-slate-200 bg-white animate-pulse" />
+        </div>
+      ) : loadFailed ? (
+        <div role="alert" className="rounded-xl border border-slate-200 bg-white px-6 py-16 text-center">
+          <p className="text-sm font-medium text-slate-800">Không tải được danh sách dãy trọ</p>
+          <p className="mt-1 text-sm text-slate-500">Kiểm tra kết nối mạng rồi thử lại. Dữ liệu của bạn không bị ảnh hưởng.</p>
+          <button
+            type="button"
+            onClick={reloadProperties}
+            className="mt-5 inline-flex h-9 items-center rounded-lg border border-slate-300 px-4 text-sm font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+          >
+            Thử lại
+          </button>
         </div>
       ) : properties.length === 0 ? (
         <div className="rounded-xl border border-slate-200 bg-white px-6 py-16 text-center">

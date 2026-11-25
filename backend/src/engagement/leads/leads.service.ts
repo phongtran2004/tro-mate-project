@@ -133,7 +133,9 @@ export class LeadsService {
       },
     });
     if (!lead) throw new NotFoundException('Không tìm thấy thông tin liên hệ');
-    if (lead.userId !== userId && lead.listing.posterId !== userId) {
+    // Trạng thái, nhãn và ghi chú là sổ theo dõi khách của chủ trọ. Người thuê không được sửa: nếu được,
+    // họ có thể tự chuyển sang "đã hẹn" và lịch chờ duyệt sẽ thành đã xác nhận mà chủ trọ không hề đồng ý.
+    if (lead.listing.posterId !== userId) {
       throw new ForbiddenException('Bạn không có quyền thao tác trên thông tin liên hệ này');
     }
 
@@ -142,8 +144,11 @@ export class LeadsService {
       const latestAppt = lead.appointments[0];
       if (
         dto.status === LeadStatus.APPOINTMENT &&
-        latestAppt.status === ViewingAppointmentStatus.PENDING
+        latestAppt.status === ViewingAppointmentStatus.PENDING &&
+        // Lịch chờ duyệt đã quá giờ thì không xác nhận nữa; chủ trọ vẫn đổi được trạng thái khách.
+        new Date(latestAppt.scheduledAt) > new Date()
       ) {
+        await this.assertSlotFree(lead.listingId, latestAppt.scheduledAt, lead.id);
         await this.prisma.viewingAppointment.update({
           where: { id: latestAppt.id },
           data: { status: ViewingAppointmentStatus.CONFIRMED },
@@ -228,24 +233,7 @@ export class LeadsService {
       );
 
     // 1. Chống đụng lịch: Kiểm tra xem có lịch CONFIRMED của khách khác trong khoảng ±30 phút không
-    const bufferMs = 30 * 60 * 1000;
-    const rangeStart = new Date(scheduledAt.getTime() - bufferMs);
-    const rangeEnd = new Date(scheduledAt.getTime() + bufferMs);
-
-    const conflicting = await this.prisma.viewingAppointment.findFirst({
-      where: {
-        lead: { listingId: lead.listingId },
-        status: ViewingAppointmentStatus.CONFIRMED,
-        scheduledAt: { gte: rangeStart, lte: rangeEnd },
-        leadId: { not: lead.id },
-      },
-    });
-
-    if (conflicting) {
-      throw new BadRequestException(
-        'Khung giờ này chủ nhà đã có lịch hẹn được xác nhận với khách khác. Vui lòng chọn khung giờ cách ít nhất 30 phút.',
-      );
-    }
+    await this.assertSlotFree(lead.listingId, scheduledAt, lead.id);
 
     // 2. Chống spam & Tự động đổi giờ cho cùng 1 khách (Same User)
     const now = new Date();
@@ -268,6 +256,7 @@ export class LeadsService {
         where: { id: existingConfirmed.id },
         data: {
           scheduledAt,
+          reminderSentAt: null,
           note: dto.note !== undefined ? dto.note : existingConfirmed.note,
           status: ViewingAppointmentStatus.CONFIRMED,
           updatedAt: new Date(),
@@ -297,6 +286,7 @@ export class LeadsService {
         where: { id: existingPending.id },
         data: {
           scheduledAt,
+          reminderSentAt: null,
           note: dto.note !== undefined ? dto.note : existingPending.note,
           status: isPoster
             ? ViewingAppointmentStatus.CONFIRMED
@@ -490,9 +480,10 @@ export class LeadsService {
       },
     });
     if (!item) throw new NotFoundException('Không tìm thấy lịch hẹn');
-    const isRenter = item.lead.userId === userId;
     const isPoster = item.lead.listing.posterId === userId;
-    if (!isRenter && !isPoster && role !== UserRole.ADMIN)
+    const isRenter = item.lead.userId === userId && !isPoster;
+    const isAdmin = role === UserRole.ADMIN;
+    if (!isRenter && !isPoster && !isAdmin)
       throw new ForbiddenException('Bạn không có quyền cập nhật lịch hẹn này');
     if (
       isRenter &&
@@ -500,25 +491,66 @@ export class LeadsService {
       dto.status !== ViewingAppointmentStatus.CANCELLED
     )
       throw new ForbiddenException('Người thuê chỉ có thể gửi yêu cầu hủy lịch hẹn');
+
+    // Lịch đã hủy, bị từ chối hoặc đã hoàn thành là trạng thái cuối: muốn hẹn lại thì đặt lịch mới.
+    const isOpen =
+      item.status === ViewingAppointmentStatus.PENDING ||
+      item.status === ViewingAppointmentStatus.CONFIRMED;
+    if (!isOpen && !isAdmin && (dto.status || dto.scheduledAt))
+      throw new BadRequestException(
+        'Lịch hẹn này đã kết thúc. Vui lòng đặt lịch mới nếu muốn hẹn lại.',
+      );
+
+    const newTime = dto.scheduledAt ? new Date(dto.scheduledAt) : undefined;
+    const timeChanged =
+      newTime !== undefined &&
+      newTime.getTime() !== new Date(item.scheduledAt).getTime();
+    if (timeChanged) this.assertFuture(newTime);
+
+    let nextStatus: ViewingAppointmentStatus | undefined = dto.status;
+    // Người thuê đổi giờ một lịch đã được xác nhận: giờ mới chưa được chủ trọ đồng ý, nên lịch quay về chờ duyệt.
+    if (
+      isRenter &&
+      timeChanged &&
+      !dto.status &&
+      item.status === ViewingAppointmentStatus.CONFIRMED
+    )
+      nextStatus = ViewingAppointmentStatus.PENDING;
+
+    const effectiveTime = timeChanged ? newTime : new Date(item.scheduledAt);
+    const effectiveStatus = nextStatus ?? item.status;
+    const becomesConfirmed =
+      effectiveStatus === ViewingAppointmentStatus.CONFIRMED &&
+      (timeChanged || item.status !== ViewingAppointmentStatus.CONFIRMED);
+    if (becomesConfirmed) {
+      this.assertFuture(effectiveTime);
+      await this.assertSlotFree(item.lead.listingId, effectiveTime, item.leadId);
+    }
+
     const updated = await this.prisma.viewingAppointment.update({
       where: { id },
       data: {
-        ...dto,
-        scheduledAt: dto.scheduledAt ? new Date(dto.scheduledAt) : undefined,
+        note: dto.note,
+        status: nextStatus,
+        scheduledAt: timeChanged ? newTime : undefined,
+        // Giờ hẹn đổi thì lời nhắc cũ không còn đúng: nhắc lại theo giờ mới
+        reminderSentAt: timeChanged ? null : undefined,
       },
     });
 
-    if (dto.status) {
+    if (nextStatus && nextStatus !== item.status) {
       let leadStatus: LeadStatus | undefined = undefined;
-      if (dto.status === ViewingAppointmentStatus.CONFIRMED) {
+      if (nextStatus === ViewingAppointmentStatus.CONFIRMED) {
         leadStatus = LeadStatus.APPOINTMENT;
-      } else if (dto.status === ViewingAppointmentStatus.COMPLETED) {
+      } else if (nextStatus === ViewingAppointmentStatus.COMPLETED) {
         leadStatus = LeadStatus.RENTED;
       } else if (
-        dto.status === ViewingAppointmentStatus.CANCELLED ||
-        dto.status === ViewingAppointmentStatus.REJECTED
+        nextStatus === ViewingAppointmentStatus.CANCELLED ||
+        nextStatus === ViewingAppointmentStatus.REJECTED
       ) {
         leadStatus = LeadStatus.REJECTED;
+      } else if (nextStatus === ViewingAppointmentStatus.PENDING) {
+        leadStatus = LeadStatus.CONTACTED;
       }
 
       if (leadStatus) {
@@ -539,5 +571,32 @@ export class LeadsService {
     }
 
     return updated;
+  }
+
+  private assertFuture(time: Date | undefined): asserts time is Date {
+    if (!time || isNaN(new Date(time).getTime()) || new Date(time) <= new Date())
+      throw new BadRequestException(
+        'Thời gian hẹn xem phòng phải ở thời điểm tương lai',
+      );
+  }
+
+  /** Một tin không nhận hai lịch đã xác nhận của hai khách khác nhau cách nhau dưới 30 phút. */
+  private async assertSlotFree(listingId: string, time: Date, leadId: string) {
+    const bufferMs = 30 * 60 * 1000;
+    const conflicting = await this.prisma.viewingAppointment.findFirst({
+      where: {
+        lead: { listingId },
+        status: ViewingAppointmentStatus.CONFIRMED,
+        scheduledAt: {
+          gte: new Date(time.getTime() - bufferMs),
+          lte: new Date(time.getTime() + bufferMs),
+        },
+        leadId: { not: leadId },
+      },
+    });
+    if (conflicting)
+      throw new BadRequestException(
+        'Khung giờ này chủ nhà đã có lịch hẹn được xác nhận với khách khác. Vui lòng chọn khung giờ cách ít nhất 30 phút.',
+      );
   }
 }

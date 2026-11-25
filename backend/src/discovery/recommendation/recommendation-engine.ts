@@ -193,7 +193,7 @@ export interface ScoredListing {
 
 const gaussian = (distance: number, scale: number) => Math.exp(-((distance / scale) ** 2));
 
-function locationAffinity(listing: ListingCandidate, profile: PreferenceProfile): number | undefined {
+export function locationAffinity(listing: ListingCandidate, profile: PreferenceProfile): number | undefined {
   if (profile.points.length === 0 && profile.districts.size === 0 && profile.provinces.size === 0) return undefined;
   const district = profile.districts.get(`${placeKey(listing.province)}|${placeKey(listing.district)}`) ?? 0;
   const province = profile.provinces.get(placeKey(listing.province)) ?? 0;
@@ -210,7 +210,7 @@ function locationAffinity(listing: ListingCandidate, profile: PreferenceProfile)
   return Math.max(district, Math.min(1, proximity * 1.5), province * 0.35);
 }
 
-function priceAffinity(listing: ListingCandidate, profile: PreferenceProfile): number | undefined {
+export function priceAffinity(listing: ListingCandidate, profile: PreferenceProfile): number | undefined {
   if (!profile.price) return undefined;
   const { center, spread } = profile.price;
   const gap = listing.rentalPrice - center;

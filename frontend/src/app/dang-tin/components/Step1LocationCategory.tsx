@@ -79,18 +79,20 @@ export const Step1LocationCategory: React.FC<Step1Props> = ({
   }, [selectedProperty]);
 
   const provinceOptions: DropdownOption[] = useMemo(() => {
-    return PROVINCES.map((p) => ({
-      label: p.name,
-      value: p.name,
-    }));
-  }, []);
+    const names = PROVINCES.map((p) => p.name);
+    const current = formData.province?.trim();
+    const all = current && !names.includes(current) ? [current, ...names] : names;
+    return all.map((name) => ({ label: name, value: name }));
+  }, [formData.province]);
 
   const districtOptionsList: DropdownOption[] = useMemo(() => {
-    return (currentProvinceObj?.districts || []).map((d) => ({
-      label: d,
-      value: d,
-    }));
-  }, [currentProvinceObj]);
+    const names = currentProvinceObj?.districts || [];
+    // Quận/huyện lấy từ dãy trọ hoặc tin đang sửa có thể không nằm trong danh sách rút gọn của tỉnh.
+    // Vẫn phải hiện đúng giá trị đó thay vì để ô trống.
+    const current = formData.district?.trim();
+    const all = current && !names.includes(current) ? [current, ...names] : names;
+    return all.map((d) => ({ label: d, value: d }));
+  }, [currentProvinceObj, formData.district]);
 
   const handleSelectExistingProperty = (propertyId: string) => {
     onChange("selectedPropertyId", propertyId);

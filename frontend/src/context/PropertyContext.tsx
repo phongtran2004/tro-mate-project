@@ -59,6 +59,9 @@ interface PropertyContextType {
   selectedProperty: RentalProperty | null;
   setSelectedProperty: (prop: RentalProperty | null) => void;
   isLoading: boolean;
+  /** Không tải được danh sách dãy trọ từ máy chủ (khác với việc chưa có dãy trọ nào). */
+  loadFailed: boolean;
+  reloadProperties: () => void;
   addProperty: (
     propData: Omit<
       RentalProperty,
@@ -90,7 +93,7 @@ const PropertyContext = createContext<PropertyContextType | undefined>(undefined
 
 export function PropertyProvider({ children }: { children: React.ReactNode }) {
   const { isAuthenticated } = useAuth();
-  const { data: apiProperties, isLoading } = useGetMyPropertiesQuery(undefined, {
+  const { data: apiProperties, isLoading, isError, refetch } = useGetMyPropertiesQuery(undefined, {
     skip: !isAuthenticated,
   });
   const [createPropertyMutation] = useCreatePropertyMutation();
@@ -407,6 +410,8 @@ export function PropertyProvider({ children }: { children: React.ReactNode }) {
         selectedProperty,
         setSelectedProperty,
         isLoading,
+        loadFailed: isError && !apiProperties,
+        reloadProperties: () => void refetch(),
         addProperty,
         updateProperty,
         deleteProperty,

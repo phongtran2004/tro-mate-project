@@ -35,6 +35,7 @@ import {
   useGetMyListingsQuery,
   useDeleteListingMutation,
   useUpdateListingMutation,
+  useAnswerAvailabilityMutation,
 } from "@/store/api/listingApi";
 import { ListingStatus, VIPTier } from "@/types/listing";
 import { formatCurrency, formatPrice } from "@/lib/utils";
@@ -73,6 +74,27 @@ export function ListingManager() {
   );
   const [deleteListingApi] = useDeleteListingMutation();
   const [updateListingApi] = useUpdateListingMutation();
+  const [answerAvailabilityApi] = useAnswerAvailabilityMutation();
+  const [answeringId, setAnsweringId] = useState<string | null>(null);
+
+  const handleAnswerAvailability = async (listingId: string, available: boolean, wasHidden: boolean) => {
+    setAnsweringId(listingId);
+    try {
+      await answerAvailabilityApi({ id: listingId, available }).unwrap();
+      toast.success(
+        available
+          ? wasHidden
+            ? "Tin đã hiển thị trở lại"
+            : "Đã xác nhận phòng còn trống"
+          : "Đã ẩn tin vì phòng đã cho thuê",
+      );
+      refetch();
+    } catch (err: any) {
+      toast.error((typeof err?.data?.message === "string" && err.data.message) || "Không thể cập nhật. Vui lòng thử lại.");
+    } finally {
+      setAnsweringId(null);
+    }
+  };
 
   const [activeTab, setActiveTab] = useState<ListingStatus>("ALL");
   const [searchQuery, setSearchQuery] = useState("");
@@ -504,6 +526,47 @@ export function ListingManager() {
                       <span>Ngày đăng: <strong className="text-slate-700">{new Date(item.createdAt).toLocaleDateString('vi-VN')}</strong></span>
                       <span>Hết hạn: <strong className="text-slate-700">{new Date(item.expiresAt).toLocaleDateString('vi-VN')}</strong></span>
                     </div>
+
+                    {/* Câu hỏi định kỳ: phòng còn trống không? */}
+                    {item.availabilityAskedAt && (item.status === "PUBLISHED" || item.status === "HIDDEN") && (
+                      <div
+                        role="group"
+                        aria-label={`Xác nhận tình trạng phòng của tin ${item.title}`}
+                        className="mt-2.5 flex flex-col gap-2 rounded-lg border border-amber-200 bg-amber-50 p-2.5 sm:flex-row sm:items-center sm:justify-between"
+                      >
+                        <p className="text-xs text-amber-900">
+                          {item.status === "PUBLISHED" ? (
+                            <>
+                              <strong>Phòng còn trống không?</strong> Nếu chưa có câu trả lời trong vài ngày tới, tin sẽ tạm ẩn để người tìm phòng không liên hệ nhầm.
+                            </>
+                          ) : (
+                            <>
+                              <strong>Tin đang tạm ẩn</strong> vì chưa có xác nhận phòng còn trống. Xác nhận để tin hiển thị lại, gói tin và thời hạn được giữ nguyên.
+                            </>
+                          )}
+                        </p>
+                        <div className="flex shrink-0 gap-2">
+                          <button
+                            type="button"
+                            disabled={answeringId === item.id}
+                            onClick={() => handleAnswerAvailability(item.id, true, item.status === "HIDDEN")}
+                            className="h-8 rounded-md bg-slate-900 px-3 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-60 cursor-pointer"
+                          >
+                            Còn trống
+                          </button>
+                          {item.status === "PUBLISHED" && (
+                            <button
+                              type="button"
+                              disabled={answeringId === item.id}
+                              onClick={() => handleAnswerAvailability(item.id, false, false)}
+                              className="h-8 rounded-md border border-slate-300 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60 cursor-pointer"
+                            >
+                              Đã cho thuê
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    )}
 
                     {/* Banner hiển thị trạng thái kiểm duyệt */}
                     {item.status === "PENDING" && (

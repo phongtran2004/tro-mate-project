@@ -382,16 +382,94 @@ describe('LeadsService - Viewing Appointments', () => {
     const strangerId = 'stranger-uuid';
     const appointmentId = 'apt-uuid-1';
 
+    const future = new Date(Date.now() + 2 * 86400000);
     const mockAppointment = {
       id: appointmentId,
-      status: ViewingAppointmentStatus.PENDING,
+      leadId: 'lead-uuid-1',
+      status: ViewingAppointmentStatus.PENDING as ViewingAppointmentStatus,
+      scheduledAt: future,
       lead: {
         userId: renterId,
+        listingId: 'listing-uuid-1',
         listing: {
           posterId: landlordId,
         },
       },
     };
+    const confirmed = { ...mockAppointment, status: ViewingAppointmentStatus.CONFIRMED };
+
+    it('puts a confirmed appointment back to PENDING when the renter changes its time', async () => {
+      prisma.viewingAppointment.findUnique.mockResolvedValue(confirmed);
+      prisma.viewingAppointment.update.mockImplementation(({ data }: any) => ({ ...confirmed, ...data }));
+      const newTime = new Date(Date.now() + 3 * 86400000).toISOString();
+
+      const res = await service.updateAppointment(appointmentId, renterId, UserRole.USER, { scheduledAt: newTime });
+
+      expect(res.status).toBe(ViewingAppointmentStatus.PENDING);
+      expect(prisma.lead.update).toHaveBeenCalledWith({
+        where: { id: 'lead-uuid-1' },
+        data: { status: LeadStatus.CONTACTED },
+      });
+    });
+
+    it('keeps the appointment confirmed when the landlord changes its time', async () => {
+      prisma.viewingAppointment.findUnique.mockResolvedValue(confirmed);
+      prisma.viewingAppointment.findFirst.mockResolvedValue(null);
+      prisma.viewingAppointment.update.mockImplementation(({ data }: any) => ({ ...confirmed, ...data }));
+      const newTime = new Date(Date.now() + 3 * 86400000).toISOString();
+
+      await service.updateAppointment(appointmentId, landlordId, UserRole.USER, {
+        scheduledAt: newTime,
+        status: ViewingAppointmentStatus.CONFIRMED,
+      });
+
+      expect(prisma.viewingAppointment.update.mock.calls[0][0].data.status).toBe(ViewingAppointmentStatus.CONFIRMED);
+      expect(prisma.viewingAppointment.findFirst).toHaveBeenCalled();
+    });
+
+    it('rejects a new time in the past', async () => {
+      prisma.viewingAppointment.findUnique.mockResolvedValue(mockAppointment);
+      await expect(
+        service.updateAppointment(appointmentId, renterId, UserRole.USER, {
+          scheduledAt: new Date(Date.now() - 3600000).toISOString(),
+        }),
+      ).rejects.toThrow(BadRequestException);
+      expect(prisma.viewingAppointment.update).not.toHaveBeenCalled();
+    });
+
+    it('refuses to confirm when another guest already holds a confirmed slot within 30 minutes', async () => {
+      prisma.viewingAppointment.findUnique.mockResolvedValue(mockAppointment);
+      prisma.viewingAppointment.findFirst.mockResolvedValue({ id: 'other' });
+      await expect(
+        service.updateAppointment(appointmentId, landlordId, UserRole.USER, {
+          status: ViewingAppointmentStatus.CONFIRMED,
+        }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('refuses to confirm an appointment whose time has already passed', async () => {
+      prisma.viewingAppointment.findUnique.mockResolvedValue({
+        ...mockAppointment,
+        scheduledAt: new Date(Date.now() - 3600000),
+      });
+      await expect(
+        service.updateAppointment(appointmentId, landlordId, UserRole.USER, {
+          status: ViewingAppointmentStatus.CONFIRMED,
+        }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('does not reopen a cancelled appointment', async () => {
+      prisma.viewingAppointment.findUnique.mockResolvedValue({
+        ...mockAppointment,
+        status: ViewingAppointmentStatus.CANCELLED,
+      });
+      await expect(
+        service.updateAppointment(appointmentId, landlordId, UserRole.USER, {
+          status: ViewingAppointmentStatus.CONFIRMED,
+        }),
+      ).rejects.toThrow(BadRequestException);
+    });
 
     it('should throw NotFoundException if appointment does not exist', async () => {
       prisma.viewingAppointment.findUnique.mockResolvedValue(null);
@@ -479,10 +557,19 @@ describe('LeadsService - Viewing Appointments', () => {
         {
           id: 'apt-1',
           status: ViewingAppointmentStatus.PENDING,
-          scheduledAt: new Date(),
+          scheduledAt: new Date(Date.now() + 86400000),
         },
       ],
     };
+
+    it('does not let the renter change the lead status (no self-confirmed appointment)', async () => {
+      prisma.lead.findUnique.mockResolvedValue(mockLead);
+
+      await expect(
+        service.update(leadId, renterId, { status: LeadStatus.APPOINTMENT }),
+      ).rejects.toThrow(ForbiddenException);
+      expect(prisma.viewingAppointment.update).not.toHaveBeenCalled();
+    });
 
     it('should throw NotFoundException if lead not found', async () => {
       prisma.lead.findUnique.mockResolvedValue(null);

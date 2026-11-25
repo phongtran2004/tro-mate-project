@@ -360,6 +360,7 @@ export function transformApiListing(api: ApiListing): RoomListing {
 
     // Auto-repost settings
     autoRepostEnabled: Boolean(api.autoRepostEnabled),
+    availabilityAskedAt: (api as { availabilityAskedAt?: string | null }).availabilityAskedAt ?? null,
     videoUrl: api.videoUrl || undefined,
     videoThumbnail: api.videoThumbnail || undefined,
 
@@ -719,6 +720,23 @@ export const listingApi = baseApi.injectEndpoints({
     }),
 
     /**
+     * Chủ trọ trả lời "phòng còn trống không?": còn trống thì tin tiếp tục (hoặc trở lại) hiển thị,
+     * đã cho thuê thì tin được ẩn. POST /listings/:id/availability
+     */
+    answerAvailability: builder.mutation<
+      { id: string; status: string; availabilityAskedAt: string | null },
+      { id: string; available: boolean }
+    >({
+      query: ({ id, available }) => ({
+        url: `/listings/${id}/availability`,
+        method: 'POST',
+        body: { available },
+      }),
+      transformResponse: (response: any) => response?.data || response,
+      invalidatesTags: (_result, _error, { id }) => [{ type: 'Listing', id }, 'Listing'],
+    }),
+
+    /**
      * Lấy thông tin lượt đẩy tin (Spotlight 60 phút) của người dùng
      * GET /listings/boost/quota
      */
@@ -799,6 +817,7 @@ export const {
   useUpgradeListingVipMutation,
   useGetUpgradeOptionsQuery,
   useUpdateAutoRepostMutation,
+  useAnswerAvailabilityMutation,
   useGetBoostQuotaQuery,
   useBoostListingMutation,
   useTrackListingViewMutation,
