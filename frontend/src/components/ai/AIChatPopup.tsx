@@ -11,6 +11,7 @@ import { useListings } from "@/context/ListingContext";
 import { useAuth } from "@/context/AuthContext";
 import { DepositModal } from "@/components/billing/DepositModal";
 import { ContactLandlordModal } from "@/components/listing/ContactLandlordModal";
+import { CopilotActionConfirm, isConfirmableAction } from "@/components/ai/CopilotActionConfirm";
 import { LandlordContact } from "@/types/listing";
 import { formatPrice } from "@/lib/utils";
 import { markListingClicked } from "@/lib/viewTracking";
@@ -341,6 +342,7 @@ export function AIChatPopup() {
                 {msg.actions && msg.actions.length > 0 && (
                   <div className="flex flex-wrap gap-1.5 mt-2 w-full">
                     {msg.actions.map((act, actIdx) => {
+                      if (isConfirmableAction(act)) return <CopilotActionConfirm key={actIdx} action={act} />;
                       const isPrimary = actIdx === 0;
                       const cleanLabel = act.label.replace(/^[^\p{L}\p{N}]+/u, '').trim();
                       const isDeposit = act.actionType === 'DEPOSIT' || cleanLabel.includes('Nạp tiền') || act.url === '#deposit';

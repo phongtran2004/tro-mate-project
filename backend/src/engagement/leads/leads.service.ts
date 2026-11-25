@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import {
   LeadStatus,
+  ListingStatus,
   Prisma,
   UserRole,
   ViewingAppointmentStatus,
@@ -13,6 +14,7 @@ import {
 import { paginate } from '../../common/interfaces/paginated-result.interface';
 import { PrismaService } from '../../prisma/prisma.service';
 import {
+  BookViewingDto,
   CreateAppointmentDto,
   CreateLeadDto,
   EngagementQueryDto,
@@ -400,6 +402,36 @@ export class LeadsService {
     }
 
     return newAppointment;
+  }
+
+  /**
+   * Đặt lịch xem phòng trong một bước (dùng cho trợ lý AI và các nút đặt lịch nhanh): tạo hoặc dùng lại
+   * thông tin liên hệ của người thuê với tin này rồi đặt lịch. Mọi quy tắc về giờ hẹn, trùng lịch và
+   * quyền vẫn do createAppointment kiểm tra, nên không có đường tắt nào bỏ qua chúng.
+   */
+  async bookViewing(userId: string, dto: BookViewingDto) {
+    const listing = await this.prisma.listing.findUnique({
+      where: { id: dto.listingId },
+      select: { status: true, expiredAt: true },
+    });
+    if (!listing) throw new NotFoundException('Tin đăng không tồn tại');
+    const isLive =
+      listing.status === ListingStatus.PUBLISHED && (!listing.expiredAt || listing.expiredAt > new Date());
+    if (!isLive)
+      throw new BadRequestException('Tin đăng này không còn hiển thị nên không thể đặt lịch xem phòng');
+
+    const scheduledAt = new Date(dto.scheduledAt);
+    if (isNaN(scheduledAt.getTime()) || scheduledAt <= new Date())
+      throw new BadRequestException('Thời gian hẹn xem phòng phải ở thời điểm tương lai');
+
+    // Kiểm tra giờ hẹn trước khi tạo thông tin liên hệ, để yêu cầu sai giờ không để lại bản ghi thừa
+    const lead = await this.create(userId, { listingId: dto.listingId });
+    const appointment = await this.createAppointment(userId, {
+      leadId: lead.id,
+      scheduledAt: dto.scheduledAt,
+      note: dto.note,
+    });
+    return { ...appointment, listingId: dto.listingId };
   }
 
   async getBusySlots(listingId: string, dateStr: string) {

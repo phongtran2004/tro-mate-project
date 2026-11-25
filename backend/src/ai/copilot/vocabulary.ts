@@ -147,6 +147,9 @@ export const COMPARE_PHRASES = ['so sanh', 'khac nhau', 'phong nao tot hon', 'ne
 
 export const BOOKING_PHRASES = ['dat lich', 'hen xem', 'di xem', 'xem phong', 'hen lich', 'dat hen'];
 
+/** Người dùng muốn hủy một lịch xem phòng đã đặt. */
+export const CANCEL_BOOKING_PHRASES = ['huy lich', 'huy hen', 'huy cuoc hen', 'huy buoi hen', 'huy dat lich', 'bo lich hen', 'khong di xem nua'];
+
 export const FOLLOW_UP_PHRASES = [
   'the con', 'vay con', 'con o', 'con khu', 'con quan', 'con gan', 'thi sao', 'the thi', 'doi sang',
   'thay bang', 'them dieu kien', 'loc tiep',

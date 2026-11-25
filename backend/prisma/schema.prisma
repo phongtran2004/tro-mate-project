@@ -27,6 +27,12 @@ enum ViewingAppointmentStatus {
   COMPLETED
 }
 
+enum ListingQuestionStatus {
+  OPEN
+  ANSWERED
+  DISMISSED
+}
+
 enum LeadStatus {
   NEW
   CONTACTED
@@ -234,6 +240,9 @@ model User {
   boostHistories      ListingBoostHistory[]
   moderationHistories ListingModerationHistory[]
 
+  listingQuestions ListingQuestion[]
+  listingFaqs      ListingFaq[]
+
   @@index([email])
   @@index([role])
   @@index([status])
@@ -283,6 +292,8 @@ model Property {
   owner       User           @relation(fields: [ownerId], references: [id], onDelete: Restrict)
 
   rooms       Room[]
+
+  faqs        ListingFaq[]
 
   @@index([ownerId])
   @@index([province, district, ward])
@@ -396,6 +407,9 @@ model Listing {
   packagePurchases ListingPackagePurchase[]
   boostHistories   ListingBoostHistory[]
   moderationHistories ListingModerationHistory[]
+
+  questions       ListingQuestion[]
+  faqs            ListingFaq[]
 
   @@index([roomId])
   @@index([posterId])
@@ -835,4 +849,49 @@ model ListingBoostHistory {
   @@index([listingId])
   @@index([userId])
   @@index([createdAt])
+}
+
+// Câu hỏi của người tìm phòng mà tin đăng chưa có thông tin, được chuyển cho chủ trọ trả lời.
+model ListingQuestion {
+  id         String                @id @default(uuid())
+  question   String
+  // Chủ đề của câu hỏi (ví dụ POLICY:PET, GUESTS). "OTHER" là câu hỏi không xếp được vào chủ đề nào.
+  topic      String
+  status     ListingQuestionStatus @default(OPEN)
+  // Câu trả lời riêng cho câu hỏi thuộc chủ đề OTHER; chủ đề khác dùng ListingFaq để trả lời cho mọi người hỏi sau.
+  answer     String?
+  createdAt  DateTime              @default(now())
+  answeredAt DateTime?
+
+  listingId  String
+  listing    Listing               @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  // Người hỏi: tài khoản đã đăng nhập hoặc mã thiết bị ẩn danh. Chủ trọ không nhìn thấy hai trường này.
+  askerId    String?
+  asker      User?                 @relation(fields: [askerId], references: [id], onDelete: SetNull)
+  visitorId  String?
+
+  @@index([listingId, status, topic])
+  @@index([askerId])
+}
+
+// Câu trả lời của chủ trọ cho một chủ đề, dùng lại cho mọi người hỏi sau. Gắn với một tin, hoặc với cả dãy trọ.
+model ListingFaq {
+  id         String    @id @default(uuid())
+  topic      String
+  answer     String
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  posterId   String
+  poster     User      @relation(fields: [posterId], references: [id], onDelete: Cascade)
+
+  listingId  String?
+  listing    Listing?  @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  propertyId String?
+  property   Property? @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@unique([listingId, topic])
+  @@unique([propertyId, topic])
+  @@index([posterId])
 }

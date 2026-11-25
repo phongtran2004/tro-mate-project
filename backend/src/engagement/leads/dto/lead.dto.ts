@@ -57,6 +57,20 @@ export class CreateAppointmentDto {
   @MaxLength(1000)
   note?: string;
 }
+/** Đặt lịch xem phòng trong một bước: không cần tạo thông tin liên hệ trước. */
+export class BookViewingDto {
+  @ApiProperty({ format: 'uuid' })
+  @IsUUID()
+  listingId!: string;
+  @ApiProperty({ example: '2026-09-20T08:30:00.000Z' })
+  @IsDateString()
+  scheduledAt!: string;
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  note?: string;
+}
 export class UpdateAppointmentDto {
   @ApiPropertyOptional({ example: '2026-09-21T08:30:00.000Z' })
   @IsOptional()

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConversationStore } from './conversation-store';
 import { CopilotOrchestrator } from './copilot-orchestrator.service';
 import { Gazetteer } from './gazetteer';
@@ -59,7 +59,12 @@ describe('CopilotOrchestrator', () => {
     };
     prisma = {
       wallet: { findUnique: vi.fn().mockResolvedValue({ balance: 480000 }) },
-      viewingAppointment: { count: vi.fn().mockResolvedValue(0) },
+      viewingAppointment: {
+        count: vi.fn().mockResolvedValue(0),
+        findFirst: vi.fn().mockResolvedValue(null),
+        findMany: vi.fn().mockResolvedValue([]),
+      },
+      lead: { findUnique: vi.fn().mockResolvedValue(null) },
       user: {
         findUnique: vi.fn().mockResolvedValue({
           id: 'owner-1',
@@ -122,6 +127,149 @@ describe('CopilotOrchestrator', () => {
     expect(loggedIn.actions?.[0]).toMatchObject({
       actionType: 'BOOK_APPOINTMENT',
       metadata: { landlord: { phoneNumber: '0912345678' } },
+    });
+  });
+
+  describe('booking a viewing inside the conversation', () => {
+    // Thứ Tư 25/11/2026, 10:00 giờ Việt Nam
+    const NOW = new Date('2026-11-25T03:00:00.000Z');
+    const renter = { userId: 'renter-1' };
+    let sessionId: string;
+    /** Mã tin theo đúng thứ tự trợ lý đã gợi ý: shown[0] là "phòng 1". */
+    let shown: string[];
+
+    beforeEach(async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(NOW);
+      const first = await orchestrator.chat({ message: 'phòng ở Gò Vấp dưới 4 triệu' });
+      sessionId = first.sessionId!;
+      shown = first.suggestedListings!.map((card) => card.id);
+    });
+    afterEach(() => vi.useRealTimers());
+
+    const say = (message: string, caller: { userId?: string } = renter) => orchestrator.chat({ message, sessionId }, caller);
+
+    it('prepares the exact time for confirmation and creates nothing itself', async () => {
+      const reply = await say('đặt lịch xem phòng 1 lúc 5 giờ chiều mai');
+
+      expect(reply.actions?.[0]).toMatchObject({
+        actionType: 'CONFIRM_APPOINTMENT',
+        metadata: { listingId: shown[0], scheduledAt: '2026-11-26T10:00:00.000Z', displayTime: '17:00 thứ Năm 26/11' },
+      });
+      expect(reply.actions?.[1].actionType).toBe('BOOK_APPOINTMENT');
+      expect(reply.message).toContain('17:00 thứ Năm 26/11');
+      expect(reply.message).toContain('Xác nhận');
+    });
+
+    it('books without the words "đặt lịch" when a room and an hour are given', async () => {
+      const reply = await say('phòng 2 lúc 9h sáng thứ bảy');
+      expect(reply.actions?.[0]).toMatchObject({ actionType: 'CONFIRM_APPOINTMENT', metadata: { displayTime: '09:00 thứ Bảy 28/11' } });
+    });
+
+    it('asks for the hour, then understands the short answer', async () => {
+      const asked = await say('đặt lịch xem phòng 1 ngày mai');
+      expect(asked.message).toContain('thứ Năm 26/11');
+      expect(asked.message).toContain('mấy giờ');
+      expect(asked.actions?.[0].actionType).toBe('BOOK_APPOINTMENT');
+
+      const answered = await say('5 giờ chiều');
+      expect(answered.actions?.[0]).toMatchObject({ actionType: 'CONFIRM_APPOINTMENT', metadata: { listingId: shown[0], displayTime: '17:00 thứ Năm 26/11' } });
+    });
+
+    it('asks when, then understands a full day and hour', async () => {
+      await say('đặt lịch xem phòng 2');
+      const answered = await say('9 giờ sáng chủ nhật');
+      expect(answered.actions?.[0]).toMatchObject({ actionType: 'CONFIRM_APPOINTMENT', metadata: { displayTime: '09:00 Chủ nhật 29/11' } });
+    });
+
+    it('says which hour it assumed when the user did not say morning or afternoon', async () => {
+      const reply = await say('đặt lịch xem phòng 1 lúc 5 giờ mai');
+      expect(reply.message).toContain('mình hiểu giờ bạn nêu là 17:00');
+    });
+
+    it('refuses a time that has passed or is outside viewing hours', async () => {
+      const past = await say('đặt lịch xem phòng 1 lúc 8 giờ sáng hôm nay');
+      expect(past.message).toContain('đã qua');
+      expect(past.actions?.some((action) => action.actionType === 'CONFIRM_APPOINTMENT')).toBe(false);
+
+      const late = await say('đặt lịch xem phòng 1 lúc 11 giờ đêm mai');
+      expect(late.message).toContain('ngoài khung giờ');
+    });
+
+    it('offers nearby free hours when the landlord already has a confirmed guest', async () => {
+      prisma.viewingAppointment.findFirst
+        .mockResolvedValueOnce({ id: 'other' }) // 17:00 đã bận
+        .mockResolvedValue(null);
+
+      const reply = await say('đặt lịch xem phòng 1 lúc 5 giờ chiều mai');
+
+      expect(reply.message).toContain('đã có lịch với khách khác');
+      expect(reply.actions?.some((action) => action.actionType === 'CONFIRM_APPOINTMENT')).toBe(false);
+      expect(reply.quickReplies).toEqual(['Phòng 1 lúc 16:00 ngày 26/11', 'Phòng 1 lúc 18:00 ngày 26/11']);
+
+      const picked = await say(reply.quickReplies![1]);
+      expect(picked.actions?.[0]).toMatchObject({ actionType: 'CONFIRM_APPOINTMENT', metadata: { displayTime: '18:00 thứ Năm 26/11' } });
+    });
+
+    it('does not prepare a second booking when one is already confirmed', async () => {
+      prisma.lead.findUnique.mockResolvedValue({
+        id: 'lead-1',
+        appointments: [{ id: 'apt-1', status: 'CONFIRMED', scheduledAt: new Date('2026-11-27T02:00:00.000Z') }],
+      });
+      const reply = await say('đặt lịch xem phòng 1 lúc 5 giờ chiều mai');
+      expect(reply.message).toContain('09:00 thứ Sáu 27/11');
+      expect(reply.actions?.some((action) => action.actionType === 'CONFIRM_APPOINTMENT')).toBe(false);
+    });
+
+    it('tells the user a waiting request will move to the new time', async () => {
+      prisma.lead.findUnique.mockResolvedValue({
+        id: 'lead-1',
+        appointments: [{ id: 'apt-1', status: 'PENDING', scheduledAt: new Date('2026-11-27T02:00:00.000Z') }],
+      });
+      const reply = await say('đặt lịch xem phòng 1 lúc 5 giờ chiều mai');
+      expect(reply.message).toContain('sẽ được đổi sang giờ mới');
+      expect(reply.actions?.[0].actionType).toBe('CONFIRM_APPOINTMENT');
+    });
+
+    it('asks an anonymous user to log in and reads nothing about the landlord', async () => {
+      const reply = await say('đặt lịch xem phòng 1 lúc 5 giờ chiều mai', {});
+      expect(reply.actions?.[0].actionType).toBe('LOGIN');
+      expect(prisma.user.findUnique).not.toHaveBeenCalled();
+      expect(prisma.lead.findUnique).not.toHaveBeenCalled();
+    });
+
+    it('still treats "phòng thứ hai" as the second room', async () => {
+      const reply = await say('đặt lịch xem phòng thứ hai lúc 9h sáng mai');
+      expect(reply.actions?.[0]).toMatchObject({ actionType: 'CONFIRM_APPOINTMENT', metadata: { listingId: shown[1], displayTime: '09:00 thứ Năm 26/11' } });
+    });
+
+    it('a new search is still a search, not a booking', async () => {
+      const reply = await say('phòng dưới 3 triệu ở Gò Vấp');
+      expect(reply.appliedFilters).toEqual(['ở Quận Gò Vấp', 'giá dưới 3 triệu']);
+    });
+  });
+
+  describe('cancelling a viewing', () => {
+    it('lists upcoming viewings with one cancel button each, and cancels nothing itself', async () => {
+      prisma.viewingAppointment.findMany.mockResolvedValue([
+        { id: 'apt-1', status: 'CONFIRMED', scheduledAt: new Date('2026-12-26T10:00:00.000Z'), lead: { listing: { id: 'a', title: 'Phòng a' } } },
+      ]);
+      prisma.viewingAppointment.update = vi.fn();
+
+      const reply = await orchestrator.chat({ message: 'hủy lịch xem phòng' }, { userId: 'renter-1' });
+
+      expect(reply.actions).toHaveLength(1);
+      expect(reply.actions?.[0]).toMatchObject({ actionType: 'CANCEL_APPOINTMENT', metadata: { appointmentId: 'apt-1', listingTitle: 'Phòng a' } });
+      expect(prisma.viewingAppointment.findMany.mock.calls[0][0].where.lead).toEqual({ userId: 'renter-1' });
+      expect(prisma.viewingAppointment.update).not.toHaveBeenCalled();
+    });
+
+    it('says so when there is nothing to cancel, and asks anonymous users to log in', async () => {
+      const none = await orchestrator.chat({ message: 'hủy lịch hẹn' }, { userId: 'renter-1' });
+      expect(none.message).toContain('không có lịch');
+      const anonymous = await orchestrator.chat({ message: 'hủy lịch hẹn' });
+      expect(anonymous.actions?.[0].actionType).toBe('LOGIN');
+      expect(prisma.viewingAppointment.findMany).toHaveBeenCalledTimes(1);
     });
   });
 

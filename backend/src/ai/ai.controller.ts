@@ -21,6 +21,8 @@ import { GenerateListingContentDto } from './dto/generate-listing-content.dto';
 import { CopilotChatDto } from './dto/copilot-chat.dto';
 import { SuggestAmenitiesDto } from './dto/suggest-amenities.dto';
 import { AskListingDto } from './dto/ask-listing.dto';
+import { AnswerListingQuestionDto, DismissListingQuestionDto } from './dto/listing-question.dto';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { ListingQaService } from './listing-qa/listing-qa.service';
 import { IdParamDto } from '../common/dto/id-param.dto';
 import { AmenitySuggestionService } from './amenity/amenity-suggestion.service';
@@ -74,8 +76,43 @@ export class AiController {
   @HttpCode(HttpStatus.OK)
   @Throttle({ default: { limit: 30, ttl: 60000 } })
   @ApiOperation({ summary: 'Hỏi nhanh về một tin đăng; chỉ trả lời bằng thông tin có trong tin' })
-  async askListing(@Param() params: IdParamDto, @Body() dto: AskListingDto) {
-    return this.listingQa.ask(params.id, dto.question);
+  async askListing(@Param() params: IdParamDto, @Body() dto: AskListingDto, @Req() req: Request) {
+    // Biết người hỏi (tài khoản hoặc mã thiết bị ẩn danh) để chuyển câu hỏi cho chủ trọ và báo lại khi có trả lời
+    return this.listingQa.ask(params.id, dto.question, {
+      userId: this.optionalUser.resolveUserId(req),
+      visitorId: readVisitorId(req),
+    });
+  }
+
+  @Public()
+  @Get('listings/:id/answers')
+  @ApiOperation({ summary: 'Các câu trả lời chủ trọ đã cung cấp cho tin này (hiển thị công khai)' })
+  listingAnswers(@Param() params: IdParamDto) {
+    return this.listingQa.publicAnswers(params.id);
+  }
+
+  @Get('listing-questions/mine')
+  @ApiBearerAuth('JWT-auth')
+  @ApiOperation({ summary: 'Câu hỏi của khách đang chờ tôi trả lời, gom theo tin và chủ đề' })
+  myListingQuestions(@CurrentUser('id') userId: string) {
+    return this.listingQa.openQuestionsFor(userId);
+  }
+
+  @Post('listing-questions/answer')
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 30, ttl: 60000 } })
+  @ApiBearerAuth('JWT-auth')
+  @ApiOperation({ summary: 'Chủ trọ trả lời một chủ đề; câu trả lời được dùng lại cho người hỏi sau' })
+  answerListingQuestion(@CurrentUser('id') userId: string, @Body() dto: AnswerListingQuestionDto) {
+    return this.listingQa.answer(userId, dto);
+  }
+
+  @Post('listing-questions/dismiss')
+  @HttpCode(HttpStatus.OK)
+  @ApiBearerAuth('JWT-auth')
+  @ApiOperation({ summary: 'Chủ trọ bỏ qua một chủ đề hoặc một câu hỏi' })
+  dismissListingQuestion(@CurrentUser('id') userId: string, @Body() dto: DismissListingQuestionDto) {
+    return this.listingQa.dismiss(userId, dto);
   }
 
   @Public()

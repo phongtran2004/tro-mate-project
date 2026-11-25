@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { Loader2, MessageCircleQuestion, Send, ShieldAlert } from "lucide-react";
-import { useAskListingMutation, type ListingAnswer } from "@/store/api/aiApi";
+import { useAskListingMutation, useGetListingAnswersQuery, type ListingAnswer } from "@/store/api/aiApi";
 
 const SAMPLE_QUESTIONS = ["Giá điện nước thế nào?", "Cọc bao nhiêu?", "Có cho nuôi thú cưng không?", "Khi nào vào ở được?"];
 
@@ -11,7 +11,10 @@ const BASIS_NOTE: Record<ListingAnswer["basis"], string> = {
   DESCRIPTION: "Trích nguyên văn từ phần mô tả của tin",
   NOT_STATED: "Tin đăng không nêu thông tin này",
   SAFETY: "Lưu ý an toàn",
+  LANDLORD_ANSWER: "Theo câu trả lời của chủ trọ",
 };
+
+const formatDate = (value: string) => new Date(value).toLocaleDateString("vi-VN");
 
 interface ListingQuickAskProps {
   listingId: string;
@@ -25,6 +28,7 @@ interface ListingQuickAskProps {
  */
 export function ListingQuickAsk({ listingId, onContact }: ListingQuickAskProps) {
   const [ask, { isLoading }] = useAskListingMutation();
+  const { data: landlordAnswers = [] } = useGetListingAnswersQuery(listingId);
   const [question, setQuestion] = useState("");
   const [exchanges, setExchanges] = useState<Array<{ question: string; answer?: ListingAnswer; failed?: boolean }>>([]);
 
@@ -48,9 +52,26 @@ export function ListingQuickAsk({ listingId, onContact }: ListingQuickAskProps) 
           Hỏi nhanh về phòng này
         </h2>
         <p className="text-xs text-slate-500 mt-0.5">
-          Câu trả lời chỉ lấy từ nội dung của tin đăng. Điều gì tin không nêu, bạn nên hỏi trực tiếp chủ trọ.
+          Câu trả lời lấy từ nội dung của tin đăng và từ những gì chủ trọ đã trả lời. Điều gì chưa có, câu hỏi của bạn được chuyển cho chủ trọ.
         </p>
       </div>
+
+      {landlordAnswers.length > 0 && (
+        <div className="rounded-lg border border-slate-200">
+          <h3 className="border-b border-slate-100 px-3 py-2 text-xs font-semibold text-slate-900">Chủ trọ đã trả lời</h3>
+          <dl className="divide-y divide-slate-100">
+            {landlordAnswers.map((item) => (
+              <div key={`${item.topic}-${item.question ?? ""}-${item.answeredAt}`} className="px-3 py-2">
+                <dt className="text-xs font-medium text-slate-700">
+                  {item.question ?? `Về ${item.label}`}
+                  <span className="font-normal text-slate-400"> · {formatDate(item.answeredAt)}</span>
+                </dt>
+                <dd className="mt-0.5 text-xs leading-relaxed text-slate-800">{item.answer}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      )}
 
       {exchanges.length === 0 && (
         <div className="flex flex-wrap gap-1.5">
@@ -86,6 +107,11 @@ export function ListingQuickAsk({ listingId, onContact }: ListingQuickAskProps) 
                     {exchange.answer.basis === "SAFETY" && <ShieldAlert className="w-3 h-3" aria-hidden="true" />}
                     {BASIS_NOTE[exchange.answer.basis]}
                   </p>
+                  {exchange.answer.forwarded && (
+                    <p className="mt-1 text-[11px] font-medium text-emerald-700">
+                      Đã chuyển cho chủ trọ{exchange.answer.willNotify ? " · bạn sẽ được báo khi có trả lời" : ""}
+                    </p>
+                  )}
                   {exchange.answer.suggestContact && onContact && (
                     <button
                       type="button"

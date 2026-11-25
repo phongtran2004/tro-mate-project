@@ -2,6 +2,7 @@ import { RentalType, RoomType } from '@prisma/client';
 import { suggestFromText } from '../amenity/amenity-suggester';
 import { findAccentedPhrase, formatVnd, hasAnyPhrase, tokenize, toWords } from '../copilot/text';
 import { AMENITY_GROUPS, POLICIES, ROOM_TYPE_LABEL } from '../copilot/vocabulary';
+import { detectExtraTopic } from './question-topics';
 
 /**
  * Hỏi đáp nhanh về MỘT tin đăng.
@@ -41,6 +42,10 @@ export interface ListingAnswer {
   basis: AnswerBasis;
   /** Các chủ đề nhận ra trong câu hỏi. */
   topics: string[];
+  /** Các chủ đề được hỏi mà tin không có thông tin: đây là những gì cần chủ trọ trả lời. */
+  unknownTopics: string[];
+  /** Từng phần của câu trả lời theo chủ đề, để ghép với câu trả lời của chủ trọ. */
+  parts: { key: string; text: string; known: boolean }[];
   /** true khi nên mời người dùng liên hệ chủ trọ để biết thêm. */
   suggestContact: boolean;
 }
@@ -225,7 +230,7 @@ export function answerListingQuestion(question: string, facts: ListingFacts, now
   const words = toWords(question);
 
   if (hasAnyPhrase(words, UNSAFE_PHRASES)) {
-    return { answer: SAFETY_ANSWER, basis: 'SAFETY', topics: ['SAFETY'], suggestContact: false };
+    return { answer: SAFETY_ANSWER, basis: 'SAFETY', topics: ['SAFETY'], unknownTopics: [], parts: [], suggestContact: false };
   }
 
   const parts: { key: string; text: string; known: boolean }[] = [...amenityAnswers(question, facts), ...policyAnswers(question, facts)];
@@ -251,6 +256,8 @@ export function answerListingQuestion(question: string, facts: ListingFacts, now
       answer: anyUnknown ? `${answer} ${CONTACT_HINT}` : answer,
       basis: allUnknown ? 'NOT_STATED' : 'LISTING_DATA',
       topics: parts.map((part) => part.key),
+      unknownTopics: parts.filter((part) => !part.known).map((part) => part.key),
+      parts,
       suggestContact: anyUnknown,
     };
   }
@@ -261,6 +268,8 @@ export function answerListingQuestion(question: string, facts: ListingFacts, now
       answer: `Mô tả của tin có ghi: "${quote}". Đây là nguyên văn lời của người đăng; nếu cần rõ hơn bạn hãy hỏi chủ trọ.`,
       basis: 'DESCRIPTION',
       topics: ['DESCRIPTION'],
+      unknownTopics: [],
+      parts: [],
       suggestContact: true,
     };
   }
@@ -269,6 +278,8 @@ export function answerListingQuestion(question: string, facts: ListingFacts, now
     answer: `Tin đăng không có thông tin về điều bạn hỏi. ${CONTACT_HINT}`,
     basis: 'NOT_STATED',
     topics: [],
+    unknownTopics: [detectExtraTopic(question)],
+    parts: [],
     suggestContact: true,
   };
 }

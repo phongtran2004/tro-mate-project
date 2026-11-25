@@ -302,6 +302,19 @@ export const leadApi = baseApi.injectEndpoints({
       invalidatesTags: ['Appointment', 'Lead'],
     }),
 
+    /** Đặt lịch xem phòng trong một bước (trợ lý AI dùng sau khi người dùng xác nhận). */
+    quickBookViewing: builder.mutation<
+      any,
+      { listingId: string; scheduledAt: string; note?: string }
+    >({
+      query: (body) => ({
+        url: '/appointments/quick',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['Appointment', 'Lead'],
+    }),
+
     updateAppointment: builder.mutation<
       any,
       { id: string; status?: string; scheduledAt?: string; note?: string }
@@ -335,6 +348,7 @@ export const {
   useGetMyAppointmentsQuery,
   useCreateAppointmentMutation,
   useUpdateAppointmentMutation,
+  useQuickBookViewingMutation,
   useGetBusySlotsQuery,
 } = leadApi;
 

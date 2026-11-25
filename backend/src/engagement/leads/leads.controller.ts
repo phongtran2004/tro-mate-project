@@ -14,6 +14,7 @@ import { RequirePhoneVerification } from '../../auth/decorators/require-phone-ve
 import { RequestUser } from '../../auth/interfaces/jwt-payload.interface';
 import { IdParamDto } from '../../common/dto/id-param.dto';
 import {
+  BookViewingDto,
   CreateAppointmentDto,
   CreateLeadDto,
   EngagementQueryDto,
@@ -74,6 +75,12 @@ export class LeadsController {
     @Body() dto: CreateAppointmentDto,
   ) {
     return this.service.createAppointment(id, dto);
+  }
+  @RequirePhoneVerification()
+  @Post('appointments/quick')
+  @ApiOperation({ summary: 'Book a viewing for a listing in one step (creates the lead if needed)' })
+  bookViewing(@CurrentUser('id') id: string, @Body() dto: BookViewingDto) {
+    return this.service.bookViewing(id, dto);
   }
   @Patch('appointments/:id')
   @ApiOperation({ summary: 'Update appointment status or schedule' })

@@ -12,7 +12,7 @@ import {
   toInsightRooms,
 } from './answer-composer';
 import { ConversationStore } from './conversation-store';
-import { ConversationState, SearchSlots, Understanding } from './copilot.types';
+import { ConversationState, PendingBooking, SearchSlots, Understanding } from './copilot.types';
 import { ListingSnapshot, ListingSnapshotService } from '../../discovery/snapshot/listing-snapshot.service';
 import { CopilotLlmService } from './copilot-llm.service';
 import { placeKey } from './gazetteer';
@@ -27,6 +27,24 @@ import {
   understandByRules,
   UnderstandingContext,
 } from './understanding';
+import {
+  describeDay,
+  describeViewingTime,
+  EARLIEST_HOUR,
+  LATEST_HOUR,
+  MAX_DAYS_AHEAD,
+  parseViewingTime,
+  resolveViewingTime,
+  ViewingTimeProblem,
+} from './viewing-time';
+
+/** Hai lịch đã xác nhận của hai khách khác nhau trên cùng một tin phải cách nhau ít nhất chừng này. */
+const SLOT_BUFFER_MS = 30 * 60 * 1000;
+const HOUR_QUICK_REPLIES = ['9 giờ sáng', '2 giờ chiều', '5 giờ chiều', '7 giờ tối'];
+const APPOINTMENT_STATUS_LABEL: Record<string, string> = {
+  PENDING: 'chờ chủ trọ xác nhận',
+  CONFIRMED: 'đã được xác nhận',
+};
 
 export interface CopilotCaller {
   userId?: string;
@@ -36,7 +54,7 @@ export interface CopilotCaller {
 
 const GREETING_MESSAGE = `Chào bạn, mình là trợ lý AI của Trọ Mate. Bạn có thể nhắn cho mình nhu cầu bằng lời thường, ví dụ: **"phòng gần IUH dưới 3 triệu có máy lạnh"**.
 
-Mình tìm phòng theo khu vực, mốc địa điểm, giá, diện tích, loại phòng và tiện ích; lọc tiếp theo ngữ cảnh; so sánh các phòng; mở form đặt lịch xem phòng; và hướng dẫn cách dùng Trọ Mate.`;
+Mình tìm phòng theo khu vực, mốc địa điểm, giá, diện tích, loại phòng và tiện ích; lọc tiếp theo ngữ cảnh; so sánh các phòng; soạn lịch xem phòng để bạn xác nhận (ví dụ \"đặt lịch xem phòng 1 lúc 5 giờ chiều mai\"); hủy lịch; và hướng dẫn cách dùng Trọ Mate.`;
 
 const GUARDRAIL_MESSAGE =
   'Mình không thể chia sẻ thông tin về cấu hình, khóa bí mật hay hướng dẫn nội bộ của hệ thống. Mình sẵn sàng giúp bạn tìm phòng trọ hoặc giải đáp cách dùng Trọ Mate.';
@@ -83,6 +101,8 @@ export class CopilotOrchestrator {
       hasPreviousSearch: Boolean(state),
       latitude,
       longitude,
+      shownCount: state?.shown.length ?? 0,
+      hasPendingBooking: Boolean(state?.pendingBooking),
     };
     const understanding = await this.understand(message, dto, state, context, snapshot, caller.abortSignal);
     this.logger.debug(`[${understanding.source}] ${understanding.intent} ${JSON.stringify(understanding.slots)}`);
@@ -149,7 +169,9 @@ export class CopilotOrchestrator {
       case 'COMPARE':
         return this.handleCompare(understanding, turn.state, turn.snapshot);
       case 'BOOK_VIEWING':
-        return this.handleBooking(understanding, turn.state, turn.snapshot, turn.caller.userId);
+        return this.handleBooking(message, understanding, turn);
+      case 'CANCEL_VIEWING':
+        return this.handleCancel(turn.caller.userId);
       case 'ACCOUNT':
         return this.handleAccount(understanding, turn.caller.userId);
       case 'FAQ': {
@@ -347,23 +369,44 @@ export class CopilotOrchestrator {
     };
   }
 
+  /**
+   * Đặt lịch xem phòng ngay trong hội thoại. Trợ lý chỉ SOẠN yêu cầu (phòng nào, lúc nào) và kiểm tra
+   * trước những gì kiểm tra được; lịch chỉ được tạo khi người dùng bấm nút xác nhận, qua đúng API đặt
+   * lịch thông thường. Trợ lý không tự thay người dùng gửi yêu cầu cho chủ trọ.
+   */
   private async handleBooking(
+    message: string,
     understanding: Understanding,
-    state: ConversationState | undefined,
-    snapshot: ListingSnapshot,
-    userId?: string,
+    turn: { sessionId: string; state?: ConversationState; snapshot: ListingSnapshot; caller: CopilotCaller },
+    now: Date = new Date(),
   ): Promise<CopilotChatResponse> {
+    const { state, snapshot } = turn;
+    const userId = turn.caller.userId;
     const available = this.shownListings(state, snapshot);
-    const target = available.find((item) => item.index === understanding.roomRefs[0]);
+    const pending = state?.pendingBooking;
+    const target =
+      available.find((item) => item.index === understanding.roomRefs[0]) ??
+      (understanding.roomRefs.length === 0
+        ? available.find((item) => item.listing.id === pending?.listingId) ?? (available.length === 1 ? available[0] : undefined)
+        : undefined);
     if (!target) {
       return {
-        message: 'Mình chưa xác định được bạn muốn xem phòng nào. Bạn nhắn theo số thứ tự phòng mình vừa gợi ý nhé, ví dụ "đặt lịch xem phòng 1".',
+        message: 'Mình chưa xác định được bạn muốn xem phòng nào. Bạn nhắn theo số thứ tự phòng mình vừa gợi ý nhé, ví dụ "đặt lịch xem phòng 1 lúc 5 giờ chiều mai".',
         suggestedListings: [],
         quickReplies: available.slice(0, 3).map((item) => `Đặt lịch xem phòng ${item.index}`),
       };
     }
+
     const card = this.toCard({ listing: target.listing, exact: true, notes: [] });
+    const samePending = pending?.listingId === target.listing.id ? pending : undefined;
+    const parsed = understanding.viewingTime ?? parseViewingTime(message, now);
+    const day = parsed.day ?? samePending?.day;
+    const remember = (booking: PendingBooking | undefined) => {
+      if (state) this.store.set(turn.sessionId, { slots: state.slots, shown: state.shown, pendingBooking: booking });
+    };
+
     if (!userId) {
+      remember({ listingId: target.listing.id, index: target.index, day });
       return {
         message: `Để đặt lịch xem **${target.listing.title}**, bạn cần đăng nhập trước. Sau khi đăng nhập, nhắn lại "đặt lịch xem phòng ${target.index}" là được.`,
         suggestedListings: [card],
@@ -374,13 +417,109 @@ export class CopilotOrchestrator {
       return { message: 'Đây là tin đăng của chính bạn nên không cần đặt lịch xem phòng.', suggestedListings: [card] };
     }
 
+    const formAction = await this.bookingFormAction(target, parsed.clock ? 'Chọn ngày giờ khác' : `Chọn ngày giờ xem phòng ${target.index}`);
+    const price = `${formatVnd(target.listing.rentalPrice)}/tháng`;
+
+    // Chưa có giờ: hỏi lại thay vì tự chọn giờ thay người dùng
+    if (!parsed.clock) {
+      remember({ listingId: target.listing.id, index: target.index, day });
+      return {
+        message: day
+          ? `Bạn muốn xem **${target.listing.title}** (${price}) vào **${describeDay(day)}** lúc mấy giờ? Nhắn giờ cho mình, ví dụ "5 giờ chiều".`
+          : `Bạn muốn xem **${target.listing.title}** (${price}) lúc nào? Nhắn cho mình ngày giờ, ví dụ "5 giờ chiều mai", hoặc bấm nút bên dưới để chọn trên lịch.`,
+        suggestedListings: [card],
+        actions: [formAction],
+        quickReplies: day ? HOUR_QUICK_REPLIES : ['5 giờ chiều mai', '9 giờ sáng thứ bảy', '10 giờ sáng chủ nhật'],
+      };
+    }
+
+    const resolved = resolveViewingTime({ day, clock: parsed.clock }, now)!;
+    if (resolved.problem) {
+      remember({ listingId: target.listing.id, index: target.index });
+      return {
+        message: this.timeProblemMessage(resolved.problem, resolved.at),
+        suggestedListings: [card],
+        actions: [formAction],
+        quickReplies: ['5 giờ chiều mai', '9 giờ sáng thứ bảy'],
+      };
+    }
+
+    const when = describeViewingTime(resolved.at);
+    const mine = await this.prisma.lead.findUnique({
+      where: { userId_listingId: { userId, listingId: target.listing.id } },
+      select: {
+        id: true,
+        appointments: {
+          where: { status: { in: ['PENDING', 'CONFIRMED'] }, scheduledAt: { gt: now } },
+          orderBy: { scheduledAt: 'asc' },
+          select: { id: true, status: true, scheduledAt: true },
+        },
+      },
+    });
+    const confirmed = mine?.appointments.find((item) => item.status === 'CONFIRMED');
+    if (confirmed) {
+      remember(undefined);
+      return {
+        message: `Bạn đã có lịch xem **${target.listing.title}** lúc **${describeViewingTime(confirmed.scheduledAt)}** và chủ trọ đã xác nhận. Muốn đổi giờ, bạn hủy lịch này rồi đặt lại, hoặc liên hệ trực tiếp chủ trọ.`,
+        suggestedListings: [card],
+        actions: [{ label: 'Xem lịch hẹn của tôi', actionType: 'NAVIGATE', url: '/quan-ly/lich-hen', icon: 'calendar' }],
+        quickReplies: ['Hủy lịch xem phòng'],
+      };
+    }
+
+    if (await this.slotTaken(target.listing.id, resolved.at, mine?.id)) {
+      const alternatives = await this.freeSlotsNear(target.listing.id, resolved.at, mine?.id, now);
+      remember({ listingId: target.listing.id, index: target.index });
+      return {
+        message: alternatives.length
+          ? `Lúc **${when}** chủ trọ đã có lịch với khách khác. Các giờ gần đó còn trống: ${alternatives.map((slot) => `**${describeViewingTime(slot)}**`).join(', ')}. Bạn chọn một giờ nhé.`
+          : `Lúc **${when}** chủ trọ đã có lịch với khách khác. Bạn chọn một giờ khác giúp mình nhé.`,
+        suggestedListings: [card],
+        actions: [formAction],
+        quickReplies: alternatives.map((slot) => `Phòng ${target.index} lúc ${this.replyTime(slot)}`),
+      };
+    }
+
+    const waiting = mine?.appointments.find((item) => item.status === 'PENDING');
+    const notes: string[] = [];
+    if (parsed.assumedPeriod) notes.push(`mình hiểu giờ bạn nêu là ${describeViewingTime(resolved.at).slice(0, 5)}`);
+    if (resolved.assumedDay) notes.push('bạn không nêu ngày nên mình lấy lần gần nhất');
+    remember(undefined);
+    return {
+      message: [
+        `Mình đã soạn yêu cầu xem **${target.listing.title}** (${price}) lúc **${when}**${notes.length ? ` (${notes.join('; ')})` : ''}.`,
+        waiting
+          ? `Yêu cầu đang chờ của bạn lúc ${describeViewingTime(waiting.scheduledAt)} sẽ được đổi sang giờ mới.`
+          : '',
+        'Bấm **Xác nhận** để gửi cho chủ trọ. Lịch chỉ chốt sau khi chủ trọ đồng ý, và bạn sẽ được nhắc trước giờ hẹn.',
+      ].filter(Boolean).join(' '),
+      suggestedListings: [card],
+      actions: [
+        {
+          label: `Xác nhận đặt lịch ${when}`,
+          actionType: 'CONFIRM_APPOINTMENT',
+          icon: 'calendar-check',
+          metadata: {
+            listingId: target.listing.id,
+            listingTitle: target.listing.title,
+            scheduledAt: resolved.at.toISOString(),
+            displayTime: when,
+          },
+        },
+        formAction,
+      ],
+    };
+  }
+
+  /** Nút mở form đặt lịch đầy đủ (chọn ngày giờ trên lịch, xem số điện thoại chủ trọ). */
+  private async bookingFormAction(target: { index: number; listing: ListingCandidate }, label: string): Promise<ChatActionItem> {
     // Số điện thoại chủ trọ chỉ được đọc cho người đã đăng nhập, đúng như ở trang chi tiết tin
     const poster = await this.prisma.user.findUnique({
       where: { id: target.listing.posterId },
       select: { id: true, fullName: true, avatarUrl: true, phoneNumber: { select: { number: true } } },
     });
-    const action: ChatActionItem = {
-      label: `Chọn ngày giờ xem phòng ${target.index}`,
+    return {
+      label,
       actionType: 'BOOK_APPOINTMENT',
       icon: 'calendar',
       metadata: {
@@ -394,10 +533,102 @@ export class CopilotOrchestrator {
         },
       },
     };
+  }
+
+  private timeProblemMessage(problem: ViewingTimeProblem, at: Date): string {
+    const when = describeViewingTime(at);
+    switch (problem) {
+      case 'PAST':
+        return `**${when}** đã qua rồi. Bạn chọn một thời điểm sắp tới giúp mình nhé.`;
+      case 'TOO_SOON':
+        return `**${when}** gần quá, chủ trọ khó kịp xác nhận. Bạn chọn giờ cách hiện tại ít nhất 30 phút nhé.`;
+      case 'OUTSIDE_HOURS':
+        return `**${when}** nằm ngoài khung giờ xem phòng thông thường (${EARLIEST_HOUR}:00 đến ${LATEST_HOUR}:00). Bạn chọn một giờ trong khung này nhé.`;
+      default:
+        return `**${when}** xa quá. Mình chỉ soạn lịch trong vòng ${MAX_DAYS_AHEAD} ngày tới, vì sau đó phòng có thể đã được thuê.`;
+    }
+  }
+
+  /** Chủ trọ đã có lịch ĐÃ XÁC NHẬN với khách khác quanh thời điểm này hay chưa. */
+  private async slotTaken(listingId: string, at: Date, ownLeadId?: string): Promise<boolean> {
+    const clash = await this.prisma.viewingAppointment.findFirst({
+      where: {
+        status: 'CONFIRMED',
+        scheduledAt: { gte: new Date(at.getTime() - SLOT_BUFFER_MS), lte: new Date(at.getTime() + SLOT_BUFFER_MS) },
+        lead: { listingId },
+        ...(ownLeadId ? { leadId: { not: ownLeadId } } : {}),
+      },
+      select: { id: true },
+    });
+    return Boolean(clash);
+  }
+
+  /** Tối đa hai giờ trống gần giờ người dùng muốn (sau 1 giờ, trước 1 giờ, sau 2 giờ). */
+  private async freeSlotsNear(listingId: string, at: Date, ownLeadId: string | undefined, now: Date): Promise<Date[]> {
+    const free: Date[] = [];
+    for (const offsetHours of [1, -1, 2]) {
+      const candidate = new Date(at.getTime() + offsetHours * 60 * 60 * 1000);
+      const shifted = new Date(candidate.getTime() + 7 * 60 * 60 * 1000);
+      const check = resolveViewingTime(
+        {
+          day: { year: shifted.getUTCFullYear(), month: shifted.getUTCMonth() + 1, day: shifted.getUTCDate() },
+          clock: { hour: shifted.getUTCHours(), minute: shifted.getUTCMinutes() },
+        },
+        now,
+      );
+      if (!check || check.problem) continue;
+      if (await this.slotTaken(listingId, candidate, ownLeadId)) continue;
+      free.push(candidate);
+      if (free.length === 2) break;
+    }
+    return free.sort((a, b) => a.getTime() - b.getTime());
+  }
+
+  /** "18:00 ngày 26/11": dạng mà bộ đọc thời gian hiểu lại được khi người dùng bấm gợi ý. */
+  private replyTime(at: Date): string {
+    const text = describeViewingTime(at);
+    return `${text.slice(0, 5)} ngày ${text.slice(-5)}`;
+  }
+
+  private upcomingViewings(userId: string, now: Date = new Date()) {
+    return this.prisma.viewingAppointment.findMany({
+      where: { status: { in: ['PENDING', 'CONFIRMED'] }, scheduledAt: { gte: now }, lead: { userId } },
+      orderBy: { scheduledAt: 'asc' },
+      take: 3,
+      select: { id: true, status: true, scheduledAt: true, lead: { select: { listing: { select: { id: true, title: true } } } } },
+    });
+  }
+
+  /** Hủy lịch xem phòng: liệt kê các lịch sắp tới, mỗi lịch một nút; hủy chỉ diễn ra khi người dùng bấm. */
+  private async handleCancel(userId?: string): Promise<CopilotChatResponse> {
+    if (!userId) {
+      return {
+        message: 'Lịch hẹn là thông tin riêng của tài khoản. Bạn đăng nhập rồi nhắn lại "hủy lịch xem phòng" nhé.',
+        suggestedListings: [],
+        actions: [{ label: 'Đăng nhập', actionType: 'LOGIN', url: '#login', icon: 'log-in' }],
+      };
+    }
+    const upcoming = await this.upcomingViewings(userId);
+    if (upcoming.length === 0) {
+      return { message: 'Bạn không có lịch xem phòng nào sắp tới để hủy.', suggestedListings: [], quickReplies: DEFAULT_QUICK_REPLIES };
+    }
+    const lines = upcoming.map(
+      (item) => `- **${describeViewingTime(item.scheduledAt)}** · ${item.lead.listing.title} (${APPOINTMENT_STATUS_LABEL[item.status] ?? item.status})`,
+    );
     return {
-      message: `Mình đã chuẩn bị form đặt lịch cho **${target.listing.title}** (${formatVnd(target.listing.rentalPrice)}/tháng). Bạn bấm nút bên dưới để chọn ngày giờ và xác nhận; lịch chỉ được gửi cho chủ trọ sau khi bạn xác nhận.`,
-      suggestedListings: [card],
-      actions: [action],
+      message: `Lịch xem phòng sắp tới của bạn:\n${lines.join('\n')}\n\nBạn bấm vào lịch muốn hủy. Chủ trọ sẽ được báo ngay.`,
+      suggestedListings: [],
+      actions: upcoming.map((item) => ({
+        label: `Hủy lịch ${describeViewingTime(item.scheduledAt)}`,
+        actionType: 'CANCEL_APPOINTMENT' as const,
+        icon: 'calendar-x',
+        metadata: {
+          appointmentId: item.id,
+          listingId: item.lead.listing.id,
+          listingTitle: item.lead.listing.title,
+          displayTime: describeViewingTime(item.scheduledAt),
+        },
+      })),
     };
   }
 
@@ -421,6 +652,16 @@ export class CopilotOrchestrator {
         }),
       ]);
       const parts = [`Bạn có **${asRenter} lịch xem phòng** sắp tới với vai trò người thuê.`];
+      if (asRenter > 0) {
+        const upcoming = await this.upcomingViewings(userId);
+        parts.push(
+          '\n' +
+            upcoming
+              .map((item) => `- **${describeViewingTime(item.scheduledAt)}** · ${item.lead.listing.title} (${APPOINTMENT_STATUS_LABEL[item.status] ?? item.status})`)
+              .join('\n') +
+            '\n',
+        );
+      }
       if (asLandlord > 0) parts.push(`Có **${asLandlord} lịch hẹn** khách đặt xem phòng của bạn.`);
       return {
         message: parts.join(' '),

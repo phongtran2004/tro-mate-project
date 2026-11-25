@@ -22,7 +22,10 @@ export interface GenerateListingContentResponse {
 
 export interface ChatActionItem {
   label: string;
-  actionType: 'NAVIGATE' | 'OPEN_GPS' | 'LOGIN' | 'REGISTER' | 'DEPOSIT' | 'BOOK_APPOINTMENT' | 'CALL' | 'ZALO' | 'OPEN_MODAL';
+  actionType:
+    | 'NAVIGATE' | 'OPEN_GPS' | 'LOGIN' | 'REGISTER' | 'DEPOSIT' | 'BOOK_APPOINTMENT' | 'CALL' | 'ZALO' | 'OPEN_MODAL'
+    // Việc trợ lý đã soạn sẵn, chỉ thực hiện khi người dùng bấm xác nhận
+    | 'CONFIRM_APPOINTMENT' | 'CANCEL_APPOINTMENT';
   url?: string;
   icon?: string;
   metadata?: Record<string, any>;
@@ -65,9 +68,35 @@ export interface CopilotChatResponse {
 export interface ListingAnswer {
   answer: string;
   /** Nguồn của câu trả lời: dữ liệu của tin, trích mô tả, tin không nêu, hoặc cảnh báo an toàn. */
-  basis: 'LISTING_DATA' | 'DESCRIPTION' | 'NOT_STATED' | 'SAFETY';
+  basis: 'LISTING_DATA' | 'DESCRIPTION' | 'NOT_STATED' | 'SAFETY' | 'LANDLORD_ANSWER';
   topics: string[];
   suggestContact: boolean;
+  /** Câu hỏi đã được chuyển cho chủ trọ vì tin chưa có thông tin. */
+  forwarded?: boolean;
+  /** Người hỏi sẽ được báo khi chủ trọ trả lời (đã đăng nhập). */
+  willNotify?: boolean;
+}
+
+/** Câu trả lời chủ trọ đã cung cấp cho một tin, hiển thị công khai. */
+export interface PublicListingAnswer {
+  topic: string;
+  label: string;
+  question?: string;
+  answer: string;
+  answeredAt: string;
+}
+
+/** Nhóm câu hỏi của khách đang chờ chủ trọ trả lời. */
+export interface OpenQuestionGroup {
+  listingId: string;
+  listingTitle: string;
+  propertyName: string | null;
+  topic: string;
+  topicLabel: string;
+  count: number;
+  samples: string[];
+  latestAt: string;
+  questionId?: string;
 }
 
 export interface AmenitySuggestion {
@@ -115,6 +144,38 @@ export const aiApi = baseApi.injectEndpoints({
       }),
     }),
 
+    /** Các câu trả lời chủ trọ đã cung cấp cho tin này. */
+    getListingAnswers: builder.query<PublicListingAnswer[], string>({
+      query: (listingId) => `/ai/listings/${listingId}/answers`,
+      transformResponse: (response: any) => response?.data ?? response ?? [],
+      providesTags: (_result, _error, listingId) => [{ type: 'ListingQuestion', id: listingId }],
+    }),
+
+    /** Câu hỏi của khách đang chờ tôi (chủ trọ) trả lời. */
+    getMyListingQuestions: builder.query<OpenQuestionGroup[], void>({
+      query: () => '/ai/listing-questions/mine',
+      transformResponse: (response: any) => response?.data ?? response ?? [],
+      providesTags: [{ type: 'ListingQuestion', id: 'MINE' }],
+    }),
+
+    answerListingQuestion: builder.mutation<
+      { answered: number; notified: number },
+      { listingId: string; topic: string; answer: string; applyToProperty?: boolean; questionId?: string }
+    >({
+      query: (body) => ({ url: '/ai/listing-questions/answer', method: 'POST', body }),
+      transformResponse: (response: any) => response?.data ?? response,
+      invalidatesTags: (_result, _error, { listingId }) => [
+        { type: 'ListingQuestion', id: 'MINE' },
+        { type: 'ListingQuestion', id: listingId },
+      ],
+    }),
+
+    dismissListingQuestion: builder.mutation<{ dismissed: number }, { listingId: string; topic: string; questionId?: string }>({
+      query: (body) => ({ url: '/ai/listing-questions/dismiss', method: 'POST', body }),
+      transformResponse: (response: any) => response?.data ?? response,
+      invalidatesTags: [{ type: 'ListingQuestion', id: 'MINE' }],
+    }),
+
     copilotChat: builder.mutation<
       { success: boolean; data: CopilotChatResponse },
       CopilotChatRequest
@@ -135,4 +196,8 @@ export const {
   useCopilotChatMutation,
   useSuggestAmenitiesMutation,
   useAskListingMutation,
+  useGetListingAnswersQuery,
+  useGetMyListingQuestionsQuery,
+  useAnswerListingQuestionMutation,
+  useDismissListingQuestionMutation,
 } = aiApi;

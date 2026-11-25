@@ -340,6 +340,37 @@ describe('LeadsService - Viewing Appointments', () => {
     });
   });
 
+  describe('bookViewing', () => {
+    const future = () => new Date(Date.now() + 86400000).toISOString();
+
+    it('refuses a listing that is no longer shown, without creating a lead', async () => {
+      prisma.listing = { findUnique: vi.fn().mockResolvedValue({ status: 'HIDDEN', expiredAt: null }) };
+      await expect(service.bookViewing('renter-1', { listingId: 'l1', scheduledAt: future() })).rejects.toThrow(BadRequestException);
+      expect(prisma.lead.upsert).not.toHaveBeenCalled();
+    });
+
+    it('refuses a past time before creating a lead', async () => {
+      prisma.listing = { findUnique: vi.fn().mockResolvedValue({ status: 'PUBLISHED', expiredAt: null }) };
+      await expect(
+        service.bookViewing('renter-1', { listingId: 'l1', scheduledAt: new Date(Date.now() - 1000).toISOString() }),
+      ).rejects.toThrow(BadRequestException);
+      expect(prisma.lead.upsert).not.toHaveBeenCalled();
+    });
+
+    it('creates the lead then books through the normal appointment rules', async () => {
+      prisma.listing = { findUnique: vi.fn().mockResolvedValue({ status: 'PUBLISHED', expiredAt: null, posterId: 'owner-1' }) };
+      const create = vi.spyOn(service, 'create').mockResolvedValue({ id: 'lead-9' } as any);
+      const book = vi.spyOn(service, 'createAppointment').mockResolvedValue({ id: 'apt-9', status: 'PENDING' } as any);
+      const scheduledAt = future();
+
+      const result = await service.bookViewing('renter-1', { listingId: 'l1', scheduledAt, note: 'Đi 2 người' });
+
+      expect(create).toHaveBeenCalledWith('renter-1', { listingId: 'l1' });
+      expect(book).toHaveBeenCalledWith('renter-1', { leadId: 'lead-9', scheduledAt, note: 'Đi 2 người' });
+      expect(result).toMatchObject({ id: 'apt-9', status: 'PENDING', listingId: 'l1' });
+    });
+  });
+
   describe('getBusySlots', () => {
     it('should throw BadRequestException if date is invalid', async () => {
       await expect(

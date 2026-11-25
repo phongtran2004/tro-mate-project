@@ -29,6 +29,7 @@ import { hasAnyPhrase, normalizeVi, toWords } from './text';
 import {
   AMENITY_BY_KEY,
   BOOKING_PHRASES,
+  CANCEL_BOOKING_PHRASES,
   COMPARE_PHRASES,
   FOLLOW_UP_PHRASES,
   GREETING_PHRASES,
@@ -37,6 +38,7 @@ import {
   SEARCH_CUE_PHRASES,
   SECURITY_PHRASES,
 } from './vocabulary';
+import { parseViewingTime } from './viewing-time';
 
 export interface UnderstandingContext {
   gazetteer: Gazetteer;
@@ -44,6 +46,11 @@ export interface UnderstandingContext {
   hasPreviousSearch: boolean;
   latitude?: number;
   longitude?: number;
+  /** Số phòng đang hiển thị ở lượt gợi ý gần nhất. */
+  shownCount?: number;
+  /** Đang soạn dở một yêu cầu đặt lịch (đã biết phòng, chờ ngày giờ). */
+  hasPendingBooking?: boolean;
+  now?: Date;
 }
 
 const WALLET_PHRASES = ['so du', 'vi cua toi', 'vi toi con', 'con bao nhieu tien', 'tien trong vi', 'so du vi'];
@@ -160,7 +167,14 @@ export function understandByRules(message: string, context: UnderstandingContext
   const isHowTo = hasAnyPhrase(words, HOW_TO_PHRASES);
   const knowledge = findKnowledge(message);
   const compareRefs = detectRoomRefs(message, true);
-  const roomRefs = detectRoomRefs(message);
+  const viewingTime = parseViewingTime(message, context.now ?? new Date());
+  // "thứ hai", "thứ ba" vừa là thứ trong tuần vừa là số thứ tự phòng. Khi câu dùng chúng để chỉ ngày,
+  // chỉ giữ số phòng nếu người dùng còn ghi rõ bằng chữ số ("phòng 2 thứ hai tuần sau").
+  const digitRefs = new Set([...words.matchAll(/(?:phong|can|cai|tin)(?: so)? (\d)(?= |$)/g)].map((m) => Number(m[1])));
+  const roomRefs = detectRoomRefs(message).filter((n) => !viewingTime.weekdayOrdinals.includes(n) || digitRefs.has(n));
+  const hasWhen = Boolean(viewingTime.clock || viewingTime.day);
+  const saysBooking = hasAnyPhrase(words, BOOKING_PHRASES);
+  const canInferRoom = Boolean(context.hasPendingBooking) || context.shownCount === 1;
 
   let intent: CopilotIntent;
   let accountTopic: Understanding['accountTopic'];
@@ -168,7 +182,18 @@ export function understandByRules(message: string, context: UnderstandingContext
     intent = 'OUT_OF_SCOPE';
   } else if (hasAnyPhrase(words, COMPARE_PHRASES) && context.hasPreviousSearch) {
     intent = 'COMPARE';
-  } else if (hasAnyPhrase(words, BOOKING_PHRASES) && roomRefs.length > 0 && context.hasPreviousSearch) {
+  } else if (hasAnyPhrase(words, CANCEL_BOOKING_PHRASES) && !isHowTo) {
+    intent = 'CANCEL_VIEWING';
+  } else if (saysBooking && roomRefs.length > 0 && context.hasPreviousSearch) {
+    intent = 'BOOK_VIEWING';
+  } else if (saysBooking && canInferRoom && !isHowTo && !hasConstraint) {
+    // Chỉ có một phòng đang được nói tới thì "đặt lịch xem phòng" không cần nêu số thứ tự
+    intent = 'BOOK_VIEWING';
+  } else if (context.hasPendingBooking && hasWhen && !hasConstraint) {
+    // Trả lời câu "bạn muốn xem lúc mấy giờ?": "5 giờ chiều mai"
+    intent = 'BOOK_VIEWING';
+  } else if (roomRefs.length > 0 && viewingTime.clock && context.hasPreviousSearch && !hasConstraint) {
+    // "phòng 2 lúc 5 giờ chiều mai": có phòng và có giờ thì là đặt lịch dù không có chữ "đặt lịch"
     intent = 'BOOK_VIEWING';
   } else if (hasAnyPhrase(words, WALLET_PHRASES)) {
     intent = 'ACCOUNT';
@@ -214,6 +239,7 @@ export function understandByRules(message: string, context: UnderstandingContext
     remove: features.remove,
     roomRefs: intent === 'COMPARE' ? compareRefs : roomRefs,
     accountTopic,
+    viewingTime: intent === 'BOOK_VIEWING' ? viewingTime : undefined,
     source: 'RULES',
   };
 }
@@ -246,7 +272,7 @@ export interface LlmExtraction {
   account_topic?: string | null;
 }
 
-const INTENTS: CopilotIntent[] = ['SEARCH', 'COMPARE', 'BOOK_VIEWING', 'FAQ', 'ADVICE', 'ACCOUNT', 'GREETING', 'OUT_OF_SCOPE'];
+const INTENTS: CopilotIntent[] = ['SEARCH', 'COMPARE', 'BOOK_VIEWING', 'CANCEL_VIEWING', 'FAQ', 'ADVICE', 'ACCOUNT', 'GREETING', 'OUT_OF_SCOPE'];
 const SORTS: SortOrder[] = ['RELEVANCE', 'PRICE_ASC', 'PRICE_DESC', 'NEWEST', 'NEAREST', 'AREA_DESC'];
 const RELATIVES: RelativeChange[] = ['CHEAPER', 'PRICIER', 'LARGER', 'CLOSER'];
 

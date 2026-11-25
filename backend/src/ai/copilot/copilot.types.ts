@@ -1,9 +1,11 @@
 import { RentalType, RoomType } from '@prisma/client';
+import type { CalendarDay, ViewingTime } from './viewing-time';
 
 export type CopilotIntent =
   | 'SEARCH'
   | 'COMPARE'
   | 'BOOK_VIEWING'
+  | 'CANCEL_VIEWING'
   | 'FAQ'
   | 'ADVICE'
   | 'ACCOUNT'
@@ -88,6 +90,8 @@ export interface Understanding {
   /** Số thứ tự (từ 1) của các phòng đã gợi ý mà người dùng nhắc tới. */
   roomRefs: number[];
   accountTopic?: 'WALLET' | 'APPOINTMENTS';
+  /** Ngày giờ hẹn xem phòng đọc được trong câu (chỉ có ý nghĩa với ý định đặt lịch). */
+  viewingTime?: ViewingTime;
   /** Nguồn hiểu câu hỏi, phục vụ đo lường. */
   source: 'LLM' | 'RULES';
 }
@@ -99,8 +103,16 @@ export interface ShownListing {
   area: number;
 }
 
+/** Yêu cầu đặt lịch đang soạn dở: đã biết phòng (và có thể cả ngày), còn chờ người dùng nêu giờ. */
+export interface PendingBooking {
+  listingId: string;
+  index: number;
+  day?: CalendarDay;
+}
+
 export interface ConversationState {
   slots: SearchSlots;
   shown: ShownListing[];
+  pendingBooking?: PendingBooking;
   updatedAt: number;
 }

@@ -60,7 +60,17 @@ export class CopilotChatDto {
 
 export interface ChatActionItem {
   label: string;
-  actionType: 'NAVIGATE' | 'OPEN_GPS' | 'LOGIN' | 'REGISTER' | 'DEPOSIT' | 'BOOK_APPOINTMENT' | 'OPEN_MODAL';
+  actionType:
+    | 'NAVIGATE'
+    | 'OPEN_GPS'
+    | 'LOGIN'
+    | 'REGISTER'
+    | 'DEPOSIT'
+    | 'BOOK_APPOINTMENT'
+    | 'OPEN_MODAL'
+    /** Trợ lý đã soạn sẵn một việc; việc chỉ được thực hiện khi người dùng bấm xác nhận. */
+    | 'CONFIRM_APPOINTMENT'
+    | 'CANCEL_APPOINTMENT';
   url?: string;
   icon?: string;
   metadata?: Record<string, any>;
