@@ -17,7 +17,7 @@ import { ListingSnapshot, ListingSnapshotService } from '../../discovery/snapsho
 import { PriceInsightService } from '../../discovery/pricing/price-insight.service';
 import { CopilotLlmService } from './copilot-llm.service';
 import { placeKey } from './gazetteer';
-import { findKnowledge, KnowledgeEntry } from './knowledge-base';
+import { findAdvice, findKnowledge, KnowledgeEntry } from './knowledge-base';
 import { ListingCandidate, MatchedListing, matchListings } from './listing-matcher';
 import { formatVnd, hasAnyPhrase, haversineKm, toWords } from './text';
 import { scoreAgentConfidence, scoreConfidence } from './confidence';
@@ -141,7 +141,9 @@ export class CopilotOrchestrator {
       appliedCount: response.appliedFilters?.length,
       matchLevel: response.matchLevel,
       unknownLocation: Boolean(understanding.unknownLocation),
-      fromKnowledgeBase: understanding.intent === 'FAQ' && Boolean(findKnowledge(message)),
+      fromKnowledgeBase:
+        (understanding.intent === 'FAQ' && Boolean(findKnowledge(message))) ||
+        (['FAQ', 'ADVICE'].includes(understanding.intent) && Boolean(findAdvice(message))),
       noAnswer: response.message === NO_ANSWER_MESSAGE,
     });
 
@@ -883,6 +885,9 @@ export class CopilotOrchestrator {
   }
 
   private async handleAdvice(message: string, abortSignal?: AbortSignal): Promise<CopilotChatResponse> {
+    // Câu xin lời khuyên có sẵn trong cẩm nang tư vấn: trả lời ngay bằng nội dung đã soạn, không phụ thuộc AI
+    const advice = findAdvice(message);
+    if (advice) return this.knowledgeResponse(advice.entry);
     const draft = await this.llm.advise(message, abortSignal);
     const answer = draft ? this.completeSentences(draft) : null;
     return {

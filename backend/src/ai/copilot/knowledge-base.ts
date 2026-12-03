@@ -305,16 +305,139 @@ Nên đi xem vào cả ban ngày lẫn buổi tối để biết ánh sáng, ti�
   },
 ];
 
+/** Lời mời tìm phòng ở cuối mỗi mục tư vấn: tư vấn xong thì dẫn người dùng về việc chính là tìm phòng. */
+const ADVICE_SEARCH_REPLIES = ['Tìm phòng gần tôi', 'Phòng dưới 3 triệu có máy lạnh'];
+
+/**
+ * Cẩm nang tư vấn chung khi thuê trọ (ở ký túc xá hay ở trọ, ở ghép, ngân sách, an toàn...). Đây là kinh nghiệm
+ * tham khảo viết thận trọng, không chứa số liệu thống kê; quy tắc ước lượng được nói rõ là để tham khảo.
+ *
+ * Tách riêng khỏi KNOWLEDGE_BASE: kho này chỉ được tra khi câu hỏi ĐÃ được xếp là xin lời khuyên, không tham gia
+ * phân loại ý định, nên không thể kéo một yêu cầu tìm phòng (có khu vực, giá) sang nhánh hỏi đáp.
+ */
+export const ADVICE_KNOWLEDGE: KnowledgeEntry[] = [
+  {
+    id: 'advice-dorm-or-rent',
+    title: 'Ở ký túc xá hay ở trọ',
+    triggers: ['ky tuc xa', 'ki tuc xa', 'ktx', 'o noi tru', 'hay o tro', 'o tro hay', 'thue tro ben ngoai', 'ra ngoai thue'],
+    content: `### Ở ký túc xá hay ở trọ
+Không có lựa chọn đúng cho mọi người. Bạn có thể cân nhắc theo các tiêu chí sau:
+- **Chi phí:** ký túc xá thường có mức phí thấp và ít khoản phát sinh; ở trọ cần tính thêm tiền cọc, điện, nước, internet, gửi xe.
+- **Tự do và riêng tư:** ký túc xá có nội quy, giờ giấc chung và thường ở nhiều người một phòng; ở trọ tự chủ hơn nhưng bạn tự lo mọi việc.
+- **Khoảng cách và an ninh:** ký túc xá thường nằm trong hoặc gần trường, có người quản lý; an ninh khi ở trọ phụ thuộc từng khu và từng chủ trọ.
+- **Giai đoạn học:** nhiều bạn chọn ở ký túc xá năm đầu để quen trường, quen thành phố, rồi mới ra ngoài thuê khi đã rõ lịch học và chỗ làm thêm.
+
+Nếu trường còn chỗ và bạn chưa quen thành phố, ký túc xá là bước khởi đầu dễ dàng. Nếu cần không gian riêng hoặc ký túc xá hết chỗ, hãy chọn phòng trọ gần trường và đi xem tận nơi trước khi đặt cọc.
+
+**Bạn muốn mình tìm phòng trọ gần trường không?** Hãy cho mình biết tên trường hoặc khu vực và mức giá.`,
+    quickReplies: ['Tìm phòng gần tôi', 'Phòng dưới 3 triệu có máy lạnh', 'Kinh nghiệm đặt cọc an toàn'],
+  },
+  {
+    id: 'advice-roommate',
+    title: 'Ở ghép với người khác',
+    triggers: ['o ghep', 'o chung', 'nguoi la', 'ban cung phong', 'ghep phong', 'share phong', 'chia tien phong', 'tim ban o ghep', 'o cung nguoi'],
+    content: `### Ở ghép với người khác
+Ở ghép giúp giảm chi phí, nhưng nên thống nhất rõ từ đầu để tránh mâu thuẫn:
+1. **Hợp đồng đứng tên ai:** hỏi chủ trọ có ghi tên tất cả người ở không. Nếu chỉ một người đứng tên, người đó chịu trách nhiệm với chủ trọ, nên các bạn cần thỏa thuận riêng với nhau.
+2. **Tiền cọc:** ghi lại mỗi người góp bao nhiêu, và khi một người chuyển đi trước thì phần cọc xử lý thế nào.
+3. **Chia tiền hằng tháng:** tiền phòng, điện, nước, internet chia đều hay theo mức dùng; ai đứng ra đóng cho chủ trọ và hạn chuyển tiền cho nhau.
+4. **Giờ giấc và sinh hoạt:** giờ ngủ, giờ về, dẫn bạn về chơi, lịch dọn dẹp, đồ dùng chung.
+5. **Với người chưa quen:** gặp trực tiếp và nói chuyện về thói quen sinh hoạt trước khi dọn vào; thời gian đầu nên cất giữ cẩn thận giấy tờ và đồ có giá trị.
+
+Nên ghi các thỏa thuận này thành văn bản ngắn có chữ ký, hoặc tin nhắn xác nhận của tất cả mọi người.
+
+**Nếu muốn, mình có thể tìm phòng phù hợp để ở ghép.** Bạn chỉ cần nêu khu vực, số người và mức giá.`,
+    quickReplies: [...ADVICE_SEARCH_REPLIES, 'Lưu ý khi ký hợp đồng thuê'],
+  },
+  {
+    id: 'advice-budget',
+    title: 'Ngân sách tiền thuê theo thu nhập',
+    triggers: ['thu nhap', 'phan tram thu nhap', 'bao nhieu phan tram', 'ngan sach thue', 'ngan sach', 'kha nang chi tra', 'tien thue chiem', 'luong bao nhieu', 'chi tieu hang thang'],
+    content: `### Nên dành bao nhiêu tiền cho chỗ ở
+Không có con số bắt buộc. Nhiều người dùng mức **khoảng 30% thu nhập** cho chỗ ở làm quy tắc tham khảo; sinh viên có thể tính trên tổng số tiền có mỗi tháng (gia đình hỗ trợ cộng làm thêm).
+
+Cách tự tính cho sát với bạn:
+1. Tính **tổng chi phí ở**, không chỉ giá phòng: tiền phòng, điện, nước, internet, gửi xe, phí dịch vụ.
+2. Trừ trước các khoản cố định: ăn uống, đi lại, học phí hoặc khoản phải trả, và một khoản dự phòng.
+3. Phần còn lại là mức tối đa nên chi cho chỗ ở. Nếu tổng chi phí ở vượt mức này, hãy cân nhắc ở ghép hoặc chọn khu xa trung tâm hơn.
+4. Chuẩn bị thêm **tiền cọc** cho tháng đầu (thường khoảng một tháng tiền phòng, tùy chủ trọ).
+
+**Bạn cho mình biết mức giá tối đa và khu vực,** mình sẽ tìm các phòng trong tầm tiền đó.`,
+    quickReplies: [...ADVICE_SEARCH_REPLIES, 'Giá điện nước phòng trọ'],
+  },
+  {
+    id: 'advice-women-safety',
+    title: 'An toàn khi thuê trọ cho nữ',
+    triggers: ['an toan cho nu', 'cho nu', 'ban nu', 'nu sinh', 'con gai', 'phu nu', 'an toan khi thue', 'o mot minh', 'thue tro an toan', 'phong tro an toan'],
+    content: `### An toàn khi thuê trọ cho nữ
+1. **Đi xem phòng vào ban ngày** và rủ thêm người đi cùng; nếu được, quay lại vào buổi tối để xem đường đi, đèn đường và mức độ vắng vẻ.
+2. **Cửa và khóa:** cửa phòng chắc chắn, có khóa riêng; hỏi chủ trọ có thay ổ khóa khi đổi người thuê không; cửa sổ có song chắn.
+3. **Cổng và camera:** khu trọ có cổng khóa, giờ đóng cổng rõ ràng, camera ở lối ra vào và chỗ để xe.
+4. **Chủ trọ ở đâu:** chủ trọ hoặc người quản lý ở gần thường xử lý sự cố nhanh hơn; hỏi rõ ai giữ chìa khóa dự phòng và việc vào phòng khi bạn vắng mặt.
+5. **Nội quy và hàng xóm:** khu chỉ cho nữ thuê, hoặc có quy định về khách ở qua đêm, giúp bạn yên tâm hơn.
+6. **Không chuyển tiền cọc trước khi xem phòng tận nơi** và gặp đúng chủ trọ; cảnh giác với tin giá rẻ bất thường mà giục cọc gấp.
+7. **Chia sẻ địa chỉ phòng** và lịch đi xem phòng cho người thân hoặc bạn bè.
+
+**Mình có thể tìm phòng có camera an ninh ở khu vực bạn muốn.** Bạn chỉ cần nêu khu vực và mức giá.`,
+    quickReplies: [...ADVICE_SEARCH_REPLIES, 'Kinh nghiệm đặt cọc an toàn'],
+  },
+  {
+    id: 'advice-school-or-work',
+    title: 'Gần trường hay gần chỗ làm',
+    triggers: ['gan truong hay', 'gan cho lam', 'cho lam them', 'noi lam them', 'di lam them', 'gan cong ty', 'cho lam', 'thoi gian di chuyen', 'di lai', 'xe buyt'],
+    content: `### Gần trường hay gần chỗ làm thêm
+Hãy tính xem trong tuần bạn **đi nơi nào nhiều hơn**:
+1. **Tần suất:** đếm số buổi đến trường và số ca làm mỗi tuần; ưu tiên gần nơi phải đến thường xuyên hơn.
+2. **Thời gian và chi phí đi lại:** so sánh thời gian di chuyển giờ cao điểm, tiền xăng, gửi xe hoặc vé xe buýt. Phòng rẻ hơn nhưng ở xa đôi khi tốn hơn khi cộng cả tiền và thời gian đi lại.
+3. **Giờ về khuya:** nếu ca làm kết thúc muộn, ở gần chỗ làm hoặc trên tuyến đường sáng, đông người sẽ an toàn hơn; nhớ hỏi giờ đóng cổng của khu trọ.
+4. **Tính ổn định:** chỗ làm thêm có thể thay đổi, còn trường thì gắn bó nhiều năm. Nếu chưa chắc công việc, nhiều bạn chọn gần trường hoặc ở khoảng giữa hai nơi.
+
+**Bạn cho mình biết tên trường hoặc khu vực làm thêm,** mình sẽ tìm phòng gần đó (có thể kèm bán kính, ví dụ trong 2 km).`,
+    quickReplies: [...ADVICE_SEARCH_REPLIES, 'Kinh nghiệm xem phòng trọ'],
+  },
+  {
+    id: 'advice-viewing-check',
+    title: 'Những điểm dễ bỏ sót khi đi xem phòng',
+    triggers: ['am moc', 'tham dot', 'tieng on', 'on ao', 'song dien thoai', 'song yeu', 'ap luc nuoc', 'mat nuoc', 'cup dien', 'ngap nuoc', 'bi ngap'],
+    content: `### Những điểm dễ bỏ sót khi đi xem phòng
+1. **Điện:** bật thử đèn, quạt, máy lạnh, ổ cắm; hỏi công tơ điện riêng hay chung và đơn giá.
+2. **Nước:** mở vòi, xả bồn cầu để xem áp lực nước và thoát nước; hỏi khu này có hay mất nước không.
+3. **Ẩm mốc, thấm dột:** nhìn góc trần, chân tường, phía sau tủ; mùi ẩm khi vừa mở cửa là dấu hiệu cần hỏi kỹ.
+4. **Tiếng ồn:** để ý quán xá, công trình, đường lớn, phòng bên cạnh; nếu được, ghé lại vào buổi tối.
+5. **Sóng điện thoại và internet:** kiểm tra sóng di động ngay trong phòng và hỏi internet đang dùng gói nào.
+6. **Ngập nước:** hỏi hàng xóm xem mùa mưa khu này có bị ngập không.
+7. **Chụp ảnh hiện trạng** khi xem và khi nhận phòng để làm căn cứ lúc trả phòng.
+
+**Khi đã rõ tiêu chí, mình có thể tìm phòng theo khu vực và mức giá bạn muốn.**`,
+    quickReplies: [...ADVICE_SEARCH_REPLIES, 'Biên bản bàn giao phòng'],
+  },
+  {
+    id: 'advice-negotiate',
+    title: 'Thương lượng giá thuê',
+    triggers: ['thuong luong', 'tra gia', 'mac ca', 'giam gia', 'bot gia', 'ha gia', 'xin giam', 'deal gia', 'thoa thuan gia'],
+    content: `### Thương lượng giá thuê
+1. **Tham khảo giá trước:** so sánh vài phòng cùng khu, cùng diện tích và tiện ích để biết mức giá hợp lý trước khi nói chuyện với chủ trọ.
+2. **Thương lượng cả gói, không chỉ giá phòng:** đơn giá điện nước, phí dịch vụ, gửi xe, internet, số tiền cọc.
+3. **Đưa ra cam kết đổi lại:** ký hợp đồng dài hơn hoặc dọn vào sớm thường giúp dễ thương lượng hơn. Chỉ trả trước nhiều tháng khi đã có hợp đồng rõ ràng.
+4. **Chọn thời điểm:** phòng đã trống một thời gian, hoặc ngoài mùa cao điểm nhập học, thường dễ thương lượng hơn.
+5. **Lịch sự và cụ thể:** nêu mức bạn mong muốn và lý do (ví dụ phòng cần sửa vài chỗ).
+6. **Ghi mọi thỏa thuận vào hợp đồng,** kể cả lời hứa sửa chữa hay miễn phí một khoản nào đó.
+
+**Mình có thể tìm các phòng cùng khu vực và tầm diện tích để bạn so sánh giá.** Bạn chỉ cần nêu khu vực và mức giá.`,
+    quickReplies: [...ADVICE_SEARCH_REPLIES, 'Lưu ý khi ký hợp đồng thuê'],
+  },
+];
+
 export interface KnowledgeMatch {
   entry: KnowledgeEntry;
   score: number;
 }
 
-/** Tìm mục kiến thức sát câu hỏi nhất; điểm là tổng độ dài các cụm kích hoạt khớp. */
-export function findKnowledge(question: string): KnowledgeMatch | undefined {
+/** Mục sát câu hỏi nhất trong một kho; điểm là tổng độ dài các cụm kích hoạt khớp. */
+function bestMatch(entries: KnowledgeEntry[], question: string): KnowledgeMatch | undefined {
   const words = toWords(question);
   let best: KnowledgeMatch | undefined;
-  for (const entry of KNOWLEDGE_BASE) {
+  for (const entry of entries) {
     let score = 0;
     for (const trigger of entry.triggers) {
       if (hasPhrase(words, trigger)) score += trigger.length;
@@ -322,6 +445,16 @@ export function findKnowledge(question: string): KnowledgeMatch | undefined {
     if (score > 0 && (!best || score > best.score)) best = { entry, score };
   }
   return best;
+}
+
+/** Tìm mục kiến thức sát câu hỏi nhất; điểm là tổng độ dài các cụm kích hoạt khớp. */
+export function findKnowledge(question: string): KnowledgeMatch | undefined {
+  return bestMatch(KNOWLEDGE_BASE, question);
+}
+
+/** Tìm mục cẩm nang tư vấn cho một câu xin lời khuyên (chỉ dùng sau khi đã phân loại ý định). */
+export function findAdvice(question: string): KnowledgeMatch | undefined {
+  return bestMatch(ADVICE_KNOWLEDGE, question);
 }
 
 /** Bản tóm tắt sự thật về hệ thống, đưa cho mô hình khi trả lời câu hỏi không có sẵn trong kho. */

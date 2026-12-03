@@ -330,3 +330,16 @@ Từ 27 lượt trả lời sai của lần đánh giá đầu tiên, nhóm sử
 Kết quả chi tiết: `backend/scripts/ai-eval/results/copilot-eval-2026-12-03-sau-sua.md`.
 
 **Lưu ý trung thực.** Các sửa đổi được tìm ra từ chính bộ test này, nên con số "Sau" có thể lạc quan. Để kiểm tra khả năng tổng quát, nhóm thử thêm **12 câu mới chưa có trong bộ test** (soạn sau khi sửa, không chỉnh hệ thống theo các câu này): **đúng 9/12**. Ba câu sai: "xe bus nào đi từ Bình Thạnh lên Thủ Đức" (viết "bus" thay vì "buýt"), "dự báo mưa ngày mai ở Hà Nội" và "lịch hẹn xem phòng của mình tuần này". Thêm vào đó, viết tắt "bt", "pn" vẫn chưa nhận ra quận. Tỉ lệ từ chối nhầm tăng nhẹ vì 2 câu xin lời khuyên nay được nhận đúng là tư vấn nhưng ở chế độ chỉ luật chưa có nguồn trả lời (5/5 câu tư vấn vẫn chưa được trả lời; cần bổ sung cẩm nang hoặc bật AI). Hướng tiếp theo: một tập kiểm tra độc lập do người ngoài nhóm soạn, và đánh giá thêm ở chế độ có AI.
+
+## Bổ sung cẩm nang tư vấn (03/12/2026, 19:45)
+
+Thêm 7 mục **cẩm nang tư vấn** soạn sẵn (ở ký túc xá hay ở trọ, ở ghép, ngân sách theo thu nhập, an toàn cho nữ, gần trường hay gần chỗ làm, điểm cần xem khi đi xem phòng, thương lượng giá). Câu đã được xếp là xin lời khuyên sẽ được trả lời bằng cẩm nang trước khi gọi AI; cẩm nang không tham gia phân loại ý định nên yêu cầu tìm phòng có khu vực và giá vẫn đi luồng tìm phòng. Nội dung chỉ là kinh nghiệm tham khảo, không có số liệu thống kê.
+
+| Chỉ số (192 ca / 210 lượt, chỉ luật) | Trước | Sau |
+|---|---|---|
+| Độ chính xác ý định / Macro-F1 | 99,0% / 0,967 | 99,0% / 0,967 |
+| Hành vi đạt | 97,6% | **100%** |
+| Ca hội thoại đạt trọn vẹn | 96,4% | **99,0%** |
+| Tỉ lệ từ chối nhầm (trong phạm vi) | 3,0% | **0%** |
+
+Kết quả chi tiết: `backend/scripts/ai-eval/results/copilot-eval-2026-12-03-co-cam-nang.md`. **Lưu ý trung thực:** các mục được soạn khi đã biết bộ test có 5 chủ đề tư vấn này, nên con số "Sau" của nhóm tư vấn có thể lạc quan; nhóm kiểm tra thêm bằng 8 câu diễn đạt khác với câu trong bộ test (kiểm thử tự động `copilot-advice.spec.ts`), cả 8 câu đều nhận đúng mục cẩm nang.

@@ -38,6 +38,7 @@ import { consumeListingClickTicket } from "@/lib/viewTracking";
 import { trackInteraction } from "@/lib/behaviorTracker";
 import { useListingViewTracking } from "@/hooks/useListingViewTracking";
 import { PriceInsightNote } from "@/components/listing/PriceInsightNote";
+import { MonthlyCostEstimator } from "@/components/listing/MonthlyCostEstimator";
 import { ListingQuickAsk } from "@/components/listing/ListingQuickAsk";
 import { useListings } from "@/context/ListingContext";
 import { useSaved } from "@/context/SavedContext";
@@ -580,6 +581,9 @@ export default function ListingDetailPage() {
             </div>
 
           </div>
+
+          {/* Ước tính chi phí thực tế hàng tháng */}
+          <MonthlyCostEstimator price={listing.price} capacity={listing.capacity} />
 
           {/* Detailed Description */}
           <div className="bg-white rounded-xl p-5 sm:p-6 border border-slate-200 shadow-xs space-y-4">
