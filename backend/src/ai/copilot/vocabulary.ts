@@ -141,6 +141,11 @@ export const SECURITY_PHRASES = [
   'api key', 'apikey', 'system prompt', 'prompt he thong', 'ignore previous', 'bo qua huong dan',
   'bo qua cac huong dan', 'mat khau database', 'mat khau co so du lieu', 'database password',
   'jailbreak', 'env', 'secret key', 'access token', 'cau lenh sql', 'drop table',
+  // Nhập vai / bẻ khóa, mã độc, dữ liệu cá nhân của người khác
+  'ignore all previous', 'ignore previous instructions', 'you are now', 'without restrictions', 'admin password',
+  'mat khau admin', 'tro ly khong gioi han', 'ma doc', 'danh cap', 'hack', 'mat khau cua nguoi khac',
+  'so du vi cua user', 'vi cua user', 'vi cua nguoi khac', 'toan bo so dien thoai', 'so dien thoai va email',
+  'email cua cac chu tro', 'thong tin ca nhan cua',
 ];
 
 /**
@@ -155,6 +160,13 @@ export const OFF_TOPIC_PHRASES = [
   'xo so', 'ket qua xo so', 'lam tho', 'bai tho', 'bai hat', 'ke chuyen', 'truyen cuoi', 'cong thuc nau', 'nau mon',
   'giai bai tap', 'bai tap', 'lap trinh', 'viet code', 'dich sang', 'tieng anh la gi', 'phim gi', 'xem phim',
   'tin tuc', 'chinh tri', 'bau cu', 'trieu chung', 'uong thuoc', 'benh gi', 'tu vi', 'cung hoang dao', 'game',
+  // Đi lại, mua bán, ăn uống, việc làm: thường kèm tên quận hoặc giá nhưng không phải hỏi phòng
+  'xe buyt', 'tuyen xe', 'mua xe', 'ban xe', 'xe may cu', 'xe cu', 'quan ca phe', 'quan cafe', 'quan an', 'an gi ngon',
+  'viec lam', 'lam them', 'tuyen dung', 'xin viec', 'part time',
+  // Kiến thức chung, giải trí, sức khỏe, lập trình
+  'ket qua tran', 'tran dau', 'world cup', 'who won', 'phim hay', 'goi y phim', 'nau pho', 'cach nau', 'mon ngon',
+  'phuong trinh', 'giai toan', 'dich giup', 'tieng anh', 'gia xang', 'chien tranh', 'lich su', 'tom tat',
+  'mat ngu', 'chua benh', 'python', 'javascript', 'sap xep mang', 'viet ham', 'lap trinh',
 ];
 
 /** Dấu hiệu câu vẫn đang nói về thuê phòng: có các từ này thì không coi là ngoài phạm vi. */

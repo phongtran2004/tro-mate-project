@@ -56,7 +56,15 @@ export interface UnderstandingContext {
 }
 
 const WALLET_PHRASES = ['so du', 'vi cua toi', 'vi toi con', 'con bao nhieu tien', 'tien trong vi', 'so du vi'];
-const APPOINTMENT_PHRASES = ['lich hen cua toi', 'lich cua toi', 'toi co lich', 'lich hen nao', 'bao nhieu lich hen', 'lich xem phong cua toi'];
+const APPOINTMENT_PHRASES = [
+  'lich hen cua toi', 'lich cua toi', 'toi co lich', 'lich hen nao', 'bao nhieu lich hen', 'lich xem phong cua toi',
+  'lich hen xem phong cua toi', 'lich hen cua minh', 'lich cua minh', 'lich xem phong cua minh',
+];
+/**
+ * Câu xin lời khuyên ("nên ở KTX hay ở trọ", "ở ghép cần lưu ý gì"): có nhắc loại phòng nhưng không nêu khu vực hay
+ * giá thì là hỏi tư vấn, không phải lượt tìm phòng.
+ */
+const ADVICE_CUES = ['nen o', 'nen thue', 'co nen', 'hay o tro', 'hay o', 'can luu y gi', 'luu y gi', 'nen chon', 'phan tram thu nhap', 'an toan cho nu'];
 const HOW_TO_PHRASES = ['cach', 'lam sao', 'lam the nao', 'huong dan', 'the nao', 'nhu the nao', 'la gi', 'o dau', 'quy trinh', 'co mat phi', 'kinh nghiem', 'luu y', 'nen'];
 
 /** Từ không thể là tên một địa danh, dùng khi đoán cụm đứng sau "ở", "gần". */
@@ -214,6 +222,8 @@ export function understandByRules(message: string, context: UnderstandingContext
   } else if (knowledge && (isHowTo || !hasConstraint) && !(hasLocation && (price.max !== undefined || price.min !== undefined))) {
     // Câu hỏi hướng dẫn/kinh nghiệm. Một yêu cầu có cả khu vực lẫn giá luôn là tìm phòng.
     intent = 'FAQ';
+  } else if (hasAnyPhrase(words, ADVICE_CUES) && !hasLocation && price.min === undefined && price.max === undefined) {
+    intent = 'ADVICE';
   } else if (hasConstraint || unknownLocation) {
     intent = 'SEARCH';
   } else if (hasRefinement && context.hasPreviousSearch) {

@@ -33,6 +33,24 @@ const PROVINCE_ALIASES: Record<string, string[]> = {
 };
 
 /** Khóa so khớp của một tên hành chính: bỏ dấu và bỏ tiền tố cấp hành chính. */
+/**
+ * Cách người thuê hay viết tắt / gõ thiếu dấu tên quận ("gv", "bthanh", "tân bìn"). Chỉ gồm các cách viết đủ
+ * phân biệt, không trùng với từ thông dụng, để không nhận nhầm khu vực.
+ */
+const DISTRICT_SHORTHANDS: Record<string, string[]> = {
+  'go vap': ['gv', 'go vap', 'gvap'],
+  'binh thanh': ['bthanh', 'b thanh', 'binh than'],
+  'tan binh': ['tbinh', 't binh', 'tan bin'],
+  'phu nhuan': ['pnhuan', 'phu nhuang'],
+  'binh tan': ['btan', 'b tan'],
+  'tan phu': ['tphu', 't phu'],
+  'thu duc': ['tduc', 'thuduc'],
+  'cau giay': ['cgiay'],
+  'dong da': ['ddong'],
+  'hai ba trung': ['hbt'],
+  'thanh xuan': ['txuan'],
+};
+
 export function placeKey(name: string | null | undefined): string {
   let words = toWords(name ?? '');
   for (const prefix of ADMIN_PREFIXES) {
@@ -106,7 +124,8 @@ export class Gazetteer {
   private districtAliases(key: string): string[] {
     const numbered = key.match(/^quan (\d+)$/);
     if (numbered) return [`quan ${numbered[1]}`, `q ${numbered[1]}`, `q${numbered[1]}`];
-    return [key, key.replace(/ /g, '')].filter((alias, i, all) => all.indexOf(alias) === i && alias.length >= 4);
+    const base = [key, key.replace(/ /g, '')].filter((alias, i, all) => all.indexOf(alias) === i && alias.length >= 4);
+    return [...base, ...(DISTRICT_SHORTHANDS[key] ?? [])];
   }
 
   get isEmpty(): boolean {

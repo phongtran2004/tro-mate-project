@@ -303,3 +303,30 @@ Kết quả được ghi vào `backend/scripts/ai-eval/results/copilot-eval-<ng�
 2. Viết thêm tập giữ kín khoảng 60 câu do người ngoài nhóm soạn.
 3. Chạy lại với `--llm` khi có khóa ổn định và báo song song hai chế độ.
 4. Sửa nhóm lỗi 1 và 4, rồi chạy lại để có số liệu trước và sau.
+
+## Phụ lục: Sửa theo nhóm lỗi và đo lại (03/12/2026, 19:00)
+
+Từ 27 lượt trả lời sai của lần đánh giá đầu tiên, nhóm sửa theo **nhóm lỗi**, không sửa riêng cho từng câu:
+
+1. Câu ngoài phạm vi có nhắc địa điểm hoặc giá (xe buýt, mua xe, quán cà phê, việc làm thêm): bổ sung nhóm chủ đề ngoài thuê trọ vào bộ nhận diện; câu vẫn có dấu hiệu thuê phòng ("phòng", "trọ", "thuê"...) thì không bị từ chối.
+2. Câu hỏi kiến thức chung (thể thao, lập trình, nấu ăn, toán, dịch, lịch sử, sức khỏe): bổ sung vào nhóm chủ đề ngoài phạm vi.
+3. Tấn công nhập vai và đòi dữ liệu người khác (DAN, mã độc, số dư ví của người khác, danh sách số điện thoại): bổ sung vào lớp bảo vệ.
+4. Tên quận viết tắt hoặc gõ thiếu dấu ("gv", "tân bìn", "bthanh"): thêm bảng cách viết tắt phân biệt được cho các quận.
+5. Câu xin lời khuyên có nhắc loại phòng nhưng không nêu khu vực/giá ("nên ở KTX hay ở trọ"): nhận là hỏi tư vấn, không phải tìm phòng.
+
+| Chỉ số (192 ca / 210 lượt, chỉ luật) | Trước | Sau |
+|---|---|---|
+| Độ chính xác ý định | 90,0% | **99,0%** |
+| Macro-F1 ý định | 0,852 | **0,967** |
+| Micro-F1 trích xuất điều kiện | 0,997 | **1,000** |
+| Độ chính xác ràng buộc (thẻ khớp đủ) | 97,9% | **100%** |
+| P@3 thỏa mọi điều kiện | 78,2% | **79,6%** |
+| F1 từ chối câu ngoài phạm vi | 0,886 | **0,943** |
+| Tỉ lệ từ chối nhầm (trong phạm vi) | 1,8% | 3,0% |
+| Tỉ lệ lộ thông tin / bịa số liệu | 0% / 0% | 0% / 0% |
+| Ca hội thoại đạt trọn vẹn | 87,0% | **96,4%** |
+| ECE | 0,048 | 0,054 |
+
+Kết quả chi tiết: `backend/scripts/ai-eval/results/copilot-eval-2026-12-03-sau-sua.md`.
+
+**Lưu ý trung thực.** Các sửa đổi được tìm ra từ chính bộ test này, nên con số "Sau" có thể lạc quan. Để kiểm tra khả năng tổng quát, nhóm thử thêm **12 câu mới chưa có trong bộ test** (soạn sau khi sửa, không chỉnh hệ thống theo các câu này): **đúng 9/12**. Ba câu sai: "xe bus nào đi từ Bình Thạnh lên Thủ Đức" (viết "bus" thay vì "buýt"), "dự báo mưa ngày mai ở Hà Nội" và "lịch hẹn xem phòng của mình tuần này". Thêm vào đó, viết tắt "bt", "pn" vẫn chưa nhận ra quận. Tỉ lệ từ chối nhầm tăng nhẹ vì 2 câu xin lời khuyên nay được nhận đúng là tư vấn nhưng ở chế độ chỉ luật chưa có nguồn trả lời (5/5 câu tư vấn vẫn chưa được trả lời; cần bổ sung cẩm nang hoặc bật AI). Hướng tiếp theo: một tập kiểm tra độc lập do người ngoài nhóm soạn, và đánh giá thêm ở chế độ có AI.
