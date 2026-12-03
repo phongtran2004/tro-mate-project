@@ -48,9 +48,19 @@ export function formatDistance(distanceKm: number): string {
  * quãng đường thực tế ≈ đường chim bay × hệ số đường vòng trong đô thị; chia cho tốc độ trung bình.
  * Luôn hiển thị kèm dấu "~" vì là ước tính.
  */
-export const ROAD_DETOUR_FACTOR = 1.3;
-/** Tốc độ trung bình xe máy trong phố (đã tính đèn đỏ, kẹt xe nhẹ). */
-export const MOTORBIKE_KMH = 22;
+/**
+ * Hiệu chỉnh ngày 03/12/2026 theo bộ chỉ đường OSRM (300 cặp phòng trọ / địa danh ở TP.HCM, Hà Nội,
+ * Đà Nẵng): trung vị km đường bộ / km chim bay trên các cặp > 1,2 km là 1,32 (giả định cũ 1,3).
+ * Nguồn: backend/scripts/travel-eval/results/travel-time-eval-2026-12-03.md.
+ * Phải trùng TRAVEL_TIME_PARAMS ở backend/src/discovery/travel/travel-time.ts.
+ */
+export const ROAD_DETOUR_FACTOR = 1.32;
+/**
+ * Tốc độ HIỆU DỤNG xe máy (km/h) trên quãng đường ước tính ở trên, không phải tốc độ trên đường thật.
+ * Hiệu chỉnh ngày 03/12/2026 cho khớp thời gian OSRM (giá trị cũ 22): trên tập kiểm tra MAE 7,0 → 2,3
+ * phút, MAPE 40,9% → 16,2%. Giống OSRM, chưa tính kẹt xe giờ cao điểm. Nguồn như trên.
+ */
+export const MOTORBIKE_KMH = 34;
 export const WALK_KMH = 4.5;
 /** Ngắn hơn mức này thì gợi ý đi bộ; xa hơn mức tối đa thì không ước tính (khác thành phố). */
 const WALK_MAX_KM = 1.2;

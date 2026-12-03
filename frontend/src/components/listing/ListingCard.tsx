@@ -14,6 +14,8 @@ interface ListingCardProps {
   listing: RoomListing;
   layout?: "grid" | "list";
   distanceText?: string;
+  /** Chú thích nguồn của khoảng cách/thời gian (hiện khi rê chuột lên nhãn). */
+  distanceTitle?: string;
   disableNavigation?: boolean;
   target?: string;
   isTop1Spotlight?: boolean;
@@ -23,6 +25,7 @@ export function ListingCard({
   listing,
   layout = "grid",
   distanceText,
+  distanceTitle,
   disableNavigation = false,
   target,
   isTop1Spotlight = false,
@@ -156,6 +159,7 @@ export function ListingCard({
               const isUserDistance = distanceText.toLowerCase().includes("bạn");
               return (
                 <div
+                  title={distanceTitle}
                   className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md font-semibold text-[11px] mb-2 border w-fit ${
                     isUserDistance
                       ? "bg-emerald-50 text-emerald-800 border-emerald-200/70"

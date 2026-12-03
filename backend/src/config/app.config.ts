@@ -31,6 +31,11 @@ export interface AppConfig {
     provider: string;
     model: string;
   };
+  osrm: {
+    /** Địa chỉ OSRM tự cài; chuỗi rỗng = tắt, chỉ dùng công thức ước tính. */
+    url: string;
+    timeoutMs: number;
+  };
 }
 
 export default registerAs('app', (): AppConfig => ({
@@ -70,6 +75,11 @@ export default registerAs('app', (): AppConfig => ({
     geminiApiKey: process.env.GEMINI_API_KEY || '',
     provider: process.env.AI_PROVIDER || (process.env.GEMINI_API_KEY ? 'gemini' : 'mock'),
     model: process.env.GEMINI_MODEL || 'gemini-3.1-flash-lite',
+  },
+  osrm: {
+    // Không khai báo thì dùng OSRM trên máy (cổng 5005); khai báo rỗng để tắt hẳn
+    url: process.env.OSRM_URL ?? 'http://localhost:5005',
+    timeoutMs: parseInt(process.env.OSRM_TIMEOUT_MS || '1500', 10),
   },
 }));
 

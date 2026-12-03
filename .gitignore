@@ -46,3 +46,6 @@ pnpm-debug.log*
 # Next.js telemetry & cache
 .next/cache/
 next-env.d.ts
+
+# Dữ liệu bản đồ OSRM (tải từ Geofabrik, vài trăm MB, tạo lại bằng infra/osrm/scripts/prepare.sh)
+infra/osrm/data/

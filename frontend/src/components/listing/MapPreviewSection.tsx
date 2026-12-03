@@ -6,13 +6,15 @@
  */
 "use client";
 
-import React, { useEffect } from "react";
+import React, { useEffect, useMemo } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { MapPin, Navigation, LocateFixed, AlertCircle, Loader2 } from "lucide-react";
 import { RoomListing } from "@/types/listing";
 import { useUserLocation } from "@/hooks/useUserLocation";
-import { calculateHaversineDistanceKm, formatDistance, formatTravelTime } from "@/lib/geo";
+import { calculateHaversineDistanceKm, formatDistance } from "@/lib/geo";
+import { describeTravelDetail, OSM_ATTRIBUTION, ROAD_TRAVEL_HINT } from "@/lib/geo/travel";
+import { useTravelTimes } from "@/hooks/useTravelTimes";
 
 const ListingMiniMap = dynamic(
   () => import("@/components/map/ListingMiniMap").then((m) => m.ListingMiniMap),
@@ -39,14 +41,21 @@ export function MapPreviewSection({ listing }: MapPreviewSectionProps) {
   }, []);
 
   const coords = listing.location?.coordinates;
-  const hasRoomCoords = Boolean(listing.location?.rawCoordinates);
+  const rawCoords = listing.location?.rawCoordinates;
+  const hasRoomCoords = Boolean(rawCoords);
 
   const distanceKm =
     hasLocation && hasRoomCoords && userLocation && coords
       ? calculateHaversineDistanceKm(userLocation.lat, userLocation.lng, coords.lat, coords.lng)
       : null;
-  const distanceText = distanceKm !== null ? formatDistance(distanceKm) : null;
-  const travelText = distanceKm !== null ? formatTravelTime(distanceKm) : "";
+
+  // Thời gian theo đường đi từ máy chủ (OSRM); trong lúc chờ hoặc khi lỗi vẫn hiện ước tính tại chỗ
+  const travelDestinations = useMemo(
+    () => (rawCoords ? [{ id: listing.id, lat: rawCoords.lat, lng: rawCoords.lng }] : []),
+    [listing.id, rawCoords]
+  );
+  const roadTravel = useTravelTimes(hasLocation ? userLocation : null, travelDestinations, { debounceMs: 0 });
+  const travel = distanceKm !== null ? describeTravelDetail(distanceKm, roadTravel.get(listing.id)) : null;
 
   const mapHref =
     hasRoomCoords && coords
@@ -82,7 +91,7 @@ export function MapPreviewSection({ listing }: MapPreviewSectionProps) {
 
       {/* Distance / CTA */}
       <div className="border-t border-slate-100">
-        {hasLocation && distanceText && (
+        {hasLocation && travel && distanceKm !== null && (
           <div className="px-5 py-3 bg-gradient-to-r from-emerald-50 to-teal-50/40 border-b border-emerald-100">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-full bg-emerald-600 text-white flex items-center justify-center shrink-0">
@@ -90,11 +99,18 @@ export function MapPreviewSection({ listing }: MapPreviewSectionProps) {
               </div>
               <div>
                 <p className="text-[11px] text-emerald-700 font-semibold uppercase tracking-wide">Khoảng cách từ vị trí của bạn</p>
-                <p className="text-2xl font-extrabold text-emerald-800 leading-tight">{distanceText}</p>
-                {travelText && <p className="text-sm font-semibold text-emerald-700">{travelText}</p>}
-                <p className="text-[10px] text-emerald-600 mt-0.5">
-                  đường chim bay (Haversine){travelText ? "; thời gian ước tính theo tốc độ trung bình trong phố" : ""}
-                </p>
+                <p className="text-2xl font-extrabold text-emerald-800 leading-tight">{travel.distance}</p>
+                {travel.time && <p className="text-sm font-semibold text-emerald-700">{travel.time}</p>}
+                {travel.isRoad ? (
+                  <p className="text-[10px] text-emerald-600 mt-0.5">
+                    {ROAD_TRAVEL_HINT}, chưa tính kẹt xe giờ cao điểm; đường chim bay {formatDistance(distanceKm)} ·{" "}
+                    {OSM_ATTRIBUTION}
+                  </p>
+                ) : (
+                  <p className="text-[10px] text-emerald-600 mt-0.5">
+                    đường chim bay (Haversine){travel.time ? "; thời gian ước tính theo tốc độ trung bình trong phố" : ""}
+                  </p>
+                )}
               </div>
             </div>
           </div>

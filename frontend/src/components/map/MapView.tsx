@@ -24,8 +24,9 @@ import {
   VIETNAM_BOUNDARY_GEOJSON,
   PROVINCES,
   calculateHaversineDistanceKm,
-  formatDistanceWithTime,
 } from "@/lib/geo";
+import { describeTravel, OSM_ATTRIBUTION, type TravelLine } from "@/lib/geo/travel";
+import { useTravelTimes } from "@/hooks/useTravelTimes";
 import { PRICE_TIER_COLOR, PRICE_TIER_LABEL, PriceTier, pricePerM2GeoJson, priceRegionsGeoJson } from "@/lib/pricePerM2Map";
 
 // Cấu hình URL Web Worker cho MapLibre GL 6 trong môi trường Next.js/Webpack
@@ -42,6 +43,23 @@ function escapeHtml(str: string): string {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#039;");
+}
+
+/**
+ * Dòng "Cách bạn" trong popup phòng đang chọn: nhãn khoảng cách/thời gian và chú thích nguồn mờ bên dưới
+ * ("theo đường đi (OSM)" hoặc "ước tính"). Rỗng khi chưa có vị trí người dùng.
+ */
+function travelPopupHtml(line: TravelLine | null): string {
+  if (!line) return "";
+  return `
+    <div class="flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200/60 mt-1 w-fit" title="${escapeHtml(line.title)}">
+      <svg class="w-3 h-3 text-emerald-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/>
+      </svg>
+      <span>Cách bạn: ${escapeHtml(line.text)}</span>
+    </div>
+    <p class="text-[9px] font-medium text-slate-400 mt-0.5 leading-none">${escapeHtml(line.isRoad ? line.hint : `(${line.hint})`)}</p>
+  `;
 }
 
 interface MapViewProps {
@@ -289,6 +307,27 @@ export function MapView({
 
     return zoom >= 13.5 && distLat < 0.004 && distLng < 0.004;
   }, [userLocation, isLoaded, mapMoveTick]);
+
+  // Dòng "Cách bạn" của phòng đang chọn (popup + nhãn so sánh): hiện ngay ước tính tại chỗ,
+  // có kết quả theo đường đi từ máy chủ thì thay thế. Chỉ hỏi máy chủ khi phòng có toạ độ GPS thật.
+  const selectedTravelDestinations = useMemo(() => {
+    const raw = selectedListing?.location?.rawCoordinates;
+    return selectedListing && raw ? [{ id: selectedListing.id, lat: raw.lat, lng: raw.lng }] : [];
+  }, [selectedListing]);
+  const selectedTravel = useTravelTimes(userLocation, selectedTravelDestinations, { debounceMs: 200 });
+  const selectedRoadTravel = selectedListing ? selectedTravel.get(selectedListing.id) : null;
+  const selectedTravelLine = useMemo(() => {
+    const coords = selectedListing?.location?.coordinates;
+    if (!userLocation || !coords || !coords.lat || !coords.lng) return null;
+    const dist = calculateHaversineDistanceKm(userLocation.lat, userLocation.lng, coords.lat, coords.lng);
+    return describeTravel(dist, selectedRoadTravel);
+  }, [userLocation, selectedListing, selectedRoadTravel]);
+  // Popup được dựng lại khi đổi phòng/zoom; đọc dòng mới nhất qua ref để kết quả từ máy chủ về sau chỉ
+  // cập nhật đúng dòng này (xem hiệu ứng ngay sau popup) thay vì dựng lại cả popup
+  const selectedTravelLineRef = useRef<TravelLine | null>(selectedTravelLine);
+  useEffect(() => {
+    selectedTravelLineRef.current = selectedTravelLine;
+  }, [selectedTravelLine]);
 
   const prevMapStyleRef = useRef(mapStyle);
 
@@ -646,9 +685,16 @@ export function MapView({
     const coords = selectedListing?.location?.coordinates;
 
     // Chỉ hiển thị nhãn trên đường khi đang so sánh VÀ đang zoom xa (< 8.5) không còn thấy card popup
-    if (isComparing && userLocation && coords && coords.lat && coords.lng && currentZoom < ZOOM_MARKER_THRESHOLD) {
-      const dist = calculateHaversineDistanceKm(userLocation.lat, userLocation.lng, coords.lat, coords.lng);
-      const distFormatted = formatDistanceWithTime(dist);
+    if (
+      isComparing &&
+      userLocation &&
+      selectedTravelLine &&
+      coords &&
+      coords.lat &&
+      coords.lng &&
+      currentZoom < ZOOM_MARKER_THRESHOLD
+    ) {
+      const distFormatted = selectedTravelLine.text;
       const midLng = (userLocation.lng + coords.lng) / 2;
       const midLat = (userLocation.lat + coords.lat) / 2;
 
@@ -668,7 +714,7 @@ export function MapView({
         .setLngLat([midLng, midLat])
         .addTo(map);
     }
-  }, [userLocation, selectedListing, isComparing, currentZoom, isLoaded]);
+  }, [userLocation, selectedListing, selectedTravelLine, isComparing, currentZoom, isLoaded]);
 
   // 2. Handle Style Change (Roadmap / Satellite) - chỉ chạy khi người dùng thực sự đổi style
   useEffect(() => {
@@ -1200,19 +1246,9 @@ export function MapView({
     const safeImg = escapeHtml(imgSrc);
     const safeDistrict = escapeHtml(selectedListing.location?.district || "");
 
-    // Tính cự ly khoảng cách nếu có userLocation để hiển thị trực tiếp trong bảng thông tin tin đăng
-    let distanceHtml = "";
-    if (userLocation && coords.lat && coords.lng) {
-      const dist = calculateHaversineDistanceKm(userLocation.lat, userLocation.lng, coords.lat, coords.lng);
-      distanceHtml = `
-        <div class="flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200/60 mt-1 w-fit">
-          <svg class="w-3 h-3 text-emerald-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/>
-          </svg>
-          <span>Cách bạn: ${escapeHtml(formatDistanceWithTime(dist))}</span>
-        </div>
-      `;
-    }
+    // Cự ly tới phòng (nếu có vị trí người dùng): ước tính tại chỗ ngay, thời gian theo đường đi thay vào
+    // khi máy chủ trả về
+    const distanceHtml = `<div data-travel-slot>${travelPopupHtml(selectedTravelLineRef.current)}</div>`;
 
     const container = document.createElement("div");
     container.className =
@@ -1283,6 +1319,12 @@ export function MapView({
 
     popupRef.current = popup;
   }, [selectedListing, isLoaded, currentZoom, onSelectListing, userLocation, isComparing, onStartCompare]);
+
+  // 7b. Cập nhật riêng dòng "Cách bạn" trong popup đang mở khi có kết quả theo đường đi (hoặc quay về ước tính)
+  useEffect(() => {
+    const slot = popupRef.current?.getElement()?.querySelector<HTMLElement>("[data-travel-slot]");
+    if (slot) slot.innerHTML = travelPopupHtml(selectedTravelLine);
+  }, [selectedTravelLine]);
 
 
   // 8. Tự động đóng popup khi zoom ra xa (< 8.5)
@@ -1427,6 +1469,13 @@ export function MapView({
           {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
         </button>
       </div>
+
+      {/* Ghi công OpenStreetMap khi popup / nhãn so sánh đang hiện thời gian theo đường đi (bản đồ nền không phải OSM) */}
+      {selectedTravelLine?.isRoad && (currentZoom >= ZOOM_MARKER_THRESHOLD || isComparing) && (
+        <div className="absolute bottom-0 right-0 z-20 bg-white/80 backdrop-blur-xs px-1.5 py-px rounded-tl text-[10px] text-slate-500 pointer-events-none select-none">
+          Thời gian đường đi: {OSM_ATTRIBUTION}
+        </div>
+      )}
 
       {/* Toast thông báo chuẩn Batdongsan theo Zoom Level (Hình 1, 2 & 3) — Ẩn khi đang so sánh */}
       {!isComparing && (

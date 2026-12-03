@@ -24,10 +24,11 @@ import {
   LandmarkPoint,
   getLandmarkProvinceShort,
   calculateHaversineDistanceKm,
-  formatDistanceWithTime,
 } from "@/lib/geo";
+import { describeTravel, ESTIMATE_TRAVEL_HINT, OSM_ATTRIBUTION, ROAD_TRAVEL_HINT } from "@/lib/geo/travel";
 import { ZOOM_MARKER_THRESHOLD } from "@/components/map/MapView";
 import { useUserLocation } from "@/hooks/useUserLocation";
+import { useTravelTimes } from "@/hooks/useTravelTimes";
 
 // Dynamic import for MapLibre GL MapView with SSR disabled to guarantee zero SSR hydration crashes
 const MapView = dynamic(
@@ -416,6 +417,33 @@ function MapSearchContent() {
     return filteredAndSortedListings.slice(0, visibleCount);
   }, [filteredAndSortedListings, visibleCount]);
 
+  // Điểm gốc của dòng "Cách …" trên từng thẻ — ưu tiên: vị trí người dùng > trường học/mốc đang chọn
+  const distanceOrigin = useMemo<{ label: string; lat: number; lng: number } | null>(() => {
+    if (userLocation && (sortBy === "NEAR_ME" || !currentLandmark)) {
+      return { label: "Cách bạn", lat: userLocation.lat, lng: userLocation.lng };
+    }
+    if (currentLandmark) {
+      return {
+        label: `Cách ${currentLandmark.shortName}`,
+        lat: currentLandmark.coordinates.lat,
+        lng: currentLandmark.coordinates.lng,
+      };
+    }
+    return null;
+  }, [userLocation, sortBy, currentLandmark]);
+
+  // Thời gian theo đường đi cho các thẻ đang hiển thị: một yêu cầu cho cả danh sách, chỉ gửi phòng có
+  // toạ độ GPS thật (phòng chỉ có toạ độ ước theo quận giữ ước tính tại chỗ)
+  const travelDestinations = useMemo(
+    () =>
+      displayedListings.flatMap((item) => {
+        const raw = item.location.rawCoordinates;
+        return raw ? [{ id: item.id, lat: raw.lat, lng: raw.lng }] : [];
+      }),
+    [displayedListings]
+  );
+  const listTravel = useTravelTimes(distanceOrigin, travelDestinations);
+
   // Options for Landmark Selector Dropdown (Lọc động theo Tỉnh/TP nếu người dùng đã chọn Tỉnh)
   const landmarkOptions = useMemo(() => {
     const filtered = selectedProvince
@@ -616,6 +644,14 @@ function MapSearchContent() {
                   {viewportZoom < ZOOM_MARKER_THRESHOLD ? " trên toàn quốc" : " trong khu vực này"}
                   {currentLandmark && selectedRadiusKm ? ` (bán kính ${selectedRadiusKm}km)` : ""}
                 </p>
+                {/* Chú thích nguồn thời gian của dòng "Cách …" trên các thẻ (không ghi lặp trên từng thẻ) */}
+                {distanceOrigin && (
+                  <p className="text-[10px] text-slate-400 mt-0.5">
+                    {listTravel.hasRoad
+                      ? `Thời gian ${ROAD_TRAVEL_HINT}, chưa tính kẹt xe; có dấu ~ là ${ESTIMATE_TRAVEL_HINT} · ${OSM_ATTRIBUTION}`
+                      : `Thời gian có dấu ~ là ${ESTIMATE_TRAVEL_HINT} theo đường chim bay`}
+                  </p>
+                )}
               </div>
 
               <div className="shrink-0">
@@ -679,24 +715,19 @@ function MapSearchContent() {
                 {displayedListings.map((item) => {
                   const isSelected = selectedListing?.id === item.id;
 
-                  // Tính khoảng cách cự ly — ưu tiên: vị trí user > trường học
+                  // Khoảng cách từ điểm gốc: hiện ngay ước tính tại chỗ, có kết quả theo đường đi thì thay thế
                   let distanceText: string | undefined = undefined;
-                  if (userLocation && item.location.coordinates && (sortBy === "NEAR_ME" || !currentLandmark)) {
+                  let distanceTitle: string | undefined = undefined;
+                  if (distanceOrigin && item.location.coordinates) {
                     const dist = calculateHaversineDistanceKm(
-                      userLocation.lat,
-                      userLocation.lng,
+                      distanceOrigin.lat,
+                      distanceOrigin.lng,
                       item.location.coordinates.lat,
                       item.location.coordinates.lng
                     );
-                    distanceText = `Cách bạn: ${formatDistanceWithTime(dist)}`;
-                  } else if (currentLandmark && item.location.coordinates) {
-                    const dist = calculateHaversineDistanceKm(
-                      currentLandmark.coordinates.lat,
-                      currentLandmark.coordinates.lng,
-                      item.location.coordinates.lat,
-                      item.location.coordinates.lng
-                    );
-                    distanceText = `Cách ${currentLandmark.shortName}: ${formatDistanceWithTime(dist)}`;
+                    const travel = describeTravel(dist, listTravel.get(item.id));
+                    distanceText = `${distanceOrigin.label}: ${travel.text}`;
+                    distanceTitle = travel.title;
                   }
 
                   return (
@@ -714,6 +745,7 @@ function MapSearchContent() {
                         listing={item}
                         layout="list"
                         distanceText={distanceText}
+                        distanceTitle={distanceTitle}
                         target="_blank"
                       />
                     </div>

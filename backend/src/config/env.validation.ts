@@ -1,9 +1,12 @@
 import { plainToInstance } from 'class-transformer';
 import {
   IsEnum,
+  IsInt,
   IsNumber,
   IsOptional,
   IsString,
+  Max,
+  Min,
   MinLength,
   validateSync,
 } from 'class-validator';
@@ -86,6 +89,17 @@ export class EnvironmentVariables {
   @IsString()
   @IsOptional()
   GEMINI_MODEL?: string;
+
+  // Bộ chỉ đường OSRM tự cài (thời gian di chuyển theo đường đi). Rỗng = chỉ dùng công thức ước tính
+  @IsString()
+  @IsOptional()
+  OSRM_URL?: string;
+
+  @IsInt()
+  @Min(100)
+  @Max(30000)
+  @IsOptional()
+  OSRM_TIMEOUT_MS?: number;
 }
 
 export function validateEnv(config: Record<string, unknown>) {

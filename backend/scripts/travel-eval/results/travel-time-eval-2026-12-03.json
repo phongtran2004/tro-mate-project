@@ -1,0 +1,5913 @@
+{
+  "meta": {
+    "date": "2026-12-03",
+    "generatedAt": "2026-12-03T15:39:22.336Z",
+    "revision": "1f7f7ff (+ thay đổi chưa commit)",
+    "osrmUrl": "http://localhost:5005",
+    "osmSource": "Geofabrik vietnam-261201, vùng cities (TP.HCM + Bình Dương, Hà Nội, Đà Nẵng)",
+    "seed": 20261203,
+    "targetPairs": 300,
+    "maxPairKm": 15,
+    "testShare": 0.2,
+    "snapLimitM": 1000
+  },
+  "coverage": {
+    "listings": 369,
+    "properties": 211,
+    "coveredProperties": 98,
+    "coveredListings": 191,
+    "landmarks": 32,
+    "coveredLandmarks": 32,
+    "coveredByProvince": {
+      "Đồng Nai": {
+        "properties": 2,
+        "covered": 2
+      },
+      "Đà Nẵng": {
+        "properties": 7,
+        "covered": 7
+      },
+      "Hà Nội": {
+        "properties": 24,
+        "covered": 24
+      },
+      "Tiền Giang": {
+        "properties": 3,
+        "covered": 3
+      },
+      "TP. Hồ Chí Minh": {
+        "properties": 38,
+        "covered": 38
+      },
+      "Bình Dương": {
+        "properties": 8,
+        "covered": 8
+      },
+      "Vĩnh Phúc": {
+        "properties": 2,
+        "covered": 2
+      },
+      "Long An": {
+        "properties": 3,
+        "covered": 3
+      },
+      "Phú Thọ": {
+        "properties": 2,
+        "covered": 2
+      },
+      "Hà Nam": {
+        "properties": 3,
+        "covered": 3
+      },
+      "Bình Phước": {
+        "properties": 1,
+        "covered": 1
+      },
+      "Hòa Bình": {
+        "properties": 2,
+        "covered": 2
+      },
+      "Bà Rịa - Vũng Tàu": {
+        "properties": 3,
+        "covered": 3
+      }
+    }
+  },
+  "pairs": {
+    "total": 300,
+    "landmark": 150,
+    "listing": 150,
+    "listingCandidates": 991,
+    "ok": 300,
+    "noRoute": 0,
+    "snapTooFar": 0,
+    "osrmRequests": 94,
+    "usedProperties": 80,
+    "testProperties": 15,
+    "train": 221,
+    "test": 79
+  },
+  "snap": {
+    "n": 600,
+    "mean": 27.066,
+    "p10": 1.636,
+    "p25": 5.46,
+    "median": 11.594,
+    "p75": 22.4,
+    "p90": 46.761,
+    "iqr": 16.94,
+    "min": 0,
+    "max": 823.671
+  },
+  "detour": {
+    "n": 300,
+    "mean": 1.592,
+    "p10": 1.163,
+    "p25": 1.238,
+    "median": 1.372,
+    "p75": 1.644,
+    "p90": 2.066,
+    "iqr": 0.407,
+    "min": 0.408,
+    "max": 10.963
+  },
+  "detourMotorbike": {
+    "n": 229,
+    "mean": 1.394,
+    "p10": 1.156,
+    "p25": 1.21,
+    "median": 1.314,
+    "p75": 1.462,
+    "p90": 1.722,
+    "iqr": 0.252,
+    "min": 1.039,
+    "max": 4.576
+  },
+  "fit": {
+    "detourRaw": 1.3196,
+    "detourAllPairs": 1.3733,
+    "speedRaw": 33.511,
+    "speedMedian": 31.695,
+    "nAllPairs": 221,
+    "nSpeed": 169
+  },
+  "models": {
+    "baseline": {
+      "ROAD_DETOUR_FACTOR": 1.3,
+      "MOTORBIKE_KMH": 22,
+      "WALK_KMH": 4.5,
+      "WALK_MAX_KM": 1.2,
+      "TRAVEL_MAX_KM": 80,
+      "OSRM_DURATION_FACTOR": 1
+    },
+    "calibrated": {
+      "ROAD_DETOUR_FACTOR": 1.32,
+      "MOTORBIKE_KMH": 34,
+      "WALK_KMH": 4.5,
+      "WALK_MAX_KM": 1.2,
+      "TRAVEL_MAX_KM": 80,
+      "OSRM_DURATION_FACTOR": 1
+    },
+    "detourOnly": {
+      "ROAD_DETOUR_FACTOR": 1.32,
+      "MOTORBIKE_KMH": 22,
+      "WALK_KMH": 4.5,
+      "WALK_MAX_KM": 1.2,
+      "TRAVEL_MAX_KM": 80,
+      "OSRM_DURATION_FACTOR": 1
+    },
+    "walkRoad": {
+      "ROAD_DETOUR_FACTOR": 1.32,
+      "MOTORBIKE_KMH": 34,
+      "WALK_KMH": 4.5,
+      "WALK_MAX_KM": 0.909,
+      "TRAVEL_MAX_KM": 80,
+      "OSRM_DURATION_FACTOR": 1
+    }
+  },
+  "metrics": {
+    "test": {
+      "baseline": {
+        "motorbikeTime": {
+          "n": 60,
+          "mae": 7.017,
+          "bias": 6.65,
+          "rmse": 9.148,
+          "mape": 0.4088,
+          "medianApe": 0.4083,
+          "within20": 0.2167
+        },
+        "displayedTime": {
+          "n": 79,
+          "mae": 6.949,
+          "bias": 5.962,
+          "rmse": 8.987,
+          "mape": 0.6704,
+          "medianApe": 0.4375,
+          "within20": 0.1899,
+          "modeAgreement": 0.8608
+        },
+        "distance": {
+          "n": 60,
+          "mae": 0.887,
+          "bias": -0.126,
+          "rmse": 1.143,
+          "mape": 0.1183,
+          "medianApe": 0.0944,
+          "within20": 0.7833
+        }
+      },
+      "calibrated": {
+        "motorbikeTime": {
+          "n": 60,
+          "mae": 2.333,
+          "bias": -1,
+          "rmse": 3.066,
+          "mape": 0.1624,
+          "medianApe": 0.1292,
+          "within20": 0.75
+        },
+        "displayedTime": {
+          "n": 79,
+          "mae": 3.392,
+          "bias": 0.177,
+          "rmse": 4.95,
+          "mape": 0.4853,
+          "medianApe": 0.1739,
+          "within20": 0.5949,
+          "modeAgreement": 0.8608
+        },
+        "distance": {
+          "n": 60,
+          "mae": 0.934,
+          "bias": 0,
+          "rmse": 1.174,
+          "mape": 0.1211,
+          "medianApe": 0.1014,
+          "within20": 0.7833
+        }
+      },
+      "detourOnly": {
+        "motorbikeTime": {
+          "n": 60,
+          "mae": 7.2,
+          "bias": 6.867,
+          "rmse": 9.46,
+          "mape": 0.4169,
+          "medianApe": 0.4143,
+          "within20": 0.2167
+        },
+        "displayedTime": {
+          "n": 79,
+          "mae": 7.089,
+          "bias": 6.152,
+          "rmse": 9.238,
+          "mape": 0.6786,
+          "medianApe": 0.4444,
+          "within20": 0.1899,
+          "modeAgreement": 0.8608
+        },
+        "distance": {
+          "n": 60,
+          "mae": 0.934,
+          "bias": 0,
+          "rmse": 1.174,
+          "mape": 0.1211,
+          "medianApe": 0.1014,
+          "within20": 0.7833
+        }
+      },
+      "walkRoad": {
+        "motorbikeTime": {
+          "n": 60,
+          "mae": 2.333,
+          "bias": -1,
+          "rmse": 3.066,
+          "mape": 0.1624,
+          "medianApe": 0.1292,
+          "within20": 0.75
+        },
+        "displayedTime": {
+          "n": 79,
+          "mae": 2.886,
+          "bias": -0.43,
+          "rmse": 4.05,
+          "mape": 0.3494,
+          "medianApe": 0.1667,
+          "within20": 0.6076,
+          "modeAgreement": 0.8987
+        },
+        "distance": {
+          "n": 60,
+          "mae": 0.934,
+          "bias": 0,
+          "rmse": 1.174,
+          "mape": 0.1211,
+          "medianApe": 0.1014,
+          "within20": 0.7833
+        }
+      }
+    },
+    "train": {
+      "baseline": {
+        "motorbikeTime": {
+          "n": 169,
+          "mae": 6.55,
+          "bias": 6.207,
+          "rmse": 8.56,
+          "mape": 0.3983,
+          "medianApe": 0.4286,
+          "within20": 0.2663
+        },
+        "displayedTime": {
+          "n": 221,
+          "mae": 6.226,
+          "bias": 4.887,
+          "rmse": 8.207,
+          "mape": 0.5239,
+          "medianApe": 0.4167,
+          "within20": 0.276,
+          "modeAgreement": 0.9412
+        },
+        "distance": {
+          "n": 169,
+          "mae": 0.792,
+          "bias": -0.16,
+          "rmse": 1.119,
+          "mape": 0.1129,
+          "medianApe": 0.0854,
+          "within20": 0.8639
+        }
+      },
+      "calibrated": {
+        "motorbikeTime": {
+          "n": 169,
+          "mae": 1.793,
+          "bias": -0.905,
+          "rmse": 2.548,
+          "mape": 0.1463,
+          "medianApe": 0.125,
+          "within20": 0.7633
+        },
+        "displayedTime": {
+          "n": 221,
+          "mae": 2.57,
+          "bias": -0.507,
+          "rmse": 3.998,
+          "mape": 0.3307,
+          "medianApe": 0.1429,
+          "within20": 0.6516,
+          "modeAgreement": 0.9412
+        },
+        "distance": {
+          "n": 169,
+          "mae": 0.814,
+          "bias": -0.042,
+          "rmse": 1.138,
+          "mape": 0.1142,
+          "medianApe": 0.0897,
+          "within20": 0.8462
+        }
+      },
+      "detourOnly": {
+        "motorbikeTime": {
+          "n": 169,
+          "mae": 6.876,
+          "bias": 6.533,
+          "rmse": 8.967,
+          "mape": 0.4185,
+          "medianApe": 0.4545,
+          "within20": 0.2544
+        },
+        "displayedTime": {
+          "n": 221,
+          "mae": 6.457,
+          "bias": 5.181,
+          "rmse": 8.515,
+          "mape": 0.5389,
+          "medianApe": 0.4444,
+          "within20": 0.2624,
+          "modeAgreement": 0.9412
+        },
+        "distance": {
+          "n": 169,
+          "mae": 0.814,
+          "bias": -0.042,
+          "rmse": 1.138,
+          "mape": 0.1142,
+          "medianApe": 0.0897,
+          "within20": 0.8462
+        }
+      },
+      "walkRoad": {
+        "motorbikeTime": {
+          "n": 169,
+          "mae": 1.793,
+          "bias": -0.905,
+          "rmse": 2.548,
+          "mape": 0.1463,
+          "medianApe": 0.125,
+          "within20": 0.7633
+        },
+        "displayedTime": {
+          "n": 221,
+          "mae": 2.317,
+          "bias": -0.814,
+          "rmse": 3.417,
+          "mape": 0.2737,
+          "medianApe": 0.1429,
+          "within20": 0.6516,
+          "modeAgreement": 0.9593
+        },
+        "distance": {
+          "n": 169,
+          "mae": 0.814,
+          "bias": -0.042,
+          "rmse": 1.138,
+          "mape": 0.1142,
+          "medianApe": 0.0897,
+          "within20": 0.8462
+        }
+      }
+    },
+    "all": {
+      "baseline": {
+        "motorbikeTime": {
+          "n": 229,
+          "mae": 6.672,
+          "bias": 6.323,
+          "rmse": 8.718,
+          "mape": 0.401,
+          "medianApe": 0.4231,
+          "within20": 0.2533
+        },
+        "displayedTime": {
+          "n": 300,
+          "mae": 6.417,
+          "bias": 5.17,
+          "rmse": 8.42,
+          "mape": 0.5625,
+          "medianApe": 0.4258,
+          "within20": 0.2533,
+          "modeAgreement": 0.92
+        },
+        "distance": {
+          "n": 229,
+          "mae": 0.817,
+          "bias": -0.151,
+          "rmse": 1.125,
+          "mape": 0.1143,
+          "medianApe": 0.087,
+          "within20": 0.8428
+        }
+      },
+      "calibrated": {
+        "motorbikeTime": {
+          "n": 229,
+          "mae": 1.934,
+          "bias": -0.93,
+          "rmse": 2.693,
+          "mape": 0.1506,
+          "medianApe": 0.125,
+          "within20": 0.7598
+        },
+        "displayedTime": {
+          "n": 300,
+          "mae": 2.787,
+          "bias": -0.327,
+          "rmse": 4.269,
+          "mape": 0.3714,
+          "medianApe": 0.1633,
+          "within20": 0.6367,
+          "modeAgreement": 0.92
+        },
+        "distance": {
+          "n": 229,
+          "mae": 0.846,
+          "bias": -0.031,
+          "rmse": 1.147,
+          "mape": 0.116,
+          "medianApe": 0.0942,
+          "within20": 0.8297
+        }
+      },
+      "detourOnly": {
+        "motorbikeTime": {
+          "n": 229,
+          "mae": 6.961,
+          "bias": 6.62,
+          "rmse": 9.099,
+          "mape": 0.4181,
+          "medianApe": 0.4444,
+          "within20": 0.2445
+        },
+        "displayedTime": {
+          "n": 300,
+          "mae": 6.623,
+          "bias": 5.437,
+          "rmse": 8.711,
+          "mape": 0.5757,
+          "medianApe": 0.4444,
+          "within20": 0.2433,
+          "modeAgreement": 0.92
+        },
+        "distance": {
+          "n": 229,
+          "mae": 0.846,
+          "bias": -0.031,
+          "rmse": 1.147,
+          "mape": 0.116,
+          "medianApe": 0.0942,
+          "within20": 0.8297
+        }
+      },
+      "walkRoad": {
+        "motorbikeTime": {
+          "n": 229,
+          "mae": 1.934,
+          "bias": -0.93,
+          "rmse": 2.693,
+          "mape": 0.1506,
+          "medianApe": 0.125,
+          "within20": 0.7598
+        },
+        "displayedTime": {
+          "n": 300,
+          "mae": 2.467,
+          "bias": -0.713,
+          "rmse": 3.594,
+          "mape": 0.2937,
+          "medianApe": 0.155,
+          "within20": 0.64,
+          "modeAgreement": 0.9433
+        },
+        "distance": {
+          "n": 229,
+          "mae": 0.846,
+          "bias": -0.031,
+          "rmse": 1.147,
+          "mape": 0.116,
+          "medianApe": 0.0942,
+          "within20": 0.8297
+        }
+      }
+    }
+  },
+  "bootstrap": {
+    "rounds": 2000,
+    "n": 60,
+    "maeImprovementMin": {
+      "median": 4.683,
+      "lo95": 3.083,
+      "hi95": 6.333
+    },
+    "mapeImprovement": {
+      "median": 0.2453,
+      "lo95": 0.161,
+      "hi95": 0.3287
+    },
+    "shareCalibratedBetter": 1
+  },
+  "linearVariant": {
+    "intercept": 2.763,
+    "slope": 2.0231,
+    "test": {
+      "n": 60,
+      "mae": 1.883,
+      "bias": -0.15,
+      "rmse": 2.473,
+      "mape": 0.1357,
+      "medianApe": 0.125,
+      "within20": 0.75
+    }
+  },
+  "bands": [
+    {
+      "band": "≤ 1,2 km (đi bộ)",
+      "n": 71,
+      "detourMedian": 1.76,
+      "osrmKmhMedian": 22.7,
+      "osrmMinutesMedian": 2.5,
+      "baselineBiasMin": null,
+      "calibratedBiasMin": null
+    },
+    {
+      "band": "1,2–3 km",
+      "n": 60,
+      "detourMedian": 1.44,
+      "osrmKmhMedian": 28.6,
+      "osrmMinutesMedian": 5.9,
+      "baselineBiasMin": 0.67,
+      "calibratedBiasMin": -1.73
+    },
+    {
+      "band": "3–6 km",
+      "n": 69,
+      "detourMedian": 1.363,
+      "osrmKmhMedian": 30.6,
+      "osrmMinutesMedian": 13,
+      "baselineBiasMin": 3.55,
+      "calibratedBiasMin": -1.88
+    },
+    {
+      "band": "6–10 km",
+      "n": 56,
+      "detourMedian": 1.285,
+      "osrmKmhMedian": 32.6,
+      "osrmMinutesMedian": 17.3,
+      "baselineBiasMin": 8.48,
+      "calibratedBiasMin": -0.61
+    },
+    {
+      "band": "10–15 km",
+      "n": 44,
+      "detourMedian": 1.23,
+      "osrmKmhMedian": 33.1,
+      "osrmMinutesMedian": 26.3,
+      "baselineBiasMin": 15.64,
+      "calibratedBiasMin": 1.25
+    }
+  ],
+  "regions": [
+    {
+      "region": "TP.HCM và lân cận",
+      "provinces": {
+        "Đồng Nai": 4,
+        "TP. Hồ Chí Minh": 177,
+        "Bình Dương": 10,
+        "Bà Rịa - Vũng Tàu": 1
+      },
+      "nPairs": 192,
+      "nTest": 53,
+      "nTestMotorbike": 40,
+      "enoughTestPairs": true,
+      "detour": {
+        "n": 148,
+        "mean": 1.383,
+        "p10": 1.151,
+        "p25": 1.205,
+        "median": 1.286,
+        "p75": 1.416,
+        "p90": 1.71,
+        "iqr": 0.211,
+        "min": 1.067,
+        "max": 4.576
+      },
+      "osrmKmhMedian": 30.4,
+      "ownFit": {
+        "detour": 1.286,
+        "speedKmh": 33.4
+      },
+      "testBaseline": {
+        "n": 40,
+        "mae": 8.55,
+        "bias": 8.55,
+        "rmse": 10.578,
+        "mape": 0.4628,
+        "medianApe": 0.4733,
+        "within20": 0.1
+      },
+      "testCalibrated": {
+        "n": 40,
+        "mae": 1.85,
+        "bias": -0.1,
+        "rmse": 2.324,
+        "mape": 0.1262,
+        "medianApe": 0.1111,
+        "within20": 0.875
+      },
+      "allBaseline": {
+        "n": 148,
+        "mae": 7.777,
+        "bias": 7.399,
+        "rmse": 9.913,
+        "mape": 0.4256,
+        "medianApe": 0.4422,
+        "within20": 0.223
+      },
+      "allCalibrated": {
+        "n": 148,
+        "mae": 1.966,
+        "bias": -0.669,
+        "rmse": 2.713,
+        "mape": 0.1455,
+        "medianApe": 0.1111,
+        "within20": 0.7973
+      }
+    },
+    {
+      "region": "Hà Nội",
+      "provinces": {
+        "Hà Nội": 90
+      },
+      "nPairs": 90,
+      "nTest": 23,
+      "nTestMotorbike": 18,
+      "enoughTestPairs": true,
+      "detour": {
+        "n": 69,
+        "mean": 1.409,
+        "p10": 1.165,
+        "p25": 1.238,
+        "median": 1.377,
+        "p75": 1.51,
+        "p90": 1.751,
+        "iqr": 0.272,
+        "min": 1.039,
+        "max": 2.022
+      },
+      "osrmKmhMedian": 30.8,
+      "ownFit": {
+        "detour": 1.377,
+        "speedKmh": 32.4
+      },
+      "testBaseline": {
+        "n": 18,
+        "mae": 4.222,
+        "bias": 3,
+        "rmse": 5.477,
+        "mape": 0.3138,
+        "medianApe": 0.25,
+        "within20": 0.3889
+      },
+      "testCalibrated": {
+        "n": 18,
+        "mae": 3.5,
+        "bias": -2.944,
+        "rmse": 4.365,
+        "mape": 0.2406,
+        "medianApe": 0.2444,
+        "within20": 0.4444
+      },
+      "allBaseline": {
+        "n": 69,
+        "mae": 4.797,
+        "bias": 4.449,
+        "rmse": 6.018,
+        "mape": 0.3659,
+        "medianApe": 0.4,
+        "within20": 0.2609
+      },
+      "allCalibrated": {
+        "n": 69,
+        "mae": 1.971,
+        "bias": -1.507,
+        "rmse": 2.813,
+        "mape": 0.156,
+        "medianApe": 0.1429,
+        "within20": 0.6812
+      }
+    },
+    {
+      "region": "Đà Nẵng",
+      "provinces": {
+        "Đà Nẵng": 18
+      },
+      "nPairs": 18,
+      "nTest": 3,
+      "nTestMotorbike": 2,
+      "enoughTestPairs": false,
+      "detour": {
+        "n": 12,
+        "mean": 1.454,
+        "p10": 1.192,
+        "p25": 1.257,
+        "median": 1.437,
+        "p75": 1.639,
+        "p90": 1.71,
+        "iqr": 0.382,
+        "min": 1.171,
+        "max": 1.809
+      },
+      "osrmKmhMedian": 31.6,
+      "ownFit": {
+        "detour": 1.437,
+        "speedKmh": 36.4
+      },
+      "testBaseline": {
+        "n": 2,
+        "mae": 1.5,
+        "bias": 1.5,
+        "rmse": 1.581,
+        "mape": 0.1833,
+        "medianApe": 0.1833,
+        "within20": 1
+      },
+      "testCalibrated": {
+        "n": 2,
+        "mae": 1.5,
+        "bias": -1.5,
+        "rmse": 1.581,
+        "mape": 0.1833,
+        "medianApe": 0.1833,
+        "within20": 1
+      },
+      "allBaseline": {
+        "n": 12,
+        "mae": 3.833,
+        "bias": 3.833,
+        "rmse": 5.477,
+        "mape": 0.3002,
+        "medianApe": 0.2,
+        "within20": 0.5833
+      },
+      "allCalibrated": {
+        "n": 12,
+        "mae": 1.333,
+        "bias": -0.833,
+        "rmse": 1.472,
+        "mape": 0.1813,
+        "medianApe": 0.1667,
+        "within20": 0.75
+      }
+    }
+  ],
+  "decision": {
+    "calibratedBetterOnTest": true,
+    "maeImprovementSignificant": true,
+    "rule": "Đổi hằng số khi trên tập kiểm tra công thức hiệu chỉnh có MAE VÀ MAPE (thời gian xe máy) đều thấp hơn công thức cũ; báo thêm khoảng tin cậy bootstrap của mức giảm MAE.",
+    "summary": "Công thức hiệu chỉnh (×1,32; 34 km/h) TỐT HƠN công thức cũ trên tập kiểm tra: MAE 7,02 → 2,33 phút, MAPE 40,9% → 16,2%, trong ±20% 21,7% → 75,0% (KTC 95% của mức giảm MAE không chứa 0). Hằng số trong mã (TRAVEL_TIME_PARAMS) đã trùng bộ tham số hiệu chỉnh."
+  },
+  "pairDetails": [
+    {
+      "kind": "landmark",
+      "province": "Đồng Nai",
+      "split": "train",
+      "origin": "Làng đại học Quốc gia TP.HCM",
+      "destination": "khu trọ 0426542f",
+      "straightKm": 10.182,
+      "roadKm": 13.103,
+      "osrmMin": 24.84,
+      "detour": 1.287,
+      "baselineMin": 36,
+      "calibratedMin": 24,
+      "snapM": [
+        53.8,
+        16
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "Đồng Nai",
+      "split": "train",
+      "origin": "ĐH Nông Lâm TP.HCM",
+      "destination": "khu trọ 0426542f",
+      "straightKm": 10.189,
+      "roadKm": 13.193,
+      "osrmMin": 25.12,
+      "detour": 1.295,
+      "baselineMin": 36,
+      "calibratedMin": 24,
+      "snapM": [
+        11.5,
+        16
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "Đà Nẵng",
+      "split": "train",
+      "origin": "ĐH Duy Tân",
+      "destination": "khu trọ 052caeb2",
+      "straightKm": 1.297,
+      "roadKm": 2.347,
+      "osrmMin": 4.96,
+      "detour": 1.809,
+      "baselineMin": 5,
+      "calibratedMin": 3,
+      "snapM": [
+        21,
+        8.5
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "Đà Nẵng",
+      "split": "train",
+      "origin": "ĐH Kinh tế Đà Nẵng",
+      "destination": "khu trọ 052caeb2",
+      "straightKm": 2.078,
+      "roadKm": 3.222,
+      "osrmMin": 5.94,
+      "detour": 1.551,
+      "baselineMin": 7,
+      "calibratedMin": 5,
+      "snapM": [
+        0.5,
+        8.5
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "Hà Nội",
+      "split": "train",
+      "origin": "ĐH Bách Khoa Hà Nội",
+      "destination": "khu trọ 05808919",
+      "straightKm": 1.723,
+      "roadKm": 2.617,
+      "osrmMin": 5.76,
+      "detour": 1.519,
+      "baselineMin": 6,
+      "calibratedMin": 4,
+      "snapM": [
+        5.1,
+        7.9
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "Hà Nội",
+      "split": "train",
+      "origin": "ĐH Xây dựng Hà Nội",
+      "destination": "khu trọ 05808919",
+      "straightKm": 1.743,
+      "roadKm": 2.588,
+      "osrmMin": 5.36,
+      "detour": 1.485,
+      "baselineMin": 6,
+      "calibratedMin": 4,
+      "snapM": [
+        1.9,
+        7.9
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "ĐH Mở TP.HCM",
+      "destination": "khu trọ 097ad7af",
+      "straightKm": 0.655,
+      "roadKm": 0.783,
+      "osrmMin": 2.47,
+      "detour": 1.195,
+      "baselineMin": 12,
+      "calibratedMin": 12,
+      "snapM": [
+        0,
+        13.8
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "Chợ Bến Thành",
+      "destination": "khu trọ 097ad7af",
+      "straightKm": 1.577,
+      "roadKm": 1.775,
+      "osrmMin": 5.21,
+      "detour": 1.125,
+      "baselineMin": 6,
+      "calibratedMin": 4,
+      "snapM": [
+        59,
+        13.8
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "ĐH Sư phạm Kỹ thuật TP.HCM",
+      "destination": "khu trọ 0ca2bbb7",
+      "straightKm": 0.624,
+      "roadKm": 0.815,
+      "osrmMin": 2.18,
+      "detour": 1.307,
+      "baselineMin": 10,
+      "calibratedMin": 11,
+      "snapM": [
+        62.3,
+        4.4
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "ĐH Nông Lâm TP.HCM",
+      "destination": "khu trọ 0ca2bbb7",
+      "straightKm": 2.552,
+      "roadKm": 3.349,
+      "osrmMin": 7.04,
+      "detour": 1.312,
+      "baselineMin": 9,
+      "calibratedMin": 6,
+      "snapM": [
+        11.5,
+        4.4
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "Hà Nội",
+      "split": "train",
+      "origin": "ĐH Xây dựng Hà Nội",
+      "destination": "khu trọ 0d4cecf7",
+      "straightKm": 0.09,
+      "roadKm": 0.233,
+      "osrmMin": 0.83,
+      "detour": 2.573,
+      "baselineMin": 2,
+      "calibratedMin": 2,
+      "snapM": [
+        1.9,
+        0.7
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "Hà Nội",
+      "split": "train",
+      "origin": "ĐH Bách Khoa Hà Nội",
+      "destination": "khu trọ 0d4cecf7",
+      "straightKm": 0.269,
+      "roadKm": 1.081,
+      "osrmMin": 2.59,
+      "detour": 4.019,
+      "baselineMin": 5,
+      "calibratedMin": 5,
+      "snapM": [
+        5.1,
+        0.7
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "Đà Nẵng",
+      "split": "train",
+      "origin": "ĐH Bách Khoa Đà Nẵng",
+      "destination": "khu trọ 0dd5f5e0",
+      "straightKm": 0.159,
+      "roadKm": 1.029,
+      "osrmMin": 1.85,
+      "detour": 6.454,
+      "baselineMin": 3,
+      "calibratedMin": 4,
+      "snapM": [
+        8.9,
+        4.5
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "Đà Nẵng",
+      "split": "train",
+      "origin": "ĐH Duy Tân",
+      "destination": "khu trọ 0dd5f5e0",
+      "straightKm": 6.581,
+      "roadKm": 7.835,
+      "osrmMin": 14.45,
+      "detour": 1.191,
+      "baselineMin": 23,
+      "calibratedMin": 15,
+      "snapM": [
+        21,
+        4.5
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "Phú Mỹ Hưng",
+      "destination": "khu trọ 1480a29d",
+      "straightKm": 0.548,
+      "roadKm": 0.854,
+      "osrmMin": 2.38,
+      "detour": 1.559,
+      "baselineMin": 9,
+      "calibratedMin": 9,
+      "snapM": [
+        44.5,
+        2.2
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "ĐH Tôn Đức Thắng",
+      "destination": "khu trọ 1480a29d",
+      "straightKm": 2.136,
+      "roadKm": 3.212,
+      "osrmMin": 6.31,
+      "detour": 1.504,
+      "baselineMin": 7,
+      "calibratedMin": 5,
+      "snapM": [
+        22.7,
+        2.2
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "Đà Nẵng",
+      "split": "test",
+      "origin": "ĐH Kinh tế Đà Nẵng",
+      "destination": "khu trọ 1d711c69",
+      "straightKm": 0.112,
+      "roadKm": 1.226,
+      "osrmMin": 2.65,
+      "detour": 10.963,
+      "baselineMin": 2,
+      "calibratedMin": 2,
+      "snapM": [
+        0.5,
+        22.4
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "Đà Nẵng",
+      "split": "test",
+      "origin": "ĐH Duy Tân",
+      "destination": "khu trọ 1d711c69",
+      "straightKm": 3.43,
+      "roadKm": 4.989,
+      "osrmMin": 9.93,
+      "detour": 1.454,
+      "baselineMin": 12,
+      "calibratedMin": 8,
+      "snapM": [
+        21,
+        22.4
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "Hà Nội",
+      "split": "test",
+      "origin": "ĐH Bách Khoa Hà Nội",
+      "destination": "khu trọ 2277cfd4",
+      "straightKm": 0.347,
+      "roadKm": 1.873,
+      "osrmMin": 4.13,
+      "detour": 5.4,
+      "baselineMin": 5,
+      "calibratedMin": 5,
+      "snapM": [
+        5.1,
+        7.5
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "Hà Nội",
+      "split": "test",
+      "origin": "ĐH Xây dựng Hà Nội",
+      "destination": "khu trọ 2277cfd4",
+      "straightKm": 0.44,
+      "roadKm": 1.844,
+      "osrmMin": 3.72,
+      "detour": 4.189,
+      "baselineMin": 7,
+      "calibratedMin": 7,
+      "snapM": [
+        1.9,
+        7.5
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "Hà Nội",
+      "split": "train",
+      "origin": "ĐH Kinh tế Quốc dân",
+      "destination": "khu trọ 2439b94b",
+      "straightKm": 0.215,
+      "roadKm": 0.679,
+      "osrmMin": 1.69,
+      "detour": 3.167,
+      "baselineMin": 3,
+      "calibratedMin": 4,
+      "snapM": [
+        11.2,
+        10.2
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "Hà Nội",
+      "split": "train",
+      "origin": "ĐH Xây dựng Hà Nội",
+      "destination": "khu trọ 2439b94b",
+      "straightKm": 0.244,
+      "roadKm": 0.619,
+      "osrmMin": 1.66,
+      "detour": 2.538,
+      "baselineMin": 3,
+      "calibratedMin": 4,
+      "snapM": [
+        1.9,
+        10.2
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "TP. Hồ Chí Minh",
+      "split": "test",
+      "origin": "Sân bay Tân Sơn Nhất",
+      "destination": "khu trọ 282cdaad",
+      "straightKm": 5.749,
+      "roadKm": 8.052,
+      "osrmMin": 15.28,
+      "detour": 1.401,
+      "baselineMin": 20,
+      "calibratedMin": 13,
+      "snapM": [
+        823.7,
+        18
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "TP. Hồ Chí Minh",
+      "split": "test",
+      "origin": "ĐH Công nghiệp TP.HCM (IUH)",
+      "destination": "khu trọ 282cdaad",
+      "straightKm": 6.476,
+      "roadKm": 8.289,
+      "osrmMin": 15.59,
+      "detour": 1.28,
+      "baselineMin": 23,
+      "calibratedMin": 15,
+      "snapM": [
+        3.4,
+        18
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "Hà Nội",
+      "split": "train",
+      "origin": "ĐH Quốc gia Hà Nội",
+      "destination": "khu trọ 2ad91bd2",
+      "straightKm": 0.122,
+      "roadKm": 0.358,
+      "osrmMin": 1.27,
+      "detour": 2.944,
+      "baselineMin": 2,
+      "calibratedMin": 2,
+      "snapM": [
+        12.5,
+        10
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "Hà Nội",
+      "split": "train",
+      "origin": "ĐH Thương mại",
+      "destination": "khu trọ 2ad91bd2",
+      "straightKm": 0.841,
+      "roadKm": 1.201,
+      "osrmMin": 3.64,
+      "detour": 1.428,
+      "baselineMin": 14,
+      "calibratedMin": 14,
+      "snapM": [
+        12.1,
+        10
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "Phú Mỹ Hưng",
+      "destination": "khu trọ 36acf0ac",
+      "straightKm": 0.569,
+      "roadKm": 0.769,
+      "osrmMin": 2.24,
+      "detour": 1.353,
+      "baselineMin": 10,
+      "calibratedMin": 11,
+      "snapM": [
+        44.5,
+        81.8
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "ĐH Tôn Đức Thắng",
+      "destination": "khu trọ 36acf0ac",
+      "straightKm": 2.247,
+      "roadKm": 3.127,
+      "osrmMin": 6.16,
+      "detour": 1.392,
+      "baselineMin": 8,
+      "calibratedMin": 5,
+      "snapM": [
+        22.7,
+        81.8
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "ĐH Kinh tế TP.HCM (UEH)",
+      "destination": "khu trọ 38173c5c",
+      "straightKm": 1.13,
+      "roadKm": 1.521,
+      "osrmMin": 4.14,
+      "detour": 1.346,
+      "baselineMin": 19,
+      "calibratedMin": 19,
+      "snapM": [
+        8,
+        7.4
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "ĐH Bách Khoa TP.HCM",
+      "destination": "khu trọ 38173c5c",
+      "straightKm": 1.221,
+      "roadKm": 1.876,
+      "osrmMin": 5.29,
+      "detour": 1.536,
+      "baselineMin": 21,
+      "calibratedMin": 21,
+      "snapM": [
+        0.8,
+        7.4
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "Sân bay Tân Sơn Nhất",
+      "destination": "khu trọ 3e9af9ae",
+      "straightKm": 1.813,
+      "roadKm": 6.929,
+      "osrmMin": 13.13,
+      "detour": 3.821,
+      "baselineMin": 6,
+      "calibratedMin": 4,
+      "snapM": [
+        823.7,
+        0
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "ĐH Công Thương TP.HCM (HUIT)",
+      "destination": "khu trọ 3e9af9ae",
+      "straightKm": 2.621,
+      "roadKm": 3.691,
+      "osrmMin": 7.44,
+      "detour": 1.408,
+      "baselineMin": 9,
+      "calibratedMin": 6,
+      "snapM": [
+        0.4,
+        0
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "Hà Nội",
+      "split": "train",
+      "origin": "ĐH Bách Khoa Hà Nội",
+      "destination": "khu trọ 42873a1c",
+      "straightKm": 2.011,
+      "roadKm": 2.397,
+      "osrmMin": 4.96,
+      "detour": 1.192,
+      "baselineMin": 7,
+      "calibratedMin": 5,
+      "snapM": [
+        5.1,
+        16.5
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "Hà Nội",
+      "split": "train",
+      "origin": "ĐH Xây dựng Hà Nội",
+      "destination": "khu trọ 42873a1c",
+      "straightKm": 2.067,
+      "roadKm": 2.368,
+      "osrmMin": 4.55,
+      "detour": 1.146,
+      "baselineMin": 7,
+      "calibratedMin": 5,
+      "snapM": [
+        1.9,
+        16.5
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "ĐH Mở TP.HCM",
+      "destination": "khu trọ 44f50a85",
+      "straightKm": 0.802,
+      "roadKm": 1.124,
+      "osrmMin": 2.56,
+      "detour": 1.401,
+      "baselineMin": 14,
+      "calibratedMin": 14,
+      "snapM": [
+        0,
+        25.4
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "ĐH Khoa học Tự nhiên TP.HCM",
+      "destination": "khu trọ 44f50a85",
+      "straightKm": 1.672,
+      "roadKm": 2.159,
+      "osrmMin": 4.75,
+      "detour": 1.291,
+      "baselineMin": 6,
+      "calibratedMin": 4,
+      "snapM": [
+        18.1,
+        25.4
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "ĐH Kinh tế TP.HCM (UEH)",
+      "destination": "khu trọ 4889832e",
+      "straightKm": 0.416,
+      "roadKm": 0.705,
+      "osrmMin": 1.84,
+      "detour": 1.696,
+      "baselineMin": 7,
+      "calibratedMin": 7,
+      "snapM": [
+        8,
+        21.5
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "ĐH Y Dược TP.HCM",
+      "destination": "khu trọ 4889832e",
+      "straightKm": 0.614,
+      "roadKm": 0.895,
+      "osrmMin": 2.22,
+      "detour": 1.459,
+      "baselineMin": 10,
+      "calibratedMin": 11,
+      "snapM": [
+        0.9,
+        21.5
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "ĐH Công nghệ TP.HCM (HUTECH)",
+      "destination": "khu trọ 4b083488",
+      "straightKm": 0.292,
+      "roadKm": 0.922,
+      "osrmMin": 1.85,
+      "detour": 3.152,
+      "baselineMin": 5,
+      "calibratedMin": 5,
+      "snapM": [
+        20.5,
+        5.2
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "Landmark 81",
+      "destination": "khu trọ 4b083488",
+      "straightKm": 0.818,
+      "roadKm": 3.083,
+      "osrmMin": 6.16,
+      "detour": 3.769,
+      "baselineMin": 14,
+      "calibratedMin": 14,
+      "snapM": [
+        25.4,
+        5.2
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "Sân bay Tân Sơn Nhất",
+      "destination": "khu trọ 4b8673bd",
+      "straightKm": 5.908,
+      "roadKm": 7.525,
+      "osrmMin": 13.95,
+      "detour": 1.274,
+      "baselineMin": 21,
+      "calibratedMin": 14,
+      "snapM": [
+        823.7,
+        15.2
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "ĐH Công nghiệp TP.HCM (IUH)",
+      "destination": "khu trọ 4b8673bd",
+      "straightKm": 6.886,
+      "roadKm": 7.785,
+      "osrmMin": 14.34,
+      "detour": 1.131,
+      "baselineMin": 24,
+      "calibratedMin": 16,
+      "snapM": [
+        3.4,
+        15.2
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "Hà Nội",
+      "split": "train",
+      "origin": "ĐH Ngoại thương Hà Nội",
+      "destination": "khu trọ 54c5a8d4",
+      "straightKm": 2.091,
+      "roadKm": 2.928,
+      "osrmMin": 6.67,
+      "detour": 1.401,
+      "baselineMin": 7,
+      "calibratedMin": 5,
+      "snapM": [
+        9.6,
+        26.7
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "Hà Nội",
+      "split": "train",
+      "origin": "ĐH Bách Khoa Hà Nội",
+      "destination": "khu trọ 54c5a8d4",
+      "straightKm": 2.382,
+      "roadKm": 2.956,
+      "osrmMin": 6.51,
+      "detour": 1.241,
+      "baselineMin": 9,
+      "calibratedMin": 6,
+      "snapM": [
+        5.1,
+        26.7
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "Chợ Bến Thành",
+      "destination": "khu trọ 5a7d3aa9",
+      "straightKm": 1.255,
+      "roadKm": 2.272,
+      "osrmMin": 5.31,
+      "detour": 1.81,
+      "baselineMin": 5,
+      "calibratedMin": 3,
+      "snapM": [
+        59,
+        46.8
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "ĐH Mở TP.HCM",
+      "destination": "khu trọ 5a7d3aa9",
+      "straightKm": 1.308,
+      "roadKm": 1.57,
+      "osrmMin": 3.34,
+      "detour": 1.2,
+      "baselineMin": 5,
+      "calibratedMin": 3,
+      "snapM": [
+        0,
+        46.8
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "Sân bay Tân Sơn Nhất",
+      "destination": "khu trọ 5b05854b",
+      "straightKm": 4.991,
+      "roadKm": 6.701,
+      "osrmMin": 12.73,
+      "detour": 1.343,
+      "baselineMin": 18,
+      "calibratedMin": 12,
+      "snapM": [
+        823.7,
+        19.6
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "ĐH Công nghiệp TP.HCM (IUH)",
+      "destination": "khu trọ 5b05854b",
+      "straightKm": 6.163,
+      "roadKm": 6.962,
+      "osrmMin": 13.11,
+      "detour": 1.13,
+      "baselineMin": 22,
+      "calibratedMin": 14,
+      "snapM": [
+        3.4,
+        19.6
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "Hà Nội",
+      "split": "train",
+      "origin": "Học viện Tài chính",
+      "destination": "khu trọ 5bb0a004",
+      "straightKm": 0.868,
+      "roadKm": 1.43,
+      "osrmMin": 3.77,
+      "detour": 1.648,
+      "baselineMin": 16,
+      "calibratedMin": 16,
+      "snapM": [
+        16.2,
+        26.1
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "Hà Nội",
+      "split": "train",
+      "origin": "ĐH Thương mại",
+      "destination": "khu trọ 5bb0a004",
+      "straightKm": 4.18,
+      "roadKm": 6.078,
+      "osrmMin": 14.57,
+      "detour": 1.454,
+      "baselineMin": 15,
+      "calibratedMin": 10,
+      "snapM": [
+        12.1,
+        26.1
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "Hà Nội",
+      "split": "train",
+      "origin": "ĐH Sư phạm Hà Nội",
+      "destination": "khu trọ 5cc730d0",
+      "straightKm": 0.336,
+      "roadKm": 0.531,
+      "osrmMin": 1.8,
+      "detour": 1.581,
+      "baselineMin": 5,
+      "calibratedMin": 5,
+      "snapM": [
+        18.4,
+        40.8
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "Hà Nội",
+      "split": "train",
+      "origin": "ĐH Quốc gia Hà Nội",
+      "destination": "khu trọ 5cc730d0",
+      "straightKm": 0.353,
+      "roadKm": 0.528,
+      "osrmMin": 1.8,
+      "detour": 1.495,
+      "baselineMin": 7,
+      "calibratedMin": 7,
+      "snapM": [
+        12.5,
+        40.8
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "ĐH Bách Khoa TP.HCM",
+      "destination": "khu trọ 5d83defd",
+      "straightKm": 1.559,
+      "roadKm": 2.676,
+      "osrmMin": 6.22,
+      "detour": 1.716,
+      "baselineMin": 6,
+      "calibratedMin": 4,
+      "snapM": [
+        0.8,
+        6.8
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "ĐH Kinh tế TP.HCM (UEH)",
+      "destination": "khu trọ 5d83defd",
+      "straightKm": 1.736,
+      "roadKm": 2.371,
+      "osrmMin": 5.04,
+      "detour": 1.366,
+      "baselineMin": 6,
+      "calibratedMin": 4,
+      "snapM": [
+        8,
+        6.8
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "ĐH Công Thương TP.HCM (HUIT)",
+      "destination": "khu trọ 5f56e2ef",
+      "straightKm": 5.38,
+      "roadKm": 6.904,
+      "osrmMin": 13.85,
+      "detour": 1.283,
+      "baselineMin": 19,
+      "calibratedMin": 13,
+      "snapM": [
+        0.4,
+        13.8
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "ĐH Bách Khoa TP.HCM",
+      "destination": "khu trọ 5f56e2ef",
+      "straightKm": 5.949,
+      "roadKm": 7.971,
+      "osrmMin": 13.85,
+      "detour": 1.34,
+      "baselineMin": 21,
+      "calibratedMin": 14,
+      "snapM": [
+        0.8,
+        13.8
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "ĐH Sư phạm Kỹ thuật TP.HCM",
+      "destination": "khu trọ 6410710f",
+      "straightKm": 0.722,
+      "roadKm": 0.961,
+      "osrmMin": 3.05,
+      "detour": 1.332,
+      "baselineMin": 12,
+      "calibratedMin": 12,
+      "snapM": [
+        62.3,
+        42.7
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "ĐH Nông Lâm TP.HCM",
+      "destination": "khu trọ 6410710f",
+      "straightKm": 2.423,
+      "roadKm": 3.684,
+      "osrmMin": 8.42,
+      "detour": 1.521,
+      "baselineMin": 9,
+      "calibratedMin": 6,
+      "snapM": [
+        11.5,
+        42.7
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "Hà Nội",
+      "split": "train",
+      "origin": "Học viện Tài chính",
+      "destination": "khu trọ 650e83e8",
+      "straightKm": 0.333,
+      "roadKm": 0.611,
+      "osrmMin": 1.53,
+      "detour": 1.836,
+      "baselineMin": 5,
+      "calibratedMin": 5,
+      "snapM": [
+        16.2,
+        7.1
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "Hà Nội",
+      "split": "train",
+      "origin": "ĐH Quốc gia Hà Nội",
+      "destination": "khu trọ 650e83e8",
+      "straightKm": 4.159,
+      "roadKm": 6.813,
+      "osrmMin": 11.71,
+      "detour": 1.638,
+      "baselineMin": 15,
+      "calibratedMin": 10,
+      "snapM": [
+        12.5,
+        7.1
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "Hà Nội",
+      "split": "test",
+      "origin": "ĐH Thương mại",
+      "destination": "khu trọ 66e0528b",
+      "straightKm": 2.397,
+      "roadKm": 4.765,
+      "osrmMin": 11.62,
+      "detour": 1.988,
+      "baselineMin": 9,
+      "calibratedMin": 6,
+      "snapM": [
+        12.1,
+        19.2
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "Hà Nội",
+      "split": "test",
+      "origin": "ĐH Quốc gia Hà Nội",
+      "destination": "khu trọ 66e0528b",
+      "straightKm": 2.894,
+      "roadKm": 5.332,
+      "osrmMin": 11.53,
+      "detour": 1.842,
+      "baselineMin": 10,
+      "calibratedMin": 7,
+      "snapM": [
+        12.5,
+        19.2
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "TP. Hồ Chí Minh",
+      "split": "test",
+      "origin": "Chợ Bến Thành",
+      "destination": "khu trọ 6c2b7101",
+      "straightKm": 0.749,
+      "roadKm": 0.982,
+      "osrmMin": 2.59,
+      "detour": 1.31,
+      "baselineMin": 12,
+      "calibratedMin": 12,
+      "snapM": [
+        59,
+        6.1
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "TP. Hồ Chí Minh",
+      "split": "test",
+      "origin": "ĐH Mở TP.HCM",
+      "destination": "khu trọ 6c2b7101",
+      "straightKm": 1.074,
+      "roadKm": 1.786,
+      "osrmMin": 4.7,
+      "detour": 1.663,
+      "baselineMin": 19,
+      "calibratedMin": 19,
+      "snapM": [
+        0,
+        6.1
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "Đà Nẵng",
+      "split": "train",
+      "origin": "ĐH Bách Khoa Đà Nẵng",
+      "destination": "khu trọ 773c2db0",
+      "straightKm": 0.215,
+      "roadKm": 0.245,
+      "osrmMin": 0.44,
+      "detour": 1.141,
+      "baselineMin": 3,
+      "calibratedMin": 4,
+      "snapM": [
+        8.9,
+        11.6
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "Đà Nẵng",
+      "split": "train",
+      "origin": "ĐH Duy Tân",
+      "destination": "khu trọ 773c2db0",
+      "straightKm": 6.737,
+      "roadKm": 7.892,
+      "osrmMin": 14.28,
+      "detour": 1.171,
+      "baselineMin": 24,
+      "calibratedMin": 16,
+      "snapM": [
+        21,
+        11.6
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "Đà Nẵng",
+      "split": "train",
+      "origin": "ĐH Kinh tế Đà Nẵng",
+      "destination": "khu trọ 7b7ef864",
+      "straightKm": 0.328,
+      "roadKm": 0.639,
+      "osrmMin": 1.69,
+      "detour": 1.946,
+      "baselineMin": 5,
+      "calibratedMin": 5,
+      "snapM": [
+        0.5,
+        14.2
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "Đà Nẵng",
+      "split": "train",
+      "origin": "ĐH Duy Tân",
+      "destination": "khu trọ 7b7ef864",
+      "straightKm": 3.332,
+      "roadKm": 4.458,
+      "osrmMin": 9.27,
+      "detour": 1.338,
+      "baselineMin": 12,
+      "calibratedMin": 8,
+      "snapM": [
+        21,
+        14.2
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "TP. Hồ Chí Minh",
+      "split": "test",
+      "origin": "ĐH Y Dược TP.HCM",
+      "destination": "khu trọ 7bafea0e",
+      "straightKm": 0.944,
+      "roadKm": 1.419,
+      "osrmMin": 3.52,
+      "detour": 1.503,
+      "baselineMin": 16,
+      "calibratedMin": 16,
+      "snapM": [
+        0.9,
+        5.9
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "TP. Hồ Chí Minh",
+      "split": "test",
+      "origin": "ĐH Kinh tế TP.HCM (UEH)",
+      "destination": "khu trọ 7bafea0e",
+      "straightKm": 1.002,
+      "roadKm": 1.611,
+      "osrmMin": 4.37,
+      "detour": 1.609,
+      "baselineMin": 17,
+      "calibratedMin": 18,
+      "snapM": [
+        8,
+        5.9
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "Hà Nội",
+      "split": "train",
+      "origin": "Học viện Tài chính",
+      "destination": "khu trọ 7c53f204",
+      "straightKm": 0.392,
+      "roadKm": 0.546,
+      "osrmMin": 1.64,
+      "detour": 1.393,
+      "baselineMin": 7,
+      "calibratedMin": 7,
+      "snapM": [
+        16.2,
+        6.7
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "Hà Nội",
+      "split": "train",
+      "origin": "ĐH Thương mại",
+      "destination": "khu trọ 7c53f204",
+      "straightKm": 4.128,
+      "roadKm": 5.628,
+      "osrmMin": 13.33,
+      "detour": 1.363,
+      "baselineMin": 15,
+      "calibratedMin": 10,
+      "snapM": [
+        12.1,
+        6.7
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "ĐH Công Thương TP.HCM (HUIT)",
+      "destination": "khu trọ 7cbd9222",
+      "straightKm": 5.025,
+      "roadKm": 6.408,
+      "osrmMin": 13.38,
+      "detour": 1.275,
+      "baselineMin": 18,
+      "calibratedMin": 12,
+      "snapM": [
+        0.4,
+        5.5
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "ĐH Bách Khoa TP.HCM",
+      "destination": "khu trọ 7cbd9222",
+      "straightKm": 6.257,
+      "roadKm": 7.863,
+      "osrmMin": 16.06,
+      "detour": 1.257,
+      "baselineMin": 22,
+      "calibratedMin": 15,
+      "snapM": [
+        0.8,
+        5.5
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "Sân bay Tân Sơn Nhất",
+      "destination": "khu trọ 7d622ead",
+      "straightKm": 2.015,
+      "roadKm": 2.767,
+      "osrmMin": 6.01,
+      "detour": 1.373,
+      "baselineMin": 7,
+      "calibratedMin": 5,
+      "snapM": [
+        823.7,
+        188.3
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "ĐH Công Thương TP.HCM (HUIT)",
+      "destination": "khu trọ 7d622ead",
+      "straightKm": 4.106,
+      "roadKm": 6.002,
+      "osrmMin": 11.84,
+      "detour": 1.462,
+      "baselineMin": 15,
+      "calibratedMin": 10,
+      "snapM": [
+        0.4,
+        188.3
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "TP. Hồ Chí Minh",
+      "split": "test",
+      "origin": "ĐH Mở TP.HCM",
+      "destination": "khu trọ 7de88d54",
+      "straightKm": 0.852,
+      "roadKm": 1.643,
+      "osrmMin": 3.7,
+      "detour": 1.929,
+      "baselineMin": 16,
+      "calibratedMin": 16,
+      "snapM": [
+        0,
+        54.6
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "TP. Hồ Chí Minh",
+      "split": "test",
+      "origin": "Chợ Bến Thành",
+      "destination": "khu trọ 7de88d54",
+      "straightKm": 1.803,
+      "roadKm": 2.516,
+      "osrmMin": 5.26,
+      "detour": 1.396,
+      "baselineMin": 6,
+      "calibratedMin": 4,
+      "snapM": [
+        59,
+        54.6
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "TP. Hồ Chí Minh",
+      "split": "test",
+      "origin": "ĐH Công nghệ TP.HCM (HUTECH)",
+      "destination": "khu trọ 8210e510",
+      "straightKm": 0.289,
+      "roadKm": 0.385,
+      "osrmMin": 0.73,
+      "detour": 1.331,
+      "baselineMin": 5,
+      "calibratedMin": 5,
+      "snapM": [
+        20.5,
+        24
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "TP. Hồ Chí Minh",
+      "split": "test",
+      "origin": "ĐH Ngoại thương cơ sở 2",
+      "destination": "khu trọ 8210e510",
+      "straightKm": 0.546,
+      "roadKm": 0.886,
+      "osrmMin": 2.56,
+      "detour": 1.622,
+      "baselineMin": 9,
+      "calibratedMin": 9,
+      "snapM": [
+        26.9,
+        24
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "Hà Nội",
+      "split": "train",
+      "origin": "ĐH Bách Khoa Hà Nội",
+      "destination": "khu trọ 8bcd94b0",
+      "straightKm": 1.913,
+      "roadKm": 2.21,
+      "osrmMin": 4.59,
+      "detour": 1.155,
+      "baselineMin": 7,
+      "calibratedMin": 4,
+      "snapM": [
+        5.1,
+        23.6
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "Hà Nội",
+      "split": "train",
+      "origin": "ĐH Xây dựng Hà Nội",
+      "destination": "khu trọ 8bcd94b0",
+      "straightKm": 1.963,
+      "roadKm": 2.181,
+      "osrmMin": 4.18,
+      "detour": 1.111,
+      "baselineMin": 7,
+      "calibratedMin": 5,
+      "snapM": [
+        1.9,
+        23.6
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "Đà Nẵng",
+      "split": "train",
+      "origin": "ĐH Bách Khoa Đà Nẵng",
+      "destination": "khu trọ 8dec1800",
+      "straightKm": 0.462,
+      "roadKm": 1.252,
+      "osrmMin": 2.88,
+      "detour": 2.708,
+      "baselineMin": 9,
+      "calibratedMin": 9,
+      "snapM": [
+        8.9,
+        25.4
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "Đà Nẵng",
+      "split": "train",
+      "origin": "ĐH Duy Tân",
+      "destination": "khu trọ 8dec1800",
+      "straightKm": 6.99,
+      "roadKm": 8.436,
+      "osrmMin": 15.88,
+      "detour": 1.207,
+      "baselineMin": 25,
+      "calibratedMin": 16,
+      "snapM": [
+        21,
+        25.4
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "Hà Nội",
+      "split": "test",
+      "origin": "ĐH Ngoại thương Hà Nội",
+      "destination": "khu trọ 8e4b3f21",
+      "straightKm": 2.856,
+      "roadKm": 4.255,
+      "osrmMin": 8.32,
+      "detour": 1.49,
+      "baselineMin": 10,
+      "calibratedMin": 7,
+      "snapM": [
+        9.6,
+        7.1
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "Hà Nội",
+      "split": "test",
+      "origin": "ĐH Xây dựng Hà Nội",
+      "destination": "khu trọ 8e4b3f21",
+      "straightKm": 3.405,
+      "roadKm": 4.436,
+      "osrmMin": 7.8,
+      "detour": 1.303,
+      "baselineMin": 12,
+      "calibratedMin": 8,
+      "snapM": [
+        1.9,
+        7.1
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "Hà Nội",
+      "split": "train",
+      "origin": "ĐH Ngoại thương Hà Nội",
+      "destination": "khu trọ 8ea845ef",
+      "straightKm": 2.586,
+      "roadKm": 3.969,
+      "osrmMin": 7.65,
+      "detour": 1.535,
+      "baselineMin": 9,
+      "calibratedMin": 6,
+      "snapM": [
+        9.6,
+        6.2
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "Hà Nội",
+      "split": "train",
+      "origin": "ĐH Giao thông Vận tải",
+      "destination": "khu trọ 8ea845ef",
+      "straightKm": 3.144,
+      "roadKm": 4.738,
+      "osrmMin": 8.51,
+      "detour": 1.507,
+      "baselineMin": 11,
+      "calibratedMin": 7,
+      "snapM": [
+        1,
+        6.2
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "TP. Hồ Chí Minh",
+      "split": "test",
+      "origin": "ĐH Bách Khoa TP.HCM",
+      "destination": "khu trọ 9a2a72bd",
+      "straightKm": 1.311,
+      "roadKm": 2.267,
+      "osrmMin": 5.29,
+      "detour": 1.729,
+      "baselineMin": 5,
+      "calibratedMin": 3,
+      "snapM": [
+        0.8,
+        1.1
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "TP. Hồ Chí Minh",
+      "split": "test",
+      "origin": "ĐH Kinh tế TP.HCM (UEH)",
+      "destination": "khu trọ 9a2a72bd",
+      "straightKm": 1.415,
+      "roadKm": 1.877,
+      "osrmMin": 4.4,
+      "detour": 1.326,
+      "baselineMin": 5,
+      "calibratedMin": 3,
+      "snapM": [
+        8,
+        1.1
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "Đà Nẵng",
+      "split": "train",
+      "origin": "ĐH Duy Tân",
+      "destination": "khu trọ a25145e8",
+      "straightKm": 1.568,
+      "roadKm": 2.227,
+      "osrmMin": 4.95,
+      "detour": 1.42,
+      "baselineMin": 6,
+      "calibratedMin": 4,
+      "snapM": [
+        21,
+        75.4
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "Đà Nẵng",
+      "split": "train",
+      "origin": "ĐH Kinh tế Đà Nẵng",
+      "destination": "khu trọ a25145e8",
+      "straightKm": 1.915,
+      "roadKm": 3.271,
+      "osrmMin": 5.79,
+      "detour": 1.708,
+      "baselineMin": 7,
+      "calibratedMin": 4,
+      "snapM": [
+        0.5,
+        75.4
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "Hà Nội",
+      "split": "train",
+      "origin": "ĐH Ngoại thương Hà Nội",
+      "destination": "khu trọ a43860f8",
+      "straightKm": 5.915,
+      "roadKm": 8.113,
+      "osrmMin": 14.14,
+      "detour": 1.372,
+      "baselineMin": 21,
+      "calibratedMin": 14,
+      "snapM": [
+        9.6,
+        34.7
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "Hà Nội",
+      "split": "train",
+      "origin": "ĐH Giao thông Vận tải",
+      "destination": "khu trọ a43860f8",
+      "straightKm": 6.323,
+      "roadKm": 8.882,
+      "osrmMin": 15,
+      "detour": 1.405,
+      "baselineMin": 22,
+      "calibratedMin": 15,
+      "snapM": [
+        1,
+        34.7
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "Hà Nội",
+      "split": "train",
+      "origin": "ĐH Bách Khoa Hà Nội",
+      "destination": "khu trọ a49b3055",
+      "straightKm": 1.643,
+      "roadKm": 1.919,
+      "osrmMin": 4.23,
+      "detour": 1.168,
+      "baselineMin": 6,
+      "calibratedMin": 4,
+      "snapM": [
+        5.1,
+        13.6
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "Hà Nội",
+      "split": "train",
+      "origin": "ĐH Xây dựng Hà Nội",
+      "destination": "khu trọ a49b3055",
+      "straightKm": 1.696,
+      "roadKm": 1.89,
+      "osrmMin": 3.83,
+      "detour": 1.114,
+      "baselineMin": 6,
+      "calibratedMin": 4,
+      "snapM": [
+        1.9,
+        13.6
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "ĐH Công nghiệp TP.HCM (IUH)",
+      "destination": "khu trọ a50a8363",
+      "straightKm": 0.29,
+      "roadKm": 0.556,
+      "osrmMin": 1.92,
+      "detour": 1.918,
+      "baselineMin": 5,
+      "calibratedMin": 5,
+      "snapM": [
+        3.4,
+        24.5
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "ĐH Văn Lang",
+      "destination": "khu trọ a50a8363",
+      "straightKm": 1.755,
+      "roadKm": 2.627,
+      "osrmMin": 6.38,
+      "detour": 1.497,
+      "baselineMin": 6,
+      "calibratedMin": 4,
+      "snapM": [
+        32.6,
+        24.5
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "Hà Nội",
+      "split": "train",
+      "origin": "ĐH Ngoại thương Hà Nội",
+      "destination": "khu trọ ae0ee5ce",
+      "straightKm": 6.124,
+      "roadKm": 8.735,
+      "osrmMin": 15.61,
+      "detour": 1.426,
+      "baselineMin": 22,
+      "calibratedMin": 14,
+      "snapM": [
+        9.6,
+        6
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "Hà Nội",
+      "split": "train",
+      "origin": "ĐH Giao thông Vận tải",
+      "destination": "khu trọ ae0ee5ce",
+      "straightKm": 6.553,
+      "roadKm": 9.504,
+      "osrmMin": 16.47,
+      "detour": 1.45,
+      "baselineMin": 23,
+      "calibratedMin": 15,
+      "snapM": [
+        1,
+        6
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "Bình Dương",
+      "split": "train",
+      "origin": "ĐH Nông Lâm TP.HCM",
+      "destination": "khu trọ b02e6e2a",
+      "straightKm": 3.639,
+      "roadKm": 7.953,
+      "osrmMin": 16.32,
+      "detour": 2.185,
+      "baselineMin": 13,
+      "calibratedMin": 8,
+      "snapM": [
+        11.5,
+        12
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "Bình Dương",
+      "split": "train",
+      "origin": "Làng đại học Quốc gia TP.HCM",
+      "destination": "khu trọ b02e6e2a",
+      "straightKm": 4.229,
+      "roadKm": 7.488,
+      "osrmMin": 16.88,
+      "detour": 1.77,
+      "baselineMin": 15,
+      "calibratedMin": 10,
+      "snapM": [
+        53.8,
+        12
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "Sân bay Tân Sơn Nhất",
+      "destination": "khu trọ b0825813",
+      "straightKm": 1.533,
+      "roadKm": 7.017,
+      "osrmMin": 12.97,
+      "detour": 4.576,
+      "baselineMin": 5,
+      "calibratedMin": 3,
+      "snapM": [
+        823.7,
+        10.1
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "ĐH Công Thương TP.HCM (HUIT)",
+      "destination": "khu trọ b0825813",
+      "straightKm": 2.876,
+      "roadKm": 3.78,
+      "osrmMin": 7.27,
+      "detour": 1.314,
+      "baselineMin": 10,
+      "calibratedMin": 7,
+      "snapM": [
+        0.4,
+        10.1
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "Bình Dương",
+      "split": "train",
+      "origin": "ĐH Nông Lâm TP.HCM",
+      "destination": "khu trọ b7fcd10a",
+      "straightKm": 2.918,
+      "roadKm": 6.024,
+      "osrmMin": 12.3,
+      "detour": 2.064,
+      "baselineMin": 10,
+      "calibratedMin": 7,
+      "snapM": [
+        11.5,
+        2.3
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "Bình Dương",
+      "split": "train",
+      "origin": "Làng đại học Quốc gia TP.HCM",
+      "destination": "khu trọ b7fcd10a",
+      "straightKm": 3.601,
+      "roadKm": 6.602,
+      "osrmMin": 13.79,
+      "detour": 1.833,
+      "baselineMin": 13,
+      "calibratedMin": 8,
+      "snapM": [
+        53.8,
+        2.3
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "ĐH Công nghiệp TP.HCM (IUH)",
+      "destination": "khu trọ bb524374",
+      "straightKm": 0.301,
+      "roadKm": 0.445,
+      "osrmMin": 1.05,
+      "detour": 1.477,
+      "baselineMin": 5,
+      "calibratedMin": 5,
+      "snapM": [
+        3.4,
+        2
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "ĐH Văn Lang",
+      "destination": "khu trọ bb524374",
+      "straightKm": 1.828,
+      "roadKm": 2.427,
+      "osrmMin": 5.06,
+      "detour": 1.328,
+      "baselineMin": 6,
+      "calibratedMin": 4,
+      "snapM": [
+        32.6,
+        2
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "Bình Dương",
+      "split": "train",
+      "origin": "ĐH Nông Lâm TP.HCM",
+      "destination": "khu trọ bcffefe0",
+      "straightKm": 3.583,
+      "roadKm": 6.456,
+      "osrmMin": 13.95,
+      "detour": 1.802,
+      "baselineMin": 13,
+      "calibratedMin": 8,
+      "snapM": [
+        11.5,
+        18.1
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "Bình Dương",
+      "split": "train",
+      "origin": "Làng đại học Quốc gia TP.HCM",
+      "destination": "khu trọ bcffefe0",
+      "straightKm": 4.11,
+      "roadKm": 6.81,
+      "osrmMin": 14.45,
+      "detour": 1.657,
+      "baselineMin": 15,
+      "calibratedMin": 10,
+      "snapM": [
+        53.8,
+        18.1
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "Hà Nội",
+      "split": "train",
+      "origin": "ĐH Quốc gia Hà Nội",
+      "destination": "khu trọ c6e8e8d7",
+      "straightKm": 0.352,
+      "roadKm": 1.074,
+      "osrmMin": 2.33,
+      "detour": 3.056,
+      "baselineMin": 7,
+      "calibratedMin": 7,
+      "snapM": [
+        12.5,
+        3.1
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "Hà Nội",
+      "split": "train",
+      "origin": "ĐH Thương mại",
+      "destination": "khu trọ c6e8e8d7",
+      "straightKm": 0.415,
+      "roadKm": 0.527,
+      "osrmMin": 2.07,
+      "detour": 1.269,
+      "baselineMin": 7,
+      "calibratedMin": 7,
+      "snapM": [
+        12.1,
+        3.1
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "Hà Nội",
+      "split": "train",
+      "origin": "ĐH Ngoại thương Hà Nội",
+      "destination": "khu trọ cac386af",
+      "straightKm": 2.382,
+      "roadKm": 3.678,
+      "osrmMin": 6.78,
+      "detour": 1.544,
+      "baselineMin": 9,
+      "calibratedMin": 6,
+      "snapM": [
+        9.6,
+        17.4
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "Hà Nội",
+      "split": "train",
+      "origin": "ĐH Giao thông Vận tải",
+      "destination": "khu trọ cac386af",
+      "straightKm": 2.946,
+      "roadKm": 4.447,
+      "osrmMin": 7.64,
+      "detour": 1.51,
+      "baselineMin": 10,
+      "calibratedMin": 7,
+      "snapM": [
+        1,
+        17.4
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "ĐH Y Dược TP.HCM",
+      "destination": "khu trọ d2cc84dd",
+      "straightKm": 0.749,
+      "roadKm": 1.336,
+      "osrmMin": 3.18,
+      "detour": 1.784,
+      "baselineMin": 12,
+      "calibratedMin": 12,
+      "snapM": [
+        0.9,
+        11.6
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "ĐH Kinh tế TP.HCM (UEH)",
+      "destination": "khu trọ d2cc84dd",
+      "straightKm": 0.907,
+      "roadKm": 1.687,
+      "osrmMin": 3.85,
+      "detour": 1.86,
+      "baselineMin": 16,
+      "calibratedMin": 16,
+      "snapM": [
+        8,
+        11.6
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "ĐH Ngoại thương cơ sở 2",
+      "destination": "khu trọ d7b57188",
+      "straightKm": 0.26,
+      "roadKm": 0.679,
+      "osrmMin": 2.5,
+      "detour": 2.61,
+      "baselineMin": 5,
+      "calibratedMin": 5,
+      "snapM": [
+        26.9,
+        18.8
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "ĐH Công nghệ TP.HCM (HUTECH)",
+      "destination": "khu trọ d7b57188",
+      "straightKm": 0.354,
+      "roadKm": 0.844,
+      "osrmMin": 1.85,
+      "detour": 2.387,
+      "baselineMin": 7,
+      "calibratedMin": 7,
+      "snapM": [
+        20.5,
+        18.8
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "Đồng Nai",
+      "split": "train",
+      "origin": "Làng đại học Quốc gia TP.HCM",
+      "destination": "khu trọ dd493fa7",
+      "straightKm": 10.056,
+      "roadKm": 12.701,
+      "osrmMin": 24.06,
+      "detour": 1.263,
+      "baselineMin": 36,
+      "calibratedMin": 24,
+      "snapM": [
+        53.8,
+        8.5
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "Đồng Nai",
+      "split": "train",
+      "origin": "ĐH Nông Lâm TP.HCM",
+      "destination": "khu trọ dd493fa7",
+      "straightKm": 10.073,
+      "roadKm": 12.791,
+      "osrmMin": 24.34,
+      "detour": 1.27,
+      "baselineMin": 36,
+      "calibratedMin": 24,
+      "snapM": [
+        11.5,
+        8.5
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "ĐH Sư phạm Kỹ thuật TP.HCM",
+      "destination": "khu trọ e8805a34",
+      "straightKm": 0.622,
+      "roadKm": 0.755,
+      "osrmMin": 2.38,
+      "detour": 1.214,
+      "baselineMin": 10,
+      "calibratedMin": 11,
+      "snapM": [
+        62.3,
+        28.4
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "ĐH Nông Lâm TP.HCM",
+      "destination": "khu trọ e8805a34",
+      "straightKm": 2.558,
+      "roadKm": 3.737,
+      "osrmMin": 7.99,
+      "detour": 1.461,
+      "baselineMin": 9,
+      "calibratedMin": 6,
+      "snapM": [
+        11.5,
+        28.4
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "Chợ Bến Thành",
+      "destination": "khu trọ e89d1cfb",
+      "straightKm": 0.544,
+      "roadKm": 1.161,
+      "osrmMin": 3.41,
+      "detour": 2.136,
+      "baselineMin": 9,
+      "calibratedMin": 9,
+      "snapM": [
+        59,
+        1.6
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "ĐH Mở TP.HCM",
+      "destination": "khu trọ e89d1cfb",
+      "straightKm": 1.281,
+      "roadKm": 2.038,
+      "osrmMin": 4.75,
+      "detour": 1.591,
+      "baselineMin": 5,
+      "calibratedMin": 3,
+      "snapM": [
+        0,
+        1.6
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "Hà Nội",
+      "split": "train",
+      "origin": "ĐH Ngoại thương Hà Nội",
+      "destination": "khu trọ e98b871b",
+      "straightKm": 6.739,
+      "roadKm": 9.278,
+      "osrmMin": 16.32,
+      "detour": 1.377,
+      "baselineMin": 24,
+      "calibratedMin": 16,
+      "snapM": [
+        9.6,
+        3.1
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "Hà Nội",
+      "split": "train",
+      "origin": "ĐH Giao thông Vận tải",
+      "destination": "khu trọ e98b871b",
+      "straightKm": 7.109,
+      "roadKm": 10.047,
+      "osrmMin": 17.18,
+      "detour": 1.413,
+      "baselineMin": 25,
+      "calibratedMin": 17,
+      "snapM": [
+        1,
+        3.1
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "ĐH Bách Khoa TP.HCM",
+      "destination": "khu trọ ed47e2c2",
+      "straightKm": 1.242,
+      "roadKm": 2.072,
+      "osrmMin": 4.83,
+      "detour": 1.669,
+      "baselineMin": 21,
+      "calibratedMin": 21,
+      "snapM": [
+        0.8,
+        9.3
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "ĐH Kinh tế TP.HCM (UEH)",
+      "destination": "khu trọ ed47e2c2",
+      "straightKm": 1.581,
+      "roadKm": 2.103,
+      "osrmMin": 4.76,
+      "detour": 1.331,
+      "baselineMin": 6,
+      "calibratedMin": 4,
+      "snapM": [
+        8,
+        9.3
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "Bình Dương",
+      "split": "train",
+      "origin": "ĐH Nông Lâm TP.HCM",
+      "destination": "khu trọ edba317c",
+      "straightKm": 3.262,
+      "roadKm": 6.83,
+      "osrmMin": 14.37,
+      "detour": 2.094,
+      "baselineMin": 12,
+      "calibratedMin": 8,
+      "snapM": [
+        11.5,
+        37.6
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "Bình Dương",
+      "split": "train",
+      "origin": "Làng đại học Quốc gia TP.HCM",
+      "destination": "khu trọ edba317c",
+      "straightKm": 3.947,
+      "roadKm": 6.978,
+      "osrmMin": 15.18,
+      "detour": 1.768,
+      "baselineMin": 14,
+      "calibratedMin": 9,
+      "snapM": [
+        53.8,
+        37.6
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "Hà Nội",
+      "split": "test",
+      "origin": "ĐH Sư phạm Hà Nội",
+      "destination": "khu trọ edf787af",
+      "straightKm": 0.487,
+      "roadKm": 1.229,
+      "osrmMin": 3.53,
+      "detour": 2.525,
+      "baselineMin": 9,
+      "calibratedMin": 9,
+      "snapM": [
+        18.4,
+        12.2
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "Hà Nội",
+      "split": "test",
+      "origin": "ĐH Quốc gia Hà Nội",
+      "destination": "khu trọ edf787af",
+      "straightKm": 0.502,
+      "roadKm": 1.046,
+      "osrmMin": 2.97,
+      "detour": 2.081,
+      "baselineMin": 9,
+      "calibratedMin": 9,
+      "snapM": [
+        12.5,
+        12.2
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "ĐH Công nghệ TP.HCM (HUTECH)",
+      "destination": "khu trọ ef781072",
+      "straightKm": 0.253,
+      "roadKm": 0.871,
+      "osrmMin": 1.57,
+      "detour": 3.437,
+      "baselineMin": 5,
+      "calibratedMin": 5,
+      "snapM": [
+        20.5,
+        16.7
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "ĐH Ngoại thương cơ sở 2",
+      "destination": "khu trọ ef781072",
+      "straightKm": 0.804,
+      "roadKm": 1.371,
+      "osrmMin": 3.41,
+      "detour": 1.706,
+      "baselineMin": 14,
+      "calibratedMin": 14,
+      "snapM": [
+        26.9,
+        16.7
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "TP. Hồ Chí Minh",
+      "split": "test",
+      "origin": "Chợ Bến Thành",
+      "destination": "khu trọ f0cd2427",
+      "straightKm": 0.94,
+      "roadKm": 1.656,
+      "osrmMin": 4.63,
+      "detour": 1.76,
+      "baselineMin": 16,
+      "calibratedMin": 16,
+      "snapM": [
+        59,
+        40.7
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "TP. Hồ Chí Minh",
+      "split": "test",
+      "origin": "ĐH Mở TP.HCM",
+      "destination": "khu trọ f0cd2427",
+      "straightKm": 1.13,
+      "roadKm": 1.512,
+      "osrmMin": 3.2,
+      "detour": 1.338,
+      "baselineMin": 19,
+      "calibratedMin": 19,
+      "snapM": [
+        0,
+        40.7
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "ĐH Công Thương TP.HCM (HUIT)",
+      "destination": "khu trọ f289e29a",
+      "straightKm": 5.204,
+      "roadKm": 6.656,
+      "osrmMin": 13.25,
+      "detour": 1.279,
+      "baselineMin": 18,
+      "calibratedMin": 12,
+      "snapM": [
+        0.4,
+        26.6
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "ĐH Bách Khoa TP.HCM",
+      "destination": "khu trọ f289e29a",
+      "straightKm": 5.979,
+      "roadKm": 8.219,
+      "osrmMin": 14.44,
+      "detour": 1.375,
+      "baselineMin": 21,
+      "calibratedMin": 14,
+      "snapM": [
+        0.8,
+        26.6
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "ĐH Công nghiệp TP.HCM (IUH)",
+      "destination": "khu trọ f58fc4d7",
+      "straightKm": 0.471,
+      "roadKm": 0.93,
+      "osrmMin": 2.2,
+      "detour": 1.973,
+      "baselineMin": 9,
+      "calibratedMin": 9,
+      "snapM": [
+        3.4,
+        1.7
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "ĐH Văn Lang",
+      "destination": "khu trọ f58fc4d7",
+      "straightKm": 1.074,
+      "roadKm": 1.549,
+      "osrmMin": 3.67,
+      "detour": 1.443,
+      "baselineMin": 19,
+      "calibratedMin": 19,
+      "snapM": [
+        32.6,
+        1.7
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "Hà Nội",
+      "split": "test",
+      "origin": "ĐH Thương mại",
+      "destination": "khu trọ f687b1c9",
+      "straightKm": 2.699,
+      "roadKm": 5.051,
+      "osrmMin": 12.68,
+      "detour": 1.872,
+      "baselineMin": 10,
+      "calibratedMin": 6,
+      "snapM": [
+        12.1,
+        16.7
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "Hà Nội",
+      "split": "test",
+      "origin": "ĐH Quốc gia Hà Nội",
+      "destination": "khu trọ f687b1c9",
+      "straightKm": 3.189,
+      "roadKm": 5.618,
+      "osrmMin": 12.59,
+      "detour": 1.762,
+      "baselineMin": 11,
+      "calibratedMin": 7,
+      "snapM": [
+        12.5,
+        16.7
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "Hà Nội",
+      "split": "train",
+      "origin": "ĐH Sư phạm Hà Nội",
+      "destination": "khu trọ f6f03a77",
+      "straightKm": 0.206,
+      "roadKm": 0.819,
+      "osrmMin": 2.31,
+      "detour": 3.97,
+      "baselineMin": 3,
+      "calibratedMin": 4,
+      "snapM": [
+        18.4,
+        6.6
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "Hà Nội",
+      "split": "train",
+      "origin": "ĐH Quốc gia Hà Nội",
+      "destination": "khu trọ f6f03a77",
+      "straightKm": 0.297,
+      "roadKm": 0.636,
+      "osrmMin": 1.75,
+      "detour": 2.138,
+      "baselineMin": 5,
+      "calibratedMin": 5,
+      "snapM": [
+        12.5,
+        6.6
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "ĐH Sư phạm Kỹ thuật TP.HCM",
+      "destination": "khu trọ f9e33d5d",
+      "straightKm": 0.607,
+      "roadKm": 1.185,
+      "osrmMin": 3.66,
+      "detour": 1.95,
+      "baselineMin": 10,
+      "calibratedMin": 11,
+      "snapM": [
+        62.3,
+        13.9
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "ĐH Nông Lâm TP.HCM",
+      "destination": "khu trọ f9e33d5d",
+      "straightKm": 2.8,
+      "roadKm": 3.851,
+      "osrmMin": 9.13,
+      "detour": 1.376,
+      "baselineMin": 10,
+      "calibratedMin": 7,
+      "snapM": [
+        11.5,
+        13.9
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "TP. Hồ Chí Minh",
+      "split": "test",
+      "origin": "Chợ Bến Thành",
+      "destination": "khu trọ fa5632d6",
+      "straightKm": 0.09,
+      "roadKm": 0.037,
+      "osrmMin": 0.13,
+      "detour": 0.408,
+      "baselineMin": 2,
+      "calibratedMin": 2,
+      "snapM": [
+        59,
+        2.3
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "TP. Hồ Chí Minh",
+      "split": "test",
+      "origin": "ĐH Mở TP.HCM",
+      "destination": "khu trọ fa5632d6",
+      "straightKm": 0.913,
+      "roadKm": 1.923,
+      "osrmMin": 4.3,
+      "detour": 2.105,
+      "baselineMin": 16,
+      "calibratedMin": 16,
+      "snapM": [
+        0,
+        2.3
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "ĐH Công nghiệp TP.HCM (IUH)",
+      "destination": "khu trọ fc7a1dba",
+      "straightKm": 0.28,
+      "roadKm": 0.461,
+      "osrmMin": 1.45,
+      "detour": 1.643,
+      "baselineMin": 5,
+      "calibratedMin": 5,
+      "snapM": [
+        3.4,
+        4
+      ]
+    },
+    {
+      "kind": "landmark",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "ĐH Văn Lang",
+      "destination": "khu trọ fc7a1dba",
+      "straightKm": 1.765,
+      "roadKm": 2.692,
+      "osrmMin": 6.09,
+      "detour": 1.525,
+      "baselineMin": 6,
+      "calibratedMin": 4,
+      "snapM": [
+        32.6,
+        4
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "khu trọ 6410710f",
+      "destination": "khu trọ bb524374",
+      "straightKm": 10.74,
+      "roadKm": 12.156,
+      "osrmMin": 21.74,
+      "detour": 1.132,
+      "baselineMin": 38,
+      "calibratedMin": 25,
+      "snapM": [
+        42.7,
+        2
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "khu trọ 4889832e",
+      "destination": "khu trọ fc7a1dba",
+      "straightKm": 7.264,
+      "roadKm": 8.762,
+      "osrmMin": 16.75,
+      "detour": 1.206,
+      "baselineMin": 26,
+      "calibratedMin": 17,
+      "snapM": [
+        21.5,
+        4
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "Hà Nội",
+      "split": "train",
+      "origin": "khu trọ 0d4cecf7",
+      "destination": "khu trọ 5cc730d0",
+      "straightKm": 7.182,
+      "roadKm": 8.913,
+      "osrmMin": 16.62,
+      "detour": 1.241,
+      "baselineMin": 26,
+      "calibratedMin": 17,
+      "snapM": [
+        0.7,
+        40.8
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "khu trọ d2cc84dd",
+      "destination": "khu trọ f58fc4d7",
+      "straightKm": 8.341,
+      "roadKm": 10.073,
+      "osrmMin": 18.99,
+      "detour": 1.208,
+      "baselineMin": 29,
+      "calibratedMin": 19,
+      "snapM": [
+        11.6,
+        1.7
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "test",
+      "origin": "khu trọ 4b083488",
+      "destination": "khu trọ 9a2a72bd",
+      "straightKm": 5.895,
+      "roadKm": 9.175,
+      "osrmMin": 16.25,
+      "detour": 1.557,
+      "baselineMin": 21,
+      "calibratedMin": 14,
+      "snapM": [
+        5.2,
+        1.1
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "test",
+      "origin": "khu trọ 9a2a72bd",
+      "destination": "khu trọ 7d622ead",
+      "straightKm": 7.473,
+      "roadKm": 11.312,
+      "osrmMin": 21.18,
+      "detour": 1.514,
+      "baselineMin": 27,
+      "calibratedMin": 17,
+      "snapM": [
+        1.1,
+        188.3
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "khu trọ 4889832e",
+      "destination": "khu trọ 7d622ead",
+      "straightKm": 9.126,
+      "roadKm": 12.923,
+      "osrmMin": 23.32,
+      "detour": 1.416,
+      "baselineMin": 32,
+      "calibratedMin": 21,
+      "snapM": [
+        21.5,
+        188.3
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "khu trọ b0825813",
+      "destination": "khu trọ 4b8673bd",
+      "straightKm": 7.426,
+      "roadKm": 11.588,
+      "osrmMin": 20.26,
+      "detour": 1.561,
+      "baselineMin": 26,
+      "calibratedMin": 17,
+      "snapM": [
+        10.1,
+        15.2
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "test",
+      "origin": "khu trọ d2cc84dd",
+      "destination": "khu trọ 7de88d54",
+      "straightKm": 3.414,
+      "roadKm": 3.97,
+      "osrmMin": 7.92,
+      "detour": 1.163,
+      "baselineMin": 12,
+      "calibratedMin": 8,
+      "snapM": [
+        11.6,
+        54.6
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "khu trọ 7d622ead",
+      "destination": "khu trọ 5d83defd",
+      "straightKm": 7.286,
+      "roadKm": 10.778,
+      "osrmMin": 20.87,
+      "detour": 1.479,
+      "baselineMin": 26,
+      "calibratedMin": 17,
+      "snapM": [
+        188.3,
+        6.8
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "khu trọ 6410710f",
+      "destination": "khu trọ b0825813",
+      "straightKm": 14.361,
+      "roadKm": 16.768,
+      "osrmMin": 29.44,
+      "detour": 1.168,
+      "baselineMin": 51,
+      "calibratedMin": 34,
+      "snapM": [
+        42.7,
+        10.1
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "test",
+      "origin": "khu trọ 282cdaad",
+      "destination": "khu trọ 7cbd9222",
+      "straightKm": 12.532,
+      "roadKm": 15.79,
+      "osrmMin": 26.72,
+      "detour": 1.26,
+      "baselineMin": 44,
+      "calibratedMin": 29,
+      "snapM": [
+        18,
+        5.5
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "test",
+      "origin": "khu trọ 7cbd9222",
+      "destination": "khu trọ 6c2b7101",
+      "straightKm": 10.148,
+      "roadKm": 12.176,
+      "osrmMin": 23.32,
+      "detour": 1.2,
+      "baselineMin": 36,
+      "calibratedMin": 24,
+      "snapM": [
+        5.5,
+        6.1
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "khu trọ 6410710f",
+      "destination": "khu trọ f9e33d5d",
+      "straightKm": 0.539,
+      "roadKm": 1.2,
+      "osrmMin": 3.59,
+      "detour": 2.229,
+      "baselineMin": 9,
+      "calibratedMin": 9,
+      "snapM": [
+        42.7,
+        13.9
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "test",
+      "origin": "khu trọ 7bafea0e",
+      "destination": "khu trọ d2cc84dd",
+      "straightKm": 0.208,
+      "roadKm": 0.808,
+      "osrmMin": 2.12,
+      "detour": 3.891,
+      "baselineMin": 3,
+      "calibratedMin": 4,
+      "snapM": [
+        5.9,
+        11.6
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "khu trọ 4b8673bd",
+      "destination": "khu trọ ed47e2c2",
+      "straightKm": 11.079,
+      "roadKm": 14.628,
+      "osrmMin": 28.73,
+      "detour": 1.32,
+      "baselineMin": 39,
+      "calibratedMin": 26,
+      "snapM": [
+        15.2,
+        9.3
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "khu trọ 0ca2bbb7",
+      "destination": "khu trọ 5a7d3aa9",
+      "straightKm": 11.413,
+      "roadKm": 13.81,
+      "osrmMin": 22.3,
+      "detour": 1.21,
+      "baselineMin": 40,
+      "calibratedMin": 27,
+      "snapM": [
+        4.4,
+        46.8
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "Hà Nội",
+      "split": "train",
+      "origin": "khu trọ cac386af",
+      "destination": "khu trọ 650e83e8",
+      "straightKm": 8.702,
+      "roadKm": 13.05,
+      "osrmMin": 22.3,
+      "detour": 1.5,
+      "baselineMin": 31,
+      "calibratedMin": 20,
+      "snapM": [
+        17.4,
+        7.1
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "khu trọ 0ca2bbb7",
+      "destination": "khu trọ fc7a1dba",
+      "straightKm": 10.507,
+      "roadKm": 11.46,
+      "osrmMin": 20.3,
+      "detour": 1.091,
+      "baselineMin": 37,
+      "calibratedMin": 24,
+      "snapM": [
+        4.4,
+        4
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "test",
+      "origin": "khu trọ 7de88d54",
+      "destination": "khu trọ 4b083488",
+      "straightKm": 4.201,
+      "roadKm": 4.72,
+      "osrmMin": 9.28,
+      "detour": 1.124,
+      "baselineMin": 15,
+      "calibratedMin": 10,
+      "snapM": [
+        54.6,
+        5.2
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "test",
+      "origin": "khu trọ 5a7d3aa9",
+      "destination": "khu trọ 7de88d54",
+      "straightKm": 1.875,
+      "roadKm": 3.233,
+      "osrmMin": 7.38,
+      "detour": 1.724,
+      "baselineMin": 7,
+      "calibratedMin": 4,
+      "snapM": [
+        46.8,
+        54.6
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "khu trọ 44f50a85",
+      "destination": "khu trọ 5a7d3aa9",
+      "straightKm": 1.955,
+      "roadKm": 2.665,
+      "osrmMin": 5.58,
+      "detour": 1.363,
+      "baselineMin": 7,
+      "calibratedMin": 5,
+      "snapM": [
+        25.4,
+        46.8
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "test",
+      "origin": "khu trọ f9e33d5d",
+      "destination": "khu trọ 9a2a72bd",
+      "straightKm": 14.458,
+      "roadKm": 16.72,
+      "osrmMin": 29.61,
+      "detour": 1.156,
+      "baselineMin": 51,
+      "calibratedMin": 34,
+      "snapM": [
+        13.9,
+        1.1
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "test",
+      "origin": "khu trọ f289e29a",
+      "destination": "khu trọ 9a2a72bd",
+      "straightKm": 7.284,
+      "roadKm": 9.029,
+      "osrmMin": 16.6,
+      "detour": 1.24,
+      "baselineMin": 26,
+      "calibratedMin": 17,
+      "snapM": [
+        26.6,
+        1.1
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "Hà Nội",
+      "split": "train",
+      "origin": "khu trọ 2439b94b",
+      "destination": "khu trọ a49b3055",
+      "straightKm": 1.937,
+      "roadKm": 2.264,
+      "osrmMin": 4.41,
+      "detour": 1.169,
+      "baselineMin": 7,
+      "calibratedMin": 4,
+      "snapM": [
+        10.2,
+        13.6
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "Đà Nẵng",
+      "split": "test",
+      "origin": "khu trọ 1d711c69",
+      "destination": "khu trọ a25145e8",
+      "straightKm": 1.992,
+      "roadKm": 3.219,
+      "osrmMin": 5.6,
+      "detour": 1.616,
+      "baselineMin": 7,
+      "calibratedMin": 5,
+      "snapM": [
+        22.4,
+        75.4
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "khu trọ f9e33d5d",
+      "destination": "khu trọ 4b8673bd",
+      "straightKm": 13.442,
+      "roadKm": 16.528,
+      "osrmMin": 27.82,
+      "detour": 1.23,
+      "baselineMin": 48,
+      "calibratedMin": 31,
+      "snapM": [
+        13.9,
+        15.2
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "khu trọ f289e29a",
+      "destination": "khu trọ 4b083488",
+      "straightKm": 12.849,
+      "roadKm": 15.148,
+      "osrmMin": 27.42,
+      "detour": 1.179,
+      "baselineMin": 45,
+      "calibratedMin": 30,
+      "snapM": [
+        26.6,
+        5.2
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "khu trọ 097ad7af",
+      "destination": "khu trọ ef781072",
+      "straightKm": 3.835,
+      "roadKm": 4.205,
+      "osrmMin": 7.74,
+      "detour": 1.096,
+      "baselineMin": 13,
+      "calibratedMin": 9,
+      "snapM": [
+        13.8,
+        16.7
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "Đà Nẵng",
+      "split": "train",
+      "origin": "khu trọ 8dec1800",
+      "destination": "khu trọ 773c2db0",
+      "straightKm": 0.497,
+      "roadKm": 0.998,
+      "osrmMin": 2.12,
+      "detour": 2.007,
+      "baselineMin": 9,
+      "calibratedMin": 9,
+      "snapM": [
+        25.4,
+        11.6
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "Hà Nội",
+      "split": "train",
+      "origin": "khu trọ f6f03a77",
+      "destination": "khu trọ 0d4cecf7",
+      "straightKm": 6.909,
+      "roadKm": 8.376,
+      "osrmMin": 15.25,
+      "detour": 1.212,
+      "baselineMin": 24,
+      "calibratedMin": 16,
+      "snapM": [
+        6.6,
+        0.7
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "Hà Nội",
+      "split": "train",
+      "origin": "khu trọ 650e83e8",
+      "destination": "khu trọ 8bcd94b0",
+      "straightKm": 8.543,
+      "roadKm": 11.326,
+      "osrmMin": 20.58,
+      "detour": 1.326,
+      "baselineMin": 30,
+      "calibratedMin": 20,
+      "snapM": [
+        7.1,
+        23.6
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "test",
+      "origin": "khu trọ b0825813",
+      "destination": "khu trọ 7de88d54",
+      "straightKm": 4.188,
+      "roadKm": 5.119,
+      "osrmMin": 11.18,
+      "detour": 1.222,
+      "baselineMin": 15,
+      "calibratedMin": 10,
+      "snapM": [
+        10.1,
+        54.6
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "khu trọ fc7a1dba",
+      "destination": "khu trọ 7d622ead",
+      "straightKm": 4.291,
+      "roadKm": 4.967,
+      "osrmMin": 8.96,
+      "detour": 1.158,
+      "baselineMin": 15,
+      "calibratedMin": 10,
+      "snapM": [
+        4,
+        188.3
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "Hà Nội",
+      "split": "train",
+      "origin": "khu trọ 05808919",
+      "destination": "khu trọ e98b871b",
+      "straightKm": 7.621,
+      "roadKm": 8.301,
+      "osrmMin": 14.71,
+      "detour": 1.089,
+      "baselineMin": 27,
+      "calibratedMin": 18,
+      "snapM": [
+        7.9,
+        3.1
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "khu trọ e8805a34",
+      "destination": "khu trọ 1480a29d",
+      "straightKm": 14.7,
+      "roadKm": 20.588,
+      "osrmMin": 33.93,
+      "detour": 1.401,
+      "baselineMin": 52,
+      "calibratedMin": 34,
+      "snapM": [
+        28.4,
+        2.2
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "khu trọ 1480a29d",
+      "destination": "khu trọ 4889832e",
+      "straightKm": 6.07,
+      "roadKm": 8.693,
+      "osrmMin": 14.86,
+      "detour": 1.432,
+      "baselineMin": 22,
+      "calibratedMin": 14,
+      "snapM": [
+        2.2,
+        21.5
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "test",
+      "origin": "khu trọ bb524374",
+      "destination": "khu trọ 8210e510",
+      "straightKm": 3.696,
+      "roadKm": 6.538,
+      "osrmMin": 12.76,
+      "detour": 1.769,
+      "baselineMin": 13,
+      "calibratedMin": 9,
+      "snapM": [
+        2,
+        24
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "test",
+      "origin": "khu trọ 5b05854b",
+      "destination": "khu trọ fa5632d6",
+      "straightKm": 11.45,
+      "roadKm": 13.991,
+      "osrmMin": 26.78,
+      "detour": 1.222,
+      "baselineMin": 41,
+      "calibratedMin": 27,
+      "snapM": [
+        19.6,
+        2.3
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "test",
+      "origin": "khu trọ b0825813",
+      "destination": "khu trọ 7bafea0e",
+      "straightKm": 6.165,
+      "roadKm": 8.968,
+      "osrmMin": 17.7,
+      "detour": 1.454,
+      "baselineMin": 22,
+      "calibratedMin": 14,
+      "snapM": [
+        10.1,
+        5.9
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "Hà Nội",
+      "split": "test",
+      "origin": "khu trọ 8e4b3f21",
+      "destination": "khu trọ 05808919",
+      "straightKm": 2.844,
+      "roadKm": 3.685,
+      "osrmMin": 6.93,
+      "detour": 1.296,
+      "baselineMin": 10,
+      "calibratedMin": 7,
+      "snapM": [
+        7.1,
+        7.9
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "Bà Rịa - Vũng Tàu",
+      "split": "train",
+      "origin": "khu trọ 7f7c323d",
+      "destination": "khu trọ bf5f60fb",
+      "straightKm": 0.3,
+      "roadKm": 0.507,
+      "osrmMin": 1.35,
+      "detour": 1.691,
+      "baselineMin": 5,
+      "calibratedMin": 5,
+      "snapM": [
+        39.5,
+        1.6
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "test",
+      "origin": "khu trọ fc7a1dba",
+      "destination": "khu trọ 6c2b7101",
+      "straightKm": 5.919,
+      "roadKm": 8.243,
+      "osrmMin": 17.19,
+      "detour": 1.393,
+      "baselineMin": 21,
+      "calibratedMin": 14,
+      "snapM": [
+        4,
+        6.1
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "Bình Dương",
+      "split": "test",
+      "origin": "khu trọ a1405e52",
+      "destination": "khu trọ 11c5f8ad",
+      "straightKm": 0.332,
+      "roadKm": 0.781,
+      "osrmMin": 2.08,
+      "detour": 2.354,
+      "baselineMin": 5,
+      "calibratedMin": 5,
+      "snapM": [
+        18.2,
+        0.5
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "test",
+      "origin": "khu trọ 5f56e2ef",
+      "destination": "khu trọ 7de88d54",
+      "straightKm": 8.841,
+      "roadKm": 10.449,
+      "osrmMin": 18.83,
+      "detour": 1.182,
+      "baselineMin": 31,
+      "calibratedMin": 20,
+      "snapM": [
+        13.8,
+        54.6
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "test",
+      "origin": "khu trọ a50a8363",
+      "destination": "khu trọ fa5632d6",
+      "straightKm": 5.472,
+      "roadKm": 7.587,
+      "osrmMin": 15.89,
+      "detour": 1.386,
+      "baselineMin": 20,
+      "calibratedMin": 13,
+      "snapM": [
+        24.5,
+        2.3
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "Đà Nẵng",
+      "split": "train",
+      "origin": "khu trọ 8dec1800",
+      "destination": "khu trọ 052caeb2",
+      "straightKm": 8.269,
+      "roadKm": 10.528,
+      "osrmMin": 19.59,
+      "detour": 1.273,
+      "baselineMin": 29,
+      "calibratedMin": 19,
+      "snapM": [
+        25.4,
+        8.5
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "khu trọ 5f56e2ef",
+      "destination": "khu trọ a50a8363",
+      "straightKm": 10.836,
+      "roadKm": 12.384,
+      "osrmMin": 24.59,
+      "detour": 1.143,
+      "baselineMin": 38,
+      "calibratedMin": 25,
+      "snapM": [
+        13.8,
+        24.5
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "Hà Nội",
+      "split": "train",
+      "origin": "khu trọ 8ea845ef",
+      "destination": "khu trọ a49b3055",
+      "straightKm": 3.336,
+      "roadKm": 4.731,
+      "osrmMin": 9.59,
+      "detour": 1.418,
+      "baselineMin": 12,
+      "calibratedMin": 8,
+      "snapM": [
+        6.2,
+        13.6
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "khu trọ 7cbd9222",
+      "destination": "khu trọ d7b57188",
+      "straightKm": 12.814,
+      "roadKm": 14.925,
+      "osrmMin": 29.22,
+      "detour": 1.165,
+      "baselineMin": 45,
+      "calibratedMin": 30,
+      "snapM": [
+        5.5,
+        18.8
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "Hà Nội",
+      "split": "train",
+      "origin": "khu trọ 2439b94b",
+      "destination": "khu trọ c6e8e8d7",
+      "straightKm": 7.728,
+      "roadKm": 9.965,
+      "osrmMin": 17.65,
+      "detour": 1.289,
+      "baselineMin": 27,
+      "calibratedMin": 18,
+      "snapM": [
+        10.2,
+        3.1
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "khu trọ e89d1cfb",
+      "destination": "khu trọ 5a7d3aa9",
+      "straightKm": 0.942,
+      "roadKm": 1.617,
+      "osrmMin": 4.34,
+      "detour": 1.716,
+      "baselineMin": 16,
+      "calibratedMin": 16,
+      "snapM": [
+        1.6,
+        46.8
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "khu trọ b0825813",
+      "destination": "khu trọ 36acf0ac",
+      "straightKm": 10.664,
+      "roadKm": 13.171,
+      "osrmMin": 24.7,
+      "detour": 1.235,
+      "baselineMin": 38,
+      "calibratedMin": 25,
+      "snapM": [
+        10.1,
+        81.8
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "khu trọ 7d622ead",
+      "destination": "khu trọ d2cc84dd",
+      "straightKm": 9.63,
+      "roadKm": 14.033,
+      "osrmMin": 27.17,
+      "detour": 1.457,
+      "baselineMin": 34,
+      "calibratedMin": 22,
+      "snapM": [
+        188.3,
+        11.6
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "Hà Nội",
+      "split": "test",
+      "origin": "khu trọ edf787af",
+      "destination": "khu trọ 8e4b3f21",
+      "straightKm": 4.875,
+      "roadKm": 5.84,
+      "osrmMin": 11.73,
+      "detour": 1.198,
+      "baselineMin": 17,
+      "calibratedMin": 11,
+      "snapM": [
+        12.2,
+        7.1
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "Hà Nội",
+      "split": "test",
+      "origin": "khu trọ 2ad91bd2",
+      "destination": "khu trọ 2277cfd4",
+      "straightKm": 6.842,
+      "roadKm": 8.174,
+      "osrmMin": 14.59,
+      "detour": 1.195,
+      "baselineMin": 24,
+      "calibratedMin": 16,
+      "snapM": [
+        10,
+        7.5
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "test",
+      "origin": "khu trọ 9a2a72bd",
+      "destination": "khu trọ 5b05854b",
+      "straightKm": 10.375,
+      "roadKm": 13.435,
+      "osrmMin": 25.48,
+      "detour": 1.295,
+      "baselineMin": 37,
+      "calibratedMin": 24,
+      "snapM": [
+        1.1,
+        19.6
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "Hà Nội",
+      "split": "train",
+      "origin": "khu trọ e98b871b",
+      "destination": "khu trọ 5cc730d0",
+      "straightKm": 7.886,
+      "roadKm": 10.153,
+      "osrmMin": 19.06,
+      "detour": 1.287,
+      "baselineMin": 28,
+      "calibratedMin": 18,
+      "snapM": [
+        3.1,
+        40.8
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "Hà Nội",
+      "split": "train",
+      "origin": "khu trọ 0d4cecf7",
+      "destination": "khu trọ 05808919",
+      "straightKm": 1.699,
+      "roadKm": 2.7,
+      "osrmMin": 5.82,
+      "detour": 1.589,
+      "baselineMin": 6,
+      "calibratedMin": 4,
+      "snapM": [
+        0.7,
+        7.9
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "test",
+      "origin": "khu trọ f9e33d5d",
+      "destination": "khu trọ 282cdaad",
+      "straightKm": 12.935,
+      "roadKm": 15.949,
+      "osrmMin": 27.43,
+      "detour": 1.233,
+      "baselineMin": 46,
+      "calibratedMin": 30,
+      "snapM": [
+        13.9,
+        18
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "khu trọ e89d1cfb",
+      "destination": "khu trọ 5d83defd",
+      "straightKm": 3.298,
+      "roadKm": 4.087,
+      "osrmMin": 8.57,
+      "detour": 1.239,
+      "baselineMin": 12,
+      "calibratedMin": 8,
+      "snapM": [
+        1.6,
+        6.8
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "khu trọ d7b57188",
+      "destination": "khu trọ 5b05854b",
+      "straightKm": 9.546,
+      "roadKm": 11.453,
+      "osrmMin": 21.72,
+      "detour": 1.2,
+      "baselineMin": 34,
+      "calibratedMin": 22,
+      "snapM": [
+        18.8,
+        19.6
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "Hà Nội",
+      "split": "train",
+      "origin": "khu trọ 8bcd94b0",
+      "destination": "khu trọ 2ad91bd2",
+      "straightKm": 5.386,
+      "roadKm": 6.515,
+      "osrmMin": 11.49,
+      "detour": 1.21,
+      "baselineMin": 19,
+      "calibratedMin": 13,
+      "snapM": [
+        23.6,
+        10
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "Hà Nội",
+      "split": "train",
+      "origin": "khu trọ c6e8e8d7",
+      "destination": "khu trọ 8ea845ef",
+      "straightKm": 4.931,
+      "roadKm": 6.174,
+      "osrmMin": 11.54,
+      "detour": 1.252,
+      "baselineMin": 17,
+      "calibratedMin": 11,
+      "snapM": [
+        3.1,
+        6.2
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "khu trọ 5d83defd",
+      "destination": "khu trọ d2cc84dd",
+      "straightKm": 2.519,
+      "roadKm": 3.323,
+      "osrmMin": 6.94,
+      "detour": 1.319,
+      "baselineMin": 9,
+      "calibratedMin": 6,
+      "snapM": [
+        6.8,
+        11.6
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "khu trọ 1480a29d",
+      "destination": "khu trọ ed47e2c2",
+      "straightKm": 7.075,
+      "roadKm": 9.098,
+      "osrmMin": 17.71,
+      "detour": 1.286,
+      "baselineMin": 25,
+      "calibratedMin": 17,
+      "snapM": [
+        2.2,
+        9.3
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "khu trọ 36acf0ac",
+      "destination": "khu trọ 7cbd9222",
+      "straightKm": 13.692,
+      "roadKm": 17.212,
+      "osrmMin": 30.75,
+      "detour": 1.257,
+      "baselineMin": 49,
+      "calibratedMin": 32,
+      "snapM": [
+        81.8,
+        5.5
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "khu trọ f58fc4d7",
+      "destination": "khu trọ 38173c5c",
+      "straightKm": 6.501,
+      "roadKm": 8.171,
+      "osrmMin": 15.96,
+      "detour": 1.257,
+      "baselineMin": 23,
+      "calibratedMin": 15,
+      "snapM": [
+        1.7,
+        7.4
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "test",
+      "origin": "khu trọ 7de88d54",
+      "destination": "khu trọ f9e33d5d",
+      "straightKm": 12.797,
+      "roadKm": 14.452,
+      "osrmMin": 25.42,
+      "detour": 1.129,
+      "baselineMin": 45,
+      "calibratedMin": 30,
+      "snapM": [
+        54.6,
+        13.9
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "khu trọ 5d83defd",
+      "destination": "khu trọ 3e9af9ae",
+      "straightKm": 3.731,
+      "roadKm": 5.37,
+      "osrmMin": 11.03,
+      "detour": 1.439,
+      "baselineMin": 13,
+      "calibratedMin": 9,
+      "snapM": [
+        6.8,
+        0
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "Hà Nội",
+      "split": "train",
+      "origin": "khu trọ 8ea845ef",
+      "destination": "khu trọ 650e83e8",
+      "straightKm": 8.872,
+      "roadKm": 12.652,
+      "osrmMin": 22.29,
+      "detour": 1.426,
+      "baselineMin": 32,
+      "calibratedMin": 21,
+      "snapM": [
+        6.2,
+        7.1
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "Hà Nội",
+      "split": "train",
+      "origin": "khu trọ 5cc730d0",
+      "destination": "khu trọ 5bb0a004",
+      "straightKm": 4.088,
+      "roadKm": 8.267,
+      "osrmMin": 16.1,
+      "detour": 2.022,
+      "baselineMin": 15,
+      "calibratedMin": 10,
+      "snapM": [
+        40.8,
+        26.1
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "khu trọ 44f50a85",
+      "destination": "khu trọ 5d83defd",
+      "straightKm": 1.278,
+      "roadKm": 1.598,
+      "osrmMin": 3.16,
+      "detour": 1.25,
+      "baselineMin": 5,
+      "calibratedMin": 3,
+      "snapM": [
+        25.4,
+        6.8
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "Hà Nội",
+      "split": "train",
+      "origin": "khu trọ 42873a1c",
+      "destination": "khu trọ a49b3055",
+      "straightKm": 0.371,
+      "roadKm": 0.481,
+      "osrmMin": 1.59,
+      "detour": 1.297,
+      "baselineMin": 7,
+      "calibratedMin": 7,
+      "snapM": [
+        16.5,
+        13.6
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "khu trọ e8805a34",
+      "destination": "khu trọ ef781072",
+      "straightKm": 8.889,
+      "roadKm": 11.544,
+      "osrmMin": 18.62,
+      "detour": 1.299,
+      "baselineMin": 32,
+      "calibratedMin": 21,
+      "snapM": [
+        28.4,
+        16.7
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "Hà Nội",
+      "split": "train",
+      "origin": "khu trọ 42873a1c",
+      "destination": "khu trọ a43860f8",
+      "straightKm": 7.034,
+      "roadKm": 7.309,
+      "osrmMin": 12.66,
+      "detour": 1.039,
+      "baselineMin": 25,
+      "calibratedMin": 16,
+      "snapM": [
+        16.5,
+        34.7
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "khu trọ 4b083488",
+      "destination": "khu trọ 36acf0ac",
+      "straightKm": 7.329,
+      "roadKm": 10.376,
+      "osrmMin": 17.63,
+      "detour": 1.416,
+      "baselineMin": 26,
+      "calibratedMin": 17,
+      "snapM": [
+        5.2,
+        81.8
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "khu trọ b0825813",
+      "destination": "khu trọ ef781072",
+      "straightKm": 6.695,
+      "roadKm": 7.764,
+      "osrmMin": 14.01,
+      "detour": 1.16,
+      "baselineMin": 24,
+      "calibratedMin": 16,
+      "snapM": [
+        10.1,
+        16.7
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "khu trọ d2cc84dd",
+      "destination": "khu trọ e89d1cfb",
+      "straightKm": 4.37,
+      "roadKm": 4.733,
+      "osrmMin": 10.43,
+      "detour": 1.083,
+      "baselineMin": 16,
+      "calibratedMin": 10,
+      "snapM": [
+        11.6,
+        1.6
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "khu trọ 36acf0ac",
+      "destination": "khu trọ a50a8363",
+      "straightKm": 10.279,
+      "roadKm": 13.564,
+      "osrmMin": 25.73,
+      "detour": 1.32,
+      "baselineMin": 37,
+      "calibratedMin": 24,
+      "snapM": [
+        81.8,
+        24.5
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "Hà Nội",
+      "split": "train",
+      "origin": "khu trọ 05808919",
+      "destination": "khu trọ 2439b94b",
+      "straightKm": 1.987,
+      "roadKm": 2.647,
+      "osrmMin": 5.56,
+      "detour": 1.332,
+      "baselineMin": 7,
+      "calibratedMin": 5,
+      "snapM": [
+        7.9,
+        10.2
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "khu trọ 38173c5c",
+      "destination": "khu trọ 36acf0ac",
+      "straightKm": 6.915,
+      "roadKm": 9.113,
+      "osrmMin": 18.48,
+      "detour": 1.318,
+      "baselineMin": 24,
+      "calibratedMin": 16,
+      "snapM": [
+        7.4,
+        81.8
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "khu trọ 0ca2bbb7",
+      "destination": "khu trọ 38173c5c",
+      "straightKm": 14.967,
+      "roadKm": 17.626,
+      "osrmMin": 29.15,
+      "detour": 1.178,
+      "baselineMin": 53,
+      "calibratedMin": 35,
+      "snapM": [
+        4.4,
+        7.4
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "khu trọ 4b083488",
+      "destination": "khu trọ fc7a1dba",
+      "straightKm": 4.052,
+      "roadKm": 7.509,
+      "osrmMin": 13.95,
+      "detour": 1.853,
+      "baselineMin": 15,
+      "calibratedMin": 10,
+      "snapM": [
+        5.2,
+        4
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "khu trọ 5f56e2ef",
+      "destination": "khu trọ e89d1cfb",
+      "straightKm": 10.783,
+      "roadKm": 12.63,
+      "osrmMin": 24.04,
+      "detour": 1.171,
+      "baselineMin": 38,
+      "calibratedMin": 25,
+      "snapM": [
+        13.8,
+        1.6
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "Hà Nội",
+      "split": "train",
+      "origin": "khu trọ a43860f8",
+      "destination": "khu trọ 7c53f204",
+      "straightKm": 11.098,
+      "roadKm": 14.078,
+      "osrmMin": 27.37,
+      "detour": 1.269,
+      "baselineMin": 39,
+      "calibratedMin": 26,
+      "snapM": [
+        34.7,
+        6.7
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "khu trọ 5b05854b",
+      "destination": "khu trọ 6410710f",
+      "straightKm": 13.875,
+      "roadKm": 15.949,
+      "osrmMin": 28.37,
+      "detour": 1.149,
+      "baselineMin": 49,
+      "calibratedMin": 32,
+      "snapM": [
+        19.6,
+        42.7
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "khu trọ d7b57188",
+      "destination": "khu trọ f58fc4d7",
+      "straightKm": 3.301,
+      "roadKm": 5.637,
+      "osrmMin": 9.87,
+      "detour": 1.708,
+      "baselineMin": 12,
+      "calibratedMin": 8,
+      "snapM": [
+        18.8,
+        1.7
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "Hà Nội",
+      "split": "train",
+      "origin": "khu trọ 8bcd94b0",
+      "destination": "khu trọ 5bb0a004",
+      "straightKm": 8.973,
+      "roadKm": 13.639,
+      "osrmMin": 25.44,
+      "detour": 1.52,
+      "baselineMin": 32,
+      "calibratedMin": 21,
+      "snapM": [
+        23.6,
+        26.1
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "khu trọ 4b8673bd",
+      "destination": "khu trọ 4889832e",
+      "straightKm": 12.967,
+      "roadKm": 18.059,
+      "osrmMin": 31.02,
+      "detour": 1.393,
+      "baselineMin": 46,
+      "calibratedMin": 30,
+      "snapM": [
+        15.2,
+        21.5
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "Hà Nội",
+      "split": "test",
+      "origin": "khu trọ f6f03a77",
+      "destination": "khu trọ 2277cfd4",
+      "straightKm": 6.676,
+      "roadKm": 7.911,
+      "osrmMin": 14.31,
+      "detour": 1.185,
+      "baselineMin": 24,
+      "calibratedMin": 16,
+      "snapM": [
+        6.6,
+        7.5
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "test",
+      "origin": "khu trọ 6c2b7101",
+      "destination": "khu trọ 3e9af9ae",
+      "straightKm": 5.934,
+      "roadKm": 7.553,
+      "osrmMin": 14.88,
+      "detour": 1.273,
+      "baselineMin": 21,
+      "calibratedMin": 14,
+      "snapM": [
+        6.1,
+        0
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "test",
+      "origin": "khu trọ 6c2b7101",
+      "destination": "khu trọ b0825813",
+      "straightKm": 5.94,
+      "roadKm": 7.642,
+      "osrmMin": 14.84,
+      "detour": 1.287,
+      "baselineMin": 21,
+      "calibratedMin": 14,
+      "snapM": [
+        6.1,
+        10.1
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "test",
+      "origin": "khu trọ 8210e510",
+      "destination": "khu trọ 44f50a85",
+      "straightKm": 4.118,
+      "roadKm": 4.605,
+      "osrmMin": 9,
+      "detour": 1.118,
+      "baselineMin": 15,
+      "calibratedMin": 10,
+      "snapM": [
+        24,
+        25.4
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "test",
+      "origin": "khu trọ 6c2b7101",
+      "destination": "khu trọ d2cc84dd",
+      "straightKm": 3.098,
+      "roadKm": 4.112,
+      "osrmMin": 8.17,
+      "detour": 1.327,
+      "baselineMin": 11,
+      "calibratedMin": 7,
+      "snapM": [
+        6.1,
+        11.6
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "khu trọ 5a7d3aa9",
+      "destination": "khu trọ 097ad7af",
+      "straightKm": 1.483,
+      "roadKm": 2.508,
+      "osrmMin": 5.77,
+      "detour": 1.691,
+      "baselineMin": 5,
+      "calibratedMin": 3,
+      "snapM": [
+        46.8,
+        13.8
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "Hà Nội",
+      "split": "test",
+      "origin": "khu trọ 2277cfd4",
+      "destination": "khu trọ 7c53f204",
+      "straightKm": 10.172,
+      "roadKm": 14.755,
+      "osrmMin": 27.63,
+      "detour": 1.451,
+      "baselineMin": 36,
+      "calibratedMin": 24,
+      "snapM": [
+        7.5,
+        6.7
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "Hà Nội",
+      "split": "train",
+      "origin": "khu trọ 8bcd94b0",
+      "destination": "khu trọ 7c53f204",
+      "straightKm": 8.605,
+      "roadKm": 12.755,
+      "osrmMin": 23.3,
+      "detour": 1.482,
+      "baselineMin": 30,
+      "calibratedMin": 20,
+      "snapM": [
+        23.6,
+        6.7
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "khu trọ d2cc84dd",
+      "destination": "khu trọ 4b083488",
+      "straightKm": 7.318,
+      "roadKm": 7.812,
+      "osrmMin": 14.49,
+      "detour": 1.067,
+      "baselineMin": 26,
+      "calibratedMin": 17,
+      "snapM": [
+        11.6,
+        5.2
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "Bình Dương",
+      "split": "train",
+      "origin": "khu trọ 554b1265",
+      "destination": "khu trọ bcffefe0",
+      "straightKm": 14.656,
+      "roadKm": 17.44,
+      "osrmMin": 30,
+      "detour": 1.19,
+      "baselineMin": 52,
+      "calibratedMin": 34,
+      "snapM": [
+        1.1,
+        18.1
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "test",
+      "origin": "khu trọ 8210e510",
+      "destination": "khu trọ e8805a34",
+      "straightKm": 9.121,
+      "roadKm": 11.242,
+      "osrmMin": 18.96,
+      "detour": 1.233,
+      "baselineMin": 32,
+      "calibratedMin": 21,
+      "snapM": [
+        24,
+        28.4
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "khu trọ 38173c5c",
+      "destination": "khu trọ 3e9af9ae",
+      "straightKm": 4.019,
+      "roadKm": 5.785,
+      "osrmMin": 12.05,
+      "detour": 1.439,
+      "baselineMin": 14,
+      "calibratedMin": 9,
+      "snapM": [
+        7.4,
+        0
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "khu trọ 38173c5c",
+      "destination": "khu trọ 7cbd9222",
+      "straightKm": 7.446,
+      "roadKm": 9.395,
+      "osrmMin": 17.43,
+      "detour": 1.262,
+      "baselineMin": 26,
+      "calibratedMin": 17,
+      "snapM": [
+        7.4,
+        5.5
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "khu trọ 4b8673bd",
+      "destination": "khu trọ d7b57188",
+      "straightKm": 10.212,
+      "roadKm": 12.248,
+      "osrmMin": 22.75,
+      "detour": 1.199,
+      "baselineMin": 36,
+      "calibratedMin": 24,
+      "snapM": [
+        15.2,
+        18.8
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "khu trọ 5d83defd",
+      "destination": "khu trọ 36acf0ac",
+      "straightKm": 6.976,
+      "roadKm": 8.963,
+      "osrmMin": 18.03,
+      "detour": 1.285,
+      "baselineMin": 25,
+      "calibratedMin": 16,
+      "snapM": [
+        6.8,
+        81.8
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "khu trọ ed47e2c2",
+      "destination": "khu trọ 4b083488",
+      "straightKm": 5.874,
+      "roadKm": 7.118,
+      "osrmMin": 13.48,
+      "detour": 1.212,
+      "baselineMin": 21,
+      "calibratedMin": 14,
+      "snapM": [
+        9.3,
+        5.2
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "Hà Nội",
+      "split": "train",
+      "origin": "khu trọ 2ad91bd2",
+      "destination": "khu trọ a49b3055",
+      "straightKm": 5.638,
+      "roadKm": 6.98,
+      "osrmMin": 13.09,
+      "detour": 1.238,
+      "baselineMin": 20,
+      "calibratedMin": 13,
+      "snapM": [
+        10,
+        13.6
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "khu trọ 4889832e",
+      "destination": "khu trọ 5b05854b",
+      "straightKm": 12.06,
+      "roadKm": 15.046,
+      "osrmMin": 27.62,
+      "detour": 1.248,
+      "baselineMin": 43,
+      "calibratedMin": 28,
+      "snapM": [
+        21.5,
+        19.6
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "test",
+      "origin": "khu trọ 282cdaad",
+      "destination": "khu trọ 0ca2bbb7",
+      "straightKm": 13.297,
+      "roadKm": 15.741,
+      "osrmMin": 27.6,
+      "detour": 1.184,
+      "baselineMin": 47,
+      "calibratedMin": 31,
+      "snapM": [
+        18,
+        4.4
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "khu trọ 1480a29d",
+      "destination": "khu trọ 0ca2bbb7",
+      "straightKm": 14.826,
+      "roadKm": 20.021,
+      "osrmMin": 32.96,
+      "detour": 1.35,
+      "baselineMin": 52,
+      "calibratedMin": 34,
+      "snapM": [
+        2.2,
+        4.4
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "test",
+      "origin": "khu trọ 7de88d54",
+      "destination": "khu trọ 4b8673bd",
+      "straightKm": 10.882,
+      "roadKm": 13.026,
+      "osrmMin": 23.68,
+      "detour": 1.197,
+      "baselineMin": 39,
+      "calibratedMin": 25,
+      "snapM": [
+        54.6,
+        15.2
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "Hà Nội",
+      "split": "test",
+      "origin": "khu trọ 5bb0a004",
+      "destination": "khu trọ 2277cfd4",
+      "straightKm": 10.538,
+      "roadKm": 13.625,
+      "osrmMin": 24.99,
+      "detour": 1.293,
+      "baselineMin": 37,
+      "calibratedMin": 24,
+      "snapM": [
+        26.1,
+        7.5
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "khu trọ 36acf0ac",
+      "destination": "khu trọ f289e29a",
+      "straightKm": 13.271,
+      "roadKm": 16.314,
+      "osrmMin": 28.7,
+      "detour": 1.229,
+      "baselineMin": 47,
+      "calibratedMin": 31,
+      "snapM": [
+        81.8,
+        26.6
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "Hà Nội",
+      "split": "test",
+      "origin": "khu trọ 05808919",
+      "destination": "khu trọ f687b1c9",
+      "straightKm": 7.001,
+      "roadKm": 12.245,
+      "osrmMin": 23.67,
+      "detour": 1.749,
+      "baselineMin": 25,
+      "calibratedMin": 16,
+      "snapM": [
+        7.9,
+        16.7
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "Hà Nội",
+      "split": "test",
+      "origin": "khu trọ edf787af",
+      "destination": "khu trọ 5bb0a004",
+      "straightKm": 4.746,
+      "roadKm": 8.171,
+      "osrmMin": 15.01,
+      "detour": 1.722,
+      "baselineMin": 17,
+      "calibratedMin": 11,
+      "snapM": [
+        12.2,
+        26.1
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "khu trọ 5f56e2ef",
+      "destination": "khu trọ 7cbd9222",
+      "straightKm": 0.773,
+      "roadKm": 1.147,
+      "osrmMin": 2.64,
+      "detour": 1.483,
+      "baselineMin": 14,
+      "calibratedMin": 14,
+      "snapM": [
+        13.8,
+        5.5
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "test",
+      "origin": "khu trọ 6c2b7101",
+      "destination": "khu trọ a50a8363",
+      "straightKm": 5.89,
+      "roadKm": 7.985,
+      "osrmMin": 15.39,
+      "detour": 1.356,
+      "baselineMin": 21,
+      "calibratedMin": 14,
+      "snapM": [
+        6.1,
+        24.5
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "khu trọ 4b8673bd",
+      "destination": "khu trọ f58fc4d7",
+      "straightKm": 6.926,
+      "roadKm": 7.731,
+      "osrmMin": 14.38,
+      "detour": 1.116,
+      "baselineMin": 24,
+      "calibratedMin": 16,
+      "snapM": [
+        15.2,
+        1.7
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "khu trọ a50a8363",
+      "destination": "khu trọ 7d622ead",
+      "straightKm": 4.323,
+      "roadKm": 5.025,
+      "osrmMin": 9.23,
+      "detour": 1.162,
+      "baselineMin": 15,
+      "calibratedMin": 10,
+      "snapM": [
+        24.5,
+        188.3
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "test",
+      "origin": "khu trọ 6c2b7101",
+      "destination": "khu trọ bb524374",
+      "straightKm": 6.068,
+      "roadKm": 7.8,
+      "osrmMin": 14.72,
+      "detour": 1.286,
+      "baselineMin": 22,
+      "calibratedMin": 14,
+      "snapM": [
+        6.1,
+        2
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "khu trọ 5a7d3aa9",
+      "destination": "khu trọ 5d83defd",
+      "straightKm": 3.232,
+      "roadKm": 4.438,
+      "osrmMin": 9.34,
+      "detour": 1.373,
+      "baselineMin": 11,
+      "calibratedMin": 7,
+      "snapM": [
+        46.8,
+        6.8
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "Hà Nội",
+      "split": "train",
+      "origin": "khu trọ 42873a1c",
+      "destination": "khu trọ 2ad91bd2",
+      "straightKm": 5.333,
+      "roadKm": 6.339,
+      "osrmMin": 11.22,
+      "detour": 1.188,
+      "baselineMin": 19,
+      "calibratedMin": 12,
+      "snapM": [
+        16.5,
+        10
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "khu trọ b0825813",
+      "destination": "khu trọ 1480a29d",
+      "straightKm": 10.594,
+      "roadKm": 13.152,
+      "osrmMin": 24.81,
+      "detour": 1.241,
+      "baselineMin": 38,
+      "calibratedMin": 25,
+      "snapM": [
+        10.1,
+        2.2
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "Hà Nội",
+      "split": "train",
+      "origin": "khu trọ 650e83e8",
+      "destination": "khu trọ a49b3055",
+      "straightKm": 8.813,
+      "roadKm": 11.505,
+      "osrmMin": 21.07,
+      "detour": 1.305,
+      "baselineMin": 31,
+      "calibratedMin": 20,
+      "snapM": [
+        7.1,
+        13.6
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "Hà Nội",
+      "split": "test",
+      "origin": "khu trọ 2277cfd4",
+      "destination": "khu trọ 54c5a8d4",
+      "straightKm": 2.046,
+      "roadKm": 3.447,
+      "osrmMin": 7.08,
+      "detour": 1.684,
+      "baselineMin": 7,
+      "calibratedMin": 5,
+      "snapM": [
+        7.5,
+        26.7
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "Hà Nội",
+      "split": "train",
+      "origin": "khu trọ cac386af",
+      "destination": "khu trọ 42873a1c",
+      "straightKm": 3.192,
+      "roadKm": 4.41,
+      "osrmMin": 8.62,
+      "detour": 1.382,
+      "baselineMin": 11,
+      "calibratedMin": 7,
+      "snapM": [
+        17.4,
+        16.5
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "Đà Nẵng",
+      "split": "train",
+      "origin": "khu trọ a25145e8",
+      "destination": "khu trọ 7b7ef864",
+      "straightKm": 1.811,
+      "roadKm": 3.098,
+      "osrmMin": 5.92,
+      "detour": 1.71,
+      "baselineMin": 6,
+      "calibratedMin": 4,
+      "snapM": [
+        75.4,
+        14.2
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "khu trọ 7cbd9222",
+      "destination": "khu trọ fc7a1dba",
+      "straightKm": 10.777,
+      "roadKm": 13.253,
+      "osrmMin": 26.1,
+      "detour": 1.23,
+      "baselineMin": 38,
+      "calibratedMin": 25,
+      "snapM": [
+        5.5,
+        4
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "khu trọ 4b083488",
+      "destination": "khu trọ 38173c5c",
+      "straightKm": 6.136,
+      "roadKm": 9.128,
+      "osrmMin": 16.09,
+      "detour": 1.488,
+      "baselineMin": 22,
+      "calibratedMin": 14,
+      "snapM": [
+        5.2,
+        7.4
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "Hà Nội",
+      "split": "train",
+      "origin": "khu trọ 5cc730d0",
+      "destination": "khu trọ 7c53f204",
+      "straightKm": 3.909,
+      "roadKm": 7.383,
+      "osrmMin": 13.96,
+      "detour": 1.889,
+      "baselineMin": 14,
+      "calibratedMin": 9,
+      "snapM": [
+        40.8,
+        6.7
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "Hà Nội",
+      "split": "train",
+      "origin": "khu trọ 7c53f204",
+      "destination": "khu trọ 2ad91bd2",
+      "straightKm": 4.232,
+      "roadKm": 5.231,
+      "osrmMin": 9.83,
+      "detour": 1.236,
+      "baselineMin": 15,
+      "calibratedMin": 10,
+      "snapM": [
+        6.7,
+        10
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "test",
+      "origin": "khu trọ f0cd2427",
+      "destination": "khu trọ ef781072",
+      "straightKm": 2.798,
+      "roadKm": 3.386,
+      "osrmMin": 5.99,
+      "detour": 1.21,
+      "baselineMin": 10,
+      "calibratedMin": 7,
+      "snapM": [
+        40.7,
+        16.7
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "Hà Nội",
+      "split": "test",
+      "origin": "khu trọ e98b871b",
+      "destination": "khu trọ 8e4b3f21",
+      "straightKm": 4.778,
+      "roadKm": 5.113,
+      "osrmMin": 8.69,
+      "detour": 1.07,
+      "baselineMin": 17,
+      "calibratedMin": 11,
+      "snapM": [
+        3.1,
+        7.1
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "test",
+      "origin": "khu trọ e8805a34",
+      "destination": "khu trọ f0cd2427",
+      "straightKm": 11.66,
+      "roadKm": 14.009,
+      "osrmMin": 23.17,
+      "detour": 1.201,
+      "baselineMin": 41,
+      "calibratedMin": 27,
+      "snapM": [
+        28.4,
+        40.7
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "test",
+      "origin": "khu trọ fc7a1dba",
+      "destination": "khu trọ fa5632d6",
+      "straightKm": 5.503,
+      "roadKm": 7.491,
+      "osrmMin": 15.48,
+      "detour": 1.361,
+      "baselineMin": 20,
+      "calibratedMin": 13,
+      "snapM": [
+        4,
+        2.3
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "Hà Nội",
+      "split": "test",
+      "origin": "khu trọ 66e0528b",
+      "destination": "khu trọ ae0ee5ce",
+      "straightKm": 5.553,
+      "roadKm": 9.55,
+      "osrmMin": 19.28,
+      "detour": 1.72,
+      "baselineMin": 20,
+      "calibratedMin": 13,
+      "snapM": [
+        19.2,
+        6
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "khu trọ 097ad7af",
+      "destination": "khu trọ d7b57188",
+      "straightKm": 3.828,
+      "roadKm": 4.218,
+      "osrmMin": 8.19,
+      "detour": 1.102,
+      "baselineMin": 13,
+      "calibratedMin": 9,
+      "snapM": [
+        13.8,
+        18.8
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "khu trọ 7d622ead",
+      "destination": "khu trọ e89d1cfb",
+      "straightKm": 8.896,
+      "roadKm": 11.269,
+      "osrmMin": 21.12,
+      "detour": 1.267,
+      "baselineMin": 32,
+      "calibratedMin": 21,
+      "snapM": [
+        188.3,
+        1.6
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "test",
+      "origin": "khu trọ d7b57188",
+      "destination": "khu trọ 9a2a72bd",
+      "straightKm": 5.88,
+      "roadKm": 6.775,
+      "osrmMin": 12.96,
+      "detour": 1.152,
+      "baselineMin": 21,
+      "calibratedMin": 14,
+      "snapM": [
+        18.8,
+        1.1
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "Hà Nội",
+      "split": "train",
+      "origin": "khu trọ 5cc730d0",
+      "destination": "khu trọ 8bcd94b0",
+      "straightKm": 5.436,
+      "roadKm": 6.855,
+      "osrmMin": 13.43,
+      "detour": 1.261,
+      "baselineMin": 19,
+      "calibratedMin": 13,
+      "snapM": [
+        40.8,
+        23.6
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "test",
+      "origin": "khu trọ f289e29a",
+      "destination": "khu trọ 282cdaad",
+      "straightKm": 12.782,
+      "roadKm": 15.212,
+      "osrmMin": 24.88,
+      "detour": 1.19,
+      "baselineMin": 45,
+      "calibratedMin": 30,
+      "snapM": [
+        26.6,
+        18
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "khu trọ d2cc84dd",
+      "destination": "khu trọ b0825813",
+      "straightKm": 6.099,
+      "roadKm": 7.499,
+      "osrmMin": 15.05,
+      "detour": 1.229,
+      "baselineMin": 22,
+      "calibratedMin": 14,
+      "snapM": [
+        11.6,
+        10.1
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "Hà Nội",
+      "split": "test",
+      "origin": "khu trọ f687b1c9",
+      "destination": "khu trọ cac386af",
+      "straightKm": 4.761,
+      "roadKm": 9.218,
+      "osrmMin": 18.08,
+      "detour": 1.936,
+      "baselineMin": 17,
+      "calibratedMin": 11,
+      "snapM": [
+        16.7,
+        17.4
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "khu trọ ef781072",
+      "destination": "khu trọ ed47e2c2",
+      "straightKm": 5.901,
+      "roadKm": 9.229,
+      "osrmMin": 16.15,
+      "detour": 1.564,
+      "baselineMin": 21,
+      "calibratedMin": 14,
+      "snapM": [
+        16.7,
+        9.3
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "test",
+      "origin": "khu trọ 5a7d3aa9",
+      "destination": "khu trọ 282cdaad",
+      "straightKm": 10.913,
+      "roadKm": 13.78,
+      "osrmMin": 24.96,
+      "detour": 1.263,
+      "baselineMin": 39,
+      "calibratedMin": 25,
+      "snapM": [
+        46.8,
+        18
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "Hà Nội",
+      "split": "train",
+      "origin": "khu trọ 7c53f204",
+      "destination": "khu trọ 42873a1c",
+      "straightKm": 8.512,
+      "roadKm": 11.494,
+      "osrmMin": 21.15,
+      "detour": 1.35,
+      "baselineMin": 30,
+      "calibratedMin": 20,
+      "snapM": [
+        6.7,
+        16.5
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "Hà Nội",
+      "split": "train",
+      "origin": "khu trọ 0d4cecf7",
+      "destination": "khu trọ cac386af",
+      "straightKm": 3.627,
+      "roadKm": 5.079,
+      "osrmMin": 9.56,
+      "detour": 1.4,
+      "baselineMin": 13,
+      "calibratedMin": 8,
+      "snapM": [
+        0.7,
+        17.4
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "test",
+      "origin": "khu trọ d2cc84dd",
+      "destination": "khu trọ fa5632d6",
+      "straightKm": 3.736,
+      "roadKm": 4.322,
+      "osrmMin": 8.62,
+      "detour": 1.157,
+      "baselineMin": 13,
+      "calibratedMin": 9,
+      "snapM": [
+        11.6,
+        2.3
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "TP. Hồ Chí Minh",
+      "split": "train",
+      "origin": "khu trọ 3e9af9ae",
+      "destination": "khu trọ 36acf0ac",
+      "straightKm": 10.629,
+      "roadKm": 14.046,
+      "osrmMin": 26.47,
+      "detour": 1.321,
+      "baselineMin": 38,
+      "calibratedMin": 25,
+      "snapM": [
+        0,
+        81.8
+      ]
+    },
+    {
+      "kind": "listing",
+      "province": "Hà Nội",
+      "split": "test",
+      "origin": "khu trọ c6e8e8d7",
+      "destination": "khu trọ edf787af",
+      "straightKm": 0.493,
+      "roadKm": 1.084,
+      "osrmMin": 2.99,
+      "detour": 2.198,
+      "baselineMin": 9,
+      "calibratedMin": 9,
+      "snapM": [
+        3.1,
+        12.2
+      ]
+    }
+  ]
+}
