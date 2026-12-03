@@ -12,7 +12,7 @@ import Link from "next/link";
 import { MapPin, Navigation, LocateFixed, AlertCircle, Loader2 } from "lucide-react";
 import { RoomListing } from "@/types/listing";
 import { useUserLocation } from "@/hooks/useUserLocation";
-import { calculateHaversineDistanceKm, formatDistance } from "@/lib/geo";
+import { calculateHaversineDistanceKm, formatDistance, formatTravelTime } from "@/lib/geo";
 
 const ListingMiniMap = dynamic(
   () => import("@/components/map/ListingMiniMap").then((m) => m.ListingMiniMap),
@@ -46,6 +46,7 @@ export function MapPreviewSection({ listing }: MapPreviewSectionProps) {
       ? calculateHaversineDistanceKm(userLocation.lat, userLocation.lng, coords.lat, coords.lng)
       : null;
   const distanceText = distanceKm !== null ? formatDistance(distanceKm) : null;
+  const travelText = distanceKm !== null ? formatTravelTime(distanceKm) : "";
 
   const mapHref =
     hasRoomCoords && coords
@@ -90,7 +91,10 @@ export function MapPreviewSection({ listing }: MapPreviewSectionProps) {
               <div>
                 <p className="text-[11px] text-emerald-700 font-semibold uppercase tracking-wide">Khoảng cách từ vị trí của bạn</p>
                 <p className="text-2xl font-extrabold text-emerald-800 leading-tight">{distanceText}</p>
-                <p className="text-[10px] text-emerald-600 mt-0.5">đường chim bay (Haversine)</p>
+                {travelText && <p className="text-sm font-semibold text-emerald-700">{travelText}</p>}
+                <p className="text-[10px] text-emerald-600 mt-0.5">
+                  đường chim bay (Haversine){travelText ? "; thời gian ước tính theo tốc độ trung bình trong phố" : ""}
+                </p>
               </div>
             </div>
           </div>

@@ -24,7 +24,7 @@ import {
   LandmarkPoint,
   getLandmarkProvinceShort,
   calculateHaversineDistanceKm,
-  formatDistance,
+  formatDistanceWithTime,
 } from "@/lib/geo";
 import { ZOOM_MARKER_THRESHOLD } from "@/components/map/MapView";
 import { useUserLocation } from "@/hooks/useUserLocation";
@@ -688,7 +688,7 @@ function MapSearchContent() {
                       item.location.coordinates.lat,
                       item.location.coordinates.lng
                     );
-                    distanceText = `Cách bạn: ${formatDistance(dist)}`;
+                    distanceText = `Cách bạn: ${formatDistanceWithTime(dist)}`;
                   } else if (currentLandmark && item.location.coordinates) {
                     const dist = calculateHaversineDistanceKm(
                       currentLandmark.coordinates.lat,
@@ -696,7 +696,7 @@ function MapSearchContent() {
                       item.location.coordinates.lat,
                       item.location.coordinates.lng
                     );
-                    distanceText = `Cách ${currentLandmark.shortName}: ${formatDistance(dist)}`;
+                    distanceText = `Cách ${currentLandmark.shortName}: ${formatDistanceWithTime(dist)}`;
                   }
 
                   return (

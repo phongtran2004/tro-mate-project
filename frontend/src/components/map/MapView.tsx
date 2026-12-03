@@ -24,8 +24,9 @@ import {
   VIETNAM_BOUNDARY_GEOJSON,
   PROVINCES,
   calculateHaversineDistanceKm,
-  formatDistance,
+  formatDistanceWithTime,
 } from "@/lib/geo";
+import { PRICE_TIER_COLOR, PRICE_TIER_LABEL, PriceTier, pricePerM2GeoJson, priceRegionsGeoJson } from "@/lib/pricePerM2Map";
 
 // Cấu hình URL Web Worker cho MapLibre GL 6 trong môi trường Next.js/Webpack
 if (typeof window !== "undefined") {
@@ -76,6 +77,10 @@ const VIETNAM_DEFAULT_ZOOM = 4.5;
 
 /** Ngưỡng Zoom hiển thị ghim chi tiết theo chuẩn Hình 1 & 2 Batdongsan (Zoom < 8.5: ẩn ghim; Zoom >= 8.5: hiện ghim) */
 export const ZOOM_MARKER_THRESHOLD = 8.5;
+
+/** Bản đồ giá/m²: dưới mức phóng này hiển thị theo vùng (tỉnh <8, quận 8-12), từ mức này trở lên theo từng phòng. */
+const PRICE_DISTRICT_ZOOM = 8;
+const PRICE_ROOM_ZOOM = 12;
 
 /**
  * Hàm thêm lớp phủ ranh giới Việt Nam màu xanh ngọc thanh lịch chuẩn Batdongsan
@@ -643,7 +648,7 @@ export function MapView({
     // Chỉ hiển thị nhãn trên đường khi đang so sánh VÀ đang zoom xa (< 8.5) không còn thấy card popup
     if (isComparing && userLocation && coords && coords.lat && coords.lng && currentZoom < ZOOM_MARKER_THRESHOLD) {
       const dist = calculateHaversineDistanceKm(userLocation.lat, userLocation.lng, coords.lat, coords.lng);
-      const distFormatted = formatDistance(dist);
+      const distFormatted = formatDistanceWithTime(dist);
       const midLng = (userLocation.lng + coords.lng) / 2;
       const midLat = (userLocation.lat + coords.lat) / 2;
 
@@ -680,6 +685,111 @@ export function MapView({
       ensureVietnamBoundary(map);
     });
   }, [mapStyle, isLoaded]);
+
+  // Lớp "Giá/m²": quầng màu quanh mỗi phòng theo giá/m² so với mặt bằng cùng quận (bật/tắt bằng nút trên bản đồ)
+  const [showPriceLayer, setShowPriceLayer] = useState(false);
+  const priceClickBoundRef = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !isLoaded) return;
+    // Ba cấp theo mức phóng: tỉnh (xa) -> quận (trung) -> từng phòng (gần)
+    const levels = [
+      { id: "price-ppm2-province", data: () => priceRegionsGeoJson(listings, "province"), minzoom: 0, maxzoom: PRICE_DISTRICT_ZOOM, region: true },
+      { id: "price-ppm2-district", data: () => priceRegionsGeoJson(listings, "district"), minzoom: PRICE_DISTRICT_ZOOM, maxzoom: PRICE_ROOM_ZOOM, region: true },
+      { id: "price-ppm2-room", data: () => pricePerM2GeoJson(listings), minzoom: PRICE_ROOM_ZOOM, maxzoom: 24, region: false },
+    ];
+    try {
+      if (!showPriceLayer) {
+        for (const level of levels) {
+          if (map.getLayer(level.id)) map.removeLayer(level.id);
+          if (map.getSource(level.id)) map.removeSource(level.id);
+        }
+        return;
+      }
+      for (const level of levels) {
+        const data = level.data();
+        const existing = map.getSource(level.id) as maplibregl.GeoJSONSource | undefined;
+        if (existing) {
+          existing.setData(data);
+          continue;
+        }
+        map.addSource(level.id, { type: "geojson", data });
+        map.addLayer({
+          id: level.id,
+          type: "circle",
+          source: level.id,
+          minzoom: level.minzoom,
+          maxzoom: level.maxzoom,
+          paint: level.region
+            ? {
+                "circle-color": ["get", "color"],
+                // Vùng: bán kính theo số phòng và lớn dần khi phóng to, viền trắng để phân biệt các vùng cạnh nhau
+                "circle-radius": ["interpolate", ["linear"], ["zoom"], 4, ["*", ["get", "size"], 0.9], 8, ["*", ["get", "size"], 1.8], 12, ["*", ["get", "size"], 3]],
+                "circle-opacity": ["case", ["get", "lowData"], 0.15, 0.45],
+                "circle-stroke-color": ["get", "color"],
+                "circle-stroke-width": 2,
+                "circle-stroke-opacity": ["case", ["get", "lowData"], 0.35, 0.9],
+              }
+            : {
+                "circle-color": ["get", "color"],
+                "circle-radius": ["interpolate", ["linear"], ["zoom"], 12, 12, 16, 22],
+                "circle-opacity": 0.55,
+                "circle-blur": 0.35,
+                "circle-stroke-color": "#ffffff",
+                "circle-stroke-width": 1,
+              },
+        });
+        if (level.region && !priceClickBoundRef.current.has(level.id)) {
+          priceClickBoundRef.current.add(level.id);
+          // Bấm vào vùng: giá/m² trung vị, mức chênh so với cấp trên và số phòng
+          map.on("click", level.id, (event) => {
+            const props = event.features?.[0]?.properties as { title?: string; detail?: string } | undefined;
+            if (!props?.title) return;
+            new maplibregl.Popup({ closeButton: true, offset: 8 })
+              .setLngLat(event.lngLat)
+              .setHTML(`<div style="font-size:12px"><strong>${escapeHtml(props.title)}</strong><br/>${escapeHtml(props.detail ?? "")}</div>`)
+              .addTo(map);
+          });
+          map.on("mouseenter", level.id, () => (map.getCanvas().style.cursor = "pointer"));
+          map.on("mouseleave", level.id, () => (map.getCanvas().style.cursor = ""));
+        }
+      }
+    } catch (err) {
+      console.debug("Không vẽ được lớp giá/m²:", err);
+    }
+  }, [showPriceLayer, listings, isLoaded]);
+
+  // Nhãn trên mỗi vùng ("Gò Vấp · 142k/m² · 13 phòng"); bản đồ nền không có font chữ nên dùng ghim HTML
+  const priceLabelMarkersRef = useRef<maplibregl.Marker[]>([]);
+  const priceLabelLevel = !showPriceLayer
+    ? null
+    : currentZoom < PRICE_DISTRICT_ZOOM
+      ? "province"
+      : currentZoom < PRICE_ROOM_ZOOM
+        ? "district"
+        : null;
+  useEffect(() => {
+    const map = mapRef.current;
+    priceLabelMarkersRef.current.forEach((marker) => marker.remove());
+    priceLabelMarkersRef.current = [];
+    if (!map || !isLoaded || !priceLabelLevel) return;
+    const regions = priceRegionsGeoJson(listings, priceLabelLevel);
+    for (const feature of regions.features) {
+      const p = feature.properties as { short: string; ppm2k: number; count: number; lowData: boolean; color: string; title: string; detail: string };
+      const el = document.createElement("div");
+      el.className = "pointer-events-none select-none";
+      el.innerHTML = `<div style="background:rgba(255,255,255,0.92);border:1.5px solid ${p.color};border-radius:8px;padding:2px 7px;font-size:11px;line-height:15px;color:#0f172a;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,0.15);opacity:${p.lowData ? 0.7 : 1}">
+        <strong>${escapeHtml(p.short)}</strong> · ${p.ppm2k}k/m² · ${p.count} phòng${p.lowData ? " · <em>ít dữ liệu</em>" : ""}</div>`;
+      const marker = new maplibregl.Marker({ element: el, anchor: "center" })
+        .setLngLat(feature.geometry.coordinates as [number, number])
+        .addTo(map);
+      priceLabelMarkersRef.current.push(marker);
+    }
+    return () => {
+      priceLabelMarkersRef.current.forEach((marker) => marker.remove());
+      priceLabelMarkersRef.current = [];
+    };
+  }, [priceLabelLevel, listings, isLoaded]);
 
   // 3. Render / Update GeoJSON Radius Circle for Center Landmark
   useEffect(() => {
@@ -864,6 +974,9 @@ export function MapView({
     markersRef.current.forEach(({ marker }) => marker.remove());
     markersRef.current = [];
 
+    // Đang xem bản đồ giá/m² theo tỉnh hoặc quận: ẩn ghim từng phòng để không lẫn giá phòng với màu của vùng
+    if (showPriceLayer && currentZoom < PRICE_ROOM_ZOOM) return;
+
     // HÌNH 1: Khi zoom toàn cảnh (< 8.5)
     if (currentZoom < ZOOM_MARKER_THRESHOLD) {
       if (popupRef.current) {
@@ -1047,7 +1160,7 @@ export function MapView({
 
       markersRef.current.push({ id: listing.id, marker, el });
     });
-  }, [listings, selectedListing, isLoaded, currentZoom, mapMoveTick, onSelectListing, isComparing]);
+  }, [listings, selectedListing, isLoaded, currentZoom, mapMoveTick, onSelectListing, isComparing, showPriceLayer]);
 
   // 6. HÌNH 3: Khi click vào 1 tin đăng -> HIỂN THỊ CARD THÔNG TIN NGAY TRÊN ĐẦU MARKER & KHÔNG TỰ ĐỘNG ZOOM CAMERA
   useEffect(() => {
@@ -1096,7 +1209,7 @@ export function MapView({
           <svg class="w-3 h-3 text-emerald-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/>
           </svg>
-          <span>Cách bạn: ${escapeHtml(formatDistance(dist))}</span>
+          <span>Cách bạn: ${escapeHtml(formatDistanceWithTime(dist))}</span>
         </div>
       `;
     }
@@ -1219,6 +1332,30 @@ export function MapView({
           <Home className="w-3.5 h-3.5 text-slate-700" />
           <span>{listings.length} phòng trọ trong khu vực</span>
         </div>
+
+        <button
+          type="button"
+          onClick={() => setShowPriceLayer((value) => !value)}
+          aria-pressed={showPriceLayer}
+          className={`px-3 py-1.5 rounded-lg shadow-sm border text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors ${
+            showPriceLayer ? "bg-[#e03c31] text-white border-[#e03c31]" : "bg-white/95 text-slate-800 border-slate-200/90 hover:bg-slate-50"
+          }`}
+        >
+          <span className="inline-block w-2.5 h-2.5 rounded-full bg-gradient-to-r from-emerald-500 to-orange-500" />
+          Bản đồ giá/m²
+        </button>
+
+        {showPriceLayer && (
+          <div className="bg-white/95 backdrop-blur-xs px-3 py-1.5 rounded-lg shadow-sm border border-slate-200/90 flex flex-wrap items-center gap-2.5 text-[11px] font-semibold text-slate-700">
+            {(Object.keys(PRICE_TIER_COLOR) as PriceTier[]).map((tier) => (
+              <span key={tier} className="flex items-center gap-1">
+                <span className="inline-block w-2.5 h-2.5 rounded-full" style={{ backgroundColor: PRICE_TIER_COLOR[tier] }} />
+                {PRICE_TIER_LABEL[tier]}
+              </span>
+            ))}
+            <span className="font-normal text-slate-500">Phóng xa: theo tỉnh · vào gần: theo quận · sát: từng phòng (±10%)</span>
+          </div>
+        )}
 
         {centerLandmark && radiusKm && currentZoom >= ZOOM_MARKER_THRESHOLD && (
           <div className="bg-red-50/95 backdrop-blur-xs px-3 py-1.5 rounded-lg shadow-sm border border-red-200/90 flex items-center gap-1.5 text-xs font-bold text-[#e03c31] animate-in fade-in duration-200">

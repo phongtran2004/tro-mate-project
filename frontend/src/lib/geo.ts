@@ -44,6 +44,45 @@ export function formatDistance(distanceKm: number): string {
 }
 
 /**
+ * Ước tính thời gian di chuyển từ khoảng cách đường chim bay (không gọi dịch vụ chỉ đường):
+ * quãng đường thực tế ≈ đường chim bay × hệ số đường vòng trong đô thị; chia cho tốc độ trung bình.
+ * Luôn hiển thị kèm dấu "~" vì là ước tính.
+ */
+export const ROAD_DETOUR_FACTOR = 1.3;
+/** Tốc độ trung bình xe máy trong phố (đã tính đèn đỏ, kẹt xe nhẹ). */
+export const MOTORBIKE_KMH = 22;
+export const WALK_KMH = 4.5;
+/** Ngắn hơn mức này thì gợi ý đi bộ; xa hơn mức tối đa thì không ước tính (khác thành phố). */
+const WALK_MAX_KM = 1.2;
+const TRAVEL_MAX_KM = 80;
+
+export type TravelMode = "walk" | "motorbike";
+
+export function estimateTravelMinutes(distanceKm: number, mode: TravelMode): number {
+  const roadKm = distanceKm * ROAD_DETOUR_FACTOR;
+  const speed = mode === "walk" ? WALK_KMH : MOTORBIKE_KMH;
+  return Math.max(1, Math.round((roadKm / speed) * 60));
+}
+
+/** "~8 phút xe máy", "~12 phút đi bộ", "~1 giờ 10 phút xe máy"; rỗng khi quá xa hoặc không có toạ độ. */
+export function formatTravelTime(distanceKm: number): string {
+  if (!Number.isFinite(distanceKm) || distanceKm <= 0 || distanceKm > TRAVEL_MAX_KM) return "";
+  const mode: TravelMode = distanceKm <= WALK_MAX_KM ? "walk" : "motorbike";
+  const minutes = estimateTravelMinutes(distanceKm, mode);
+  const label = mode === "walk" ? "đi bộ" : "xe máy";
+  if (minutes < 60) return `~${minutes} phút ${label}`;
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return `~${hours} giờ${rest ? ` ${rest} phút` : ""} ${label}`;
+}
+
+/** "2.3 km · ~8 phút xe máy" (bỏ phần thời gian khi không ước tính được). */
+export function formatDistanceWithTime(distanceKm: number): string {
+  const travel = formatTravelTime(distanceKm);
+  return travel ? `${formatDistance(distanceKm)} · ${travel}` : formatDistance(distanceKm);
+}
+
+/**
  * Sinh đa giác GeoJSON hình tròn (Polygon) với số đỉnh chỉ định (mặc định 64 đỉnh)
  * Dùng để vẽ vùng bán kính phát sáng bao quanh trường học trên MapLibre GL
  */
