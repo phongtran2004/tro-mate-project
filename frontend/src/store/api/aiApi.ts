@@ -1,3 +1,4 @@
+import type { AgentTraceStep } from '@/components/ai/AgentTrace';
 import { baseApi } from './baseApi';
 
 export interface GenerateListingContentRequest {
@@ -72,6 +73,8 @@ export interface CopilotChatResponse {
   matchLevel?: 'EXACT' | 'PARTIAL' | 'NONE';
   understoodBy?: 'LLM' | 'RULES';
   confidence?: { score: number; label: 'Cao' | 'Trung bình' | 'Thấp'; reason: string };
+  /** Các bước trợ lý tự gọi công cụ cho yêu cầu nhiều bước. */
+  agentTrace?: AgentTraceStep[];
 }
 
 export interface ListingAnswer {

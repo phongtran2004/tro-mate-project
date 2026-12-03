@@ -20,7 +20,10 @@ import { placeKey } from './gazetteer';
 import { findKnowledge, KnowledgeEntry } from './knowledge-base';
 import { ListingCandidate, MatchedListing, matchListings } from './listing-matcher';
 import { formatVnd, hasAnyPhrase, haversineKm, toWords } from './text';
-import { scoreConfidence } from './confidence';
+import { scoreAgentConfidence, scoreConfidence } from './confidence';
+import { runAgentPlan } from './agent/agent-executor';
+import { AgentPlan, planCompoundRequest } from './agent/rule-planner';
+import { AgentHost } from './agent/tools';
 import { proximityReminder } from './proximity';
 import { SECURITY_PHRASES } from './vocabulary';
 import {
@@ -107,6 +110,13 @@ export class CopilotOrchestrator {
     const latitude = this.coordinate(dto.latitude, 90);
     const longitude = this.coordinate(dto.longitude, 180);
 
+    // Yêu cầu nhiều bước ("tìm ... rồi so sánh ... rồi đặt lịch ..."): trợ lý tự gọi lần lượt các công cụ.
+    // Chỉ khi kế hoạch bắt đầu bằng bước tìm phòng; câu một việc đi theo luồng cũ không đổi.
+    const plan = planCompoundRequest(message, { gazetteer: snapshot.gazetteer, hasPreviousSearch: Boolean(state), latitude, longitude });
+    if (plan && plan.steps.length >= 2 && plan.steps[0].tool === 'search_rooms') {
+      return this.handleAgentPlan(plan, { sessionId, snapshot, latitude, longitude, caller, state });
+    }
+
     const context: UnderstandingContext = {
       gazetteer: snapshot.gazetteer,
       hasPreviousSearch: Boolean(state),
@@ -141,6 +151,96 @@ export class CopilotOrchestrator {
       if (reminder) response.message = `${reminder}\n\n${response.message}`;
     }
     return { ...response, sessionId, understoodBy: understanding.source, confidence };
+  }
+
+  /** Chạy kế hoạch nhiều bước với các công cụ là chính logic sẵn có của trợ lý (không viết lại nghiệp vụ). */
+  private async handleAgentPlan(
+    plan: AgentPlan,
+    turn: { sessionId: string; snapshot: ListingSnapshot; latitude?: number; longitude?: number; caller: CopilotCaller; state?: ConversationState },
+  ): Promise<CopilotChatResponse> {
+    const { sessionId, snapshot, latitude, longitude, caller } = turn;
+    const userId = caller.userId;
+    const now = new Date();
+    const host: AgentHost = {
+      snapshot,
+      now,
+      userId,
+      latitude,
+      longitude,
+      previous: turn.state,
+      marketValueOf: (listing) => this.pricing?.marketValueOf(listing) ?? undefined,
+      toCard: (item) => this.toCard(item, latitude, longitude),
+      findOwnLead: (listingId) =>
+        userId
+          ? this.prisma.lead.findUnique({
+              where: { userId_listingId: { userId, listingId } },
+              select: {
+                id: true,
+                appointments: {
+                  where: { status: { in: ['PENDING', 'CONFIRMED'] }, scheduledAt: { gt: now } },
+                  orderBy: { scheduledAt: 'asc' },
+                  select: { id: true, status: true, scheduledAt: true },
+                },
+              },
+            })
+          : Promise.resolve(null),
+      slotTaken: (listingId, at, ownLeadId) => this.slotTaken(listingId, at, ownLeadId),
+      freeSlotsNear: (listingId, at, ownLeadId) => this.freeSlotsNear(listingId, at, ownLeadId, now),
+      findOwnClash: async (listingId, at) => {
+        if (!userId) return null;
+        const clash = await this.prisma.viewingAppointment.findFirst({
+          where: {
+            status: { in: ['PENDING', 'CONFIRMED'] },
+            scheduledAt: { gt: new Date(at.getTime() - OWN_CLASH_MS), lt: new Date(at.getTime() + OWN_CLASH_MS) },
+            lead: { userId, listingId: { not: listingId } },
+          },
+          select: { scheduledAt: true, status: true, lead: { select: { listing: { select: { title: true } } } } },
+        });
+        return clash ? { scheduledAt: clash.scheduledAt, status: clash.status, title: clash.lead.listing.title } : null;
+      },
+      bookingFormAction: (target, label) => this.bookingFormAction(target, label),
+      confirmAction: (listing, at, clashed) => {
+        const when = describeViewingTime(at);
+        return {
+          label: clashed ? `Vẫn đặt lịch ${when}` : `Xác nhận đặt lịch ${when}`,
+          actionType: 'CONFIRM_APPOINTMENT',
+          icon: 'calendar-check',
+          metadata: { listingId: listing.id, listingTitle: listing.title, scheduledAt: at.toISOString(), displayTime: when },
+        };
+      },
+      upcomingViewings: () => (userId ? this.upcomingViewings(userId, now) : Promise.resolve([])),
+      timeProblemMessage: (problem, at) => this.timeProblemMessage(problem, at),
+      replyTime: (at) => this.replyTime(at),
+      recordSearch: (query, slots) => this.recordSearch(query, slots, caller),
+    };
+
+    const run = await runAgentPlan(plan, host);
+    const { memory } = run;
+    if (memory.slots) {
+      this.store.set(sessionId, {
+        slots: memory.slots,
+        shown: memory.focus.map(({ item }) => ({
+          id: item.listing.id,
+          title: item.listing.title,
+          rentalPrice: item.listing.rentalPrice,
+          area: item.listing.area,
+        })),
+        pendingBooking: memory.pendingBooking,
+      });
+    }
+    return {
+      message: run.message,
+      suggestedListings: run.suggestedListings,
+      actions: run.actions,
+      quickReplies: run.quickReplies,
+      appliedFilters: memory.appliedFilters,
+      totalMatches: memory.totalMatches,
+      matchLevel: memory.matchLevel,
+      agentTrace: run.trace,
+      sessionId,
+      understoodBy: plan.source,
+      confidence: scoreAgentConfidence(run.trace),
+    };
   }
 
   /** "📅 Nhắc lịch: ..." cho lịch xem phòng gần nhất trong 48 giờ tới, hoặc null. */

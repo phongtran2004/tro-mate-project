@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { AiMessageContent } from "@/components/ai/AiMessageContent";
+import { AgentTrace } from "@/components/ai/AgentTrace";
 import { Bot, Sparkles, Send, ArrowRight, ShieldCheck, Crown, RotateCcw } from "lucide-react";
 import { AI_INITIAL_MESSAGES, AIChatMessage } from "@/data/aiData";
 import { useListings } from "@/context/ListingContext";
@@ -157,6 +158,7 @@ export default function TroMateAIPage() {
           actions: payload.actions,
           quickReplies: payload.quickReplies || [],
           confidence: payload.confidence,
+          agentTrace: payload.agentTrace,
         };
 
         setMessages((prev) => [...prev, aiResponse]);
@@ -262,6 +264,11 @@ export default function TroMateAIPage() {
                 </div>
 
                 {/* Điều kiện trợ lý đang áp dụng: để người dùng kiểm tra trợ lý hiểu đúng ý mình */}
+                {/* Các bước trợ lý tự gọi công cụ cho yêu cầu nhiều bước */}
+                {msg.sender === "ai" && msg.agentTrace && msg.agentTrace.length > 0 && (
+                  <AgentTrace steps={msg.agentTrace} />
+                )}
+
                 {msg.sender === "ai" && msg.appliedFilters && msg.appliedFilters.length > 0 && (
                   <div className="mt-2 flex flex-wrap gap-1" aria-label="Điều kiện đang áp dụng">
                     {msg.appliedFilters.map((filter) => (
@@ -620,6 +627,13 @@ export default function TroMateAIPage() {
                 className="p-2.5 rounded-lg bg-slate-50 hover:bg-red-50 hover:text-[#e03c31] cursor-pointer transition-colors border border-slate-100"
               >
                 🛡 &quot;Kinh nghiệm đặt cọc phòng trọ tránh bị mất tiền&quot;
+              </li>
+              <li
+                onClick={() => handleSendMessage("Tìm studio gần IUH dưới 4 triệu, so sánh 2 phòng rẻ nhất rồi đặt lịch xem phòng hời hơn lúc 5h chiều mai")}
+                className="p-2.5 rounded-lg bg-indigo-50 hover:bg-red-50 hover:text-[#e03c31] cursor-pointer transition-colors border border-indigo-100"
+              >
+                🤖 &quot;Tìm studio gần IUH dưới 4 triệu, so sánh 2 phòng rẻ nhất rồi đặt lịch xem phòng hời hơn lúc 5h chiều mai&quot;
+                <span className="mt-1 block text-[10px] font-semibold text-indigo-700">Trợ lý tự thực hiện nhiều bước: tìm → so sánh → kiểm tra lịch → soạn lịch</span>
               </li>
               <li
                 onClick={() => handleSendMessage("Tìm Studio full nội thất có ban công")}

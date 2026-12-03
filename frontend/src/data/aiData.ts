@@ -30,6 +30,8 @@ export interface AIChatMessage {
   }>;
   /** Mức độ chắc chắn của câu trả lời, 0..1, kèm diễn giải ngắn. */
   confidence?: { score: number; label: string; reason?: string };
+  /** Các bước trợ lý tự gọi công cụ cho yêu cầu nhiều bước. */
+  agentTrace?: import("@/components/ai/AgentTrace").AgentTraceStep[];
   /** Các điều kiện trợ lý đang áp dụng cho lượt tìm này. */
   appliedFilters?: string[];
   totalMatches?: number;

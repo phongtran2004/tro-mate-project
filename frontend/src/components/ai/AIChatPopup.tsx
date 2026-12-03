@@ -4,6 +4,7 @@ import React, { useState, useRef, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { AiMessageContent } from "@/components/ai/AiMessageContent";
+import { AgentTrace } from "@/components/ai/AgentTrace";
 import { X, Send, Sparkles, ArrowUpRight, Smile, RotateCcw } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { AI_INITIAL_MESSAGES, AIChatMessage } from "@/data/aiData";
@@ -171,6 +172,7 @@ export function AIChatPopup() {
           actions: payload.actions,
           quickReplies: payload.quickReplies || [],
           confidence: payload.confidence,
+          agentTrace: payload.agentTrace,
         };
 
         setMessages((prev) => [...prev, aiResponse]);
@@ -285,6 +287,11 @@ export function AIChatPopup() {
                 </div>
 
                 {/* Điều kiện trợ lý đang áp dụng: để người dùng kiểm tra trợ lý hiểu đúng ý mình */}
+                {/* Các bước trợ lý tự gọi công cụ cho yêu cầu nhiều bước */}
+                {msg.sender === "ai" && msg.agentTrace && msg.agentTrace.length > 0 && (
+                  <AgentTrace steps={msg.agentTrace} compact />
+                )}
+
                 {msg.sender === "ai" && msg.appliedFilters && msg.appliedFilters.length > 0 && (
                   <div className="mt-2 flex flex-wrap gap-1" aria-label="Điều kiện đang áp dụng">
                     {msg.appliedFilters.map((filter) => (
