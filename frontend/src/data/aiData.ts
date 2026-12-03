@@ -17,7 +17,19 @@ export interface AIChatMessage {
     distanceKm?: number;
     /** Với phòng gần đúng: điều kiện duy nhất mà phòng không đạt. */
     matchNote?: string;
+    /** Khoảng cách từ vị trí hiện tại của người dùng (km), khi trình duyệt cho phép lấy vị trí. */
+    distanceFromUserKm?: number;
+    /** Cảnh báo hiển thị ngay dưới phòng (ví dụ: phòng cách xa vị trí hiện tại). */
+    warnings?: string[];
+    /** So với mặt bằng giá/m² của các phòng tương tự: rẻ hơn / ngang / cao hơn (ngưỡng ±10%). */
+    marketVerdict?: "CHEAP" | "FAIR" | "PRICEY";
+    /** Chênh lệch so với mặt bằng, theo phần trăm (âm là rẻ hơn). */
+    marketDeltaPct?: number;
+    /** Câu giải thích đầy đủ, hiện khi rê chuột lên huy hiệu. */
+    marketNote?: string;
   }>;
+  /** Mức độ chắc chắn của câu trả lời, 0..1, kèm diễn giải ngắn. */
+  confidence?: { score: number; label: string; reason?: string };
   /** Các điều kiện trợ lý đang áp dụng cho lượt tìm này. */
   appliedFilters?: string[];
   totalMatches?: number;
@@ -47,25 +59,56 @@ export const AI_INITIAL_MESSAGES: AIChatMessage[] = [
   }
 ];
 
-export const AI_SAMPLE_TEMPLATES = {
-  professional: (roomData: { address: string; area: number; bedrooms: number; bathrooms: number; price: string }) => ({
-    title: `Cho thuê phòng trọ cao cấp ${roomData.area}m2 tại ${roomData.address} - Đầy đủ tiện nghi`,
-    description: `Chính chủ cho thuê phòng trọ cao cấp, thiết kế hiện đại tại ${roomData.address}.
-    
-• Diện tích: ${roomData.area}m2, thiết kế tối ưu với ${roomData.bedrooms} phòng ngủ, ${roomData.bathrooms} WC riêng biệt.
-• Tiện ích nội thất: Điều hòa inverter, tủ lạnh, giường đệm cao su, tủ quần áo, bình nóng lạnh.
-• Khu vực an ninh: Khóa cửa vân tay, camera 24/7, chỗ để xe rộng rãi, tự do giờ giấc.
-• Giá thuê: ${roomData.price} (Thủ tục nhận phòng nhanh gọn).
-Liên hệ ngay để xem phòng trực tiếp và nhận ưu đãi tốt nhất!`
-  }),
-  youthful: (roomData: { address: string; area: number; bedrooms: number; bathrooms: number; price: string }) => ({
-    title: `Phòng trọ Gen Z siêu xinh ${roomData.area}m2 tại ${roomData.address} - Giờ giấc tự do 100%`,
-    description: `Pass phòng/Cho thuê căn phòng trọ cực chill tại ${roomData.address} nè cả nhà ơi! ✨
+/** Thông tin chủ trọ đã nhập, dùng để ghép mẫu tin dự phòng. Trường nào trống thì mẫu bỏ qua. */
+export interface ListingTemplateInput {
+  address: string;
+  area?: number;
+  price?: string;
+  roomType?: string;
+  amenities?: string[];
+}
 
-🌿 Phòng rộng ${roomData.area}m2 ngập tràn ánh sáng tự nhiên, tha hồ decor sống ảo.
-🌿 Full đồ chỉ việc xách vali vào ở: Máy lạnh mát rượi, tủ lạnh, gác lửng đúc cao không đụng đầu.
-🌿 Không chung chủ, giờ giấc tự do 24/7, bạn bè đến chơi thoải mái.
-🌿 Gần nhiều trường ĐH và siêu thị, di chuyển 5 phút là tới.
-💰 Giá cực yêu: ${roomData.price}. Inbox hoặc alo mình để chốt phòng ngay nha!`
-  })
+/**
+ * Mẫu tiêu đề & mô tả dự phòng khi không gọi được AI. Chỉ ghép từ thông tin chủ trọ đã nhập,
+ * không viết sẵn tiện ích, giờ giấc hay địa điểm lân cận mà chủ trọ không khai.
+ */
+export const AI_SAMPLE_TEMPLATES = {
+  professional: (roomData: ListingTemplateInput) => {
+    const roomLabel = (roomData.roomType?.trim() || "phòng trọ").toLowerCase();
+    const shortAddress = roomData.address.split(",")[0].trim() || roomData.address;
+    const details = [
+      roomData.price && `- Giá thuê: ${roomData.price}`,
+      roomData.area && `- Diện tích: ${roomData.area} m²`,
+      roomData.roomType?.trim() && `- Loại phòng: ${roomData.roomType.trim()}`,
+    ].filter(Boolean);
+    const amenities = roomData.amenities?.filter(Boolean) ?? [];
+    return {
+      title: `Cho thuê ${roomLabel}${roomData.area ? ` ${roomData.area} m²` : ""} tại ${shortAddress}`.slice(0, 90),
+      description: [
+        `Cho thuê ${roomLabel} tại ${roomData.address}.`,
+        details.length > 0 && `Thông tin phòng:\n${details.join("\n")}`,
+        amenities.length > 0 && `Tiện ích có sẵn:\n${amenities.map((name) => `- ${name}`).join("\n")}`,
+        "Vui lòng liên hệ để được tư vấn và hẹn lịch xem phòng trực tiếp.",
+      ]
+        .filter(Boolean)
+        .join("\n\n"),
+    };
+  },
+  youthful: (roomData: ListingTemplateInput) => {
+    const roomLabel = (roomData.roomType?.trim() || "phòng trọ").toLowerCase();
+    const shortAddress = roomData.address.split(",")[0].trim() || roomData.address;
+    const amenities = roomData.amenities?.filter(Boolean) ?? [];
+    return {
+      title: `✨ Cho thuê ${roomLabel}${roomData.area ? ` ${roomData.area} m²` : ""} ở ${shortAddress}${roomData.price ? ` – ${roomData.price}` : ""}`.slice(0, 90),
+      description: [
+        `✨ Cho thuê ${roomLabel} ở ${roomData.address} nè!`,
+        roomData.area && `📐 Diện tích: ${roomData.area} m²`,
+        roomData.price && `💰 Giá thuê: ${roomData.price}`,
+        amenities.length > 0 && `🛋 Có sẵn:\n${amenities.map((name) => `- ${name}`).join("\n")}`,
+        "📞 Nhắn tin hoặc gọi để hẹn xem phòng nha!",
+      ]
+        .filter(Boolean)
+        .join("\n\n"),
+    };
+  },
 };

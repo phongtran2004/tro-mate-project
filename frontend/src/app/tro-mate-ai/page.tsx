@@ -11,11 +11,13 @@ import { useAuth } from "@/context/AuthContext";
 import { DepositModal } from "@/components/billing/DepositModal";
 import { ContactLandlordModal } from "@/components/listing/ContactLandlordModal";
 import { CopilotActionConfirm, isConfirmableAction } from "@/components/ai/CopilotActionConfirm";
+import { MarketBadge } from "@/components/ai/MarketBadge";
 import { LandlordContact } from "@/types/listing";
 import { formatPrice } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
 import { markListingClicked } from "@/lib/viewTracking";
 import { useCopilotChatMutation } from "@/store/api/aiApi";
+import { loadAiSessionId, saveAiSessionId } from "@/lib/aiSession";
 
 export default function TroMateAIPage() {
   const { listings } = useListings();
@@ -50,6 +52,8 @@ export default function TroMateAIPage() {
   React.useEffect(() => {
     if (typeof window !== "undefined") {
       try {
+        const savedSession = loadAiSessionId();
+        if (savedSession) setSessionId(savedSession);
         const saved = localStorage.getItem("tro_mate_ai_chat_history");
         if (saved) {
           const parsed = JSON.parse(saved);
@@ -78,6 +82,7 @@ export default function TroMateAIPage() {
     setMessages(AI_INITIAL_MESSAGES);
     const newSessionId = `session-${Date.now()}`;
     setSessionId(newSessionId);
+    saveAiSessionId(newSessionId);
     if (typeof window !== "undefined") {
       localStorage.removeItem("tro_mate_ai_chat_history");
     }
@@ -134,7 +139,10 @@ export default function TroMateAIPage() {
       const payload = (res as any)?.data?.data || (res as any)?.data || res;
 
       if (payload && (payload.message || payload.suggestedListings || payload.actions)) {
-        if (payload.sessionId) setSessionId(payload.sessionId);
+        if (payload.sessionId) {
+          setSessionId(payload.sessionId);
+          saveAiSessionId(payload.sessionId);
+        }
 
         const aiResponse: AIChatMessage = {
           id: `msg-${Date.now() + 1}`,
@@ -148,6 +156,7 @@ export default function TroMateAIPage() {
           appliedFilters: payload.appliedFilters,
           actions: payload.actions,
           quickReplies: payload.quickReplies || [],
+          confidence: payload.confidence,
         };
 
         setMessages((prev) => [...prev, aiResponse]);
@@ -169,10 +178,10 @@ export default function TroMateAIPage() {
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6 sm:space-y-8">
+    <div className="page-container py-4 sm:py-6 space-y-4 sm:space-y-6">
       {/* Top Banner */}
-      <div className="bg-[#b91c1c] rounded-xl p-6 sm:p-10 text-white shadow-xs flex flex-col md:flex-row items-center justify-between gap-6">
-        <div className="space-y-3 max-w-2xl">
+      <div className="bg-[#b91c1c] rounded-xl px-5 py-5 sm:px-8 sm:py-6 text-white shadow-xs flex flex-col md:flex-row items-center justify-between gap-6">
+        <div className="space-y-2 max-w-3xl">
           <span className="inline-flex items-center bg-red-900/70 text-amber-300 text-xs font-semibold px-3 py-0.5 rounded-full border border-amber-300/30">
             Trợ Lý AI Trọ Mate
           </span>
@@ -185,13 +194,13 @@ export default function TroMateAIPage() {
         </div>
 
         <div className="hidden md:flex shrink-0 items-center justify-center">
-          <div className="w-40 h-40 sm:w-44 sm:h-44 rounded-2xl bg-white p-3.5 shadow-xl border border-white/30 flex items-center justify-center overflow-hidden">
+          <div className="w-24 h-24 lg:w-28 lg:h-28 rounded-2xl bg-white p-2.5 shadow-xl border border-white/30 flex items-center justify-center overflow-hidden">
             <div className="relative w-full h-full">
               <Image
                 src="/logoAI.png"
                 alt="Trợ lý AI Trọ Mate"
                 fill
-                sizes="176px"
+                sizes="112px"
                 className="object-contain"
               />
             </div>
@@ -200,9 +209,9 @@ export default function TroMateAIPage() {
       </div>
 
       {/* Main AI Chat Interface & Features Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 sm:gap-8">
-        {/* Chat Conversation Console (2 Cols) */}
-        <div className="lg:col-span-2 bg-white rounded-xl border border-slate-200 shadow-xs flex flex-col h-[650px] overflow-hidden">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6">
+        {/* Khung trò chuyện: chiếm phần lớn bề ngang, cao theo màn hình */}
+        <div className="lg:col-span-8 xl:col-span-9 bg-white rounded-xl border border-slate-200 shadow-xs flex flex-col h-[calc(100dvh-13rem)] min-h-[560px] max-h-[900px] overflow-hidden">
           {/* Header */}
           <div className="p-4 border-b border-slate-200 bg-white flex items-center justify-between">
             <div className="flex items-center gap-3">
@@ -241,7 +250,7 @@ export default function TroMateAIPage() {
                 className={`flex flex-col ${msg.sender === "user" ? "items-end" : "items-start"}`}
               >
                 <div
-                  className={`max-w-[85%] rounded-xl p-3.5 shadow-xs ${
+                  className={`max-w-[85%] lg:max-w-[75%] rounded-xl p-3.5 shadow-xs ${
                     msg.sender === "user"
                       ? "bg-[#e03c31] text-white rounded-br-none"
                       : "bg-white text-slate-800 border border-slate-200 rounded-bl-none"
@@ -266,17 +275,41 @@ export default function TroMateAIPage() {
                   </div>
                 )}
 
+                {/* Độ tin cậy của câu trả lời (quy tắc minh bạch phía máy chủ, không phải AI tự đánh giá) */}
+                {msg.sender === "ai" && msg.confidence && (
+                  <div
+                    className="mt-1.5 inline-flex max-w-[85%] lg:max-w-[75%] items-start gap-1.5 text-[10px] text-slate-500"
+                    title={`Điểm tin cậy: ${Math.round(msg.confidence.score * 100)}/100`}
+                  >
+                    <span
+                      className={`shrink-0 rounded-full border px-1.5 py-0.5 font-semibold ${
+                        msg.confidence.label === "Cao"
+                          ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                          : msg.confidence.label === "Trung bình"
+                            ? "border-amber-200 bg-amber-50 text-amber-700"
+                            : "border-slate-200 bg-slate-100 text-slate-600"
+                      }`}
+                    >
+                      Độ tin cậy: {msg.confidence.label} · {Math.round(msg.confidence.score * 100)}%
+                    </span>
+                    {msg.confidence.reason && <span className="leading-4 pt-0.5">{msg.confidence.reason}</span>}
+                  </div>
+                )}
+
                 {/* Suggested listing cards from Real DB */}
                 {msg.suggestedListingItems && msg.suggestedListingItems.length > 0 && (
-                  <div className="mt-2.5 w-full space-y-2 max-w-xl">
-                    {msg.suggestedListingItems.map((item) => (
+                  <div className="mt-2.5 grid w-full grid-cols-1 gap-2.5 md:grid-cols-2 2xl:grid-cols-3">
+                    {msg.suggestedListingItems.map((item, index) => (
                       <Link
                         key={item.id}
                         href={`/phong-tro/${item.id}`}
                         onClick={() => markListingClicked(item.id)}
-                        className="flex items-center gap-3 bg-white p-3 rounded-lg border border-slate-200 hover:border-red-400 hover:shadow-xs transition-colors group"
+                        className="flex items-start gap-3 bg-white p-3 rounded-lg border border-slate-200 hover:border-red-400 hover:shadow-xs transition-colors group"
                       >
-                        <div className="w-14 h-14 rounded-md overflow-hidden relative bg-slate-100 shrink-0">
+                        <div className="w-16 h-16 rounded-md overflow-hidden relative bg-slate-100 shrink-0">
+                          <span className="absolute left-1 top-1 z-10 rounded bg-slate-900/75 px-1.5 text-[10px] font-bold text-white">
+                            {String.fromCharCode(65 + index)}
+                          </span>
                           <Image
                             src={item.imageUrl || "/images/room-fallback.svg"}
                             alt={item.title}
@@ -306,9 +339,20 @@ export default function TroMateAIPage() {
                               Gần đúng: {item.matchNote}
                             </p>
                           )}
-                          <span className="font-bold text-[#e03c31] text-xs mt-0.5 block">
-                            {formatPrice(item.rentalPrice)}
-                          </span>
+                          {item.warnings?.map((warning) => (
+                            <p
+                              key={warning}
+                              className="mt-1 rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold leading-4 text-amber-800"
+                            >
+                              ⚠️ {warning}
+                            </p>
+                          ))}
+                          <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                            <span className="font-bold text-[#e03c31] text-xs">
+                              {formatPrice(item.rentalPrice)}
+                            </span>
+                            <MarketBadge verdict={item.marketVerdict} deltaPct={item.marketDeltaPct} note={item.marketNote} />
+                          </div>
                         </div>
                         <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-[#e03c31] shrink-0" />
                       </Link>
@@ -319,7 +363,7 @@ export default function TroMateAIPage() {
 
                 {/* Action CTA Buttons */}
                 {msg.actions && msg.actions.length > 0 && (
-                  <div className="flex flex-wrap gap-2 mt-2.5 w-full max-w-xl">
+                  <div className="flex flex-wrap gap-2 mt-2.5 w-full">
                     {msg.actions.map((act, actIdx) => {
                       if (isConfirmableAction(act)) return <CopilotActionConfirm key={actIdx} action={act} />;
                       const isPrimary = actIdx === 0;
@@ -450,7 +494,7 @@ export default function TroMateAIPage() {
                 {(!msg.suggestedListingItems || msg.suggestedListingItems.length === 0) &&
                   msg.suggestedListings &&
                   msg.suggestedListings.length > 0 && (
-                    <div className="mt-2.5 w-full space-y-2 max-w-xl">
+                    <div className="mt-2.5 grid w-full grid-cols-1 gap-2.5 md:grid-cols-2 2xl:grid-cols-3">
                       {msg.suggestedListings.map((id) => {
                         const item = listings.find((l) => l.id === id || l.slug === id);
                         if (!item) return null;
@@ -557,8 +601,8 @@ export default function TroMateAIPage() {
           </div>
         </div>
 
-        {/* Informative Side Cards (1 Col) */}
-        <div className="space-y-4">
+        {/* Cột phụ: gợi ý câu hỏi và cam kết */}
+        <div className="lg:col-span-4 xl:col-span-3 space-y-4">
           <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-xs space-y-3">
             <h3 className="font-bold text-sm text-slate-900 flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-[#e03c31]" />

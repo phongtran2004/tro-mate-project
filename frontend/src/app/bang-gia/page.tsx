@@ -257,7 +257,7 @@ export default function PricingPage() {
 
   // ─── Render ───────────────────────────────────────────────────────────────
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6 sm:space-y-8">
+    <div className="page-container py-6 sm:py-8 space-y-6 sm:space-y-8">
 
       {/* Top Banner */}
       <div className="rounded-xl bg-[#b91c1c] text-white p-6 sm:p-10 shadow-xs">

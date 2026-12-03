@@ -12,10 +12,12 @@ import { useAuth } from "@/context/AuthContext";
 import { DepositModal } from "@/components/billing/DepositModal";
 import { ContactLandlordModal } from "@/components/listing/ContactLandlordModal";
 import { CopilotActionConfirm, isConfirmableAction } from "@/components/ai/CopilotActionConfirm";
+import { MarketBadge } from "@/components/ai/MarketBadge";
 import { LandlordContact } from "@/types/listing";
 import { formatPrice } from "@/lib/utils";
 import { markListingClicked } from "@/lib/viewTracking";
 import { useCopilotChatMutation } from "@/store/api/aiApi";
+import { loadAiSessionId, saveAiSessionId } from "@/lib/aiSession";
 
 export function AIChatPopup() {
   const pathname = usePathname();
@@ -54,6 +56,8 @@ export function AIChatPopup() {
   useEffect(() => {
     if (typeof window !== "undefined") {
       try {
+        const savedSession = loadAiSessionId();
+        if (savedSession) setSessionId(savedSession);
         const saved = localStorage.getItem("tro_mate_ai_chat_history");
         if (saved) {
           const parsed = JSON.parse(saved);
@@ -82,6 +86,7 @@ export function AIChatPopup() {
     setMessages(AI_INITIAL_MESSAGES);
     const newSessionId = `session-${Date.now()}`;
     setSessionId(newSessionId);
+    saveAiSessionId(newSessionId);
     if (typeof window !== "undefined") {
       localStorage.removeItem("tro_mate_ai_chat_history");
     }
@@ -110,8 +115,8 @@ export function AIChatPopup() {
     }
   }, [messages, isOpen]);
 
-  // Ẩn popup chatbot trôi nổi khi đang ở trang bản đồ (/ban-do) hoặc trang Admin (/admin)
-  if (pathname === "/ban-do" || pathname?.startsWith("/admin")) {
+  // Ẩn popup chatbot trôi nổi ở trang bản đồ, trang Admin và trang Trợ lý AI (đã có khung chat đầy đủ, dùng chung phiên)
+  if (pathname === "/ban-do" || pathname === "/tro-mate-ai" || pathname?.startsWith("/admin")) {
     return null;
   }
 
@@ -148,7 +153,10 @@ export function AIChatPopup() {
       const payload = (res as any)?.data?.data || (res as any)?.data || res;
 
       if (payload && (payload.message || payload.suggestedListings || payload.actions)) {
-        if (payload.sessionId) setSessionId(payload.sessionId);
+        if (payload.sessionId) {
+          setSessionId(payload.sessionId);
+          saveAiSessionId(payload.sessionId);
+        }
 
         const aiResponse: AIChatMessage = {
           id: `msg-${Date.now() + 1}`,
@@ -162,6 +170,7 @@ export function AIChatPopup() {
           appliedFilters: payload.appliedFilters,
           actions: payload.actions,
           quickReplies: payload.quickReplies || [],
+          confidence: payload.confidence,
         };
 
         setMessages((prev) => [...prev, aiResponse]);
@@ -323,11 +332,19 @@ export function AIChatPopup() {
                               Gần đúng: {item.matchNote}
                             </p>
                           )}
-                          <div className="flex items-center justify-between mt-0.5">
-                            <span className="font-bold text-[#e03c31] text-xs">
-                              {formatPrice(item.rentalPrice)}
+                          {item.warnings?.map((warning) => (
+                            <p key={warning} className="mt-0.5 text-[10px] font-semibold leading-4 text-amber-800">
+                              ⚠️ {warning}
+                            </p>
+                          ))}
+                          <div className="flex items-center justify-between gap-1.5 mt-0.5">
+                            <span className="flex min-w-0 items-center gap-1.5">
+                              <span className="font-bold text-[#e03c31] text-xs shrink-0">
+                                {formatPrice(item.rentalPrice)}
+                              </span>
+                              <MarketBadge verdict={item.marketVerdict} deltaPct={item.marketDeltaPct} note={item.marketNote} />
                             </span>
-                            <span className="text-[10px] text-blue-600 flex items-center font-medium">
+                            <span className="text-[10px] text-blue-600 flex items-center font-medium shrink-0">
                               Xem chi tiết <ArrowUpRight className="w-3 h-3 ml-0.5" />
                             </span>
                           </div>

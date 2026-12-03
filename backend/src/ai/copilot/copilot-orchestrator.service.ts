@@ -1,5 +1,5 @@
 import { randomUUID } from 'crypto';
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { BehaviorTrackingService } from '../../discovery/tracking/behavior-tracking.service';
 import { ChatActionItem, CopilotChatDto, CopilotChatResponse } from '../dto/copilot-chat.dto';
@@ -14,11 +14,14 @@ import {
 import { ConversationStore } from './conversation-store';
 import { ConversationState, PendingBooking, SearchSlots, Understanding } from './copilot.types';
 import { ListingSnapshot, ListingSnapshotService } from '../../discovery/snapshot/listing-snapshot.service';
+import { PriceInsightService } from '../../discovery/pricing/price-insight.service';
 import { CopilotLlmService } from './copilot-llm.service';
 import { placeKey } from './gazetteer';
 import { findKnowledge, KnowledgeEntry } from './knowledge-base';
 import { ListingCandidate, MatchedListing, matchListings } from './listing-matcher';
-import { formatVnd, hasAnyPhrase, toWords } from './text';
+import { formatVnd, hasAnyPhrase, haversineKm, toWords } from './text';
+import { scoreConfidence } from './confidence';
+import { proximityReminder } from './proximity';
 import { SECURITY_PHRASES } from './vocabulary';
 import {
   hasAnyConstraint,
@@ -40,6 +43,12 @@ import {
 
 /** Hai lịch đã xác nhận của hai khách khác nhau trên cùng một tin phải cách nhau ít nhất chừng này. */
 const SLOT_BUFFER_MS = 30 * 60 * 1000;
+/** Hai lịch xem phòng của cùng một người ở hai tin khác nhau cách nhau dưới mức này thì coi là trùng giờ. */
+const OWN_CLASH_MS = 60 * 60 * 1000;
+/** Phòng cách vị trí hiện tại của người dùng xa hơn mức này thì gắn cảnh báo dưới thẻ phòng. */
+export const FAR_FROM_USER_KM = 8;
+/** Nhắc lịch xem phòng sắp diễn ra trong khoảng này ở đầu cuộc trò chuyện. */
+const REMINDER_WINDOW_MS = 48 * 60 * 60 * 1000;
 const HOUR_QUICK_REPLIES = ['9 giờ sáng', '2 giờ chiều', '5 giờ chiều', '7 giờ tối'];
 const APPOINTMENT_STATUS_LABEL: Record<string, string> = {
   PENDING: 'chờ chủ trọ xác nhận',
@@ -86,6 +95,8 @@ export class CopilotOrchestrator {
     private readonly store: ConversationStore,
     private readonly prisma: PrismaService,
     private readonly tracking: BehaviorTrackingService,
+    /** Định giá theo mặt bằng giá/m²; không có (trong kiểm thử) thì thẻ phòng không kèm nhận định giá. */
+    @Optional() private readonly pricing?: PriceInsightService,
   ) {}
 
   async chat(dto: CopilotChatDto, caller: CopilotCaller = {}): Promise<CopilotChatResponse> {
@@ -115,7 +126,33 @@ export class CopilotOrchestrator {
       longitude,
       caller,
     });
-    return { ...response, sessionId, understoodBy: understanding.source };
+    const confidence = scoreConfidence({
+      intent: understanding.intent,
+      appliedCount: response.appliedFilters?.length,
+      matchLevel: response.matchLevel,
+      unknownLocation: Boolean(understanding.unknownLocation),
+      fromKnowledgeBase: understanding.intent === 'FAQ' && Boolean(findKnowledge(message)),
+      noAnswer: response.message === NO_ANSWER_MESSAGE,
+    });
+
+    // Nhắc lịch xem phòng sắp tới ở đầu cuộc trò chuyện (lời chào hoặc lượt tìm đầu tiên của phiên)
+    if (caller.userId && (understanding.intent === 'GREETING' || (!state && understanding.intent === 'SEARCH'))) {
+      const reminder = await this.upcomingReminder(caller.userId);
+      if (reminder) response.message = `${reminder}\n\n${response.message}`;
+    }
+    return { ...response, sessionId, understoodBy: understanding.source, confidence };
+  }
+
+  /** "📅 Nhắc lịch: ..." cho lịch xem phòng gần nhất trong 48 giờ tới, hoặc null. */
+  private async upcomingReminder(userId: string, now: Date = new Date()): Promise<string | null> {
+    try {
+      const [next] = await this.upcomingViewings(userId, now);
+      if (!next || next.scheduledAt.getTime() - now.getTime() > REMINDER_WINDOW_MS) return null;
+      return `📅 **Nhắc lịch:** bạn có lịch xem **${next.lead.listing.title}** lúc **${describeViewingTime(next.scheduledAt)}** (${APPOINTMENT_STATUS_LABEL[next.status] ?? next.status}).`;
+    } catch (err: any) {
+      this.logger.warn(`Không đọc được lịch hẹn để nhắc: ${err.message}`);
+      return null;
+    }
   }
 
   private coordinate(value: unknown, limit: number): number | undefined {
@@ -182,12 +219,22 @@ export class CopilotOrchestrator {
         return this.handleAdvice(message, turn.caller.abortSignal);
       case 'GREETING':
         return { message: GREETING_MESSAGE, suggestedListings: [], quickReplies: DEFAULT_QUICK_REPLIES };
-      default:
-        return {
-          message: hasAnyPhrase(toWords(message), SECURITY_PHRASES) ? GUARDRAIL_MESSAGE : OUT_OF_SCOPE_MESSAGE,
-          suggestedListings: [],
-          quickReplies: DEFAULT_QUICK_REPLIES,
-        };
+      default: {
+        if (hasAnyPhrase(toWords(message), SECURITY_PHRASES)) {
+          return { message: GUARDRAIL_MESSAGE, suggestedListings: [], quickReplies: DEFAULT_QUICK_REPLIES };
+        }
+        // Câu ngoài phạm vi có nhắc một địa danh (ví dụ "học phí IUH"): từ chối phần không biết, gợi ý tìm phòng quanh đó
+        const anchor = understanding.slots.anchor?.kind === 'LANDMARK' ? understanding.slots.anchor : undefined;
+        if (anchor) {
+          const shortName = anchor.name.match(/\(([^)]+)\)/)?.[1] ?? anchor.name;
+          return {
+            message: `Mình là trợ lý tìm phòng trọ nên không có thông tin chính xác về câu hỏi này, và không muốn đoán để bạn khỏi nhận số liệu sai. Bạn nên xem trên trang chính thức của **${anchor.name}**.\n\nNếu bạn đang học hoặc làm việc ở đó, mình có thể tìm ngay phòng trọ quanh **${shortName}** cho bạn.`,
+            suggestedListings: [],
+            quickReplies: [`Tìm phòng gần ${shortName} dưới 3 triệu`, `Phòng gần ${shortName} có máy lạnh`, 'Kinh nghiệm đặt cọc an toàn'],
+          };
+        }
+        return { message: OUT_OF_SCOPE_MESSAGE, suggestedListings: [], quickReplies: DEFAULT_QUICK_REPLIES };
+      }
     }
   }
 
@@ -252,20 +299,47 @@ export class CopilotOrchestrator {
       this.recordSearch(message, slots, caller);
     }
 
+    const cards = selection.shown.map((item) => this.toCard(item, latitude, longitude));
+    // Vẫn gợi ý đúng khu vực được hỏi, nhưng nhắc nếu mọi phòng đều xa vị trí hiện tại (ví dụ đang ở TP.HCM hỏi phòng Hà Nội).
+    // Lượt "tìm gần tôi" đã lấy chính vị trí người dùng làm mốc nên không cần nhắc.
+    const reminder =
+      slots.anchor?.kind === 'USER'
+        ? null
+        : proximityReminder(
+            selection.shown.map((item, index) => ({ distanceFromUserKm: cards[index].distanceFromUserKm, province: item.listing.province })),
+            FAR_FROM_USER_KM,
+          );
+    const replies = unconstrained ? DEFAULT_QUICK_REPLIES : searchQuickReplies(report, selection);
+
     return {
-      message: answer,
-      suggestedListings: selection.shown.map((item) => this.toCard(item)),
+      message: reminder ? `${reminder.message}\n\n${answer}` : answer,
+      suggestedListings: cards,
       totalMatches: selection.exactCount,
       viewAllUrl: selection.exactCount > selection.shown.filter((i) => i.exact).length ? this.viewAllUrl(slots) : undefined,
-      quickReplies: unconstrained ? DEFAULT_QUICK_REPLIES : searchQuickReplies(report, selection),
+      quickReplies: reminder ? [reminder.quickReply, ...replies.filter((r) => r !== reminder.quickReply)].slice(0, 4) : replies,
       appliedFilters: report.appliedLabels,
       matchLevel: selection.exactCount > 0 ? 'EXACT' : selection.shown.length > 0 ? 'PARTIAL' : 'NONE',
     };
   }
 
-  private toCard(item: MatchedListing) {
+  private toCard(item: MatchedListing, latitude?: number, longitude?: number) {
     const l = item.listing;
+    // Đối chiếu với vị trí hiện tại của người dùng (khi trình duyệt cho phép), độc lập với mốc tìm kiếm
+    const fromUser =
+      latitude !== undefined && longitude !== undefined && Number.isFinite(l.latitude) && Number.isFinite(l.longitude)
+        ? Math.round(haversineKm(latitude, longitude, l.latitude, l.longitude) * 10) / 10
+        : undefined;
+    const warnings =
+      fromUser !== undefined && fromUser > FAR_FROM_USER_KM
+        ? [`Lưu ý: phòng này cách khá xa vị trí hiện tại của bạn (~${String(fromUser).replace('.', ',')} km)`]
+        : undefined;
+    const market = this.pricing?.marketValueOf(l) ?? undefined;
     return {
+      distanceFromUserKm: fromUser,
+      warnings,
+      marketVerdict: market?.verdict,
+      marketDeltaPct: market?.deltaPct,
+      marketNote: market?.note,
       id: l.id,
       title: l.title,
       rentalPrice: l.rentalPrice,
@@ -362,8 +436,9 @@ export class CopilotOrchestrator {
         quickReplies: DEFAULT_QUICK_REPLIES,
       };
     }
+    const priced = chosen.map((item) => ({ ...item, market: this.pricing?.marketValueOf(item.listing) ?? undefined }));
     return {
-      message: composeComparison(chosen),
+      message: composeComparison(priced),
       suggestedListings: chosen.map((item) => this.toCard({ listing: item.listing, exact: true, notes: [] })),
       quickReplies: chosen.map((item) => `Đặt lịch xem phòng ${item.index}`).slice(0, 3),
     };
@@ -462,7 +537,7 @@ export class CopilotOrchestrator {
       return {
         message: `Bạn đã có lịch xem **${target.listing.title}** lúc **${describeViewingTime(confirmed.scheduledAt)}** và chủ trọ đã xác nhận. Muốn đổi giờ, bạn hủy lịch này rồi đặt lại, hoặc liên hệ trực tiếp chủ trọ.`,
         suggestedListings: [card],
-        actions: [{ label: 'Xem lịch hẹn của tôi', actionType: 'NAVIGATE', url: '/quan-ly/lich-hen', icon: 'calendar' }],
+        actions: [{ label: 'Xem lịch hẹn của tôi', actionType: 'NAVIGATE', url: '/quan-ly/lich-hen?side=mine', icon: 'calendar' }],
         quickReplies: ['Hủy lịch xem phòng'],
       };
     }
@@ -480,13 +555,30 @@ export class CopilotOrchestrator {
       };
     }
 
+    // Trùng giờ với lịch xem phòng khác của chính người dùng (tin khác, trong vòng 1 giờ): cảnh báo trước khi gửi
+    const ownClash = await this.prisma.viewingAppointment.findFirst({
+      where: {
+        status: { in: ['PENDING', 'CONFIRMED'] },
+        scheduledAt: { gt: new Date(resolved.at.getTime() - OWN_CLASH_MS), lt: new Date(resolved.at.getTime() + OWN_CLASH_MS) },
+        lead: { userId, listingId: { not: target.listing.id } },
+      },
+      select: { scheduledAt: true, status: true, lead: { select: { listing: { select: { title: true } } } } },
+    });
+
     const waiting = mine?.appointments.find((item) => item.status === 'PENDING');
     const notes: string[] = [];
     if (parsed.assumedPeriod) notes.push(`mình hiểu giờ bạn nêu là ${describeViewingTime(resolved.at).slice(0, 5)}`);
     if (resolved.assumedDay) notes.push('bạn không nêu ngày nên mình lấy lần gần nhất');
     remember(undefined);
+    const clashWarning = ownClash
+      ? `⚠️ **Trùng lịch:** bạn đã có lịch xem **${ownClash.lead.listing.title}** lúc **${describeViewingTime(ownClash.scheduledAt)}** (${APPOINTMENT_STATUS_LABEL[ownClash.status] ?? 'đang chờ'}), quá sát giờ này nên khó kịp di chuyển. Bạn cân nhắc chọn giờ khác trước khi xác nhận.`
+      : '';
     return {
+      ...(ownClash
+        ? { quickReplies: [`Phòng ${target.index} lúc ${this.replyTime(new Date(ownClash.scheduledAt.getTime() + 2 * 60 * 60 * 1000))}`] }
+        : {}),
       message: [
+        clashWarning,
         `Mình đã soạn yêu cầu xem **${target.listing.title}** (${price}) lúc **${when}**${notes.length ? ` (${notes.join('; ')})` : ''}.`,
         waiting
           ? `Yêu cầu đang chờ của bạn lúc ${describeViewingTime(waiting.scheduledAt)} sẽ được đổi sang giờ mới.`
@@ -496,7 +588,7 @@ export class CopilotOrchestrator {
       suggestedListings: [card],
       actions: [
         {
-          label: `Xác nhận đặt lịch ${when}`,
+          label: ownClash ? `Vẫn đặt lịch ${when}` : `Xác nhận đặt lịch ${when}`,
           actionType: 'CONFIRM_APPOINTMENT',
           icon: 'calendar-check',
           metadata: {

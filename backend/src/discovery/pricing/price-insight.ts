@@ -16,7 +16,7 @@ export const MIN_SAMPLE = 5;
 export const TYPICAL_BAND = 0.1;
 
 export type PriceVerdict = 'BELOW' | 'TYPICAL' | 'ABOVE';
-export type InsightScope = 'DISTRICT_SAME_TYPE' | 'DISTRICT' | 'PROVINCE_SAME_TYPE' | 'PROVINCE';
+export type InsightScope = 'DISTRICT_SAME_TYPE' | 'DISTRICT' | 'PROVINCE_SAME_TYPE' | 'PROVINCE' | 'NATIONAL_SAME_TYPE';
 
 export interface PriceInsight {
   scope: InsightScope;
@@ -31,6 +31,17 @@ export interface PriceInsight {
   verdict: PriceVerdict;
   /** Câu hiển thị cho người dùng. */
   summary: string;
+  /**
+   * PRICE_PER_M2: so theo giá mỗi m² (median/quartile là giá kỳ vọng cho đúng diện tích phòng).
+   * TOTAL_PRICE: so theo tổng giá thuê (khi chưa biết diện tích).
+   */
+  basis?: 'PRICE_PER_M2' | 'TOTAL_PRICE';
+  /** Nhóm tham chiếu không kèm số lượng, ví dụ "studio ở Quận Gò Vấp". */
+  groupLabel?: string;
+  pricePerM2?: number;
+  medianPricePerM2?: number;
+  /** true khi mặt bằng được quy đổi từ mọi loại phòng theo hệ số loại phòng. */
+  typeAdjusted?: boolean;
 }
 
 export interface PriceTarget {
@@ -42,7 +53,7 @@ export interface PriceTarget {
   excludeId?: string;
 }
 
-const ROOM_TYPE_NAME: Record<RoomType, string> = {
+export const ROOM_TYPE_NAME: Record<RoomType, string> = {
   STUDIO: 'studio',
   APARTMENT: 'căn hộ mini',
   HOUSE: 'phòng trọ',
@@ -100,5 +111,6 @@ export function computePriceInsight(candidates: ListingCandidate[], target: Pric
     differencePercent,
     verdict,
     summary,
+    basis: 'TOTAL_PRICE',
   };
 }

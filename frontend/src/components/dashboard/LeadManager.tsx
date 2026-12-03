@@ -22,6 +22,7 @@ import {
   Sparkles,
   Filter,
   MoreVertical,
+  X,
 } from "lucide-react";
 import { useLeads } from "@/context/LeadContext";
 import { CustomerLead, LeadStatus, AppointmentStatus, InteractionLogItem } from "@/types/lead";
@@ -32,6 +33,24 @@ import { Input } from "@/components/ui/Input";
 import { formatPrice } from "@/lib/utils";
 import { toast } from "sonner";
 import { ZaloIcon } from "@/components/common/ZaloIcon";
+import { useQueryFilters } from "@/hooks/useQueryFilters";
+import { RangeFilter } from "@/components/dashboard/RangeFilter";
+import { RangeKey, inRange, isRangeKey, rangeLabel } from "@/lib/dateRange";
+
+/**
+ * Khoảng lọc "khách mới" đọc từ URL: ?range=<RangeKey> (thẻ chỉ số ở trang tổng quan mở với đúng khoảng đang chọn).
+ * Đường dẫn cũ ?period=7d vẫn dùng được, tương đương ?range=7d. Không có tham số: không lọc theo thời gian.
+ */
+export function leadRangeFromParams(range: string | null, period: string | null): RangeKey | null {
+  if (isRangeKey(range)) return range;
+  if (period === "7d") return "7d";
+  return null;
+}
+
+/** Khách liên hệ lần đầu trong khoảng (dùng chung cho thẻ chỉ số và danh sách để hai con số luôn khớp). */
+export function isLeadInRange(lead: { createdAt: string }, range: RangeKey, now: number): boolean {
+  return range === "all" || inRange(lead.createdAt, range, new Date(now));
+}
 
 const MORNING_SLOTS = [
   "08:00", "08:30", "09:00", "09:30", "10:00", "10:30", "11:00", "11:30",
@@ -53,6 +72,10 @@ export function LeadManager() {
   } = useLeads();
 
   const [activeTab, setActiveTab] = useState<LeadStatus | "ALL">("ALL");
+  // Bộ lọc "khách mới theo khoảng thời gian" đọc từ URL để thẻ chỉ số ở trang tổng quan mở đúng danh sách
+  const filters = useQueryFilters();
+  const leadRange = leadRangeFromParams(filters.get("range"), filters.get("period"));
+  const [now] = useState(() => Date.now());
   const [searchQuery, setSearchQuery] = useState("");
   const [editingNotesId, setEditingNotesId] = useState<string | null>(null);
   const [notesDraft, setNotesDraft] = useState("");
@@ -87,7 +110,8 @@ export function LeadManager() {
       lead.customerName.toLowerCase().includes(searchQuery.toLowerCase()) ||
       lead.phoneNumber.includes(searchQuery) ||
       lead.listingTitle.toLowerCase().includes(searchQuery.toLowerCase());
-    return matchesTab && matchesSearch;
+    const matchesPeriod = !leadRange || isLeadInRange(lead, leadRange, now);
+    return matchesTab && matchesSearch && matchesPeriod;
   });
 
   const handleSaveNotes = (id: string) => {
@@ -180,6 +204,25 @@ export function LeadManager() {
           </button>
         ))}
       </div>
+
+      {leadRange && (
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <span className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 font-semibold text-blue-700">
+            <Clock className="w-3.5 h-3.5" />
+            Đang lọc: khách liên hệ lần đầu · {rangeLabel(leadRange)} ({filteredLeads.length})
+            <button
+              type="button"
+              onClick={() => filters.set({ range: null, period: null })}
+              className="ml-0.5 rounded p-0.5 hover:bg-blue-100 cursor-pointer"
+              title="Bỏ lọc"
+              aria-label="Bỏ lọc khách mới"
+            >
+              <X className="w-3 h-3" />
+            </button>
+          </span>
+          <RangeFilter value={leadRange} onChange={(value) => filters.set({ range: value, period: null })} />
+        </div>
+      )}
 
       {/* 4. Customer Cards List */}
       <div className="space-y-3.5">

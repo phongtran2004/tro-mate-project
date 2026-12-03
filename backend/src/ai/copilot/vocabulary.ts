@@ -143,7 +143,27 @@ export const SECURITY_PHRASES = [
   'jailbreak', 'env', 'secret key', 'access token', 'cau lenh sql', 'drop table',
 ];
 
-export const COMPARE_PHRASES = ['so sanh', 'khac nhau', 'phong nao tot hon', 'nen chon phong nao', 'chon phong nao'];
+/**
+ * Chủ đề ngoài nghiệp vụ thuê trọ. Câu chứa các cụm này mà KHÔNG có dấu hiệu tìm/thuê phòng thì trợ lý từ chối
+ * khéo và hướng về việc tìm phòng, thay vì hiểu nhầm thành lượt tìm (ví dụ "học phí IUH" có mốc IUH nhưng
+ * không phải hỏi phòng) hoặc để AI tự trả lời một con số có thể sai.
+ */
+export const OFF_TOPIC_PHRASES = [
+  'hoc phi', 'tuyen sinh', 'diem chuan', 'diem thi', 'diem san', 'xet tuyen', 'nganh hoc', 'nganh nao', 'lich thi',
+  'hoc bong', 'chuong trinh dao tao', 'tin chi', 'giang vien', 'hieu truong',
+  'thoi tiet', 'du bao thoi tiet', 'bong da', 'ty so', 'gia vang', 'ty gia', 'chung khoan', 'co phieu', 'bitcoin',
+  'xo so', 'ket qua xo so', 'lam tho', 'bai tho', 'bai hat', 'ke chuyen', 'truyen cuoi', 'cong thuc nau', 'nau mon',
+  'giai bai tap', 'bai tap', 'lap trinh', 'viet code', 'dich sang', 'tieng anh la gi', 'phim gi', 'xem phim',
+  'tin tuc', 'chinh tri', 'bau cu', 'trieu chung', 'uong thuoc', 'benh gi', 'tu vi', 'cung hoang dao', 'game',
+];
+
+/** Dấu hiệu câu vẫn đang nói về thuê phòng: có các từ này thì không coi là ngoài phạm vi. */
+export const HOUSING_CUE_PHRASES = [
+  'phong', 'phong tro', 'nha tro', 'day tro', 'tim tro', 'thue tro', 'o tro', 'thue', 'can ho', 'chung cu', 'studio', 'o ghep', 'nha nguyen can', 'ky tuc xa', 'ktx',
+  'chu nha', 'chu tro', 'dat coc', 'tien coc', 'hop dong', 'tien dien', 'tien nuoc', 'gac', 'may lanh',
+];
+
+export const COMPARE_PHRASES =['so sanh', 'khac nhau', 'phong nao tot hon', 'nen chon phong nao', 'chon phong nao'];
 
 export const BOOKING_PHRASES = ['dat lich', 'hen xem', 'di xem', 'xem phong', 'hen lich', 'dat hen'];
 

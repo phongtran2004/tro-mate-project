@@ -2,6 +2,7 @@
  * RTK Query API Slice cho Quản Trị Hệ Thống (Trọ Mate Admin)
  */
 import { baseApi } from './baseApi';
+import type { RangeKey } from '@/lib/dateRange';
 
 export interface AdminStats {
   totalUsers: number;
@@ -30,6 +31,22 @@ export interface AdminStats {
   pendingVerificationsCount?: number;
   rejectedVerificationsCount?: number;
   totalDossiersCount?: number;
+  // Số liệu theo khoảng thời gian ?range= (các trường ở trên là toàn thời gian / hiện tại)
+  range?: RangeKey;
+  since?: string | null;
+  newUsers?: number;
+  newLandlords?: number;
+  newTenants?: number;
+  newAdmins?: number;
+  newLockedUsers?: number;
+  newListings?: number;
+  reportsCreated?: number;
+  reportsResolved?: number;
+  /** Doanh thu dịch vụ (gói Hội viên + gói đăng tin, thành công) trong khoảng */
+  revenue?: number;
+  /** Tiền nạp PayOS thành công trong khoảng */
+  deposited?: number;
+  transactionsCount?: number;
 }
 
 export interface AdminListing {
@@ -205,6 +222,11 @@ export interface PaginatedResult<T> {
   hasPrev: boolean;
 }
 
+/** Trang giao dịch admin + tổng tiền của toàn bộ giao dịch khớp bộ lọc (không chỉ trang hiện tại). */
+export interface AdminTransactionPage extends PaginatedResult<AdminTransaction> {
+  totalAmount: number;
+}
+
 interface BackendResponse<T> {
   success: boolean;
   statusCode: number;
@@ -238,8 +260,8 @@ function normalizePaginated<T>(data: any): PaginatedResult<T> {
 
 export const adminApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
-    getAdminStats: builder.query<AdminStats, void>({
-      query: () => '/users/admin/stats',
+    getAdminStats: builder.query<AdminStats, { range?: RangeKey } | void>({
+      query: (args) => (args?.range ? `/users/admin/stats?range=${args.range}` : '/users/admin/stats'),
       transformResponse: (res: BackendResponse<AdminStats>) => res.data,
       providesTags: [
         'Listing',
@@ -376,7 +398,7 @@ export const adminApi = baseApi.injectEndpoints({
 
     getAdminUsers: builder.query<
       PaginatedResult<AdminUser>,
-      { page?: number; limit?: number; role?: string; userType?: string; status?: string; search?: string }
+      { page?: number; limit?: number; role?: string; userType?: string; status?: string; search?: string; range?: RangeKey }
     >({
       query: (params) => {
         const q = new URLSearchParams();
@@ -386,6 +408,7 @@ export const adminApi = baseApi.injectEndpoints({
         if (params.userType && params.userType !== 'ALL') q.set('userType', params.userType);
         if (params.status && params.status !== 'ALL') q.set('status', params.status);
         if (params.search) q.set('search', params.search);
+        if (params.range && params.range !== 'all') q.set('range', params.range);
         return `/users?${q.toString()}`;
       },
       transformResponse: (res: BackendResponse<any>) => normalizePaginated<AdminUser>(res.data),
@@ -418,19 +441,24 @@ export const adminApi = baseApi.injectEndpoints({
     }),
 
     getAdminTransactions: builder.query<
-      PaginatedResult<AdminTransaction>,
-      { page?: number; limit?: number; type?: string; status?: string; search?: string }
+      AdminTransactionPage,
+      { page?: number; limit?: number; type?: string; status?: string; search?: string; range?: RangeKey }
     >({
       query: (params) => {
         const q = new URLSearchParams();
         if (params.page) q.set('page', String(params.page));
         if (params.limit) q.set('limit', String(params.limit));
+        // type có thể là loại gộp "REVENUE" (gói Hội viên + gói đăng tin)
         if (params.type && params.type !== 'ALL') q.set('type', params.type);
         if (params.status && params.status !== 'ALL') q.set('status', params.status);
         if (params.search) q.set('search', params.search);
+        if (params.range && params.range !== 'all') q.set('range', params.range);
         return `/users/admin/transactions?${q.toString()}`;
       },
-      transformResponse: (res: BackendResponse<any>) => normalizePaginated<AdminTransaction>(res.data),
+      transformResponse: (res: BackendResponse<any>) => ({
+        ...normalizePaginated<AdminTransaction>(res.data),
+        totalAmount: Number(res.data?.totalAmount ?? 0),
+      }),
       providesTags: ['Wallet'],
     }),
 

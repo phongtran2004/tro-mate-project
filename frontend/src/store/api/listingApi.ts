@@ -411,15 +411,49 @@ export interface HomeFeed {
   nearYouCount: number;
 }
 
+/** Số liệu trang tổng quan chủ trọ theo khoảng thời gian — GET /listings/mine/stats?range= */
+export interface LandlordStats {
+  range: 'today' | '7d' | '30d' | 'month' | 'all';
+  start: string | null;
+  generatedAt: string;
+  views: number;
+  /** interactions = đếm từng lượt xem có ghi thời điểm; viewCount = tổng cộng dồn (chỉ khi "Từ trước tới nay"). */
+  viewsBasis: 'interactions' | 'viewCount';
+  newLeads: number;
+  appointments: number;
+  perListingViews: Record<string, number>;
+  series: {
+    granularity: 'hour' | 'day' | 'week' | 'month';
+    totalViews: number;
+    totalLeads: number;
+    points: Array<{ start: string; views: number; leads: number }>;
+  };
+}
+
 export interface PriceInsight {
   comparedWith: string;
   sampleSize: number;
+  /** Giá kỳ vọng (theo giá/m² × diện tích khi basis = PRICE_PER_M2, nếu không là trung vị tổng giá). */
   median: number;
   lowerQuartile: number;
   upperQuartile: number;
   differencePercent: number;
   verdict: 'BELOW' | 'TYPICAL' | 'ABOVE';
   summary: string;
+  basis?: 'PRICE_PER_M2' | 'TOTAL_PRICE';
+  /** Nhóm tham chiếu, ví dụ "studio ở Quận Gò Vấp". */
+  groupLabel?: string;
+  pricePerM2?: number;
+  medianPricePerM2?: number;
+  typeAdjusted?: boolean;
+}
+
+export interface DraftPriceInsightArgs {
+  price: number;
+  area?: number;
+  province: string;
+  district: string;
+  roomType?: string;
 }
 
 export interface RecommendedListings {
@@ -559,6 +593,15 @@ export const listingApi = baseApi.injectEndpoints({
     }),
 
     /**
+     * Nhận định cho mức giá chủ trọ đang nhập ở form đăng tin (tin chưa tồn tại).
+     * GET /listings/price-insight
+     */
+    getDraftPriceInsight: builder.query<PriceInsight | null, DraftPriceInsightArgs>({
+      query: (params) => ({ url: '/listings/price-insight', params }),
+      transformResponse: (response: BackendResponse<{ insight: PriceInsight | null }>) => response.data.insight,
+    }),
+
+    /**
      * Tin tương tự một tin đang xem.
      * GET /listings/:id/similar
      */
@@ -615,6 +658,16 @@ export const listingApi = baseApi.injectEndpoints({
         meta: response.data.meta,
       }),
       providesTags: ['Listing'],
+    }),
+
+    /**
+     * Số liệu trang tổng quan của chủ trọ theo khoảng thời gian (lượt xem, khách mới, lịch hẹn, biểu đồ)
+     * GET /listings/mine/stats?range=
+     */
+    getMyListingStats: builder.query<LandlordStats, LandlordStats['range']>({
+      query: (range) => `/listings/mine/stats?range=${range}`,
+      transformResponse: (response: BackendResponse<LandlordStats>) => response.data,
+      providesTags: ['Listing', 'Lead'],
     }),
 
     createListing: builder.mutation<ApiListing, any>({
@@ -814,10 +867,12 @@ export const {
   useGetRecommendedListingsQuery,
   useGetSimilarListingsQuery,
   useGetPriceInsightQuery,
+  useGetDraftPriceInsightQuery,
   useGetHomeFeedQuery,
   useGetListingByIdForOwnerQuery,
   useGetAmenitiesQuery,
   useGetMyListingsQuery,
+  useGetMyListingStatsQuery,
   useCreateListingMutation,
   useUpdateListingMutation,
   useDeleteListingMutation,

@@ -16,6 +16,11 @@ import {
   Gift,
   ArrowUpRight,
   ShieldAlert,
+  CalendarClock,
+  Heart,
+  Bell,
+  Eye,
+  MessageCircleReply,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { formatCurrency } from "@/lib/utils";
@@ -24,49 +29,72 @@ import { Badge, VerifiedBadge } from "@/components/common/Badge";
 import { ZaloIcon } from "@/components/common/ZaloIcon";
 import { WithdrawModal } from "@/components/billing/WithdrawModal";
 import { FEATURES } from "@/lib/featureFlags";
+import { useAccountMode } from "@/hooks/useAccountMode";
+
+interface NavItem {
+  label: string;
+  href: string;
+  icon: React.ReactNode;
+  badge?: React.ReactNode;
+  badgeVariant?: "danger" | "info";
+}
 
 export function DashboardSidebar() {
   const pathname = usePathname();
   const [isWithdrawModalOpen, setIsWithdrawModalOpen] = useState(false);
   const { user, wallet } = useAuth();
+  const { mode } = useAccountMode();
 
   const handleCopyAccount = () => {
     navigator.clipboard.writeText(wallet.virtualAccountNumber);
     toast.success(`Đã sao chép số tài khoản định danh: ${wallet.virtualAccountNumber}`);
   };
 
-  const navItems: {
-    label: string;
-    href: string;
-    icon: React.ReactNode;
-    badge?: React.ReactNode;
-    badgeVariant?: "danger" | "info";
-  }[] = [
-      { label: "Tổng quan", href: "/quan-ly", icon: <Clock className="w-4 h-4" /> },
-      { label: "Quản lý tin đăng", href: "/quan-ly/tin-dang", icon: <Layers className="w-4 h-4" /> },
-      { label: "Quản lý khách hàng", href: "/quan-ly/khach-hang", icon: <Users className="w-4 h-4" /> },
-      { label: "Dãy trọ & phòng", href: "/quan-ly/day-tro", icon: <Home className="w-4 h-4" /> },
-      ...(FEATURES.landlordInvoices ? [{
-        label: "Doanh thu & Hóa đơn",
-        href: "/quan-ly/doanh-thu-hoa-don",
-        icon: <CreditCard className="w-4 h-4 text-emerald-600" />,
-        badge: (
-          <span className="inline-flex items-center gap-1">
-            <ZaloIcon className="w-2.5 h-2.5" />
-            <span>QR</span>
-          </span>
-        ),
-        badgeVariant: "info" as const,
-      }] : []),
-      {
-        label: "Gói hội viên & Dịch vụ",
-        href: "/quan-ly/goi-dich-vu",
-        icon: <Gift className="w-4 h-4 text-rose-500" />,
-        badge: "-39%",
-        badgeVariant: "danger",
-      },
-      { label: "Cài đặt tài khoản", href: "/quan-ly/tai-khoan", icon: <User className="w-4 h-4" /> },
-    ];
+  const membershipItem: NavItem = {
+    label: "Gói hội viên & Dịch vụ",
+    href: "/quan-ly/goi-dich-vu",
+    icon: <Gift className="w-4 h-4 text-rose-500" />,
+    badge: "-39%",
+    badgeVariant: "danger",
+  };
+  const overviewItem: NavItem = { label: "Tổng quan", href: "/quan-ly", icon: <Clock className="w-4 h-4" /> };
+  const accountItem: NavItem = { label: "Cài đặt tài khoản", href: "/quan-ly/tai-khoan", icon: <User className="w-4 h-4" /> };
+
+  // Người đi thuê (chưa có tin đăng, chưa có khách): chỉ các mục phục vụ việc tìm phòng, ẩn mục quản lý của chủ trọ
+  const renterNavItems: NavItem[] = [
+    overviewItem,
+    { label: "Lịch xem phòng", href: "/quan-ly/lich-hen", icon: <CalendarClock className="w-4 h-4" /> },
+    { label: "Phòng đã xem", href: "/quan-ly/da-xem", icon: <Eye className="w-4 h-4" /> },
+    { label: "Phản hồi từ chủ trọ", href: "/quan-ly/phan-hoi", icon: <MessageCircleReply className="w-4 h-4" /> },
+    { label: "Tin đã lưu & lịch sử", href: "/tin-da-luu", icon: <Heart className="w-4 h-4" /> },
+    { label: "Thông báo", href: "/thong-bao", icon: <Bell className="w-4 h-4" /> },
+    { ...membershipItem, badge: undefined },
+    accountItem,
+  ];
+
+  const landlordNavItems: NavItem[] = [
+    overviewItem,
+    { label: "Quản lý tin đăng", href: "/quan-ly/tin-dang", icon: <Layers className="w-4 h-4" /> },
+    { label: "Quản lý khách hàng", href: "/quan-ly/khach-hang", icon: <Users className="w-4 h-4" /> },
+    { label: "Dãy trọ & phòng", href: "/quan-ly/day-tro", icon: <Home className="w-4 h-4" /> },
+    ...(FEATURES.landlordInvoices ? [{
+      label: "Doanh thu & Hóa đơn",
+      href: "/quan-ly/doanh-thu-hoa-don",
+      icon: <CreditCard className="w-4 h-4 text-emerald-600" />,
+      badge: (
+        <span className="inline-flex items-center gap-1">
+          <ZaloIcon className="w-2.5 h-2.5" />
+          <span>QR</span>
+        </span>
+      ),
+      badgeVariant: "info" as const,
+    }] : []),
+    { label: "Lịch hẹn xem phòng", href: "/quan-ly/lich-hen", icon: <CalendarClock className="w-4 h-4" /> },
+    membershipItem,
+    accountItem,
+  ];
+
+  const navItems = mode === "RENTER" ? renterNavItems : mode === "LANDLORD" ? landlordNavItems : [];
 
   return (
     <aside className="w-full lg:w-64 bg-white border-r border-slate-200 p-4 shrink-0 lg:sticky lg:top-16 lg:h-[calc(100vh-64px)] lg:overflow-y-auto z-20 flex flex-col justify-start">
@@ -151,14 +179,19 @@ export function DashboardSidebar() {
           className="w-full flex items-center justify-center gap-2 bg-[#e03c31] hover:bg-[#c82b21] text-white py-2.5 px-4 rounded-lg font-bold text-xs sm:text-sm shadow-xs transition-colors"
         >
           <PlusCircle className="w-4 h-4" />
-          <span>Đăng tin mới</span>
+          <span>{mode === "RENTER" ? "Đăng tin cho thuê" : "Đăng tin mới"}</span>
         </Link>
 
         {/* Nav Links List */}
         <div className="pt-2 space-y-1">
           <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider px-3 mb-1">
-            Quản lý
+            {mode === "RENTER" ? "Tìm phòng" : "Quản lý"}
           </p>
+          {mode === "LOADING" &&
+            // Chưa biết là chủ trọ hay người thuê: giữ chỗ thay vì nháy sai danh sách mục
+            Array.from({ length: 6 }, (_, idx) => (
+              <div key={idx} className="h-8 mx-1 rounded-lg bg-slate-100 animate-pulse" />
+            ))}
           {navItems.map((item, idx) => {
             const isActive = pathname === item.href;
             return (

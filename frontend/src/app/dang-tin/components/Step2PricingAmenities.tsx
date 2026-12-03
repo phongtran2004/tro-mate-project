@@ -27,6 +27,7 @@ import { PostListingFormData, FormErrors } from "./types";
 import { useGetAmenitiesQuery } from "@/store/api/listingApi";
 import { formatPrice, cn } from "@/lib/utils";
 import { Input } from "@/components/ui/Input";
+import { DraftPriceInsight } from "./DraftPriceInsight";
 
 interface Step2Props {
   formData: PostListingFormData;
@@ -164,6 +165,14 @@ export const Step2PricingAmenities: React.FC<Step2Props> = ({
             />
           </div>
         </div>
+
+        <DraftPriceInsight
+          price={formData.monthlyPrice}
+          area={formData.area}
+          category={formData.category}
+          province={formData.province}
+          district={formData.district}
+        />
       </div>
 
       {/* 2. CHI PHÍ DỊCH VỤ */}

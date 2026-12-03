@@ -21,7 +21,7 @@ export function AuthRequiredState({
   const { openAuthModal } = useAuth();
 
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16">
+    <div className="reading-container py-12 sm:py-16">
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-8 sm:p-12 text-center space-y-6">
         <div className="w-16 h-16 rounded-full bg-red-50 text-[#e03c31] border border-red-100 flex items-center justify-center mx-auto shadow-inner">
           {icon || <Lock className="w-8 h-8" />}

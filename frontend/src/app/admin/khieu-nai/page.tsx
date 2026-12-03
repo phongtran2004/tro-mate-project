@@ -60,7 +60,8 @@ function formatPhone(phone?: string | null): string {
 function AdminReportsContent() {
   const searchParams = useSearchParams();
   const reportIdParam = searchParams.get("reportId") || searchParams.get("id");
-  const tabParam = searchParams.get("tab");
+  // Nhận cả ?status= (thẻ chỉ số ở trang tổng quan) lẫn ?tab= (đường dẫn cũ)
+  const tabParam = searchParams.get("status") || searchParams.get("tab");
 
   const [activeTab, setActiveTab] = useState<string>(tabParam || "PENDING");
   const [reasonFilter, setReasonFilter] = useState<string>("ALL");
@@ -72,6 +73,11 @@ function AdminReportsContent() {
     const id = searchParams.get("reportId") || searchParams.get("id");
     if (id) {
       setHighlightedId(id);
+    }
+    const tab = searchParams.get("status") || searchParams.get("tab");
+    if (tab) {
+      setActiveTab(tab);
+      setPage(1);
     }
   }, [searchParams]);
 
@@ -169,7 +175,7 @@ function AdminReportsContent() {
   ];
 
   return (
-    <div className="space-y-4 max-w-7xl mx-auto pb-10">
+    <div className="space-y-4 app-container pb-10">
       {/* Header đồng bộ /quan-ly */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>

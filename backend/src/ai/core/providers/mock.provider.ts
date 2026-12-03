@@ -62,11 +62,14 @@ export class MockLlmProvider implements ILlmProvider {
       } as unknown as T;
     }
 
-    // Detect if this is listing generation
+    // Detect if this is listing generation.
+    // Bản giả lập không đọc được thông số phòng nên không khẳng định điều gì về phòng (tiện ích, giờ giấc,
+    // vị trí, ưu đãi); dịch vụ sinh tin sẽ thay phần thiếu bằng mẫu ghép từ dữ liệu chủ trọ nhập.
     if (prompt.includes('tiêu đề') || prompt.includes('mô tả') || prompt.includes('title')) {
       return {
-        title: 'Phòng trọ cao cấp khép kín full nội thất, giờ giấc tự do',
-        description: `✨ PHÒNG TRỌ CAO CẤP - TIỆN NGHI ĐẦY ĐỦ - GIỜ GIẤC TỰ DO\n\n📍 Vị trí: Khu vực an ninh, gần các trường đại học và trục đường chính di chuyển thuận tiện.\n\n🛋 Tiện nghi sẵn có:\n- Điều hòa, bình nóng lạnh, tủ lạnh, giường nệm cao cấp.\n- Vệ sinh khép kín sạch sẽ, có ban công thoáng mát.\n- Khóa vân tay an toàn, camera 24/7.\n\n⚡ Chi phí sinh hoạt minh bạch theo đồng hồ riêng.\n📞 Liên hệ xem phòng ngay hôm nay để nhận ưu đãi cọc!`,
+        title: 'Cho thuê phòng trọ, liên hệ để xem phòng',
+        description:
+          'Phòng đang cho thuê. Giá, diện tích và tiện ích xem ở phần thông tin chi tiết của tin.\n\nVui lòng liên hệ để hẹn lịch xem phòng trực tiếp.',
       } as unknown as T;
     }
 

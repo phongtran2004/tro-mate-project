@@ -20,7 +20,7 @@ export const LANDMARKS: Landmark[] = [
   // TP. Hồ Chí Minh
   { name: 'ĐH Bách Khoa TP.HCM', province: 'ho chi minh', latitude: 10.7725, longitude: 106.6578, aliases: ['dai hoc bach khoa tp hcm', 'bach khoa tp hcm', 'bach khoa hcm', 'bach khoa sai gon', 'hcmut', 'dhbk', 'dai hoc bach khoa', 'dh bach khoa', 'bach khoa'] },
   { name: 'ĐH Kinh tế TP.HCM (UEH)', province: 'ho chi minh', latitude: 10.7601, longitude: 106.6669, aliases: ['dai hoc kinh te tp hcm', 'kinh te tp hcm', 'kinh te hcm', 'ueh'] },
-  { name: 'ĐH Công nghiệp TP.HCM (IUH)', province: 'ho chi minh', latitude: 10.8222, longitude: 106.6868, aliases: ['dai hoc cong nghiep tp hcm', 'cong nghiep tp hcm', 'dai hoc cong nghiep', 'dh cong nghiep', 'iuh'] },
+  { name: 'ĐH Công nghiệp TP.HCM (IUH)', province: 'ho chi minh', latitude: 10.8222, longitude: 106.6868, aliases: ['dai hoc cong nghiep tp hcm', 'cong nghiep tp hcm', 'dai hoc cong nghiep', 'dh cong nghiep', 'truong cong nghiep', 'truong dh cong nghiep', 'dhcn', 'iuh'] },
   { name: 'ĐH Công nghệ TP.HCM (HUTECH)', province: 'ho chi minh', latitude: 10.8018, longitude: 106.7144, aliases: ['hutech', 'dai hoc cong nghe tp hcm'] },
   { name: 'ĐH Văn Lang', province: 'ho chi minh', latitude: 10.827, longitude: 106.6999, aliases: ['dai hoc van lang', 'dh van lang', 'van lang', 'vlu'] },
   { name: 'ĐH Tôn Đức Thắng', province: 'ho chi minh', latitude: 10.7327, longitude: 106.6997, aliases: ['dai hoc ton duc thang', 'ton duc thang', 'tdtu'] },

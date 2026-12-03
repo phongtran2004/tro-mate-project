@@ -24,7 +24,7 @@ export function Footer() {
     <footer className="bg-white border-t border-slate-200 mt-16 text-slate-600 text-xs">
       {/* Top Contact Bar */}
       <div className="border-b border-slate-100 bg-slate-50/70">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="page-container py-6 grid grid-cols-1 md:grid-cols-3 gap-6">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-lg bg-red-50 text-[#e03c31] border border-red-100 flex items-center justify-center shrink-0">
               <Phone className="w-5 h-5" />
@@ -58,7 +58,7 @@ export function Footer() {
       </div>
 
       {/* Main Footer Links */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 grid grid-cols-1 md:grid-cols-4 gap-8">
+      <div className="page-container py-10 grid grid-cols-1 md:grid-cols-4 gap-8">
         {/* Col 1: Company Profile */}
         <div className="space-y-3">
           <div className="flex items-center gap-2">
@@ -131,7 +131,7 @@ export function Footer() {
       </div>
 
       {/* Branches Info */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 border-t border-slate-100 text-[11px] text-slate-500 grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="page-container py-6 border-t border-slate-100 text-[11px] text-slate-500 grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div>
           <p className="font-bold text-slate-800 mb-1">Chi nhánh TP. Hồ Chí Minh</p>
           <p>Tầng 2, 3 Tháp B Tòa nhà Viettel, 285 Cách Mạng Tháng Tám, P.12, Q.10</p>
@@ -151,7 +151,7 @@ export function Footer() {
 
       {/* Copyright & Trademark */}
       <div className="bg-slate-50 py-4 border-t border-slate-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px] text-slate-500">
+        <div className="page-container flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px] text-slate-500">
           <div className="space-y-1 text-center sm:text-left">
             <p>© 2026 Trọ Mate - Bản quyền thuộc Công ty Cổ phần Công nghệ Trọ Mate Việt Nam.</p>
             <p>

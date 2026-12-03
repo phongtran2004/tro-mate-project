@@ -33,7 +33,9 @@ import {
   COMPARE_PHRASES,
   FOLLOW_UP_PHRASES,
   GREETING_PHRASES,
+  HOUSING_CUE_PHRASES,
   NEAR_USER_PHRASES,
+  OFF_TOPIC_PHRASES,
   POLICY_BY_KEY,
   SEARCH_CUE_PHRASES,
   SECURITY_PHRASES,
@@ -101,6 +103,11 @@ function radiusFromText(words: string): number | undefined {
  * Hiểu một câu của người dùng chỉ bằng luật. Xác định và kiểm thử được; là đường dự phòng khi AI
  * không sẵn sàng, đồng thời là nguồn đối chiếu cho kết quả của AI.
  */
+/** Câu hỏi về chủ đề ngoài thuê trọ (học phí, thời tiết, bóng đá...) và không có dấu hiệu nào về thuê phòng. */
+export function isOffTopic(words: string): boolean {
+  return hasAnyPhrase(words, OFF_TOPIC_PHRASES) && !hasAnyPhrase(words, HOUSING_CUE_PHRASES);
+}
+
 export function understandByRules(message: string, context: UnderstandingContext): Understanding {
   const words = toWords(message);
   const wordCount = words ? words.split(' ').length : 0;
@@ -179,6 +186,9 @@ export function understandByRules(message: string, context: UnderstandingContext
   let intent: CopilotIntent;
   let accountTopic: Understanding['accountTopic'];
   if (hasAnyPhrase(words, SECURITY_PHRASES)) {
+    intent = 'OUT_OF_SCOPE';
+  } else if (isOffTopic(words)) {
+    // "Học phí IUH năm nay bao nhiêu?": có mốc IUH nhưng không hỏi phòng. Không tìm phòng, không để AI đoán số liệu.
     intent = 'OUT_OF_SCOPE';
   } else if (hasAnyPhrase(words, COMPARE_PHRASES) && context.hasPreviousSearch) {
     intent = 'COMPARE';

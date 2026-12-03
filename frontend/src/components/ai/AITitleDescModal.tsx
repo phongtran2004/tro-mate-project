@@ -3,8 +3,8 @@
 import React, { useState, useEffect } from "react";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
-import { Sparkles, Check, RefreshCw, Layers, Zap, Loader2 } from "lucide-react";
-import { AI_SAMPLE_TEMPLATES } from "@/data/aiData";
+import { Sparkles, Check, RefreshCw, Layers, Zap, Loader2, Info } from "lucide-react";
+import { AI_SAMPLE_TEMPLATES, type ListingTemplateInput } from "@/data/aiData";
 import { useGenerateListingContentMutation } from "@/store/api/aiApi";
 import { toast } from "sonner";
 
@@ -15,14 +15,34 @@ interface AITitleDescModalProps {
   onClose: () => void;
   initialData: {
     address: string;
-    area: number;
-    bedrooms: number;
-    bathrooms: number;
-    price: string;
+    area?: number;
+    bedrooms?: number;
+    bathrooms?: number;
+    price?: string;
     roomType?: string;
     amenities?: string[];
   };
   onApply: (title: string, description: string) => void;
+}
+
+/**
+ * Giá trị giữ chỗ mà form đăng tin điền khi chủ trọ chưa nhập (địa chỉ trống, giá bằng 0).
+ * Không coi đây là dữ liệu thật, nếu không AI sẽ viết "Khu vực trung tâm" hay "giá thỏa thuận" vào tin.
+ */
+const PLACEHOLDER_ADDRESSES = new Set(["khu vực trung tâm"]);
+const PLACEHOLDER_PRICES = new Set(["thỏa thuận"]);
+
+/** Chỉ giữ thông tin chủ trọ thực sự đã nhập; không tự điền giá trị mặc định. */
+function toTemplateInput(data: AITitleDescModalProps["initialData"]): ListingTemplateInput {
+  const address = data.address?.trim() ?? "";
+  const price = data.price?.trim() ?? "";
+  return {
+    address: PLACEHOLDER_ADDRESSES.has(address.toLowerCase()) ? "" : address,
+    area: data.area && data.area > 0 ? data.area : undefined,
+    price: PLACEHOLDER_PRICES.has(price.toLowerCase()) ? undefined : price || undefined,
+    roomType: data.roomType?.trim() || undefined,
+    amenities: data.amenities?.filter(Boolean) ?? [],
+  };
 }
 
 export function AITitleDescModal({ isOpen, onClose, initialData, onApply }: AITitleDescModalProps) {
@@ -39,21 +59,17 @@ export function AITitleDescModal({ isOpen, onClose, initialData, onApply }: AITi
 
   const [generateContent] = useGenerateListingContentMutation();
 
-  const safeData = React.useMemo(
-    () => ({
-      address: initialData.address || "Khu vực trung tâm, TP. Hồ Chí Minh",
-      area: initialData.area || 30,
-      bedrooms: initialData.bedrooms || 1,
-      bathrooms: initialData.bathrooms || 1,
-      price: initialData.price || "3.5 triệu/tháng",
-      roomType: initialData.roomType || "Phòng trọ",
-      amenities: initialData.amenities || [],
-    }),
-    [initialData],
+  const safeData = React.useMemo(() => toTemplateInput(initialData), [initialData]);
+
+  // Thiếu địa chỉ hoặc giá thì không cho tạo: AI chỉ được viết từ thông tin chủ trọ đã nhập
+  const missingFields = [!safeData.address && "địa chỉ", !safeData.price && "giá thuê"].filter(
+    (field): field is string => Boolean(field),
   );
+  const canGenerate = missingFields.length === 0;
 
   // Sinh cả 2 phong cách trong 1 request duy nhất (Batch Generation - Giảm 50% thời gian)
   const fetchBatchContent = React.useCallback(async () => {
+    if (!safeData.address || !safeData.price) return;
     setIsBatchLoading(true);
     setLoadingStyles({ professional: true, youthful: true });
     try {
@@ -94,6 +110,7 @@ export function AITitleDescModal({ isOpen, onClose, initialData, onApply }: AITi
   // Tạo lại riêng 1 phong cách
   const fetchSingleStyle = React.useCallback(
     async (style: ListingStyle) => {
+      if (!safeData.address || !safeData.price) return;
       setLoadingStyles((prev) => ({ ...prev, [style]: true }));
       try {
         const res = await generateContent({
@@ -131,12 +148,12 @@ export function AITitleDescModal({ isOpen, onClose, initialData, onApply }: AITi
 
   // Khi mở Modal: Gọi 1 request duy nhất sinh cả 2 phong cách
   useEffect(() => {
-    if (isOpen) {
+    if (isOpen && canGenerate) {
       if (!generatedResults.professional && !generatedResults.youthful) {
         fetchBatchContent();
       }
     }
-  }, [isOpen, generatedResults.professional, generatedResults.youthful, fetchBatchContent]);
+  }, [isOpen, canGenerate, generatedResults.professional, generatedResults.youthful, fetchBatchContent]);
 
   const professionalResult =
     generatedResults.professional || AI_SAMPLE_TEMPLATES.professional(safeData);
@@ -147,6 +164,7 @@ export function AITitleDescModal({ isOpen, onClose, initialData, onApply }: AITi
   const isCurrentLoading = loadingStyles[selectedStyle];
 
   const handleApply = () => {
+    if (!canGenerate) return;
     onApply(currentResult.title, currentResult.description);
     toast.success("Đã áp dụng tiêu đề & mô tả từ AI Trọ Mate!");
     onClose();
@@ -172,8 +190,18 @@ export function AITitleDescModal({ isOpen, onClose, initialData, onApply }: AITi
       description="Trợ lý AI tự động phân tích tiện ích & vị trí phòng để viết bài chuẩn SEO thu hút khách thuê"
     >
       <div className="space-y-4">
+        {!canGenerate && (
+          <div className="flex items-start gap-2 p-3 rounded-xl border border-amber-200 bg-amber-50 text-xs text-amber-900">
+            <Info className="w-4 h-4 mt-0.5 shrink-0" />
+            <p>
+              Vui lòng nhập <strong>{missingFields.join(" và ")}</strong> ở các bước trước. AI chỉ viết từ thông tin bạn
+              đã nhập để tin đăng đúng với thực tế.
+            </p>
+          </div>
+        )}
+
         {/* Style Selection Options - 2 Phong cách chuẩn */}
-        <div className="space-y-3">
+        <div className={`space-y-3 ${canGenerate ? "" : "hidden"}`}>
           {/* Phong cách 1: Lịch sự & Chuyên nghiệp */}
           <div
             onClick={() => setSelectedStyle("professional")}
@@ -261,7 +289,7 @@ export function AITitleDescModal({ isOpen, onClose, initialData, onApply }: AITi
             variant="ghost"
             size="sm"
             onClick={handleRegenerate}
-            disabled={isCurrentLoading}
+            disabled={isCurrentLoading || !canGenerate}
             className="text-xs text-slate-600 hover:text-slate-900"
           >
             {isCurrentLoading ? (
@@ -284,7 +312,7 @@ export function AITitleDescModal({ isOpen, onClose, initialData, onApply }: AITi
               variant="primary"
               size="sm"
               onClick={handleApply}
-              disabled={isCurrentLoading}
+              disabled={isCurrentLoading || !canGenerate}
               className="bg-[#e03c31] font-bold text-xs"
             >
               Áp dụng mẫu này

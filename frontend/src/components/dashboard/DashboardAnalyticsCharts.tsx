@@ -4,26 +4,21 @@ import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import {
   TrendingUp,
-  Eye,
-  Users,
   Phone,
   MessageSquare,
-  Bookmark,
   Calendar,
   Sparkles,
-  Info,
   X,
   ChevronRight,
   User,
   Copy,
   Clock,
   ExternalLink,
-  CheckCircle2,
-  ArrowRight,
-  Layers,
-  Building2,
+  Loader2,
 } from "lucide-react";
 import type { CustomerLead } from "@/types/lead";
+import type { LandlordStats } from "@/store/api/listingApi";
+import { RangeKey, rangeLabel } from "@/lib/dateRange";
 import { toast } from "sonner";
 
 const getLeadStatusBadge = (status: string) => {
@@ -64,131 +59,129 @@ const getLeadStatusDisplay = (rawStatus?: string) => {
   }
 };
 
+type Channel = "PHONE" | "ZALO" | "APPOINTMENT";
+
+/** Phân loại kênh liên hệ của một khách (một khách có thể dùng nhiều kênh). */
+function leadChannels(lead: CustomerLead): Record<Channel, boolean> {
+  const hasAppointment =
+    Boolean(lead.appointmentTime || lead.appointmentStatus || lead.status === "APPOINTMENT") ||
+    Boolean(lead.interactionLogs?.some((log) => log.action === "BOOKED_TOUR"));
+  const hasZalo = Boolean(lead.interactionLogs?.some((log) => log.action === "CHAT_ZALO"));
+  const hasPhone =
+    Boolean(lead.interactionLogs?.some((log) => log.action === "VIEWED_PHONE")) || (!hasAppointment && !hasZalo);
+  return { PHONE: hasPhone, ZALO: hasZalo, APPOINTMENT: hasAppointment };
+}
+
+const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
+const DAY_NAMES = ["Chủ Nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"];
+const pad = (value: number) => String(value).padStart(2, "0");
+/** Đọc ngày giờ theo giờ Việt Nam, không phụ thuộc múi giờ của máy người xem. */
+const vnParts = (iso: string) => {
+  const d = new Date(new Date(iso).getTime() + VN_OFFSET_MS);
+  return { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, day: d.getUTCDate(), hour: d.getUTCHours(), weekday: d.getUTCDay() };
+};
+
+/** Nhãn trục ngang và nhãn chi tiết của một cột biểu đồ theo độ chia. */
+function pointLabels(iso: string, granularity: LandlordStats["series"]["granularity"]) {
+  const p = vnParts(iso);
+  const dayMonth = `${pad(p.day)}/${pad(p.month)}`;
+  switch (granularity) {
+    case "hour":
+      return { short: `${pad(p.hour)}h`, full: `${pad(p.hour)}:00 - ${pad((p.hour + 1) % 24)}:00, ${dayMonth}` };
+    case "week": {
+      const end = vnParts(new Date(new Date(iso).getTime() + 6 * 24 * 60 * 60 * 1000).toISOString());
+      return { short: dayMonth, full: `Tuần ${dayMonth} - ${pad(end.day)}/${pad(end.month)}` };
+    }
+    case "month":
+      return { short: `T${p.month}/${String(p.year).slice(2)}`, full: `Tháng ${p.month}/${p.year}` };
+    default:
+      return { short: dayMonth, full: `${DAY_NAMES[p.weekday]}, ${dayMonth}` };
+  }
+}
+
+const GRANULARITY_TEXT: Record<LandlordStats["series"]["granularity"], string> = {
+  hour: "theo giờ",
+  day: "theo ngày",
+  week: "theo tuần",
+  month: "theo tháng",
+};
+
+/** Cần ít nhất chừng này khách trong khoảng mới đưa ra gợi ý khung giờ (tránh kết luận từ 1-2 khách). */
+const MIN_LEADS_FOR_HOUR_TIP = 5;
+const TIP_WINDOW_HOURS = 3;
+
 export default function DashboardAnalyticsCharts({
   isEmpty = false,
   totalViews = 0,
   totalLeads = 0,
+  range,
+  stats,
+  isStatsLoading = false,
   leads = [],
-  listings = [],
+  leadsHref = "/quan-ly/khach-hang",
 }: {
   isEmpty?: boolean;
+  /** Tổng lượt xem cộng dồn và tổng khách từ trước tới nay: chỉ dùng để biết tài khoản đã có hoạt động chưa. */
   totalViews?: number;
   totalLeads?: number;
+  /** Khoảng thời gian đang chọn ở bộ lọc của trang tổng quan. */
+  range: RangeKey;
+  stats?: LandlordStats;
+  isStatsLoading?: boolean;
+  /** Khách liên hệ lần đầu trong khoảng đang chọn. */
   leads?: CustomerLead[];
-  listings?: any[];
+  /** Trang danh sách khách đã lọc đúng khoảng này. */
+  leadsHref?: string;
 }) {
-  const [timeRange, setTimeRange] = useState<"7d" | "30d">("7d");
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
-  const [selectedChannel, setSelectedChannel] = useState<"PHONE" | "ZALO" | "APPOINTMENT" | null>(null);
+  const [selectedChannel, setSelectedChannel] = useState<Channel | null>(null);
+  const rangeText = rangeLabel(range);
 
   // Lọc danh sách khách hàng tương ứng với kênh được chọn
   const filteredLeads = useMemo(() => {
     if (!selectedChannel) return [];
-    return leads.filter((lead) => {
-      const hasAppointment =
-        Boolean(lead.appointmentTime || lead.appointmentStatus || lead.status === "APPOINTMENT") ||
-        lead.interactionLogs?.some((log) => log.action === "BOOKED_TOUR");
-
-      const hasZalo =
-        lead.interactionLogs?.some((log) => log.action === "CHAT_ZALO");
-
-      const hasPhone =
-        lead.interactionLogs?.some((log) => log.action === "VIEWED_PHONE") ||
-        (!hasAppointment && !hasZalo);
-
-      if (selectedChannel === "APPOINTMENT") return hasAppointment;
-      if (selectedChannel === "ZALO") return hasZalo;
-      if (selectedChannel === "PHONE") return hasPhone;
-      return false;
-    });
+    return leads.filter((lead) => leadChannels(lead)[selectedChannel]);
   }, [leads, selectedChannel]);
 
-  // Phân tích kênh liên hệ thực tế từ danh sách khách hàng
+  // Phân tích kênh liên hệ của các khách trong khoảng đang chọn
   const channelStats = useMemo(() => {
-    let phoneCount = 0;
-    let zaloCount = 0;
-    let appointmentCount = 0;
-
+    const counts: Record<Channel, number> = { PHONE: 0, ZALO: 0, APPOINTMENT: 0 };
     leads.forEach((lead) => {
-      const hasAppointment =
-        Boolean(lead.appointmentTime || lead.appointmentStatus || lead.status === "APPOINTMENT") ||
-        lead.interactionLogs?.some((log) => log.action === "BOOKED_TOUR");
-
-      const hasZalo =
-        lead.interactionLogs?.some((log) => log.action === "CHAT_ZALO");
-
-      const hasPhone =
-        lead.interactionLogs?.some((log) => log.action === "VIEWED_PHONE") ||
-        (!hasAppointment && !hasZalo);
-
-      if (hasAppointment) appointmentCount++;
-      if (hasZalo) zaloCount++;
-      if (hasPhone) phoneCount++;
+      const channels = leadChannels(lead);
+      (Object.keys(counts) as Channel[]).forEach((key) => {
+        if (channels[key]) counts[key]++;
+      });
     });
-
-    const totalLeadsCount = leads.length;
-
-    if (totalLeadsCount === 0) {
-      return {
-        total: 0,
-        phone: { count: 0, percent: 0 },
-        zalo: { count: 0, percent: 0 },
-        appointment: { count: 0, percent: 0 },
-      };
-    }
-
-    const phonePercent = Math.min(100, Math.round((phoneCount / totalLeadsCount) * 100));
-    const zaloPercent = Math.min(100, Math.round((zaloCount / totalLeadsCount) * 100));
-    const appointmentPercent = Math.min(100, Math.round((appointmentCount / totalLeadsCount) * 100));
-
+    const total = leads.length;
+    const percent = (count: number) => (total === 0 ? 0 : Math.min(100, Math.round((count / total) * 100)));
     return {
-      total: totalLeadsCount,
-      phone: { count: phoneCount, percent: phonePercent },
-      zalo: { count: zaloCount, percent: zaloPercent },
-      appointment: { count: appointmentCount, percent: appointmentPercent },
+      total,
+      phone: { count: counts.PHONE, percent: percent(counts.PHONE) },
+      zalo: { count: counts.ZALO, percent: percent(counts.ZALO) },
+      appointment: { count: counts.APPOINTMENT, percent: percent(counts.APPOINTMENT) },
     };
   }, [leads]);
 
-  // Chuỗi thời gian chỉ gồm số khách liên hệ, đếm trực tiếp từ ngày tạo của từng khách trong
-  // cơ sở dữ liệu. Hệ thống chỉ lưu TỔNG lượt xem của mỗi tin (không lưu theo ngày), nên lượt xem
-  // được hiển thị là một con số tổng, không vẽ thành đường theo ngày.
-  const currentData = useMemo(() => {
-    const startOfDay = (date: Date) =>
-      new Date(date.getFullYear(), date.getMonth(), date.getDate());
-    const today = startOfDay(new Date());
-    const DAY_MS = 24 * 60 * 60 * 1000;
-    const leadDays = leads
-      .filter((lead) => lead.createdAt)
-      .map((lead) => startOfDay(new Date(lead.createdAt as string)).getTime());
-    const countBetween = (fromMs: number, toMs: number) =>
-      leadDays.filter((time) => time >= fromMs && time <= toMs).length;
-    const formatDay = (date: Date) =>
-      `${String(date.getDate()).padStart(2, "0")}/${String(date.getMonth() + 1).padStart(2, "0")}`;
-
-    if (timeRange === "7d") {
-      const dayNames = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
-      const fullDayNames = ["Chủ Nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"];
-      return Array.from({ length: 7 }, (_, index) => {
-        const date = new Date(today.getTime() - (6 - index) * DAY_MS);
-        return {
-          day: dayNames[date.getDay()],
-          fullDate: `${fullDayNames[date.getDay()]}, ${formatDay(date)}`,
-          leads: countBetween(date.getTime(), date.getTime()),
-        };
-      });
-    }
-
-    // 28 ngày gần nhất, chia thành 4 tuần (mỗi tuần 7 ngày, tuần 4 kết thúc hôm nay)
-    return Array.from({ length: 4 }, (_, index) => {
-      const weekEnd = new Date(today.getTime() - (3 - index) * 7 * DAY_MS);
-      const weekStart = new Date(weekEnd.getTime() - 6 * DAY_MS);
-      return {
-        day: `Tuần ${index + 1}`,
-        fullDate: `${formatDay(weekStart)} - ${formatDay(weekEnd)}`,
-        leads: countBetween(weekStart.getTime(), weekEnd.getTime()),
-      };
+  // Gợi ý khung giờ: đếm khách theo giờ liên hệ (giờ Việt Nam) trong khoảng đang chọn, tìm 3 giờ liền nhau đông nhất
+  const hourTip = useMemo(() => {
+    const histogram = Array.from({ length: 24 }, () => 0);
+    leads.forEach((lead) => {
+      if (lead.createdAt) histogram[vnParts(lead.createdAt).hour]++;
     });
-  }, [timeRange, leads]);
+    const total = histogram.reduce((sum, value) => sum + value, 0);
+    if (total < MIN_LEADS_FOR_HOUR_TIP) return { histogram, total, window: null };
+    let bestStart = 0;
+    let bestCount = -1;
+    for (let start = 0; start < 24; start++) {
+      let count = 0;
+      for (let k = 0; k < TIP_WINDOW_HOURS; k++) count += histogram[(start + k) % 24];
+      if (count > bestCount) {
+        bestCount = count;
+        bestStart = start;
+      }
+    }
+    return { histogram, total, window: { start: bestStart, end: (bestStart + TIP_WINDOW_HOURS) % 24, count: bestCount } };
+  }, [leads]);
 
   if (isEmpty || (totalViews === 0 && totalLeads === 0)) {
     return (
@@ -214,7 +207,15 @@ export default function DashboardAnalyticsCharts({
     );
   }
 
+  const series = stats?.series;
+  const currentData = (series?.points ?? []).map((point) => {
+    const labels = pointLabels(point.start, series!.granularity);
+    return { ...point, day: labels.short, fullDate: labels.full };
+  });
   const maxLeads = Math.max(...currentData.map((d) => d.leads), 1);
+  const maxViews = Math.max(...currentData.map((d) => d.views), 1);
+  // Nhiều cột (30 ngày, tháng này...) thì chỉ ghi nhãn cách quãng để chữ không chồng nhau
+  const labelEvery = Math.max(1, Math.ceil(currentData.length / 8));
 
   const svgWidth = 600;
   const svgHeight = 200;
@@ -223,11 +224,14 @@ export default function DashboardAnalyticsCharts({
   const paddingBottom = 35;
   const chartHeight = svgHeight - paddingTop - paddingBottom;
   const chartWidth = svgWidth - paddingX * 2;
+  const slotWidth = chartWidth / Math.max(currentData.length, 1);
 
   const points = currentData.map((item, idx) => {
-    const x = paddingX + (idx / (currentData.length - 1)) * chartWidth;
+    const x =
+      currentData.length === 1 ? paddingX + chartWidth / 2 : paddingX + (idx / (currentData.length - 1)) * chartWidth;
     const yLeads = paddingTop + chartHeight - (item.leads / maxLeads) * (chartHeight * 0.9);
-    return { ...item, x, yLeads };
+    const viewsHeight = (item.views / maxViews) * (chartHeight * 0.9);
+    return { ...item, x, yLeads, viewsHeight };
   });
 
   const createSmoothPath = (pts: { x: number; y: number }[]) => {
@@ -236,201 +240,198 @@ export default function DashboardAnalyticsCharts({
     for (let i = 0; i < pts.length - 1; i++) {
       const p0 = pts[i];
       const p1 = pts[i + 1];
-      const cp1x = p0.x + (p1.x - p0.x) / 2;
-      const cp1y = p0.y;
-      const cp2x = p0.x + (p1.x - p0.x) / 2;
-      const cp2y = p1.y;
-      d += ` C ${cp1x} ${cp1y}, ${cp2x} ${cp2y}, ${p1.x} ${p1.y}`;
+      const cpx = p0.x + (p1.x - p0.x) / 2;
+      d += ` C ${cpx} ${p0.y}, ${cpx} ${p1.y}, ${p1.x} ${p1.y}`;
     }
     return d;
   };
 
   const leadsPath = createSmoothPath(points.map((p) => ({ x: p.x, y: p.yLeads })));
-
-  const leadsAreaPath = `${leadsPath} L ${points[points.length - 1].x} ${
-    paddingTop + chartHeight
-  } L ${points[0].x} ${paddingTop + chartHeight} Z`;
+  const leadsAreaPath =
+    points.length > 1
+      ? `${leadsPath} L ${points[points.length - 1].x} ${paddingTop + chartHeight} L ${points[0].x} ${paddingTop + chartHeight} Z`
+      : "";
 
   const activePoint = hoveredIndex !== null ? points[hoveredIndex] : points[points.length - 1];
+  // "Từ trước tới nay": thẻ dùng tổng lượt xem cộng dồn, biểu đồ chỉ có lượt xem ghi kèm thời điểm
+  const viewsDiffer = stats?.viewsBasis === "viewCount" && series && series.totalViews !== stats.views;
 
   return (
     <div className="bg-white rounded-xl p-5 sm:p-6 border border-slate-200 shadow-xs space-y-5">
-      {/* Tiêu đề & Bộ lọc */}
+      {/* Tiêu đề & phạm vi thời gian (đổi ở bộ lọc đầu trang) */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
-        <div>
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-red-50 text-[#e03c31] border border-red-100 flex items-center justify-center shrink-0">
-              <TrendingUp className="w-4 h-4" />
-            </div>
-            <div>
-              <h2 className="font-bold text-sm sm:text-base text-slate-900">
-                Khách liên hệ theo thời gian
-              </h2>
-              <p className="text-[11px] text-slate-500">
-Số khách thuê liên hệ theo ngày, tính từ dữ liệu thực tế của các tin đăng
-              </p>
-            </div>
+        <div className="flex items-center gap-2">
+          <div className="w-8 h-8 rounded-lg bg-red-50 text-[#e03c31] border border-red-100 flex items-center justify-center shrink-0">
+            <TrendingUp className="w-4 h-4" />
+          </div>
+          <div>
+            <h2 className="font-bold text-sm sm:text-base text-slate-900">Lượt xem & khách liên hệ theo thời gian</h2>
+            <p className="text-[11px] text-slate-500">
+              {series ? `Thống kê ${GRANULARITY_TEXT[series.granularity]}` : "Thống kê"} trên các tin đăng của bạn · đổi khoảng
+              thời gian ở bộ lọc phía trên
+            </p>
           </div>
         </div>
-
-        {/* Tab chọn thời gian */}
-        <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-lg self-start sm:self-auto">
-          <button
-            onClick={() => {
-              setTimeRange("7d");
-              setHoveredIndex(null);
-            }}
-            className={`px-3 py-1 text-xs font-bold rounded-md transition-all cursor-pointer ${
-              timeRange === "7d"
-                ? "bg-white text-slate-900 shadow-xs"
-                : "text-slate-600 hover:text-slate-900"
-            }`}
-          >
-            7 ngày qua
-          </button>
-          <button
-            onClick={() => {
-              setTimeRange("30d");
-              setHoveredIndex(null);
-            }}
-            className={`px-3 py-1 text-xs font-bold rounded-md transition-all cursor-pointer ${
-              timeRange === "30d"
-                ? "bg-white text-slate-900 shadow-xs"
-                : "text-slate-600 hover:text-slate-900"
-            }`}
-          >
-            4 tuần qua
-          </button>
-        </div>
+        <span className="self-start sm:self-auto rounded bg-slate-100 px-2 py-1 text-[11px] font-semibold text-slate-600">
+          {rangeText}
+        </span>
       </div>
 
-      {/* Nội dung Biểu đồ: Lưới 2 phần (Biểu đồ đường xu hướng + Phân bổ kênh) */}
+      {/* Nội dung Biểu đồ: Lưới 2 phần (Biểu đồ xu hướng + Phân bổ kênh) */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Biểu đồ Xu hướng (Chiếm 2 cột) */}
         <div className="lg:col-span-2 space-y-3">
-          {/* Chú thích & Tóm tắt điểm đang chọn */}
+          {/* Chú thích & tổng của khoảng */}
           <div className="flex items-center justify-between flex-wrap gap-2 text-xs">
-            <div className="flex items-center gap-4">
+            <div className="flex items-center gap-4 flex-wrap">
+              <div className="flex items-center gap-1.5">
+                <span className="w-3 h-3 rounded-sm bg-red-200" />
+                <span className="text-slate-600 font-medium">
+                  Lượt xem <span className="font-bold text-slate-800">{(series?.totalViews ?? 0).toLocaleString("vi-VN")}</span>
+                </span>
+              </div>
               <div className="flex items-center gap-1.5">
                 <span className="w-3 h-3 rounded-full bg-blue-600" />
-                <span className="text-slate-600 font-medium">Khách liên hệ</span>
-              </div>
-              <span className="text-slate-500">
-                Tổng lượt xem các tin:{" "}
-                <span className="font-bold text-slate-800">
-                  {totalViews.toLocaleString("vi-VN")}
+                <span className="text-slate-600 font-medium">
+                  Khách liên hệ <span className="font-bold text-slate-800">{(series?.totalLeads ?? 0).toLocaleString("vi-VN")}</span>
                 </span>
-              </span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <Calendar className="w-3.5 h-3.5 text-purple-600" />
+                <span className="text-slate-600 font-medium">
+                  Lịch hẹn mới <span className="font-bold text-slate-800">{(stats?.appointments ?? 0).toLocaleString("vi-VN")}</span>
+                </span>
+              </div>
             </div>
 
-            {/* Tooltip tóm tắt ngày */}
+            {/* Tóm tắt cột đang chọn */}
             {activePoint && (
               <div className="bg-slate-50 border border-slate-200 px-2.5 py-1 rounded-md text-[11px] font-semibold text-slate-700 flex items-center gap-2">
                 <span>{activePoint.fullDate}:</span>
-                <span className="text-blue-600 font-bold">{activePoint.leads} khách liên hệ</span>
+                <span className="text-[#e03c31] font-bold">{activePoint.views} lượt xem</span>
+                <span className="text-blue-600 font-bold">{activePoint.leads} khách</span>
               </div>
             )}
           </div>
 
-          {/* Khung vẽ biểu đồ SVG Responsive */}
+          {/* Khung vẽ biểu đồ SVG Responsive: cột = lượt xem, đường = khách liên hệ (mỗi loại có thang riêng) */}
           <div className="relative w-full h-56 bg-slate-50/60 rounded-xl border border-slate-200/80 p-2 overflow-hidden select-none">
-            <svg
-              viewBox={`0 0 ${svgWidth} ${svgHeight}`}
-              className="w-full h-full overflow-visible"
-              preserveAspectRatio="none"
-            >
-              <defs>
-                <linearGradient id="leadsGradient" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#2563eb" stopOpacity="0.2" />
-                  <stop offset="100%" stopColor="#2563eb" stopOpacity="0.0" />
-                </linearGradient>
-              </defs>
+            {!series ? (
+              <div className="h-full flex items-center justify-center text-xs text-slate-400">
+                {isStatsLoading ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin mr-2" /> Đang tải số liệu...
+                  </>
+                ) : (
+                  "Chưa tải được số liệu, vui lòng thử lại sau"
+                )}
+              </div>
+            ) : (
+              <svg
+                viewBox={`0 0 ${svgWidth} ${svgHeight}`}
+                className="w-full h-full overflow-visible"
+                preserveAspectRatio="none"
+                onMouseLeave={() => setHoveredIndex(null)}
+              >
+                <defs>
+                  <linearGradient id="leadsGradient" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#2563eb" stopOpacity="0.15" />
+                    <stop offset="100%" stopColor="#2563eb" stopOpacity="0.0" />
+                  </linearGradient>
+                </defs>
 
-              {[0, 0.25, 0.5, 0.75, 1].map((ratio, idx) => {
-                const y = paddingTop + chartHeight * ratio;
-                return (
-                  <line
-                    key={idx}
-                    x1={paddingX}
-                    y1={y}
-                    x2={svgWidth - paddingX}
-                    y2={y}
-                    stroke="#e2e8f0"
-                    strokeDasharray="4 4"
-                    strokeWidth="1"
+                {[0, 0.25, 0.5, 0.75, 1].map((ratio, idx) => {
+                  const y = paddingTop + chartHeight * ratio;
+                  return (
+                    <line
+                      key={idx}
+                      x1={paddingX}
+                      y1={y}
+                      x2={svgWidth - paddingX}
+                      y2={y}
+                      stroke="#e2e8f0"
+                      strokeDasharray="4 4"
+                      strokeWidth="1"
+                    />
+                  );
+                })}
+
+                {points.map((pt, idx) => (
+                  <rect
+                    key={`v-${idx}`}
+                    x={pt.x - Math.min(slotWidth * 0.3, 14)}
+                    y={paddingTop + chartHeight - pt.viewsHeight}
+                    width={Math.min(slotWidth * 0.6, 28)}
+                    height={pt.viewsHeight}
+                    fill={hoveredIndex === idx ? "#fca5a5" : "#fecaca"}
+                    rx="2"
                   />
-                );
-              })}
+                ))}
 
-              <path d={leadsAreaPath} fill="url(#leadsGradient)" />
+                {leadsAreaPath && <path d={leadsAreaPath} fill="url(#leadsGradient)" />}
+                <path
+                  d={leadsPath}
+                  fill="none"
+                  stroke="#2563eb"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
 
-              <path
-                d={leadsPath}
-                fill="none"
-                stroke="#2563eb"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-
-              {points.map((pt, idx) => {
-                const isHovered = hoveredIndex === idx;
-
-                return (
-                  <g
-                    key={idx}
-                    className="cursor-pointer"
-                    onMouseEnter={() => setHoveredIndex(idx)}
-                  >
-                    <rect
-                      x={pt.x - chartWidth / (currentData.length * 2)}
-                      y={paddingTop}
-                      width={chartWidth / currentData.length}
-                      height={chartHeight}
-                      fill={isHovered ? "rgba(226, 232, 240, 0.4)" : "transparent"}
-                      rx="4"
-                    />
-
-                    {isHovered && (
-                      <line
-                        x1={pt.x}
-                        y1={paddingTop}
-                        x2={pt.x}
-                        y2={paddingTop + chartHeight}
-                        stroke="#94a3b8"
-                        strokeDasharray="3 3"
-                        strokeWidth="1"
+                {points.map((pt, idx) => {
+                  const isHovered = hoveredIndex === idx;
+                  const showLabel = idx % labelEvery === 0 || idx === points.length - 1;
+                  return (
+                    <g key={idx} className="cursor-pointer" onMouseEnter={() => setHoveredIndex(idx)}>
+                      <rect
+                        x={pt.x - slotWidth / 2}
+                        y={paddingTop}
+                        width={slotWidth}
+                        height={chartHeight}
+                        fill={isHovered ? "rgba(226, 232, 240, 0.4)" : "transparent"}
+                        rx="4"
                       />
-                    )}
-
-                    <circle
-                      cx={pt.x}
-                      cy={pt.yLeads}
-                      r={isHovered ? 4.5 : 3}
-                      fill="#ffffff"
-                      stroke="#2563eb"
-                      strokeWidth={isHovered ? 2.5 : 2}
-                      className="transition-all duration-150"
-                    />
-
-                    <text
-                      x={pt.x}
-                      y={svgHeight - 10}
-                      textAnchor="middle"
-                      className={`text-[11px] font-bold ${
-                        isHovered ? "fill-slate-900 font-extrabold" : "fill-slate-500"
-                      }`}
-                    >
-                      {pt.day}
-                    </text>
-                  </g>
-                );
-              })}
-            </svg>
+                      {isHovered && (
+                        <line
+                          x1={pt.x}
+                          y1={paddingTop}
+                          x2={pt.x}
+                          y2={paddingTop + chartHeight}
+                          stroke="#94a3b8"
+                          strokeDasharray="3 3"
+                          strokeWidth="1"
+                        />
+                      )}
+                      <circle
+                        cx={pt.x}
+                        cy={pt.yLeads}
+                        r={isHovered ? 4.5 : points.length > 16 ? 2 : 3}
+                        fill="#ffffff"
+                        stroke="#2563eb"
+                        strokeWidth={isHovered ? 2.5 : 2}
+                        className="transition-all duration-150"
+                      />
+                      {(showLabel || isHovered) && (
+                        <text
+                          x={pt.x}
+                          y={svgHeight - 10}
+                          textAnchor="middle"
+                          className={`text-[11px] font-bold ${isHovered ? "fill-slate-900 font-extrabold" : "fill-slate-500"}`}
+                        >
+                          {pt.day}
+                        </text>
+                      )}
+                    </g>
+                  );
+                })}
+              </svg>
+            )}
           </div>
 
           <p className="text-[11px] text-slate-400 italic text-right">
-            * Di chuột vào từng mốc thời gian để xem số khách liên hệ
+            * Lượt xem là số lần mở trang chi tiết tin; di chuột vào từng cột để xem số liệu
+            {viewsDiffer &&
+              ` · Biểu đồ chỉ gồm lượt xem có ghi thời điểm (${series!.totalViews.toLocaleString("vi-VN")}), thẻ "Lượt xem tin" dùng tổng cộng dồn (${stats!.views.toLocaleString("vi-VN")})`}
           </p>
         </div>
 
@@ -439,8 +440,8 @@ Số khách thuê liên hệ theo ngày, tính từ dữ liệu thực tế củ
           <div>
             <h3 className="font-bold text-xs sm:text-sm text-slate-900 flex items-center gap-1.5">
               <span>Kênh khách liên hệ nhiều nhất</span>
-              <span className="text-[10px] bg-emerald-100 text-emerald-800 font-bold px-1.5 py-0.2 rounded">
-                Tuần này
+              <span className="text-[10px] bg-slate-100 text-slate-600 font-bold px-1.5 py-0.2 rounded">
+                {rangeText}
               </span>
             </h3>
             <p className="text-[11px] text-slate-500 mt-0.5">
@@ -534,14 +535,44 @@ Số khách thuê liên hệ theo ngày, tính từ dữ liệu thực tế củ
             </p>
           </div>
 
+          {/* Gợi ý tính từ giờ liên hệ thực tế của khách trong khoảng đang chọn */}
           <div className="pt-3 border-t border-slate-200 text-xs space-y-1.5">
             <div className="flex items-center gap-1.5 text-amber-800 font-bold text-[11px]">
               <Sparkles className="w-3.5 h-3.5 text-amber-600" />
               <span>Gợi ý tối ưu tin đăng</span>
             </div>
-            <p className="text-[11px] text-slate-600 leading-relaxed">
-              Khung giờ có nhiều người tìm phòng nhất là <strong>19:00 - 22:00</strong> các ngày Thứ Sáu & Thứ Bảy. Đẩy tin vào khung giờ này giúp tăng <strong>3x</strong> tỉ lệ khách gọi!
-            </p>
+            {hourTip.window ? (
+              <>
+                <div className="flex items-end gap-px h-8" aria-hidden="true">
+                  {hourTip.histogram.map((count, hour) => {
+                    const max = Math.max(...hourTip.histogram, 1);
+                    const w = hourTip.window!;
+                    const inWindow = w.start < w.end ? hour >= w.start && hour < w.end : hour >= w.start || hour < w.end;
+                    return (
+                      <div
+                        key={hour}
+                        title={`${pad(hour)}:00 - ${count} khách`}
+                        className={`flex-1 rounded-t-sm ${inWindow ? "bg-amber-500" : "bg-slate-300"}`}
+                        style={{ height: `${Math.max(8, (count / max) * 100)}%` }}
+                      />
+                    );
+                  })}
+                </div>
+                <p className="text-[11px] text-slate-600 leading-relaxed">
+                  {rangeText}, <strong>{hourTip.window.count}/{hourTip.total} khách</strong> (
+                  {Math.round((hourTip.window.count / hourTip.total) * 100)}%) liên hệ lần đầu trong khung{" "}
+                  <strong>
+                    {pad(hourTip.window.start)}:00 - {pad(hourTip.window.end)}:00
+                  </strong>
+                  . Cân nhắc đẩy tin ngay trước khung giờ này và giữ điện thoại sẵn sàng để trả lời khách.
+                </p>
+              </>
+            ) : (
+              <p className="text-[11px] text-slate-600 leading-relaxed">
+                Cần ít nhất {MIN_LEADS_FOR_HOUR_TIP} khách liên hệ trong khoảng ({rangeText.toLowerCase()} mới có {hourTip.total})
+                để gợi ý khung giờ hiệu quả. Trong lúc chờ, hãy trả lời khách sớm và giữ ảnh, giá, tiện ích của tin luôn rõ ràng.
+              </p>
+            )}
           </div>
         </div>
       </div>
@@ -579,7 +610,7 @@ Số khách thuê liên hệ theo ngày, tính từ dữ liệu thực tế củ
                     {selectedChannel === "APPOINTMENT" && "Khách hàng Đặt lịch xem phòng"}
                   </h3>
                   <p className="text-[11px] text-slate-500">
-                    Có {filteredLeads.length} khách hàng tiếp cận qua kênh này
+                    Có {filteredLeads.length} khách hàng tiếp cận qua kênh này · {rangeText}
                   </p>
                 </div>
               </div>
@@ -710,10 +741,10 @@ Số khách thuê liên hệ theo ngày, tính từ dữ liệu thực tế củ
             {/* Modal Footer */}
             <div className="p-3 sm:px-5 bg-slate-50 border-t border-slate-100 flex items-center justify-between text-xs">
               <Link
-                href="/quan-ly/khach-hang"
+                href={leadsHref}
                 className="text-xs text-[#e03c31] font-semibold hover:underline flex items-center"
               >
-                Xem tất cả trong Quản lý khách hàng <ExternalLink className="w-3.5 h-3.5 ml-1" />
+                Xem khách {rangeText.toLowerCase()} trong Quản lý khách hàng <ExternalLink className="w-3.5 h-3.5 ml-1" />
               </Link>
               <button
                 onClick={() => setSelectedChannel(null)}

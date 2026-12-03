@@ -65,7 +65,7 @@ export function PhoneVerifiedBanner() {
   return (
     <>
       <div className="bg-amber-50 border-b border-amber-200 px-4 py-3 sm:px-6">
-        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div className="page-container flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 text-amber-900 text-xs sm:text-sm">
             <ShieldAlert className="w-5 h-5 text-amber-600 shrink-0" />
             <span>

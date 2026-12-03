@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useMemo, Suspense } from "react";
 import Link from "next/link";
 import {
   Layers,
@@ -25,6 +25,10 @@ import {
   useGetAdminTransactionsQuery,
 } from "@/store/api/adminApi";
 import { toast } from "sonner";
+import { KpiCard } from "@/components/dashboard/KpiCard";
+import { RangeFilter } from "@/components/dashboard/RangeFilter";
+import { useQueryFilters } from "@/hooks/useQueryFilters";
+import { parseRange, rangeLabel, RangeKey } from "@/lib/dateRange";
 
 // Từ điển cắt nghĩa ngắn gọn, chuẩn màu sắc Design System cho các lý do khiếu nại
 const REPORT_BADGE_MAP: Record<
@@ -93,12 +97,18 @@ const REPORT_BADGE_MAP: Record<
   },
 };
 
-export default function AdminDashboardPage() {
+function AdminDashboardContent() {
+  // Khoảng thời gian nằm trên URL (?range=), mặc định 30 ngày qua; thẻ theo khoảng truyền đúng khoảng này sang trang đích
+  const filters = useQueryFilters();
+  const range = parseRange(filters.get("range"), "30d");
+  const setRange = (next: RangeKey) => filters.set({ range: next });
+  const scope = rangeLabel(range);
+
   const {
     data: stats,
     refetch: refetchStats,
     isFetching: isStatsFetching,
-  } = useGetAdminStatsQuery();
+  } = useGetAdminStatsQuery({ range });
 
   const {
     data: pendingReports,
@@ -156,7 +166,7 @@ export default function AdminDashboardPage() {
   const pctTenants = totalUsers > 0 ? Math.round((tenantsCount / totalUsers) * 100) : 0;
 
   return (
-    <div className="space-y-5 max-w-7xl mx-auto pb-10">
+    <div className="space-y-5 app-container pb-10">
       {/* 1. Header đồng bộ các trang quản trị */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
@@ -178,75 +188,47 @@ export default function AdminDashboardPage() {
         </button>
       </div>
 
-      {/* 2. 4 THẺ CHỈ SỐ QUẢN TRỊ TRỌNG TÂM - ĐỒNG BỘ TEMPLATE TRỌ MATE */}
+      {/* Bộ lọc thời gian: áp cho thẻ doanh thu + thành viên mới, và cho số "trong khoảng" ở dòng phụ của thẻ trạng thái */}
+      <RangeFilter value={range} onChange={setRange} />
+
+      {/* 2. 4 THẺ CHỈ SỐ QUẢN TRỊ TRỌNG TÂM - bấm vào mở danh sách đã lọc đúng con số trên thẻ */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Thẻ 1: Doanh thu */}
-        <Link
-          href="/admin/tai-chinh"
-          className="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-xs flex items-center gap-3.5 hover:border-slate-300 transition-all block group"
-        >
-          <div className="w-10 h-10 rounded-lg bg-slate-100 text-slate-700 border border-slate-200/80 flex items-center justify-center shrink-0 group-hover:bg-slate-200/60 transition-colors">
-            <TrendingUp className="w-5 h-5" />
-          </div>
-          <div className="flex-1 min-w-0">
-            <p className="text-xs text-slate-500 font-medium">Doanh thu dịch vụ</p>
-            <p className="text-xl sm:text-2xl font-bold text-slate-900">{formatCurrency(stats?.totalRevenue || 0)}</p>
-            <span className="text-[11px] font-medium text-slate-500">
-              Nạp PayOS: {formatCurrency(stats?.totalDeposited || 0)}
-            </span>
-          </div>
-        </Link>
-
-        {/* Thẻ 2: Tin đang hiển thị */}
-        <Link
-          href="/admin/tin-dang"
-          className="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-xs flex items-center gap-3.5 hover:border-slate-300 transition-all block group"
-        >
-          <div className="w-10 h-10 rounded-lg bg-slate-100 text-slate-700 border border-slate-200/80 flex items-center justify-center shrink-0 group-hover:bg-slate-200/60 transition-colors">
-            <Layers className="w-5 h-5" />
-          </div>
-          <div className="flex-1 min-w-0">
-            <p className="text-xs text-slate-500 font-medium">Tin đang hiển thị</p>
-            <p className="text-xl sm:text-2xl font-bold text-slate-900">{(stats?.publishedListings || 0).toLocaleString("vi-VN")}</p>
-            <span className="text-[11px] font-medium text-slate-500">
-              Tổng toàn sàn: {(stats?.totalListings || 0).toLocaleString("vi-VN")} tin
-            </span>
-          </div>
-        </Link>
-
-        {/* Thẻ 3: Khiếu nại chờ xử lý */}
-        <Link
-          href="/admin/khieu-nai"
-          className="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-xs flex items-center gap-3.5 hover:border-slate-300 transition-all block group"
-        >
-          <div className="w-10 h-10 rounded-lg bg-slate-100 text-slate-700 border border-slate-200/80 flex items-center justify-center shrink-0 group-hover:bg-slate-200/60 transition-colors">
-            <ShieldAlert className="w-5 h-5" />
-          </div>
-          <div className="flex-1 min-w-0">
-            <p className="text-xs text-slate-500 font-medium">Khiếu nại chờ xử lý</p>
-            <p className="text-xl sm:text-2xl font-bold text-slate-900">{(stats?.pendingReports || 0).toLocaleString("vi-VN")}</p>
-            <span className="text-[11px] font-medium text-slate-500">
-              Đã giải quyết: {(stats?.resolvedReports || 0).toLocaleString("vi-VN")} vụ
-            </span>
-          </div>
-        </Link>
-
-        {/* Thẻ 4: Thành viên */}
-        <Link
-          href="/admin/nguoi-dung"
-          className="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-xs flex items-center gap-3.5 hover:border-slate-300 transition-all block group"
-        >
-          <div className="w-10 h-10 rounded-lg bg-slate-100 text-slate-700 border border-slate-200/80 flex items-center justify-center shrink-0 group-hover:bg-slate-200/60 transition-colors">
-            <Users className="w-5 h-5" />
-          </div>
-          <div className="flex-1 min-w-0">
-            <p className="text-xs text-slate-500 font-medium">Thành viên hệ thống</p>
-            <p className="text-xl sm:text-2xl font-bold text-slate-900">{(stats?.totalUsers || 0).toLocaleString("vi-VN")}</p>
-            <span className="text-[11px] font-medium text-slate-500">
-              {(stats?.landlordsCount || 0).toLocaleString("vi-VN")} chủ trọ · {(stats?.tenantsCount || 0).toLocaleString("vi-VN")} khách thuê
-            </span>
-          </div>
-        </Link>
+        <KpiCard
+          href={`/admin/tai-chinh?range=${range}&type=REVENUE&status=COMPLETED`}
+          icon={TrendingUp}
+          tone="green"
+          label="Doanh thu dịch vụ"
+          value={formatCurrency(stats?.revenue ?? 0)}
+          scope={scope}
+          hint={`Nạp PayOS: ${formatCurrency(stats?.deposited ?? 0)}`}
+        />
+        <KpiCard
+          href="/admin/tin-dang?status=PUBLISHED"
+          icon={Layers}
+          tone="red"
+          label="Tin đang hiển thị"
+          value={stats?.publishedListings || 0}
+          scope="Hiện tại"
+          hint={`${(stats?.newListings ?? 0).toLocaleString("vi-VN")} tin mới · ${scope.toLowerCase()}`}
+        />
+        <KpiCard
+          href="/admin/khieu-nai?status=PENDING"
+          icon={ShieldAlert}
+          tone="amber"
+          label="Khiếu nại chờ xử lý"
+          value={stats?.pendingReports || 0}
+          scope="Hiện tại"
+          hint={`${(stats?.reportsCreated ?? 0).toLocaleString("vi-VN")} khiếu nại mới · ${scope.toLowerCase()}`}
+        />
+        <KpiCard
+          href={`/admin/nguoi-dung?range=${range}`}
+          icon={Users}
+          tone="blue"
+          label="Thành viên mới"
+          value={stats?.newUsers ?? 0}
+          scope={scope}
+          hint={`Tổng: ${(stats?.totalUsers || 0).toLocaleString("vi-VN")} thành viên`}
+        />
       </div>
 
       {/* 3. KHU VỰC VẬN HÀNH CHÍNH (FEED KHIẾU NẠI & THỐNG KÊ CHI TIẾT) */}
@@ -257,7 +239,7 @@ export default function AdminDashboardPage() {
             {/* Header đồng bộ chuẩn Template Trọ Mate */}
             <div className="border-b border-slate-200 bg-slate-50/70 p-3.5 sm:px-4 flex items-center justify-between">
               <h2 className="text-xs sm:text-sm font-bold text-slate-900">
-                Khiếu nại mới nhất cần xử lý
+                Khiếu nại cần xử lý (ưu tiên trước)
               </h2>
               <Link
                 href="/admin/khieu-nai"
@@ -642,5 +624,13 @@ export default function AdminDashboardPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function AdminDashboardPage() {
+  return (
+    <Suspense fallback={<div className="py-12 text-center text-xs text-slate-400">Đang tải tổng quan hệ thống...</div>}>
+      <AdminDashboardContent />
+    </Suspense>
   );
 }

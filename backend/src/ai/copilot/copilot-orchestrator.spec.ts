@@ -309,3 +309,34 @@ describe('CopilotOrchestrator', () => {
     );
   });
 });
+
+describe('CopilotOrchestrator market valuation', () => {
+  it('adds the market verdict to room cards and to the comparison', async () => {
+    const candidates = [room('a', { rentalPrice: 2.8 * M }), room('b', { rentalPrice: 3.4 * M })];
+    const data = {
+      getSnapshot: vi.fn().mockResolvedValue({
+        candidates,
+        gazetteer: new Gazetteer([{ province: 'TP. Hồ Chí Minh', district: 'Quận Gò Vấp', count: 2 }]),
+        loadedAt: 0,
+      }),
+    };
+    const llm = { extract: vi.fn().mockResolvedValue(null), insight: vi.fn().mockResolvedValue(null), advise: vi.fn().mockResolvedValue(null) };
+    const value = (deltaPct: number, verdict: 'CHEAP' | 'PRICEY') => ({
+      scope: 'DISTRICT_SAME_TYPE', groupLabel: 'phòng trọ ở Quận Gò Vấp', sampleSize: 9, typeAdjusted: false,
+      pricePerM2: 112_000, medianPricePerM2: 127_000, expectedPrice: 3.2 * M, expectedLow: 3 * M, expectedHigh: 3.4 * M,
+      deltaPct, verdict, note: `${verdict === 'CHEAP' ? 'Rẻ hơn' : 'Cao hơn'} ${Math.abs(deltaPct)}% so với mặt bằng phòng trọ ở Quận Gò Vấp`,
+    });
+    const pricing = { marketValueOf: vi.fn((l: ListingCandidate) => (l.id === 'a' ? value(-12, 'CHEAP') : value(16, 'PRICEY'))) };
+    const orchestrator = new CopilotOrchestrator(
+      data as any, llm as any, new ConversationStore(), {} as any, { recordSearch: vi.fn() } as any, pricing as any,
+    );
+
+    const res = await orchestrator.chat({ message: 'phòng ở Gò Vấp dưới 4 triệu' });
+    const cardA = res.suggestedListings?.find((card) => card.id === 'a');
+    expect(cardA).toMatchObject({ marketVerdict: 'CHEAP', marketDeltaPct: -12 });
+    expect(cardA?.marketNote).toContain('Rẻ hơn 12% so với mặt bằng');
+
+    const compared = await orchestrator.chat({ message: 'so sánh phòng 1 và 2', sessionId: res.sessionId });
+    expect(compared.message).toContain('Hời nhất so với mặt bằng khu vực: Phòng 1');
+  });
+});

@@ -84,7 +84,7 @@ function SavedListingsContent() {
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+    <div className="page-container py-6 sm:py-8 space-y-6">
       {/* Header */}
       <div>
         <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
@@ -415,7 +415,7 @@ export default function SavedListingsPage() {
   return (
     <Suspense
       fallback={
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 text-center text-slate-400 text-sm">
+        <div className="page-container py-16 text-center text-slate-400 text-sm">
           Đang tải thông tin...
         </div>
       }

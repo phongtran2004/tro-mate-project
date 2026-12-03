@@ -292,6 +292,18 @@ export function Header() {
                       {/* 2. Danh mục chức năng chính (Chuẩn Batdongsan - Đã loại bỏ dòng Nạp tiền bị trùng với nút + Nạp ở trên) */}
                       <div className="py-1 border-b border-slate-100">
 
+                        {/* Người đi thuê: trang tổng quan riêng (phòng đã xem, lịch hẹn, phản hồi từ chủ trọ) */}
+                        {!isManagementRoute && !user.isLandlord && (
+                          <Link
+                            href="/quan-ly"
+                            onClick={() => setIsUserMenuOpen(false)}
+                            className="flex items-center gap-3 px-4 py-2.5 text-sm font-normal text-slate-800 hover:bg-slate-50 hover:text-slate-900 transition-colors"
+                          >
+                            <Layers className="w-4 h-4 text-slate-500 shrink-0" />
+                            <span>Tổng quan của tôi</span>
+                          </Link>
+                        )}
+
                         {(isManagementRoute || user.isLandlord) && (
                           <>
                             <Link

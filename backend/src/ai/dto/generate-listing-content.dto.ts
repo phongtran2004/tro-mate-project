@@ -1,7 +1,8 @@
-import { IsArray, IsIn, IsNumber, IsOptional, IsString } from 'class-validator';
+import { IsArray, IsIn, IsNotEmpty, IsNumber, IsOptional, IsString } from 'class-validator';
 
 export class GenerateListingContentDto {
   @IsString()
+  @IsNotEmpty({ message: 'Cần nhập địa chỉ để AI viết tin' })
   address: string;
 
   @IsOptional()

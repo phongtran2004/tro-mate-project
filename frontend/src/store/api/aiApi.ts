@@ -50,6 +50,14 @@ export interface SuggestedListingItem {
   isVerified?: boolean;
   distanceKm?: number;
   matchNote?: string;
+  distanceFromUserKm?: number;
+  warnings?: string[];
+  /** So với mặt bằng giá/m² của các phòng tương tự (ngưỡng ±10%). */
+  marketVerdict?: 'CHEAP' | 'FAIR' | 'PRICEY';
+  /** Chênh lệch so với mặt bằng, theo phần trăm (âm là rẻ hơn). */
+  marketDeltaPct?: number;
+  /** Câu giải thích đầy đủ (nhóm so sánh, giá/m², số tin). */
+  marketNote?: string;
 }
 
 export interface CopilotChatResponse {
@@ -63,6 +71,7 @@ export interface CopilotChatResponse {
   appliedFilters?: string[];
   matchLevel?: 'EXACT' | 'PARTIAL' | 'NONE';
   understoodBy?: 'LLM' | 'RULES';
+  confidence?: { score: number; label: 'Cao' | 'Trung bình' | 'Thấp'; reason: string };
 }
 
 export interface ListingAnswer {

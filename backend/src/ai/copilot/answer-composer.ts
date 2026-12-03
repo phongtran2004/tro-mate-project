@@ -1,3 +1,4 @@
+import { MarketValue } from '../../discovery/pricing/market-value';
 import { SearchSlots } from './copilot.types';
 import { InsightRoom } from './copilot-llm.service';
 import { ListingCandidate, MatchedListing, MatchReport } from './listing-matcher';
@@ -29,7 +30,7 @@ function shortTitle(title: string): string {
   return clean.length > 64 ? `${clean.slice(0, 61).trimEnd()}...` : clean;
 }
 
-function roomLine(index: number, item: MatchedListing): string {
+export function roomLine(index: number, item: MatchedListing): string {
   const l = item.listing;
   const parts = [`${formatVnd(l.rentalPrice)}/tháng`, `${l.area} m²`, l.district];
   if (item.distanceKm !== undefined) parts.push(`cách ${formatKm(item.distanceKm)}`);
@@ -205,11 +206,21 @@ function listingFacts(l: ListingCandidate): string[] {
   ];
 }
 
+/** Một dòng giá/m² so với mặt bằng nhóm tham chiếu, ví dụ "128 nghìn/m² (mặt bằng studio ở Quận Gò Vấp: 145 nghìn/m², rẻ hơn 12%)". */
+function marketFact(market: MarketValue): string {
+  const position =
+    market.verdict === 'FAIR'
+      ? 'ngang mặt bằng'
+      : `${market.verdict === 'CHEAP' ? 'rẻ hơn' : 'cao hơn'} ${Math.abs(market.deltaPct)}%`;
+  return `- Giá/m²: ${formatVnd(market.pricePerM2)}/m² (mặt bằng ${market.groupLabel}: ${formatVnd(market.medianPricePerM2)}/m², ${position})`;
+}
+
 /** Bảng so sánh xác định giữa các phòng, kèm kết luận tính trực tiếp từ dữ liệu. */
-export function composeComparison(items: Array<{ index: number; listing: ListingCandidate }>): string {
+export function composeComparison(items: Array<{ index: number; listing: ListingCandidate; market?: MarketValue }>): string {
   const lines: string[] = ['### So sánh các phòng'];
-  for (const { index, listing } of items) {
+  for (const { index, listing, market } of items) {
     lines.push('', `**Phòng ${index} - ${shortTitle(listing.title)}**`, ...listingFacts(listing));
+    if (market) lines.push(marketFact(market));
   }
 
   const by = <T>(score: (l: ListingCandidate) => T, better: (a: T, b: T) => boolean) => {
@@ -237,7 +248,31 @@ export function composeComparison(items: Array<{ index: number; listing: Listing
   if (largest) verdict.push(`- Rộng nhất: Phòng ${largest.index} (${largest.listing.area} m²)`);
   if (perM2) verdict.push(`- Giá mỗi m² thấp nhất: Phòng ${perM2.index} (${formatVnd(Math.round(perM2.listing.rentalPrice / Math.max(perM2.listing.area, 1)))}/m²)`);
   if (richest) verdict.push(`- Nhiều tiện ích nhất: Phòng ${richest.index} (${richest.listing.amenityNames.length} tiện ích)`);
+  const bestDeal = bestMarketDeal(items);
+  if (bestDeal) {
+    const { deltaPct, verdict: position, groupLabel } = bestDeal.market;
+    if (position === 'PRICEY') {
+      // Không gọi là "hời" khi mọi phòng đều đắt hơn mặt bằng
+      verdict.push(`- Các phòng đều cao hơn mặt bằng; gần mặt bằng nhất: Phòng ${bestDeal.index} (cao hơn ${deltaPct}% so với mặt bằng ${groupLabel})`);
+    } else {
+      const relation = position === 'CHEAP' ? `rẻ hơn ${Math.abs(deltaPct)}% so với` : 'ngang';
+      verdict.push(`- Hời nhất so với mặt bằng khu vực: Phòng ${bestDeal.index} (${relation} mặt bằng ${groupLabel})`);
+    }
+  }
   if (verdict.length) lines.push('', '**Kết luận từ dữ liệu:**', ...verdict);
   lines.push('', 'Tiện ích lấy theo thông tin chủ trọ khai báo; bạn nên xem phòng trực tiếp trước khi quyết định.');
   return lines.join('\n');
+}
+
+/**
+ * Phòng có giá thấp nhất so với mặt bằng của chính nó (mỗi phòng so với nhóm tham chiếu riêng, nên
+ * phòng rẻ nhất về tổng giá chưa chắc là phòng hời nhất). Chỉ kết luận khi ít nhất hai phòng có nhận
+ * định giá và không có hai phòng bằng điểm.
+ */
+function bestMarketDeal<T extends { market?: MarketValue }>(items: T[]): (T & { market: MarketValue }) | undefined {
+  const priced = items
+    .filter((item): item is T & { market: MarketValue } => Boolean(item.market))
+    .sort((a, b) => a.market.deltaPct - b.market.deltaPct);
+  if (priced.length < 2 || priced[0].market.deltaPct === priced[1].market.deltaPct) return undefined;
+  return priced[0];
 }

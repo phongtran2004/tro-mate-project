@@ -35,6 +35,13 @@ interface Step3Props {
   errors: FormErrors;
 }
 
+const ROOM_CATEGORY_LABEL: Record<string, string> = {
+  PHONG_TRO: "Phòng trọ",
+  CAN_HO_MINI: "Căn hộ mini / Studio",
+  KTX_SLEEPBOX: "Ký túc xá / Sleepbox",
+  O_GHEP: "Phòng ở ghép",
+};
+
 export const Step3ContentMedia: React.FC<Step3Props> = ({
   formData,
   onChange,
@@ -54,12 +61,13 @@ export const Step3ContentMedia: React.FC<Step3Props> = ({
     return parts.length > 0 ? parts.join(", ") : "Khu vực trung tâm";
   }, [formData.street, formData.ward, formData.district, formData.province]);
 
+  // Chỉ gửi cho AI những gì chủ trọ đã nhập: ô trống thì để trống, không điền số giả (AI sẽ viết sai vào tin)
   const aiInitialData = {
     address: cleanAddress,
-    area: formData.area || 25,
-    bedrooms: 1,
-    bathrooms: 1,
-    price: formatPrice(formData.monthlyPrice, true),
+    area: formData.area > 0 ? formData.area : undefined,
+    price: formData.monthlyPrice > 0 ? formatPrice(formData.monthlyPrice, true) : undefined,
+    roomType: ROOM_CATEGORY_LABEL[formData.category],
+    amenities: formData.amenities,
   };
 
   const handleApplyAI = (generatedTitle: string, generatedDescription: string) => {

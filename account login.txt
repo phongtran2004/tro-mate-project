@@ -87,8 +87,13 @@ Các dữ liệu có yếu tố thời gian được tạo bằng lệnh sau, ch
 - Mọi mốc thời gian tính theo LÚC CHẠY LỆNH: lịch hẹn "ngày mai", tin "mới đăng hôm qua", tin "sắp hết hạn".
   => Chạy lại lệnh này trong ngày demo (hoặc tối hôm trước) để dữ liệu luôn đúng thời điểm.
 - Chạy lại nhiều lần cho cùng một kết quả. Lệnh XÓA rồi tạo lại: khách liên hệ, lịch hẹn, hành vi xem tin,
-  lượt tìm kiếm, tin đã lưu, khiếu nại, thông báo, hỏi đáp, lịch sử kiểm duyệt. Không đụng tới tài khoản,
-  ví, giao dịch tiền, dãy trọ, phòng.
+  lượt tìm kiếm, tin đã lưu, khiếu nại, thông báo, hỏi đáp, lịch sử kiểm duyệt, lịch sử đẩy tin.
+  Về tiền: chỉ xóa và tạo lại các dòng do chính lệnh này tạo (giao dịch có mã bắt đầu bằng DEMO-, gói VIP,
+  gói hội viên, voucher mẫu). Giao dịch thật, số dư ví, dãy trọ, phòng giữ nguyên.
+- Lần chạy đầu mở lại một phần tin hết hạn ở TP.HCM, Hà Nội, Đà Nẵng, Bình Dương, Cần Thơ (toàn bộ ở Gò Vấp)
+  để các thành phố lớn có đủ tin khi demo tìm phòng. Hiện có khoảng 400 tin đang hiển thị, 80 tin ở TP.HCM.
+- Tin "đang đẩy Spotlight" chỉ kéo dài 60 phút kể từ lúc chạy lệnh, nên muốn demo phần này thì chạy lệnh
+  trong vòng 1 giờ trước buổi demo.
 - Nếu cơ sở dữ liệu trống, chạy `npx prisma db seed` trước rồi mới chạy lệnh trên.
 
 Sau khi chạy, hai tài khoản chính có sẵn:
@@ -101,7 +106,9 @@ Sau khi chạy, hai tài khoản chính có sẵn:
   + Bảng "Câu hỏi của khách": 4 chủ đề đang chờ (thú cưng có 3 người hỏi, mức độ yên tĩnh, đối tượng thuê,
     1 câu hỏi riêng). Một dãy trọ đã có câu trả lời dùng chung cho mọi phòng.
   + Khách liên hệ ở mọi bước: mới, đã liên hệ, đã hẹn, đã thuê, từ chối; có lịch đã xác nhận sắp tới.
-  + Thông báo: hỏi còn phòng, tin tạm ẩn, câu hỏi của khách, nhắc lịch, kết quả kiểm duyệt.
+  + Thông báo: hỏi còn phòng, tin tạm ẩn, câu hỏi của khách, nhắc lịch, kết quả kiểm duyệt, đẩy tin.
+  + Hội viên VIP Pro đang hiệu lực (trước đó dùng gói Cơ Bản rồi nâng cấp), có 1 voucher 50.000đ chưa dùng.
+  + Mỗi tin VIP đang chạy có lượt mua gói tương ứng; lịch sử nạp tiền, mua gói, đẩy tin trong mục ví.
 
 - NGƯỜI THUÊ 0923456789:
   + Lịch sử xem và lưu tin quanh Quận Gò Vấp (gần ĐH Công nghiệp) => mục gợi ý trên trang chủ dựa theo hành vi.
@@ -112,6 +119,11 @@ Sau khi chạy, hai tài khoản chính có sẵn:
 - QUẢN TRỊ VIÊN 0901234567:
   + Hàng chờ duyệt có lý do từng tin (nghi trùng, giá thấp bất thường, mô tả quá ngắn, AI chưa kiểm được).
   + 24 khiếu nại: 14 đang chờ với nhiều mức ưu tiên (một tin bị 3 người báo lừa cọc), 6 đã xử lý, 4 bị bác.
+  + Xác thực tin: khoảng 17 hồ sơ chờ duyệt (có ghi chú giấy tờ), 11 hồ sơ bị trả về kèm lý do.
+  + Tài chính: hơn 380 giao dịch mẫu đủ loại và trạng thái (nạp thành công / đang chờ / thất bại, mua gói VIP,
+    hội viên, đẩy tin, hoàn tiền, rút tiền thành công / thất bại / đã hoàn), trải trong khoảng 3 tháng.
+  + Người dùng: 2 tài khoản bị khóa (0990000001, 0990000002) và 1 tài khoản tạm ngưng (0990000003),
+    mật khẩu User@123456, để thử màn hình quản lý người dùng và chặn đăng nhập.
 
 Lưu ý: theo thời gian, hệ thống tự hỏi còn phòng (sau 14 ngày) rồi tạm ẩn tin không được trả lời (thêm 3 ngày),
 và tự hủy lịch chờ xác nhận đã quá giờ. Đó là hành vi đúng của hệ thống; chạy lại lệnh trên để làm mới.

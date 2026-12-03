@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { composeComparison, composeSearchAnswer, isGroundedInsight, selectShown } from './answer-composer';
+import { MarketValue } from '../../discovery/pricing/market-value';
 import { ConversationState, EMPTY_SLOTS, SearchSlots } from './copilot.types';
 import { Gazetteer, placeKey, resolveLandmark } from './gazetteer';
 import { findKnowledge } from './knowledge-base';
@@ -358,6 +359,31 @@ describe('answer composer', () => {
     ]);
     expect(text).toContain('Rẻ nhất: Phòng 1');
     expect(text).toContain('Rộng nhất: Phòng 2');
+  });
+
+  it('compares each room with its own area price per m² and names the best deal', () => {
+    const market = (deltaPct: number, verdict: MarketValue['verdict'], groupLabel: string, pricePerM2: number, medianPricePerM2: number): MarketValue => ({
+      scope: 'DISTRICT_SAME_TYPE', groupLabel, sampleSize: 9, typeAdjusted: false, pricePerM2, medianPricePerM2,
+      expectedPrice: 0, expectedLow: 0, expectedHigh: 0, deltaPct, verdict, note: '',
+    });
+    const text = composeComparison([
+      { index: 1, listing: pool[0], market: market(4, 'FAIR', 'phòng trọ ở Quận Gò Vấp', 104_000, 100_000) },
+      { index: 2, listing: pool[1], market: market(-12, 'CHEAP', 'studio ở Quận Gò Vấp', 128_000, 145_000) },
+    ]);
+    expect(text).toContain('- Giá/m²: 128 nghìn/m² (mặt bằng studio ở Quận Gò Vấp: 145 nghìn/m², rẻ hơn 12%)');
+    expect(text).toContain('- Giá/m²: 104 nghìn/m² (mặt bằng phòng trọ ở Quận Gò Vấp: 100 nghìn/m², ngang mặt bằng)');
+    expect(text).toContain('Hời nhất so với mặt bằng khu vực: Phòng 2 (rẻ hơn 12% so với mặt bằng studio ở Quận Gò Vấp)');
+
+    // Mọi phòng đều đắt hơn mặt bằng: không gọi phòng nào là "hời"
+    const pricey = composeComparison([
+      { index: 1, listing: pool[0], market: market(15, 'PRICEY', 'phòng trọ ở Quận Gò Vấp', 115_000, 100_000) },
+      { index: 2, listing: pool[1], market: market(30, 'PRICEY', 'studio ở Quận Gò Vấp', 190_000, 145_000) },
+    ]);
+    expect(pricey).not.toContain('Hời nhất');
+    expect(pricey).toContain('gần mặt bằng nhất: Phòng 1 (cao hơn 15%');
+
+    // Không có nhận định giá thì không có kết luận về mặt bằng
+    expect(composeComparison([{ index: 1, listing: pool[0] }, { index: 2, listing: pool[1] }])).not.toContain('mặt bằng');
   });
 });
 

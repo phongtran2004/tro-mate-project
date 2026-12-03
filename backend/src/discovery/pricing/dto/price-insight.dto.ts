@@ -21,6 +21,15 @@ export class DraftPriceInsightQueryDto {
   @MaxLength(100)
   district!: string;
 
+  /** Diện tích (m²). Có diện tích thì so theo giá/m², thiếu thì so tổng giá thuê. */
+  @ApiPropertyOptional({ example: 25 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(1)
+  @Max(1000)
+  area?: number;
+
   @ApiPropertyOptional({ enum: RoomType })
   @IsOptional()
   @IsEnum(RoomType)

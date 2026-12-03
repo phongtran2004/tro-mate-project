@@ -69,7 +69,7 @@ export function FeaturedListings({ activeCategory = "ALL" }: FeaturedListingsPro
     : `${total} tin đang hiển thị, tin nổi bật và tin mới đăng được xếp trước`;
 
   return (
-    <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
+    <section className="page-container py-8 sm:py-10">
       <div className="mb-6">
         <h2 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">{title}</h2>
         {!showSkeleton && <p className="text-xs sm:text-sm text-slate-500 mt-0.5">{subtitle}</p>}

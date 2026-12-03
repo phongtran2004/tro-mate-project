@@ -1,53 +1,97 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { Suspense, useState } from "react";
 import {
   CreditCard,
   ArrowDownLeft,
-  ArrowUpRight,
   Search,
-  CheckCircle2,
-  Clock,
-  XCircle,
   TrendingUp,
   ChevronLeft,
   ChevronRight,
-  Filter,
   Wallet,
   Building2,
   QrCode,
+  X,
 } from "lucide-react";
 import { formatCurrency, cn } from "@/lib/utils";
 import {
   useGetAdminTransactionsQuery,
   useGetAdminStatsQuery,
 } from "@/store/api/adminApi";
+import { KpiCard } from "@/components/dashboard/KpiCard";
+import { RangeFilter } from "@/components/dashboard/RangeFilter";
+import { useQueryFilters } from "@/hooks/useQueryFilters";
+import { parseRange, rangeLabel, RangeKey } from "@/lib/dateRange";
 
-export default function AdminFinancePage() {
-  const [typeFilter, setTypeFilter] = useState<string>("ALL");
-  const [statusFilter, setStatusFilter] = useState<string>("ALL");
-  const [searchTerm, setSearchTerm] = useState<string>("" );
-  const [page, setPage] = useState<number>(1);
+const TYPE_TABS = [
+  { key: "ALL", label: "Tất cả giao dịch" },
+  { key: "REVENUE", label: "Doanh thu dịch vụ" },
+  { key: "DEPOSIT", label: "Nạp tiền vào ví" },
+  { key: "WITHDRAWAL", label: "Rút tiền về ngân hàng" },
+  { key: "LISTING_PACKAGE_PAYMENT", label: "Thanh toán gói VIP" },
+  { key: "MEMBERSHIP_PAYMENT", label: "Thanh toán gói Hội viên" },
+];
 
-  const { data: stats } = useGetAdminStatsQuery();
+const STATUS_OPTIONS = [
+  { key: "ALL", label: "Mọi trạng thái" },
+  { key: "COMPLETED", label: "Thành công" },
+  { key: "PENDING", label: "Chờ xử lý" },
+  { key: "FAILED", label: "Thất bại" },
+];
+
+const CHIP_CLASS =
+  "inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 py-0.5 font-semibold text-slate-700 hover:border-red-200 hover:text-[#e03c31] cursor-pointer";
+
+function AdminFinanceContent() {
+  // Khoảng thời gian, loại và trạng thái nằm trên URL để thẻ ở trang tổng quan mở đúng danh sách đã lọc
+  const filters = useQueryFilters();
+  const range = parseRange(filters.get("range"), "all");
+  const typeParam = filters.get("type");
+  const typeFilter = TYPE_TABS.some((t) => t.key === typeParam) ? (typeParam as string) : "ALL";
+  const statusParam = filters.get("status");
+  const statusFilter = STATUS_OPTIONS.some((s) => s.key === statusParam) ? (statusParam as string) : "ALL";
+  const [searchTerm, setSearchTerm] = useState<string>("");
+
+  // Đổi bộ lọc thì quay về trang 1 (không cần effect: số trang gắn với bộ lọc hiện tại)
+  const filterKey = `${range}|${typeFilter}|${statusFilter}|${searchTerm}`;
+  const [pageState, setPageState] = useState<{ key: string; page: number }>({ key: filterKey, page: 1 });
+  const page = pageState.key === filterKey ? pageState.page : 1;
+  const setPage = (next: number) => setPageState({ key: filterKey, page: Math.max(1, next) });
+
+  const scope = rangeLabel(range);
+  const setRange = (next: RangeKey) => filters.set({ range: next === "all" ? null : next });
+  const setType = (next: string) => filters.set({ type: next === "ALL" ? null : next });
+  const setStatus = (next: string) => filters.set({ status: next === "ALL" ? null : next });
+
+  const { data: stats } = useGetAdminStatsQuery({ range });
   const { data, isLoading } = useGetAdminTransactionsQuery({
     page,
     limit: 15,
     type: typeFilter === "ALL" ? undefined : typeFilter,
     status: statusFilter === "ALL" ? undefined : statusFilter,
     search: searchTerm || undefined,
+    range,
   });
 
-  const typeTabs = [
-    { key: "ALL", label: "Tất cả giao dịch" },
-    { key: "DEPOSIT", label: "Nạp tiền vào ví" },
-    { key: "WITHDRAWAL", label: "Rút tiền về ngân hàng" },
-    { key: "LISTING_PACKAGE_PAYMENT", label: "Thanh toán gói VIP" },
-    { key: "MEMBERSHIP_PAYMENT", label: "Thanh toán gói Hội viên" },
-  ];
+  const buildHref = (type: string, status: string) => {
+    const q = new URLSearchParams();
+    if (range !== "all") q.set("range", range);
+    if (type !== "ALL") q.set("type", type);
+    if (status !== "ALL") q.set("status", status);
+    const query = q.toString();
+    return query ? `/admin/tai-chinh?${query}` : "/admin/tai-chinh";
+  };
+
+  const typeLabel = TYPE_TABS.find((t) => t.key === typeFilter)?.label ?? "Tất cả giao dịch";
+  const statusLabel = STATUS_OPTIONS.find((s) => s.key === statusFilter)?.label ?? "Mọi trạng thái";
+  const hasFilter = range !== "all" || typeFilter !== "ALL" || statusFilter !== "ALL" || !!searchTerm;
+  const clearAll = () => {
+    setSearchTerm("");
+    filters.set({ range: null, type: null, status: null });
+  };
 
   return (
-    <div className="space-y-4 max-w-7xl mx-auto">
+    <div className="space-y-4 app-container">
       {/* Header đồng bộ */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
@@ -60,56 +104,48 @@ export default function AdminFinancePage() {
         </div>
       </div>
 
-      {/* 3 Metric Cards - Đồng bộ layout /quan-ly */}
+      {/* Bộ lọc thời gian: áp cho CẢ 3 thẻ và danh sách giao dịch bên dưới */}
+      <RangeFilter value={range} onChange={setRange} />
+
+      {/* 3 thẻ chỉ số - bấm để lọc danh sách đúng con số trên thẻ */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        {/* Card 1: Tổng tiền nạp */}
-        <div className="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-xs flex items-center gap-3.5">
-          <div className="w-10 h-10 rounded-lg bg-slate-100 text-slate-700 border border-slate-200/80 flex items-center justify-center shrink-0">
-            <ArrowDownLeft className="w-5 h-5" />
-          </div>
-          <div>
-            <p className="text-xs text-slate-500 font-medium">Tổng tiền nạp vào sàn</p>
-            <p className="text-xl sm:text-2xl font-bold text-slate-900">{formatCurrency(stats?.totalDeposited || 0)}</p>
-            <span className="text-[10px] font-medium text-slate-400">Qua cổng PayOS Napas 24/7</span>
-          </div>
-        </div>
-
-        {/* Card 2: Doanh thu VIP */}
-        <div className="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-xs flex items-center gap-3.5">
-          <div className="w-10 h-10 rounded-lg bg-slate-100 text-slate-700 border border-slate-200/80 flex items-center justify-center shrink-0">
-            <TrendingUp className="w-5 h-5" />
-          </div>
-          <div>
-            <p className="text-xs text-slate-500 font-medium">Doanh thu Gói VIP</p>
-            <p className="text-xl sm:text-2xl font-bold text-slate-900">{formatCurrency(stats?.totalRevenue || 0)}</p>
-            <span className="text-[10px] font-medium text-slate-400">Doanh thu tiêu thụ ví nội bộ</span>
-          </div>
-        </div>
-
-        {/* Card 3: Tổng giao dịch */}
-        <div className="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-xs flex items-center gap-3.5">
-          <div className="w-10 h-10 rounded-lg bg-slate-100 text-slate-700 border border-slate-200/80 flex items-center justify-center shrink-0">
-            <CreditCard className="w-5 h-5" />
-          </div>
-          <div>
-            <p className="text-xs text-slate-500 font-medium">Tổng giao dịch ghi nhận</p>
-            <p className="text-xl sm:text-2xl font-bold text-slate-900">{data?.total || 0}</p>
-            <span className="text-[10px] font-medium text-slate-400">Trên toàn bộ hệ thống</span>
-          </div>
-        </div>
+        <KpiCard
+          href={buildHref("DEPOSIT", "COMPLETED")}
+          icon={ArrowDownLeft}
+          tone="blue"
+          label="Tiền nạp vào sàn"
+          value={formatCurrency(stats?.deposited ?? 0)}
+          scope={scope}
+          hint="Nạp PayOS thành công"
+        />
+        <KpiCard
+          href={buildHref("REVENUE", "COMPLETED")}
+          icon={TrendingUp}
+          tone="green"
+          label="Doanh thu dịch vụ"
+          value={formatCurrency(stats?.revenue ?? 0)}
+          scope={scope}
+          hint="Gói Hội viên + gói VIP, thành công"
+        />
+        <KpiCard
+          href={buildHref(typeFilter, statusFilter)}
+          icon={CreditCard}
+          tone="purple"
+          label="Giao dịch khớp bộ lọc"
+          value={data?.total ?? 0}
+          scope={scope}
+          hint={`${typeLabel} · ${statusLabel}`}
+        />
       </div>
 
       {/* Tabs & Search Filter Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         {/* Type Tabs */}
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs">
-          {typeTabs.map((tab) => (
+          {TYPE_TABS.map((tab) => (
             <button
               key={tab.key}
-              onClick={() => {
-                setTypeFilter(tab.key);
-                setPage(1);
-              }}
+              onClick={() => setType(tab.key)}
               className={`px-3 py-1.5 rounded-md font-semibold whitespace-nowrap transition-colors cursor-pointer ${
                 typeFilter === tab.key
                   ? "bg-slate-900 text-white"
@@ -129,28 +165,51 @@ export default function AdminFinancePage() {
               type="text"
               placeholder="Mã GD, người dùng..."
               value={searchTerm}
-              onChange={(e) => {
-                setSearchTerm(e.target.value);
-                setPage(1);
-              }}
+              onChange={(e) => setSearchTerm(e.target.value)}
               className="w-full pl-10 pr-3 py-2 bg-white text-xs sm:text-sm rounded-lg border border-slate-300 focus:border-[#e03c31] focus:ring-1 focus:ring-red-200 outline-none"
             />
           </div>
 
           <select
             value={statusFilter}
-            onChange={(e) => {
-              setStatusFilter(e.target.value);
-              setPage(1);
-            }}
+            onChange={(e) => setStatus(e.target.value)}
             className="px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs sm:text-sm text-slate-700 outline-none focus:border-[#e03c31] focus:ring-1 focus:ring-red-200"
           >
-            <option value="ALL">Mọi trạng thái</option>
-            <option value="COMPLETED">Thành công</option>
-            <option value="PENDING">Chờ xử lý</option>
-            <option value="FAILED">Thất bại</option>
+            {STATUS_OPTIONS.map((option) => (
+              <option key={option.key} value={option.key}>
+                {option.label}
+              </option>
+            ))}
           </select>
         </div>
+      </div>
+
+      {/* Bộ lọc đang áp dụng + tổng tiền của TOÀN BỘ giao dịch khớp bộ lọc (để đối chiếu với thẻ) */}
+      <div className="flex flex-wrap items-center gap-2 text-xs">
+        <span className="text-slate-500">
+          <strong className="text-slate-900">{(data?.total ?? 0).toLocaleString("vi-VN")}</strong> giao dịch · tổng tiền{" "}
+          <strong className="text-slate-900">{formatCurrency(data?.totalAmount ?? 0)}</strong>
+        </span>
+        {range !== "all" && (
+          <button type="button" onClick={() => setRange("all")} className={CHIP_CLASS} title="Bỏ lọc thời gian">
+            {scope} <X className="w-3 h-3" />
+          </button>
+        )}
+        {typeFilter !== "ALL" && (
+          <button type="button" onClick={() => setType("ALL")} className={CHIP_CLASS} title="Bỏ lọc loại giao dịch">
+            {typeLabel} <X className="w-3 h-3" />
+          </button>
+        )}
+        {statusFilter !== "ALL" && (
+          <button type="button" onClick={() => setStatus("ALL")} className={CHIP_CLASS} title="Bỏ lọc trạng thái">
+            {statusLabel} <X className="w-3 h-3" />
+          </button>
+        )}
+        {hasFilter && (
+          <button type="button" onClick={clearAll} className="font-semibold text-[#e03c31] hover:underline cursor-pointer">
+            Xóa bộ lọc
+          </button>
+        )}
       </div>
 
       {/* Transactions Table */}
@@ -301,14 +360,14 @@ export default function AdminFinancePage() {
             </div>
             <div className="flex items-center gap-1.5">
               <button
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                onClick={() => setPage(page - 1)}
                 disabled={!data.hasPrev}
                 className="p-1.5 rounded-lg border border-slate-200 disabled:opacity-40 hover:bg-slate-50 cursor-pointer"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
               <button
-                onClick={() => setPage((p) => p + 1)}
+                onClick={() => setPage(page + 1)}
                 disabled={!data.hasNext}
                 className="p-1.5 rounded-lg border border-slate-200 disabled:opacity-40 hover:bg-slate-50 cursor-pointer"
               >
@@ -319,5 +378,13 @@ export default function AdminFinancePage() {
         )}
       </div>
     </div>
+  );
+}
+
+export default function AdminFinancePage() {
+  return (
+    <Suspense fallback={<div className="py-12 text-center text-xs text-slate-400">Đang tải dữ liệu tài chính...</div>}>
+      <AdminFinanceContent />
+    </Suspense>
   );
 }

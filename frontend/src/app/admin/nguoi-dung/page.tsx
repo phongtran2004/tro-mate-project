@@ -13,7 +13,11 @@ import {
   ChevronRight,
   ShieldAlert,
   UserCheck,
+  X,
 } from "lucide-react";
+import { RangeFilter } from "@/components/dashboard/RangeFilter";
+import { useQueryFilters } from "@/hooks/useQueryFilters";
+import { parseRange, rangeLabel, RangeKey } from "@/lib/dateRange";
 import { formatCurrency, cn } from "@/lib/utils";
 import {
   useGetAdminUsersQuery,
@@ -58,13 +62,23 @@ function AdminUsersContent() {
     }
   }, [searchParams]);
 
-  const { data: stats, refetch: refetchStats } = useGetAdminStatsQuery();
+  // Lọc theo ngày đăng ký (?range=): thẻ "Thành viên mới" ở trang tổng quan mở trang này với đúng khoảng của thẻ
+  const filters = useQueryFilters();
+  const range = parseRange(filters.get("range"), "all");
+  const isRanged = range !== "all";
+  const setRange = (next: RangeKey) => {
+    filters.set({ range: next === "all" ? null : next });
+    setPage(1);
+  };
+
+  const { data: stats, refetch: refetchStats } = useGetAdminStatsQuery({ range });
 
   const { data, isLoading, refetch: refetchUsers } = useGetAdminUsersQuery({
     page,
     limit: pageSize,
     userType: activeTab === "ALL" ? undefined : activeTab,
     search: searchTerm || undefined,
+    range,
   });
 
   const [updateUserStatus, { isLoading: isUpdating }] = useUpdateAdminUserStatusMutation();
@@ -89,11 +103,12 @@ function AdminUsersContent() {
     }
   };
 
-  const totalUsers = stats?.totalUsers || data?.total || 0;
-  const landlordsCount = stats?.landlordsCount || 0;
-  const tenantsCount = stats?.tenantsCount || 0;
-  const adminsCount = stats?.adminsCount || 0;
-  const lockedCount = stats?.lockedUsersCount || 0;
+  // Khi đang lọc theo khoảng, số trên mỗi tab là số thành viên ĐĂNG KÝ trong khoảng (khớp số dòng của tab đó)
+  const totalUsers = isRanged ? stats?.newUsers ?? 0 : stats?.totalUsers || data?.total || 0;
+  const landlordsCount = (isRanged ? stats?.newLandlords : stats?.landlordsCount) || 0;
+  const tenantsCount = (isRanged ? stats?.newTenants : stats?.tenantsCount) || 0;
+  const adminsCount = (isRanged ? stats?.newAdmins : stats?.adminsCount) || 0;
+  const lockedCount = (isRanged ? stats?.newLockedUsers : stats?.lockedUsersCount) || 0;
 
   const userTabs = [
     { id: "ALL", label: "Tất cả thành viên", count: totalUsers },
@@ -108,7 +123,7 @@ function AdminUsersContent() {
   const endItem = data ? Math.min(data.page * data.limit, data.total) : 0;
 
   return (
-    <div className="space-y-4 max-w-7xl mx-auto pb-12">
+    <div className="space-y-4 app-container pb-12">
       {/* Header đồng bộ */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
@@ -121,8 +136,25 @@ function AdminUsersContent() {
         </div>
 
         <div className="text-xs text-slate-500 font-medium">
-          Tổng số: <strong className="text-slate-900 font-bold text-sm">{totalUsers}</strong> thành viên
+          {isRanged ? "Đăng ký mới" : "Tổng số"}:{" "}
+          <strong className="text-slate-900 font-bold text-sm">{totalUsers}</strong> thành viên
+          {isRanged && ` · ${rangeLabel(range).toLowerCase()}`}
         </div>
+      </div>
+
+      {/* Bộ lọc ngày đăng ký */}
+      <div className="flex flex-wrap items-center gap-2">
+        <RangeFilter value={range} onChange={setRange} />
+        {isRanged && (
+          <button
+            type="button"
+            onClick={() => setRange("all")}
+            className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-xs font-semibold text-slate-700 hover:border-red-200 hover:text-[#e03c31] cursor-pointer"
+            title="Bỏ lọc ngày đăng ký"
+          >
+            Đăng ký: {rangeLabel(range)} <X className="w-3 h-3" />
+          </button>
+        )}
       </div>
 
       {/* Tabs & Search Bar */}
@@ -228,6 +260,11 @@ function AdminUsersContent() {
                           <div>
                             <div className="text-xs font-bold text-slate-900">{user.fullName}</div>
                             <div className="text-[11px] text-slate-400">{user.email || "Chưa có email"}</div>
+                            {user.createdAt && (
+                              <div className="text-[10px] text-slate-400">
+                                Tham gia {new Date(user.createdAt).toLocaleDateString("vi-VN")}
+                              </div>
+                            )}
                           </div>
                         </div>
                       </td>

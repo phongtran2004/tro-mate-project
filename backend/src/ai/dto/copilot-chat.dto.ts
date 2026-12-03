@@ -89,6 +89,42 @@ export interface SuggestedListingCard {
   distanceKm?: number;
   /** Với phòng gần đúng: điều kiện duy nhất mà phòng không đạt. */
   matchNote?: string;
+  /** Khoảng cách từ vị trí hiện tại của người dùng (km), khi có toạ độ. */
+  distanceFromUserKm?: number;
+  /** Cảnh báo hiển thị ngay dưới thẻ phòng, ví dụ phòng cách xa vị trí hiện tại. */
+  warnings?: string[];
+  /** So với mặt bằng giá/m² của các phòng tương tự: CHEAP rẻ hơn, FAIR ngang, PRICEY cao hơn (ngưỡng ±10%). */
+  marketVerdict?: 'CHEAP' | 'FAIR' | 'PRICEY';
+  /** Chênh lệch so với giá kỳ vọng theo mặt bằng, tính bằng phần trăm (âm là rẻ hơn). */
+  marketDeltaPct?: number;
+  /** Câu giải thích đầy đủ, ví dụ "Rẻ hơn 12% so với mặt bằng studio ở Quận Gò Vấp (giá/m² 128k so với 145k, 9 tin)". */
+  marketNote?: string;
+}
+
+export interface AnswerConfidence {
+  /** 0..1 */
+  score: number;
+  label: 'Cao' | 'Trung bình' | 'Thấp';
+  /** Vì sao có mức tin cậy này, nói bằng lời thường. */
+  reason: string;
+}
+
+/** Một bước trợ lý đã tự thực hiện khi xử lý yêu cầu nhiều bước (xem copilot/agent). */
+export interface AgentStep {
+  /** Số thứ tự bước, từ 1. */
+  step: number;
+  /** Tên công cụ trong danh mục, ví dụ "search_rooms". */
+  tool: string;
+  /** Tên bước hiển thị cho người dùng, ví dụ "Tìm phòng". */
+  label: string;
+  /** Khóa biểu tượng để giao diện chọn icon. */
+  icon: string;
+  /** Tóm tắt tham số đã dùng, một dòng. */
+  args: string;
+  /** ok: xong; warning: xong nhưng có điều cần lưu ý; skipped: bỏ qua; error: không thực hiện được. */
+  status: 'ok' | 'warning' | 'skipped' | 'error';
+  /** Kết quả của bước, một dòng. */
+  summary: string;
 }
 
 export interface CopilotChatResponse {
@@ -106,4 +142,8 @@ export interface CopilotChatResponse {
   matchLevel?: 'EXACT' | 'PARTIAL' | 'NONE';
   /** Câu hỏi được hiểu bằng mô hình AI (LLM) hay bằng bộ luật dự phòng (RULES). Phục vụ đo lường. */
   understoodBy?: 'LLM' | 'RULES';
+  /** Mức độ tin cậy của câu trả lời, tính bằng quy tắc minh bạch (xem copilot/confidence.ts). */
+  confidence?: AnswerConfidence;
+  /** Các bước trợ lý đã tự gọi công cụ để hoàn thành yêu cầu nhiều bước, theo đúng thứ tự thực hiện. */
+  agentTrace?: AgentStep[];
 }

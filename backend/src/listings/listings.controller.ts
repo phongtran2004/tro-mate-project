@@ -28,6 +28,8 @@ import { UpgradeListingDto } from './dto/upgrade-listing.dto';
 import { AnswerAvailabilityDto } from './dto/availability.dto';
 import { AvailabilityCheckService } from './availability/availability-check.service';
 import { ListingsService } from './listings.service';
+import { LandlordStatsQueryDto } from './stats/landlord-stats.dto';
+import { LandlordStatsService } from './stats/landlord-stats.service';
 import type { Request } from 'express';
 import { OptionalUserResolver } from '../auth/services/optional-user.resolver';
 import { readVisitorId } from '../discovery/tracking/actor';
@@ -51,6 +53,7 @@ export class ListingsController {
     private readonly recommendations: RecommendationService,
     private readonly priceInsights: PriceInsightService,
     private readonly availability: AvailabilityCheckService,
+    private readonly landlordStats: LandlordStatsService,
   ) {}
 
   @Roles(UserRole.ADMIN)
@@ -91,14 +94,14 @@ export class ListingsController {
   }
   @Public()
   @Get('price-insight')
-  @ApiOperation({ summary: 'So sánh một mức giá dự định đăng với các phòng tương tự trong khu vực' })
+  @ApiOperation({ summary: 'So sánh một mức giá dự định đăng với mặt bằng giá/m² của các phòng tương tự trong khu vực' })
   async draftPriceInsight(@Query() query: DraftPriceInsightQueryDto) {
     return { insight: await this.priceInsights.forDraft(query) };
   }
 
   @Public()
   @Get(':id/price-insight')
-  @ApiOperation({ summary: 'So sánh giá của một tin với các phòng tương tự trong khu vực' })
+  @ApiOperation({ summary: 'So sánh giá của một tin với mặt bằng giá/m² của các phòng tương tự trong khu vực' })
   async priceInsight(@Param() params: IdParamDto) {
     return { insight: await this.priceInsights.forListing(params.id) };
   }
@@ -156,6 +159,12 @@ export class ListingsController {
   @ApiOperation({ summary: 'List listings posted by me' })
   findMine(@CurrentUser('id') userId: string, @Query() query: ListingQueryDto) {
     return this.service.findMine(userId, query);
+  }
+
+  @Get('mine/stats')
+  @ApiOperation({ summary: 'Số liệu trang tổng quan của chủ trọ theo khoảng thời gian (lượt xem, khách mới, lịch hẹn, biểu đồ)' })
+  getMyStats(@CurrentUser('id') userId: string, @Query() query: LandlordStatsQueryDto) {
+    return this.landlordStats.getStats(userId, query.range);
   }
 
   @Get('boost/quota')

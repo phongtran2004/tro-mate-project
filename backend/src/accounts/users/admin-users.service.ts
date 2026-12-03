@@ -3,15 +3,73 @@ import { Prisma } from '@prisma/client';
 import { paginate } from '../../common/interfaces/paginated-result.interface';
 import { rethrowPrismaError } from '../../common/prisma-error.util';
 import { PrismaService } from '../../prisma/prisma.service';
-import { UpdateUserStatusDto, UserQueryDto } from '../dto/account.dto';
+import { UpdateUserStatusDto } from '../dto/account.dto';
+import { adminRangeStart, sinceFilter, type AdminRangeKey } from './admin-range';
+import {
+  AdminTransactionQueryDto,
+  AdminUserQueryDto,
+  REVENUE_PSEUDO_TYPE,
+  REVENUE_TRANSACTION_TYPES,
+} from './dto/admin-query.dto';
+
+const LANDLORD_WHERE: Prisma.UserWhereInput = {
+  role: 'USER',
+  OR: [{ properties: { some: {} } }, { listings: { some: {} } }],
+};
+const TENANT_WHERE: Prisma.UserWhereInput = {
+  role: 'USER',
+  properties: { none: {} },
+  listings: { none: {} },
+};
+const REVENUE_WHERE: Prisma.TransactionWhereInput = {
+  status: 'COMPLETED',
+  type: { in: REVENUE_TRANSACTION_TYPES },
+};
+const DEPOSIT_WHERE: Prisma.TransactionWhereInput = {
+  status: 'COMPLETED',
+  type: 'DEPOSIT',
+};
+
+/** Kết quả count là số; kết quả aggregate là { _sum: { amount: Decimal } }. */
+function toFigure(value: unknown): number {
+  if (typeof value === 'number') return value;
+  const amount = (value as { _sum?: { amount?: unknown } } | null)?._sum?.amount;
+  return Number(amount ?? 0);
+}
+
+/**
+ * Điều kiện lọc danh sách giao dịch admin: loại (kể cả loại gộp REVENUE), trạng thái, từ khóa, khoảng thời gian.
+ * Dùng chung cho cả danh sách lẫn tổng tiền để con số trên thẻ khớp đúng số dòng hiển thị.
+ */
+export function buildAdminTransactionWhere(
+  query: Partial<AdminTransactionQueryDto>,
+  now: Date = new Date(),
+): Prisma.TransactionWhereInput {
+  const where: Prisma.TransactionWhereInput = {
+    ...sinceFilter('createdAt', adminRangeStart(query.range, now)),
+  };
+  if (query.type === REVENUE_PSEUDO_TYPE) where.type = { in: REVENUE_TRANSACTION_TYPES };
+  else if (query.type) where.type = query.type;
+  if (query.status) where.status = query.status;
+  if (query.search) {
+    where.OR = [
+      { referenceCode: { contains: query.search, mode: 'insensitive' } },
+      { wallet: { user: { fullName: { contains: query.search, mode: 'insensitive' } } } },
+      { wallet: { user: { phoneNumber: { number: { contains: query.search } } } } },
+    ];
+  }
+  return where;
+}
 
 @Injectable()
 export class AdminUsersService {
   constructor(private readonly prisma: PrismaService) {}
-  async findAll(query: UserQueryDto) {
+  async findAll(query: AdminUserQueryDto, now: Date = new Date()) {
     const where: Prisma.UserWhereInput = {
       role: query.role,
       status: query.status,
+      // Thẻ "Thành viên mới" mở danh sách này với ?range=, lọc theo ngày đăng ký
+      ...sinceFilter('createdAt', adminRangeStart(query.range, now)),
     };
 
     if (query.userType === 'LANDLORD') {
@@ -81,88 +139,47 @@ export class AdminUsersService {
     );
   }
 
-  async getStats() {
-    const [
-      totalUsers,
-      adminsCount,
-      landlordsCount,
-      tenantsCount,
-      lockedUsersCount,
-      totalListings,
-      pendingListings,
-      publishedListings,
-      hiddenListings,
-      rejectedListings,
-      expiredListings,
-      draftListings,
-      totalReports,
-      pendingReports,
-      resolvedReports,
-      rejectedReports,
-      revenueResult,
-      totalDepositResult,
-      vipDiamondCount,
-      vipGoldCount,
-      vipSilverCount,
-      normalCount,
-      verifiedListings,
-      pendingVerificationsCount,
-      rejectedVerificationsCount,
-      totalDossiersCount,
-    ] = await this.prisma.$transaction([
-      this.prisma.user.count(),
-      this.prisma.user.count({ where: { role: 'ADMIN' } }),
-      this.prisma.user.count({
-        where: {
-          role: 'USER',
-          OR: [{ properties: { some: {} } }, { listings: { some: {} } }],
-        },
+  /**
+   * Số liệu trang tổng quan admin.
+   * - Các trường cũ (totalUsers, totalRevenue, publishedListings...) giữ nguyên ý nghĩa: toàn thời gian / hiện tại.
+   * - Các trường theo khoảng (newUsers, revenue, deposited, newListings, reportsCreated...) tính với createdAt >= mốc
+   *   của ?range= (mặc định all). Trạng thái hiện tại (tin đang hiển thị, khiếu nại chờ, chờ xác thực) không phụ thuộc khoảng.
+   */
+  async getStats(range: AdminRangeKey = 'all', now: Date = new Date()) {
+    const start = adminRangeStart(range, now);
+    const since = sinceFilter('createdAt', start);
+    const p = this.prisma;
+
+    const queries = {
+      // Toàn thời gian / hiện tại (giữ tương thích)
+      totalUsers: p.user.count(),
+      adminsCount: p.user.count({ where: { role: 'ADMIN' } }),
+      landlordsCount: p.user.count({ where: LANDLORD_WHERE }),
+      tenantsCount: p.user.count({ where: TENANT_WHERE }),
+      lockedUsersCount: p.user.count({ where: { status: 'BANNED' } }),
+      totalListings: p.listing.count(),
+      pendingListings: p.listing.count({ where: { status: 'PENDING' } }),
+      publishedListings: p.listing.count({ where: { status: 'PUBLISHED' } }),
+      hiddenListings: p.listing.count({ where: { status: 'HIDDEN' } }),
+      rejectedListings: p.listing.count({ where: { status: 'REJECTED' } }),
+      expiredListings: p.listing.count({ where: { status: 'EXPIRED' } }),
+      draftListings: p.listing.count({ where: { status: 'DRAFT' } }),
+      totalReports: p.report.count(),
+      pendingReports: p.report.count({ where: { status: 'PENDING' } }),
+      resolvedReports: p.report.count({ where: { status: 'RESOLVED' } }),
+      rejectedReports: p.report.count({ where: { status: 'REJECTED' } }),
+      totalRevenue: p.transaction.aggregate({ where: REVENUE_WHERE, _sum: { amount: true } }),
+      totalDeposited: p.transaction.aggregate({ where: DEPOSIT_WHERE, _sum: { amount: true } }),
+      vipDiamondCount: p.listing.count({ where: { vipTier: 'VIP_DIAMOND' } }),
+      vipGoldCount: p.listing.count({ where: { vipTier: 'VIP_GOLD' } }),
+      vipSilverCount: p.listing.count({ where: { vipTier: 'VIP_SILVER' } }),
+      normalCount: p.listing.count({ where: { vipTier: 'NORMAL' } }),
+      verifiedListings: p.listing.count({
+        where: { OR: [{ isVerified: true }, { verificationStatus: 'VERIFIED' }] },
       }),
-      this.prisma.user.count({
-        where: {
-          role: 'USER',
-          properties: { none: {} },
-          listings: { none: {} },
-        },
-      }),
-      this.prisma.user.count({ where: { status: 'BANNED' } }),
-      this.prisma.listing.count(),
-      this.prisma.listing.count({ where: { status: 'PENDING' } }),
-      this.prisma.listing.count({ where: { status: 'PUBLISHED' } }),
-      this.prisma.listing.count({ where: { status: 'HIDDEN' } }),
-      this.prisma.listing.count({ where: { status: 'REJECTED' } }),
-      this.prisma.listing.count({ where: { status: 'EXPIRED' } }),
-      this.prisma.listing.count({ where: { status: 'DRAFT' } }),
-      this.prisma.report.count(),
-      this.prisma.report.count({ where: { status: 'PENDING' } }),
-      this.prisma.report.count({ where: { status: 'RESOLVED' } }),
-      this.prisma.report.count({ where: { status: 'REJECTED' } }),
-      this.prisma.transaction.aggregate({
-        where: {
-          status: 'COMPLETED',
-          type: { in: ['MEMBERSHIP_PAYMENT', 'LISTING_PACKAGE_PAYMENT'] },
-        },
-        _sum: { amount: true },
-      }),
-      this.prisma.transaction.aggregate({
-        where: {
-          status: 'COMPLETED',
-          type: 'DEPOSIT',
-        },
-        _sum: { amount: true },
-      }),
-      this.prisma.listing.count({ where: { vipTier: 'VIP_DIAMOND' } }),
-      this.prisma.listing.count({ where: { vipTier: 'VIP_GOLD' } }),
-      this.prisma.listing.count({ where: { vipTier: 'VIP_SILVER' } }),
-      this.prisma.listing.count({ where: { vipTier: 'NORMAL' } }),
-      this.prisma.listing.count({
-        where: {
-          OR: [{ isVerified: true }, { verificationStatus: 'VERIFIED' }],
-        },
-      }),
-      this.prisma.listing.count({ where: { verificationStatus: 'PENDING' } }),
-      this.prisma.listing.count({ where: { verificationStatus: 'REJECTED' } }),
-      this.prisma.listing.count({
+      pendingVerificationsCount: p.listing.count({ where: { verificationStatus: 'PENDING' } }),
+      rejectedVerificationsCount: p.listing.count({ where: { verificationStatus: 'REJECTED' } }),
+      totalDossiersCount: p.listing.count({
         where: {
           OR: [
             { isVerified: true },
@@ -171,56 +188,45 @@ export class AdminUsersService {
           ],
         },
       }),
-    ]);
+
+      // Theo khoảng thời gian ?range=
+      newUsers: p.user.count({ where: since }),
+      newLandlords: p.user.count({ where: { ...LANDLORD_WHERE, ...since } }),
+      newTenants: p.user.count({ where: { ...TENANT_WHERE, ...since } }),
+      newAdmins: p.user.count({ where: { role: 'ADMIN', ...since } }),
+      newLockedUsers: p.user.count({ where: { status: 'BANNED', ...since } }),
+      newListings: p.listing.count({ where: since }),
+      reportsCreated: p.report.count({ where: since }),
+      reportsResolved: p.report.count({
+        where: { status: 'RESOLVED', ...sinceFilter('resolvedAt', start) },
+      }),
+      revenue: p.transaction.aggregate({ where: { ...REVENUE_WHERE, ...since }, _sum: { amount: true } }),
+      deposited: p.transaction.aggregate({ where: { ...DEPOSIT_WHERE, ...since }, _sum: { amount: true } }),
+      transactionsCount: p.transaction.count({ where: since }),
+    } satisfies Record<string, Prisma.PrismaPromise<unknown>>;
+
+    const keys = Object.keys(queries) as Array<keyof typeof queries>;
+    const results: unknown[] = await this.prisma.$transaction(keys.map((key) => queries[key]));
+    const figures = Object.fromEntries(keys.map((key, i) => [key, toFigure(results[i])])) as Record<
+      keyof typeof queries,
+      number
+    >;
 
     return {
-      totalUsers,
-      adminsCount,
-      landlordsCount,
-      tenantsCount,
-      lockedUsersCount,
-      totalListings,
-      pendingListings,
-      publishedListings,
-      hiddenListings,
-      rejectedListings,
-      expiredListings,
-      draftListings,
-      totalReports,
-      pendingReports,
-      resolvedReports,
-      rejectedReports,
-      totalRevenue: Number(revenueResult._sum.amount || 0),
-      totalDeposited: Number(totalDepositResult._sum.amount || 0),
-      vipDiamondCount,
-      vipGoldCount,
-      vipSilverCount,
-      normalCount,
-      verifiedListings,
-      pendingVerificationsCount,
-      rejectedVerificationsCount,
-      totalDossiersCount,
+      ...figures,
+      range,
+      since: start ? start.toISOString() : null,
     };
   }
 
-  async getTransactions(query: any = {}) {
+  async getTransactions(query: Partial<AdminTransactionQueryDto> = {}, now: Date = new Date()) {
     const page = Number(query.page) || 1;
     const limit = Number(query.limit) || 20;
     const skip = (page - 1) * limit;
 
-    const where: Prisma.TransactionWhereInput = {
-      ...(query.type && { type: query.type }),
-      ...(query.status && { status: query.status }),
-      ...(query.search && {
-        OR: [
-          { referenceCode: { contains: query.search, mode: 'insensitive' } },
-          { wallet: { user: { fullName: { contains: query.search, mode: 'insensitive' } } } },
-          { wallet: { user: { phoneNumber: { number: { contains: query.search } } } } },
-        ],
-      }),
-    };
+    const where = buildAdminTransactionWhere(query, now);
 
-    const [items, total] = await this.prisma.$transaction([
+    const [items, total, sum] = await this.prisma.$transaction([
       this.prisma.transaction.findMany({
         where,
         skip,
@@ -242,21 +248,27 @@ export class AdminUsersService {
         },
       }),
       this.prisma.transaction.count({ where }),
+      this.prisma.transaction.aggregate({ where, _sum: { amount: true } }),
     ]);
 
-    return paginate(
-      items.map((tx) => ({
-        ...tx,
-        orderCode: tx.orderCode ? tx.orderCode.toString() : null,
-        amount: Number(tx.amount),
-        userName: tx.wallet?.user?.fullName || 'Người dùng',
-        userPhone: tx.wallet?.user?.phoneNumber?.number || '',
-        userEmail: tx.wallet?.user?.email || '',
-      })),
-      total,
-      page,
-      limit,
-    );
+    return {
+      ...paginate(
+        items.map((tx) => ({
+          ...tx,
+          orderCode: tx.orderCode ? tx.orderCode.toString() : null,
+          amount: Number(tx.amount),
+          userName: tx.wallet?.user?.fullName || 'Người dùng',
+          userPhone: tx.wallet?.user?.phoneNumber?.number || '',
+          userEmail: tx.wallet?.user?.email || '',
+        })),
+        total,
+        page,
+        limit,
+      ),
+      // Tổng tiền của TOÀN BỘ giao dịch khớp bộ lọc (không chỉ trang hiện tại), để đối chiếu với thẻ tổng
+      totalAmount: toFigure(sum),
+      range: query.range ?? 'all',
+    };
   }
 
   async findOne(id: string) {

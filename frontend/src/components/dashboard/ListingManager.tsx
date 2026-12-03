@@ -28,11 +28,13 @@ import {
   BarChart2,
   Clock,
   AlertCircle,
+  X,
 } from "lucide-react";
 import { useListings } from "@/context/ListingContext";
 import { useAuth } from "@/context/AuthContext";
 import {
   useGetMyListingsQuery,
+  useGetMyListingStatsQuery,
   useDeleteListingMutation,
   useUpdateListingMutation,
   useAnswerAvailabilityMutation,
@@ -51,6 +53,30 @@ import { HideConfirmModal } from "./HideConfirmModal";
 import { RelistModal } from "./RelistModal";
 import { TierRankingModal } from "./TierRankingModal";
 import { ListingStatusBadge, VipBadge, VerifiedBadge } from "@/components/common/Badge";
+import { useQueryFilters } from "@/hooks/useQueryFilters";
+import { RangeFilter } from "@/components/dashboard/RangeFilter";
+import { isRangeKey, rangeLabel } from "@/lib/dateRange";
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** Số ngày coi là "sắp hết hạn": dùng chung cho thẻ chỉ số ở trang tổng quan và bộ lọc ?expiring=3d. */
+export const EXPIRING_SOON_DAYS = 3;
+
+/** Tin đang hiển thị sẽ hết hạn trong EXPIRING_SOON_DAYS ngày tới (cần gia hạn). */
+export function isExpiringSoon(listing: { status: string; expiresAt?: string | null }, now: number): boolean {
+  if (listing.status !== "PUBLISHED" || !listing.expiresAt) return false;
+  const left = new Date(listing.expiresAt).getTime() - now;
+  return left >= 0 && left <= EXPIRING_SOON_DAYS * DAY_MS;
+}
+
+/** Giá trị ?sort= trên URL ứng với từng cách sắp xếp (mặc định VIP_FIRST không ghi lên URL). */
+const SORT_PARAM: Record<string, string> = {
+  SPOTLIGHT_FIRST: "spotlight",
+  NEWEST: "newest",
+  MOST_VIEWED: "views",
+  PRICE_ASC: "price-asc",
+  PRICE_DESC: "price-desc",
+};
+const LISTING_TABS: ListingStatus[] = ["ALL", "PUBLISHED", "EXPIRED", "PENDING", "DRAFT", "REJECTED", "HIDDEN"];
 
 function formatSpotlightCountdown(expiresAt?: string | null): string {
   if (!expiresAt) return "";
@@ -68,7 +94,7 @@ function formatSpotlightCountdown(expiresAt?: string | null): string {
 export function ListingManager() {
   const { user, isAuthenticated } = useAuth();
   const { userListings, pushListing, toggleListingStatus, deleteListing } = useListings();
-  const { data: apiMyListings, isLoading: isMyListingsLoading, refetch } = useGetMyListingsQuery(
+  const { data: apiMyListings, isLoading: isMyListingsLoading, refetch, fulfilledTimeStamp } = useGetMyListingsQuery(
     undefined,
     { skip: !isAuthenticated }
   );
@@ -96,7 +122,29 @@ export function ListingManager() {
     }
   };
 
-  const [activeTab, setActiveTab] = useState<ListingStatus>("ALL");
+  // Trạng thái, sắp xếp và bộ lọc "sắp hết hạn" đọc từ URL để thẻ chỉ số ở trang tổng quan mở đúng danh sách đã lọc
+  const filters = useQueryFilters();
+  const statusParam = filters.get("status") as ListingStatus | null;
+  const activeTab: ListingStatus = statusParam && LISTING_TABS.includes(statusParam) ? statusParam : "ALL";
+  const setActiveTab = (tab: ListingStatus) => filters.set({ status: tab === "ALL" ? null : tab });
+  const sortParam = filters.get("sort");
+  const sortBy = Object.keys(SORT_PARAM).find((key) => SORT_PARAM[key] === sortParam) ?? "VIP_FIRST";
+  const setSortBy = (value: string) => filters.set({ sort: SORT_PARAM[value] ?? null });
+  const expiringOnly = filters.get("expiring") === `${EXPIRING_SOON_DAYS}d`;
+  // ?range=: lượt xem tính trong khoảng thời gian (mở từ thẻ "Lượt xem tin" ở trang tổng quan).
+  // "Từ trước tới nay" dùng tổng lượt xem cộng dồn có sẵn trên từng tin; khoảng khác lấy số liệu theo khoảng từ máy chủ.
+  const rangeParam = filters.get("range");
+  const viewsRange = isRangeKey(rangeParam) ? rangeParam : null;
+  const { data: rangeStats, isFetching: isRangeStatsLoading } = useGetMyListingStatsQuery(viewsRange ?? "all", {
+    skip: !isAuthenticated || !viewsRange || viewsRange === "all",
+  });
+  const viewsOf = React.useCallback(
+    (item: { id: string; performance?: { views?: number } }) =>
+      viewsRange && viewsRange !== "all" ? (rangeStats?.perListingViews[item.id] ?? 0) : item.performance?.views || 0,
+    [viewsRange, rangeStats],
+  );
+  // Mốc thời gian là lúc nhận dữ liệu, để danh sách lọc khớp với con số trên thẻ chỉ số
+  const now = fulfilledTimeStamp ?? 0;
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [menuOpenId, setMenuOpenId] = useState<string | null>(null);
@@ -117,7 +165,6 @@ export function ListingManager() {
   const [isHiding, setIsHiding] = useState(false);
   const [relistTarget, setRelistTarget] = useState<{ id: string; title: string } | null>(null);
   const [vipFilter, setVipFilter] = useState<string>("ALL");
-  const [sortBy, setSortBy] = useState<string>("VIP_FIRST");
   const [rankingModalTarget, setRankingModalTarget] = useState<{
     vipTier: VIPTier;
     listingId: string;
@@ -172,7 +219,8 @@ export function ListingManager() {
         !searchQuery ||
         item.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
         item.id.toLowerCase().includes(searchQuery.toLowerCase());
-      return matchStatus && matchVip && matchQuery;
+      const matchExpiring = !expiringOnly || isExpiringSoon(item, now);
+      return matchStatus && matchVip && matchQuery && matchExpiring;
     });
 
     return [...list].sort((a, b) => {
@@ -192,7 +240,7 @@ export function ListingManager() {
         case "PRICE_DESC":
           return (b.price?.monthly || 0) - (a.price?.monthly || 0);
         case "MOST_VIEWED":
-          return (b.performance?.views || 0) - (a.performance?.views || 0);
+          return viewsOf(b) - viewsOf(a);
         case "VIP_FIRST":
         default: {
           // 1. Phân hạng VIP: Kim Cương > Vàng > Bạc > Thường
@@ -211,7 +259,10 @@ export function ListingManager() {
         }
       }
     });
-  }, [landlordListings, activeTab, vipFilter, searchQuery, sortBy]);
+  }, [landlordListings, activeTab, vipFilter, searchQuery, sortBy, expiringOnly, now, viewsOf]);
+
+  // Tổng lượt xem của các tin đang hiển thị trong danh sách (khớp với thẻ "Lượt xem tin" khi không lọc thêm)
+  const listedViews = filteredListings.reduce((sum, item) => sum + viewsOf(item), 0);
 
   const handleOpenPushModal = (listingId: string, listingTitle: string) => {
     setPushModalTarget({ id: listingId, title: listingTitle });
@@ -318,6 +369,61 @@ export function ListingManager() {
           </button>
         ))}
       </div>
+
+      {/* Bộ lọc mở từ thẻ chỉ số: hiển thị rõ và cho phép bỏ lọc */}
+      {(expiringOnly || sortBy === "MOST_VIEWED" || viewsRange) && (
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          {expiringOnly && (
+            <span className="inline-flex items-center gap-1.5 rounded-lg border border-purple-200 bg-purple-50 px-2.5 py-1 font-semibold text-purple-700">
+              <Clock className="w-3.5 h-3.5" />
+              Đang lọc: tin đang hiển thị sắp hết hạn trong {EXPIRING_SOON_DAYS} ngày ({filteredListings.length})
+              <button
+                type="button"
+                onClick={() => filters.set({ expiring: null })}
+                className="ml-0.5 rounded p-0.5 hover:bg-purple-100 cursor-pointer"
+                title="Bỏ lọc"
+                aria-label="Bỏ lọc tin sắp hết hạn"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            </span>
+          )}
+          {sortBy === "MOST_VIEWED" && (
+            <span className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 font-semibold text-[#e03c31]">
+              <Eye className="w-3.5 h-3.5" />
+              Đang sắp xếp: lượt xem nhiều nhất trước
+              <button
+                type="button"
+                onClick={() => filters.set({ sort: null })}
+                className="ml-0.5 rounded p-0.5 hover:bg-red-100 cursor-pointer"
+                title="Về cách sắp xếp mặc định"
+                aria-label="Bỏ sắp xếp theo lượt xem"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            </span>
+          )}
+          {viewsRange && (
+            <>
+              <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-semibold text-slate-700">
+                <Eye className="w-3.5 h-3.5 text-slate-400" />
+                Lượt xem: {rangeLabel(viewsRange)} ·{" "}
+                {isRangeStatsLoading ? "đang tải..." : `tổng ${listedViews.toLocaleString("vi-VN")}`}
+                <button
+                  type="button"
+                  onClick={() => filters.set({ range: null })}
+                  className="ml-0.5 rounded p-0.5 hover:bg-slate-100 cursor-pointer"
+                  title="Về tổng lượt xem từ trước tới nay"
+                  aria-label="Bỏ khoảng thời gian của lượt xem"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+              <RangeFilter value={viewsRange} onChange={(value) => filters.set({ range: value })} />
+            </>
+          )}
+        </div>
+      )}
 
       {/* VIP Tier Quick Filter Chips */}
       <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs flex-wrap">
@@ -655,7 +761,10 @@ export function ListingManager() {
                   <div className="flex items-center justify-around py-2 text-xs">
                     <div className="flex items-center gap-1.5 text-slate-600">
                       <Eye className="w-4 h-4 text-slate-400" />
-                      <span>Xem tin: <strong className="text-slate-900 font-bold">{item.performance?.views || 0}</strong></span>
+                      <span>
+                        {viewsRange && viewsRange !== "all" ? `Xem tin (${rangeLabel(viewsRange).toLowerCase()})` : "Xem tin"}:{" "}
+                        <strong className="text-slate-900 font-bold">{viewsOf(item)}</strong>
+                      </span>
                     </div>
                     <div className="flex items-center gap-1.5 text-slate-600">
                       <Users className="w-4 h-4 text-slate-400" />

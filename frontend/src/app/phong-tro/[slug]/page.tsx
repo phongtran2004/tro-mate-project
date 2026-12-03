@@ -250,7 +250,7 @@ export default function ListingDetailPage() {
   // Loading state for API fetches
   if (isUUID && apiLoading) {
     return (
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+      <div className="page-container py-12">
         <div className="flex flex-col items-center justify-center gap-3">
           <Loader2 className="w-8 h-8 animate-spin text-[#e03c31]" />
           <p className="text-sm text-slate-500">Đang tải thông tin phòng trọ...</p>
@@ -265,7 +265,7 @@ export default function ListingDetailPage() {
 
   if (!listing || (!canViewUnpublished && listing.status !== "PUBLISHED")) {
     return (
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20">
+      <div className="page-container py-20">
         <div className="flex flex-col items-center justify-center text-center">
           <div className="w-20 h-20 rounded-full bg-slate-100 flex items-center justify-center mb-5">
             <Search className="w-9 h-9 text-slate-400" />
@@ -316,7 +316,7 @@ export default function ListingDetailPage() {
   const relatedListings = similar?.items ?? [];
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+    <div className="page-container py-6">
       {/* Admin Preview Banner - Hiển thị cho Quản trị viên đối với mọi trạng thái tin với nội dung phù hợp */}
       {user?.role === "ADMIN" && (
         <div className="mb-5 rounded-xl border border-slate-200/90 bg-slate-50/80 p-3.5 sm:p-4 text-slate-800 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">

@@ -3,7 +3,12 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { UserRole } from '@prisma/client';
 import { Roles } from '../../auth/decorators/roles.decorator';
 import { IdParamDto } from '../../common/dto/id-param.dto';
-import { UpdateUserStatusDto, UserQueryDto } from '../dto/account.dto';
+import { UpdateUserStatusDto } from '../dto/account.dto';
+import {
+  AdminStatsQueryDto,
+  AdminTransactionQueryDto,
+  AdminUserQueryDto,
+} from './dto/admin-query.dto';
 import { AdminUsersService } from './admin-users.service';
 @ApiTags('Admin Users')
 @ApiBearerAuth('JWT-auth')
@@ -12,20 +17,20 @@ import { AdminUsersService } from './admin-users.service';
 export class AdminUsersController {
   constructor(private readonly service: AdminUsersService) {}
   @Get() @ApiOperation({ summary: 'List users (admin)' }) findAll(
-    @Query() q: UserQueryDto,
+    @Query() q: AdminUserQueryDto,
   ) {
     return this.service.findAll(q);
   }
 
   @Get('admin/stats')
   @ApiOperation({ summary: 'Get overview dashboard metrics (admin)' })
-  getStats() {
-    return this.service.getStats();
+  getStats(@Query() q: AdminStatsQueryDto) {
+    return this.service.getStats(q.range ?? 'all');
   }
 
   @Get('admin/transactions')
   @ApiOperation({ summary: 'List platform transactions (admin)' })
-  getTransactions(@Query() q: any) {
+  getTransactions(@Query() q: AdminTransactionQueryDto) {
     return this.service.getTransactions(q);
   }
 

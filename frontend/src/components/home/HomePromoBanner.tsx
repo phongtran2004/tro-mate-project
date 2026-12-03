@@ -80,7 +80,7 @@ export default function HomePromoBanner() {
   }, [isHovered, nextSlide]);
 
   return (
-    <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-2 sm:pt-4">
+    <section className="page-container pt-2 sm:pt-4">
       {/* Khung duy nhất của Banner Quảng Cáo */}
       <div
         className="relative w-full h-44 sm:h-52 md:h-60 lg:h-64 rounded-2xl overflow-hidden shadow-sm border border-slate-200/80 group"

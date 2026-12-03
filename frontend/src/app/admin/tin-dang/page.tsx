@@ -353,7 +353,7 @@ function AdminListingsContent() {
   ];
 
   return (
-    <div className="space-y-4 max-w-7xl mx-auto pb-10">
+    <div className="space-y-4 app-container pb-10">
       {/* Header đồng bộ /quan-ly */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
