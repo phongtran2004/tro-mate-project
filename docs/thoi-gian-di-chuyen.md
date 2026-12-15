@@ -1,7 +1,7 @@
 # Thời gian di chuyển từ phòng trọ: công thức ước tính, OSRM và hiệu chỉnh
 
 - **Ngày đo:** 03/12/2026, trên máy phát triển (Windows 11, Docker Desktop, 8 GB RAM).
-- **Mã nguồn:** nhánh `dev`, commit `1f7f7ff` **cộng thêm các thay đổi chưa commit** (toàn bộ `backend/src/discovery/travel/`, `infra/osrm/`, bộ đánh giá `backend/scripts/travel-eval/` và hằng số mới trong `frontend/src/lib/geo.ts`). Muốn tái lập đúng con số thì phải chạy trên cùng trạng thái mã nguồn và cùng bản dữ liệu bản đồ.
+- **Mã nguồn:** nhánh `dev`, commit `1a55d61` **cộng thêm các thay đổi chưa commit** (toàn bộ `backend/src/discovery/travel/`, `infra/osrm/`, bộ đánh giá `backend/scripts/travel-eval/` và hằng số mới trong `frontend/src/lib/geo.ts`). Muốn tái lập đúng con số thì phải chạy trên cùng trạng thái mã nguồn và cùng bản dữ liệu bản đồ.
 - **Kết quả gốc:** `backend/scripts/travel-eval/results/travel-time-eval-2026-12-03.json` (mọi chỉ số và từng cặp điểm) và `travel-time-eval-2026-12-03.md` (báo cáo đầy đủ).
 - **Chạy lại:** bật OSRM (`docker compose --profile osrm up -d osrm`), rồi trong `backend/`: `npx ts-node -r tsconfig-paths/register --transpile-only scripts/travel-eval/travel-time-eval.ts`. Bộ đánh giá chỉ đọc CSDL và chỉ gọi OSRM tự cài, không gọi dịch vụ bên ngoài.
 

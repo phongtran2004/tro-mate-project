@@ -1,6 +1,6 @@
 # Đánh giá công thức ước tính thời gian di chuyển so với OSRM (2026-12-03)
 
-- **Thời điểm chạy:** 2026-12-03T15:39:22.336Z · mã nguồn 1f7f7ff (+ thay đổi chưa commit)
+- **Thời điểm chạy:** 2026-12-03T15:39:22.336Z · mã nguồn 1a55d61 (+ thay đổi chưa commit)
 - **OSRM:** http://localhost:5005, hồ sơ xe máy (infra/osrm/profiles/motorbike.lua), dữ liệu OpenStreetMap Geofabrik vietnam-261201, vùng cities (TP.HCM + Bình Dương, Hà Nội, Đà Nẵng)
 - **Hạt giống ngẫu nhiên:** 20261203 · số cặp mục tiêu 300 · tỉ lệ kiểm tra 20% theo khu trọ
 - **Chỉ đọc CSDL** (một truy vấn SELECT tin PUBLISHED), không gọi dịch vụ bên ngoài.
