@@ -293,76 +293,100 @@ export class AuthService {
   /**
    * 4. Google Login / Registration architecture endpoint
    */
+  /**
+   * Chỉ nhận token Google được cấp cho chính ứng dụng Trọ Mate (aud/azp nằm trong GOOGLE_CLIENT_ID)
+   * và có email đã được Google xác minh. Thiếu kiểm tra aud thì token mà một ứng dụng khác xin được
+   * từ người dùng cũng đăng nhập được Trọ Mate dưới tên họ; thiếu email_verified thì một tài khoản
+   * Google có email chưa xác minh có thể bị nối vào tài khoản Trọ Mate trùng email.
+   * Chưa cấu hình GOOGLE_CLIENT_ID thì từ chối mọi token (fail closed).
+   */
+  private async verifyGoogleToken(token: string): Promise<{
+    sub: string;
+    email: string;
+    name?: string;
+    picture?: string | null;
+  } | null> {
+    const allowedClientIds = (this.configService.get<string>('GOOGLE_CLIENT_ID') || '')
+      .split(',')
+      .map((id) => id.trim())
+      .filter(Boolean);
+    if (allowedClientIds.length === 0) {
+      this.logger.error('GOOGLE_CLIENT_ID chưa được cấu hình: từ chối đăng nhập bằng Google.');
+      return null;
+    }
+    const isOurClient = (clientId?: string) => !!clientId && allowedClientIds.includes(clientId);
+    const isVerified = (value: unknown) => value === true || value === 'true';
+
+    // 1. ID token (One Tap): tokeninfo kiểm tra chữ ký và hạn dùng; ta kiểm tra người phát hành, aud, email
+    const idTokenRes = await fetch(
+      `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(token)}`,
+    );
+    if (idTokenRes.ok) {
+      const info: any = await idTokenRes.json();
+      const fromGoogle = ['accounts.google.com', 'https://accounts.google.com'].includes(info?.iss);
+      if (info?.sub && info?.email && fromGoogle && isOurClient(info.aud) && isVerified(info.email_verified)) {
+        return { sub: info.sub, email: info.email, name: info.name, picture: info.picture ?? null };
+      }
+      this.logger.warn('Google ID token bị từ chối: sai ứng dụng nhận (aud), người phát hành hoặc email chưa xác minh.');
+      return null;
+    }
+
+    // 2. Access token (nút Google): bắt buộc tokeninfo xác nhận token cấp cho ứng dụng này
+    let tokenInfo: any = null;
+    try {
+      const tokenInfoRes = await fetch(
+        `https://oauth2.googleapis.com/tokeninfo?access_token=${encodeURIComponent(token)}`,
+      );
+      if (tokenInfoRes.ok) tokenInfo = await tokenInfoRes.json();
+    } catch {
+      // không xác minh được thì từ chối bên dưới
+    }
+    if (!tokenInfo?.sub || !isOurClient(tokenInfo.aud ?? tokenInfo.azp)) {
+      this.logger.warn('Google access token bị từ chối: không được cấp cho ứng dụng Trọ Mate.');
+      return null;
+    }
+
+    // Hồ sơ đầy đủ (tên, ảnh) từ userinfo, thử lại một lần sau 500ms nếu Google chưa kịp đồng bộ token
+    let userInfo: any = null;
+    for (let attempt = 1; attempt <= 2 && !userInfo; attempt++) {
+      try {
+        const userInfoRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (userInfoRes.ok) userInfo = await userInfoRes.json();
+        else if (userInfoRes.status === 401 && attempt === 1) {
+          await new Promise((resolve) => setTimeout(resolve, 500));
+        }
+      } catch {
+        // thử lại
+      }
+    }
+    if (userInfo && userInfo.sub !== tokenInfo.sub) userInfo = null;
+
+    const email: string | undefined = userInfo?.email ?? tokenInfo.email;
+    if (!email || !isVerified(userInfo?.email_verified ?? tokenInfo.email_verified)) {
+      this.logger.warn('Google access token bị từ chối: thiếu email hoặc email chưa được Google xác minh.');
+      return null;
+    }
+    return {
+      sub: tokenInfo.sub,
+      email,
+      name: userInfo?.name ?? email.split('@')[0],
+      picture: userInfo?.picture ?? null,
+    };
+  }
+
   async googleLogin(dto: GoogleLoginDto): Promise<AuthTokensResponse> {
     let googleSubId = '';
     let email = '';
     let fullName = 'Google User';
     let avatarUrl: string | null = null;
 
-    // Verify Google Token (handles ID Token or Access Token, with tokeninfo fallback and retry on 401)
+    // Xác minh token Google (ID token của One Tap hoặc access token của nút Google)
     try {
-      let googleData: any = null;
+      const googleData = await this.verifyGoogleToken(dto.idToken);
 
-      // 1. Verify via Google ID Token endpoint
-      const idTokenRes = await fetch(
-        `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(dto.idToken)}`,
-      );
-      if (idTokenRes.ok) {
-        googleData = await idTokenRes.json();
-      }
-
-      // 2. If not ID token, verify as access_token
-      if (!googleData?.sub) {
-        // 2a. Fetch from tokeninfo?access_token (instant verification from Google auth server)
-        let tokenInfoData: any = null;
-        try {
-          const tokenInfoRes = await fetch(
-            `https://oauth2.googleapis.com/tokeninfo?access_token=${encodeURIComponent(dto.idToken)}`,
-          );
-          if (tokenInfoRes.ok) {
-            tokenInfoData = await tokenInfoRes.json();
-          }
-        } catch {
-          // ignore
-        }
-
-        // 2b. Fetch full profile from userinfo (with 1 retry after 500ms if 401 propagation delay)
-        let userInfoData: any = null;
-        for (let attempt = 1; attempt <= 2; attempt++) {
-          try {
-            const userInfoRes = await fetch(
-              'https://www.googleapis.com/oauth2/v3/userinfo',
-              {
-                headers: { Authorization: `Bearer ${dto.idToken}` },
-              },
-            );
-            if (userInfoRes.ok) {
-              userInfoData = await userInfoRes.json();
-              break;
-            } else if (userInfoRes.status === 401 && attempt === 1) {
-              this.logger.warn(
-                '⚠️ Google userinfo returned 401 on initial attempt (propagation delay). Retrying in 500ms...',
-              );
-              await new Promise((resolve) => setTimeout(resolve, 500));
-            }
-          } catch {
-            // network retry
-          }
-        }
-
-        if (userInfoData?.sub && userInfoData?.email) {
-          googleData = userInfoData;
-        } else if (tokenInfoData?.sub && tokenInfoData?.email) {
-          googleData = {
-            sub: tokenInfoData.sub,
-            email: tokenInfoData.email,
-            name: tokenInfoData.email.split('@')[0],
-            picture: null,
-          };
-        }
-      }
-
-      if (googleData && googleData.sub && googleData.email) {
+      if (googleData) {
         googleSubId = googleData.sub;
         email = googleData.email.toLowerCase();
         fullName = googleData.name || fullName;
@@ -396,6 +420,11 @@ export class AuthService {
       }
       throw new UnauthorizedException(
         'Không thể kết nối với dịch vụ Google. Vui lòng thử lại sau ít phút.',
+      );
+    }
+    if (!googleSubId || !email) {
+      throw new UnauthorizedException(
+        'Mã xác thực Google không hợp lệ hoặc phiên đăng nhập đã hết hạn.',
       );
     }
 

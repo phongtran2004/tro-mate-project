@@ -8,7 +8,7 @@ import {
 } from '@nestjs/common';
 import { AuthProvider, UserRole, UserStatus } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthService } from './auth.service';
 import { IOtpService } from './interfaces/otp-service.interface';
 
@@ -523,6 +523,120 @@ describe('AuthService', () => {
         authService.resetPassword({ phoneNumber, otp: '123456', newPassword: 'MatKhauMoi@123' }),
       ).rejects.toThrow('tạm khóa');
       expect(prisma.authIdentity.update).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('googleLogin token verification', () => {
+    const OUR_CLIENT = 'tromate-web.apps.googleusercontent.com';
+    const OTHER_CLIENT = 'other-app.apps.googleusercontent.com';
+    const ok = (body: unknown) => ({ ok: true, status: 200, json: async () => body });
+    const bad = { ok: false, status: 400, json: async () => ({}) };
+
+    // Mỗi URL của Google trả về một phản hồi giả; URL không khai báo trả về lỗi 400
+    const stubGoogle = (responses: { idToken?: unknown; tokenInfo?: unknown; userInfo?: unknown }) => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (url: string) => {
+          if (url.includes('tokeninfo?id_token=')) return responses.idToken ? ok(responses.idToken) : bad;
+          if (url.includes('tokeninfo?access_token=')) return responses.tokenInfo ? ok(responses.tokenInfo) : bad;
+          if (url.includes('userinfo')) return responses.userInfo ? ok(responses.userInfo) : bad;
+          return bad;
+        }),
+      );
+    };
+
+    const withClientId = (clientId: string | null) => {
+      const base = configService.get.getMockImplementation();
+      configService.get.mockImplementation((key: string) =>
+        key === 'GOOGLE_CLIENT_ID' ? clientId : base(key),
+      );
+    };
+
+    const activeUser = {
+      id: 'user-g',
+      email: 'an@gmail.com',
+      fullName: 'An',
+      role: UserRole.USER,
+      status: UserStatus.ACTIVE,
+      phoneNumber: null,
+    };
+
+    beforeEach(() => {
+      withClientId(OUR_CLIENT);
+      prisma.authIdentity.findUnique.mockResolvedValue({ user: activeUser });
+    });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    const expectLookedUp = (sub: string) =>
+      expect(prisma.authIdentity.findUnique).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { provider_providerUserId: { provider: AuthProvider.GOOGLE, providerUserId: sub } },
+        }),
+      );
+
+    it('accepts an access token issued to Tro Mate with a verified email', async () => {
+      stubGoogle({
+        tokenInfo: { sub: 'g-1', aud: OUR_CLIENT, email: 'an@gmail.com', email_verified: 'true' },
+        userInfo: { sub: 'g-1', email: 'an@gmail.com', email_verified: true, name: 'An' },
+      });
+
+      await authService.googleLogin({ idToken: 'access-token' });
+      expectLookedUp('g-1');
+    });
+
+    it('rejects an access token issued to another application', async () => {
+      stubGoogle({
+        tokenInfo: { sub: 'g-1', aud: OTHER_CLIENT, email: 'an@gmail.com', email_verified: 'true' },
+        userInfo: { sub: 'g-1', email: 'an@gmail.com', email_verified: true },
+      });
+
+      await expect(authService.googleLogin({ idToken: 'stolen-token' })).rejects.toThrow(UnauthorizedException);
+      expect(prisma.authIdentity.findUnique).not.toHaveBeenCalled();
+    });
+
+    it('rejects an access token that tokeninfo cannot confirm, even if userinfo answers', async () => {
+      stubGoogle({ userInfo: { sub: 'g-1', email: 'an@gmail.com', email_verified: true } });
+
+      await expect(authService.googleLogin({ idToken: 'access-token' })).rejects.toThrow(UnauthorizedException);
+      expect(prisma.authIdentity.findUnique).not.toHaveBeenCalled();
+    });
+
+    it('rejects a Google account whose email is not verified', async () => {
+      stubGoogle({
+        tokenInfo: { sub: 'g-1', aud: OUR_CLIENT, email: 'an@gmail.com', email_verified: 'false' },
+        userInfo: { sub: 'g-1', email: 'an@gmail.com', email_verified: false },
+      });
+
+      await expect(authService.googleLogin({ idToken: 'access-token' })).rejects.toThrow(UnauthorizedException);
+      expect(prisma.user.findUnique).not.toHaveBeenCalled();
+    });
+
+    it('accepts an ID token for Tro Mate and rejects one minted for another app', async () => {
+      stubGoogle({
+        idToken: { iss: 'https://accounts.google.com', sub: 'g-2', aud: OUR_CLIENT, email: 'an@gmail.com', email_verified: 'true' },
+      });
+      await authService.googleLogin({ idToken: 'id-token' });
+      expectLookedUp('g-2');
+
+      prisma.authIdentity.findUnique.mockClear();
+      stubGoogle({
+        idToken: { iss: 'https://accounts.google.com', sub: 'g-2', aud: OTHER_CLIENT, email: 'an@gmail.com', email_verified: 'true' },
+      });
+      await expect(authService.googleLogin({ idToken: 'id-token' })).rejects.toThrow(UnauthorizedException);
+      expect(prisma.authIdentity.findUnique).not.toHaveBeenCalled();
+    });
+
+    it('rejects every token when GOOGLE_CLIENT_ID is not configured', async () => {
+      withClientId(null);
+      stubGoogle({
+        tokenInfo: { sub: 'g-1', aud: OUR_CLIENT, email: 'an@gmail.com', email_verified: 'true' },
+        userInfo: { sub: 'g-1', email: 'an@gmail.com', email_verified: true },
+      });
+
+      await expect(authService.googleLogin({ idToken: 'access-token' })).rejects.toThrow(UnauthorizedException);
     });
   });
 });
