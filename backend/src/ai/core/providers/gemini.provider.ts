@@ -3,49 +3,82 @@ import { ConfigService } from '@nestjs/config';
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import { ILlmProvider, LlmCallOptions } from '../interfaces/llm-provider.interface';
 
+/** Tách danh sách khóa: GEMINI_API_KEY nhận một khóa hoặc nhiều khóa cách nhau bằng dấu phẩy / xuống dòng. */
+export function parseApiKeys(raw: string | undefined): string[] {
+  return [...new Set((raw ?? '').split(/[,\s]+/).map((key) => key.trim()).filter(Boolean))];
+}
+
+/**
+ * Lỗi do chính khóa gây ra (hết hạn mức, khóa sai/bị thu hồi): đổi sang khóa khác có ích.
+ * Lỗi hết giờ hay máy chủ quá tải thì không: khóa khác cũng chờ y như vậy.
+ */
+export function isKeyProblem(err: any): boolean {
+  const status = Number(err?.status ?? err?.code);
+  if (status === 429) return true;
+  const message = String(err?.message ?? '').toLowerCase();
+  return (
+    message.includes('429') ||
+    message.includes('resource_exhausted') ||
+    message.includes('quota') ||
+    message.includes('rate limit') ||
+    message.includes('api key not valid') ||
+    message.includes('api_key_invalid') ||
+    message.includes('permission_denied') ||
+    message.includes('403')
+  );
+}
+
+/** Khóa vừa hết hạn mức thì tạm nghỉ chừng này trước khi thử lại (hạn mức theo phút của gói miễn phí). */
+const KEY_COOLDOWN_MS = 60_000;
+
 @Injectable()
 export class GeminiProvider implements ILlmProvider {
   readonly name = 'GoogleGemini';
   private readonly logger = new Logger(GeminiProvider.name);
-  private client: GoogleGenerativeAI | null = null;
+  private clients: GoogleGenerativeAI[] = [];
+  /** Khóa đang dùng; chỉ chuyển khi khóa này gặp sự cố về hạn mức. */
+  private current = 0;
+  private readonly coolingUntil = new Map<number, number>();
   private defaultModel: string;
 
   constructor(private readonly configService: ConfigService) {
     this.defaultModel = this.configService.get<string>('app.ai.model') || process.env.GEMINI_MODEL || 'gemini-3.1-flash-lite';
-    this.ensureClient();
+    this.ensureClients();
   }
 
-  private ensureClient(): GoogleGenerativeAI | null {
-    if (this.client) return this.client;
+  private ensureClients(): GoogleGenerativeAI[] {
+    if (this.clients.length) return this.clients;
 
-    let apiKey = this.configService.get<string>('app.ai.geminiApiKey') || process.env.GEMINI_API_KEY;
-    if (!apiKey || apiKey.trim().length === 0) {
+    let raw = this.configService.get<string>('app.ai.geminiApiKey') || process.env.GEMINI_API_KEY;
+    if (!raw || raw.trim().length === 0) {
       try {
         const dotenv = require('dotenv');
         const path = require('path');
         dotenv.config({ path: path.resolve(process.cwd(), '.env') });
-        apiKey = process.env.GEMINI_API_KEY;
+        raw = process.env.GEMINI_API_KEY;
       } catch {}
     }
 
-    if (apiKey && apiKey.trim().length > 0) {
+    const keys = parseApiKeys(raw);
+    if (keys.length) {
       try {
-        this.client = new GoogleGenerativeAI(apiKey.trim());
+        this.clients = keys.map((key) => new GoogleGenerativeAI(key));
         this.defaultModel = this.configService.get<string>('app.ai.model') || process.env.GEMINI_MODEL || 'gemini-3.1-flash-lite';
-        this.logger.log(`🤖 GeminiProvider dynamically initialized with ultra-fast model [${this.defaultModel}]`);
+        this.logger.log(`🤖 GeminiProvider initialized with model [${this.defaultModel}] and ${keys.length} API key(s)`);
       } catch (err: any) {
         this.logger.error(`Failed to initialize Gemini client: ${err.message}`);
-        this.client = null;
+        this.clients = [];
       }
     } else {
       this.logger.warn('⚠️ GEMINI_API_KEY is not set. GeminiProvider is in inactive state (Fallback mode active).');
     }
-    return this.client;
+    return this.clients;
   }
 
   isAvailable(): boolean {
-    return this.ensureClient() !== null;
+    return this.ensureClients().length > 0;
   }
+
   private getCandidateModels(): string[] {
     const list = [
       this.defaultModel,
@@ -55,21 +88,64 @@ export class GeminiProvider implements ILlmProvider {
     return Array.from(new Set(list));
   }
 
-  async generateText(prompt: string, options?: LlmCallOptions): Promise<string> {
-    const client = this.ensureClient();
-    if (!client) {
+  /** Thứ tự thử khóa: khóa đang dùng trước, khóa đang tạm nghỉ để sau cùng. */
+  private keyOrder(now: number): number[] {
+    const count = this.clients.length;
+    const order = Array.from({ length: count }, (_, i) => (this.current + i) % count);
+    const ready = order.filter((i) => (this.coolingUntil.get(i) ?? 0) <= now);
+    const cooling = order.filter((i) => (this.coolingUntil.get(i) ?? 0) > now);
+    return [...ready, ...cooling];
+  }
+
+  /**
+   * Chạy một lệnh gọi qua các mô hình dự phòng của một khóa; nếu khóa đó hết hạn mức ở mọi mô hình
+   * thì chuyển sang khóa kế tiếp. Lỗi không phải do khóa (hết giờ, quá tải) không làm đổi khóa.
+   */
+  private async run<T>(label: string, call: (client: GoogleGenerativeAI, modelName: string) => Promise<T>, options?: LlmCallOptions): Promise<T> {
+    const clients = this.ensureClients();
+    if (!clients.length) {
       throw new Error('Gemini API is not configured or unavailable');
     }
-
     if (options?.abortSignal?.aborted) {
       throw new Error('Request was aborted before execution');
     }
 
-    const candidateModels = this.getCandidateModels();
     let lastError: any = null;
+    for (const index of this.keyOrder(Date.now())) {
+      let keyFailedOnQuota = false;
+      for (const modelName of this.getCandidateModels()) {
+        try {
+          const result = await call(clients[index], modelName);
+          if (index !== this.current) {
+            this.logger.warn(`Gemini switched to API key #${index + 1} of ${clients.length}`);
+            this.current = index;
+          }
+          this.coolingUntil.delete(index);
+          return result;
+        } catch (err: any) {
+          lastError = err;
+          keyFailedOnQuota = isKeyProblem(err);
+          this.logger.warn(`Gemini ${label} [${modelName}] key #${index + 1} failed: ${err.message}. Trying backup...`);
+        }
+      }
+      if (!keyFailedOnQuota) break;
+      this.coolingUntil.set(index, Date.now() + KEY_COOLDOWN_MS);
+    }
+    throw lastError;
+  }
 
-    for (const modelName of candidateModels) {
-      try {
+  private withTimeout<T>(work: Promise<T>, label: string, modelName: string, timeoutMs: number): Promise<T> {
+    let timerId: NodeJS.Timeout | undefined;
+    const timeout = new Promise<never>((_, reject) => {
+      timerId = setTimeout(() => reject(new Error(`Gemini ${label} call [${modelName}] timed out after ${timeoutMs}ms`)), timeoutMs);
+    });
+    return Promise.race([work, timeout]).finally(() => clearTimeout(timerId));
+  }
+
+  async generateText(prompt: string, options?: LlmCallOptions): Promise<string> {
+    return this.run(
+      'generateText',
+      (client, modelName) => {
         const model = client.getGenerativeModel({
           model: modelName,
           systemInstruction: options?.systemInstruction,
@@ -78,43 +154,17 @@ export class GeminiProvider implements ILlmProvider {
             maxOutputTokens: options?.maxOutputTokens,
           },
         });
-
-        const timeoutMs = options?.timeoutMs || 30000;
-        let timerId: NodeJS.Timeout;
-        const timeoutPromise = new Promise<never>((_, reject) => {
-          timerId = setTimeout(() => reject(new Error(`Gemini API call [${modelName}] timed out after ${timeoutMs}ms`)), timeoutMs);
-        });
-
-        const fetchText = async () => {
-          const result = await model.generateContent(prompt);
-          const response = await result.response;
-          return response.text();
-        };
-
-        return await Promise.race([fetchText(), timeoutPromise]);
-      } catch (err: any) {
-        lastError = err;
-        this.logger.warn(`Gemini generateText [${modelName}] failed: ${err.message}. Trying backup model...`);
-      }
-    }
-    throw lastError;
+        const work = (async () => (await model.generateContent(prompt)).response.text())();
+        return this.withTimeout(work, 'API', modelName, options?.timeoutMs || 30000);
+      },
+      options,
+    );
   }
 
   async generateJson<T>(prompt: string, schema?: any, options?: LlmCallOptions): Promise<T> {
-    const client = this.ensureClient();
-    if (!client) {
-      throw new Error('Gemini API is not configured or unavailable');
-    }
-
-    if (options?.abortSignal?.aborted) {
-      throw new Error('Request was aborted before execution');
-    }
-
-    const candidateModels = this.getCandidateModels();
-    let lastError: any = null;
-
-    for (const modelName of candidateModels) {
-      try {
+    return this.run(
+      'generateJson',
+      (client, modelName) => {
         const model = client.getGenerativeModel({
           model: modelName,
           systemInstruction: options?.systemInstruction,
@@ -124,27 +174,11 @@ export class GeminiProvider implements ILlmProvider {
             responseMimeType: 'application/json',
           },
         });
-
-        const timeoutMs = options?.timeoutMs || 30000;
-        let timerId: NodeJS.Timeout;
-        const timeoutPromise = new Promise<never>((_, reject) => {
-          timerId = setTimeout(() => reject(new Error(`Gemini API call [${modelName}] timed out after ${timeoutMs}ms`)), timeoutMs);
-        });
-
-        const fetchJson = async () => {
-          const result = await model.generateContent(prompt);
-          const response = await result.response;
-          const rawText = response.text();
-          return this.safeJsonParse<T>(rawText);
-        };
-
-        return await Promise.race([fetchJson(), timeoutPromise]);
-      } catch (err: any) {
-        lastError = err;
-        this.logger.warn(`Gemini generateJson [${modelName}] failed: ${err.message}. Trying backup model...`);
-      }
-    }
-    throw lastError;
+        const work = (async () => this.safeJsonParse<T>((await model.generateContent(prompt)).response.text()))();
+        return this.withTimeout(work, 'API', modelName, options?.timeoutMs || 30000);
+      },
+      options,
+    );
   }
 
   private safeJsonParse<T>(rawText: string): T {
@@ -195,20 +229,9 @@ export class GeminiProvider implements ILlmProvider {
     images: { data: string; mimeType: string }[],
     options?: LlmCallOptions,
   ): Promise<T> {
-    const client = this.ensureClient();
-    if (!client) {
-      throw new Error('Gemini API is not configured or unavailable');
-    }
-
-    if (options?.abortSignal?.aborted) {
-      throw new Error('Request was aborted before execution');
-    }
-
-    const candidateModels = this.getCandidateModels();
-    let lastError: any = null;
-
-    for (const modelName of candidateModels) {
-      try {
+    return this.run(
+      'Vision',
+      (client, modelName) => {
         const model = client.getGenerativeModel({
           model: modelName,
           systemInstruction:
@@ -220,39 +243,15 @@ export class GeminiProvider implements ILlmProvider {
             responseMimeType: 'application/json',
           },
         });
-
-        const timeoutMs = options?.timeoutMs || 30000;
-        let timerId: NodeJS.Timeout;
-        const timeoutPromise = new Promise<never>((_, reject) => {
-          timerId = setTimeout(
-            () => reject(new Error(`Gemini Vision API call [${modelName}] timed out after ${timeoutMs}ms`)),
-            timeoutMs,
-          );
-        });
-
-        const fetchVision = async () => {
-          const parts: any[] = [prompt];
-          for (const img of images) {
-            parts.push({
-              inlineData: {
-                data: img.data,
-                mimeType: img.mimeType || 'image/jpeg',
-              },
-            });
-          }
-          const result = await model.generateContent(parts);
-          const response = await result.response;
-          const rawText = response.text();
-          return this.safeJsonParse<T>(rawText);
-        };
-
-        return await Promise.race([fetchVision(), timeoutPromise]);
-      } catch (err: any) {
-        lastError = err;
-        this.logger.warn(`Gemini Vision [${modelName}] failed: ${err.message}. Trying backup model...`);
-      }
-    }
-    throw lastError;
+        const parts: any[] = [prompt];
+        for (const img of images) {
+          parts.push({ inlineData: { data: img.data, mimeType: img.mimeType || 'image/jpeg' } });
+        }
+        const work = (async () => this.safeJsonParse<T>((await model.generateContent(parts)).response.text()))();
+        return this.withTimeout(work, 'Vision API', modelName, options?.timeoutMs || 30000);
+      },
+      options,
+    );
   }
 
   async streamText(
@@ -260,11 +259,12 @@ export class GeminiProvider implements ILlmProvider {
     onChunk: (chunk: string) => void,
     options?: LlmCallOptions,
   ): Promise<string> {
-    if (!this.client) {
+    const clients = this.ensureClients();
+    if (!clients.length) {
       throw new Error('Gemini API is not configured or unavailable');
     }
 
-    const model = this.client.getGenerativeModel({
+    const model = clients[this.current].getGenerativeModel({
       model: this.defaultModel,
       systemInstruction: options?.systemInstruction,
       generationConfig: {
