@@ -88,11 +88,16 @@ export function originalPhrase(message: string, normalizedPhrase: string): strin
 }
 
 /** Cụm đứng sau "ở / tại / gần / khu vực" mà từ điển không nhận ra: có thể là một địa danh lạ. */
-function guessUnknownPlace(words: string): string | undefined {
+/** Cụm từ ngay sau "ở / tại / gần / quanh / khu vực". */
+function phraseAfterPlaceWord(words: string): string | undefined {
   const match = ` ${words} `.match(
     / (?:o|tai|gan|quanh|khu vuc|khu) ((?:[a-z0-9]+ ){1,4}?)(?=(?:duoi|tren|tu|gia|co|khong|khoang|tam|thi|nhe|a|voi|cho|de|va|ma|nao|$) |$)/,
   );
-  const phrase = match?.[1]?.trim();
+  return match?.[1]?.trim() || undefined;
+}
+
+function guessUnknownPlace(words: string): string | undefined {
+  const phrase = phraseAfterPlaceWord(words);
   if (!phrase) return undefined;
   const tokens = phrase.split(' ');
   if (tokens.every((token) => NOT_A_PLACE.has(token) || /^\d+$/.test(token))) return undefined;
@@ -131,12 +136,26 @@ export function understandByRules(message: string, context: UnderstandingContext
   const nearUser = hasAnyPhrase(words, NEAR_USER_PHRASES);
   const radiusKm = radiusFromText(words);
 
-  const place = context.gazetteer.resolve(message);
-  const landmark = resolveLandmark(message, {
+  let place = context.gazetteer.resolve(message);
+  let landmark = resolveLandmark(message, {
     province: place.province,
     latitude: context.latitude,
     longitude: context.longitude,
   });
+  if (!landmark && !place.district && !place.province && !nearUser) {
+    // "ở bắc nin": thử sửa lỗi gõ nhẹ trước khi coi là nơi chưa biết
+    // Không lọc từ thông dụng ở đây: "hải phòg", "nha tran" bắt đầu bằng "hai", "nha"; chỉ nhận khi rất gần một tên thật
+    const typed = phraseAfterPlaceWord(words);
+    const corrected = typed ? context.gazetteer.correctTypo(typed) : undefined;
+    if (corrected) {
+      place = context.gazetteer.resolve(corrected);
+      landmark = resolveLandmark(corrected, {
+        province: place.province,
+        latitude: context.latitude,
+        longitude: context.longitude,
+      });
+    }
+  }
 
   const slots: Partial<SearchSlots> = {};
   let unknownLocation: string | undefined;
@@ -330,12 +349,21 @@ export function reconcileWithRules(
   } else {
     const locationText = [extraction.landmark, extraction.location].filter(Boolean).join(' ');
     if (locationText) {
-      const place = context.gazetteer.resolve(locationText);
-      const landmark = resolveLandmark(locationText, {
+      let place = context.gazetteer.resolve(locationText);
+      let landmark = resolveLandmark(locationText, {
         province: place.province,
         latitude: context.latitude,
         longitude: context.longitude,
       });
+      const corrected = landmark || place.district || place.province ? undefined : context.gazetteer.correctTypo(locationText);
+      if (corrected) {
+        place = context.gazetteer.resolve(corrected);
+        landmark = resolveLandmark(corrected, {
+          province: place.province,
+          latitude: context.latitude,
+          longitude: context.longitude,
+        });
+      }
       if (landmark) {
         slots.anchor = {
           name: landmark.name,

@@ -84,6 +84,63 @@ function findPhrase(words: string, phrase: string): boolean {
   return ` ${words} `.includes(` ${phrase} `);
 }
 
+/** Khoảng cách sửa chuỗi (thêm, bớt, thay, đảo hai ký tự liền kề). */
+export function editDistance(a: string, b: string): number {
+  const rows = a.length + 1;
+  const cols = b.length + 1;
+  const d: number[][] = Array.from({ length: rows }, (_, i) => Array.from({ length: cols }, (_, j) => (i === 0 ? j : j === 0 ? i : 0)));
+  for (let i = 1; i < rows; i++) {
+    for (let j = 1; j < cols; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+        d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+      }
+    }
+  }
+  return d[a.length][b.length];
+}
+
+/** Số lỗi gõ chấp nhận cho một tên: tên ngắn chỉ 1 lỗi, tên dài 2 lỗi. */
+function typoBudget(alias: string): number {
+  return alias.length >= 9 ? 2 : 1;
+}
+
+/**
+ * Tìm tên gần nhất với một cụm gõ sai nhẹ ("bac nin" -> "bac ninh"). Chỉ nhận khi đúng một tên đạt
+ * khoảng cách nhỏ nhất, chữ cái đầu khớp và không chứa số (tránh "quận 1" thành "quận 7").
+ */
+export function closestName(phrase: string, names: Iterable<string>): string | undefined {
+  const tokens = placeKey(phrase).split(' ').filter(Boolean);
+  const windows = new Set<string>();
+  for (let size = Math.min(tokens.length, 5); size >= 1; size--) {
+    for (let start = 0; start + size <= tokens.length; start++) {
+      const window = tokens.slice(start, start + size).join(' ');
+      if (window.length >= 4 && !/\d/.test(window)) windows.add(window);
+    }
+  }
+  let best: string | undefined;
+  let bestDistance = Infinity;
+  let tied = false;
+  for (const name of new Set(names)) {
+    if (name.length < 5 || /\d/.test(name)) continue;
+    const budget = typoBudget(name);
+    for (const window of windows) {
+      if (window[0] !== name[0] || Math.abs(window.length - name.length) > budget) continue;
+      const distance = editDistance(window, name);
+      if (distance === 0 || distance > budget) continue;
+      if (distance < bestDistance) {
+        best = name;
+        bestDistance = distance;
+        tied = false;
+      } else if (distance === bestDistance && name !== best) {
+        tied = true;
+      }
+    }
+  }
+  return tied ? undefined : best;
+}
+
 export class Gazetteer {
   private readonly provinces: ProvinceEntry[] = [];
   private readonly districts: DistrictEntry[] = [];
@@ -177,6 +234,19 @@ export class Gazetteer {
     return {};
   }
 
+  /**
+   * Sửa lỗi gõ nhẹ trong tên tỉnh, quận hoặc địa danh rồi trả về tên đúng (dạng không dấu) để phân giải lại.
+   * Chỉ dùng khi so khớp chính xác không ra gì.
+   */
+  correctTypo(phrase: string): string | undefined {
+    const names = [
+      ...this.provinces.flatMap((entry) => entry.aliases),
+      ...this.districts.flatMap((entry) => entry.aliases),
+      ...LANDMARKS.flatMap((landmark) => landmark.aliases),
+    ];
+    return closestName(phrase, names);
+  }
+
   private districtRank(entry: DistrictEntry, province?: ProvinceEntry): number {
     return (province && entry.provinceKey === province.key ? 1_000_000 : 0) + entry.count;
   }
@@ -216,13 +286,13 @@ export function resolveLandmark(text: string, context: LandmarkContext = {}): La
       }
     }
   }
-  if (candidates.length <= 1) return candidates[0];
-
   const provinceKey = placeKey(context.province);
   if (provinceKey) {
+    // "đại học luật Hà Nội": không lấy trường cùng tên ở thành phố khác
     const inProvince = candidates.find((landmark) => landmark.province === provinceKey);
-    if (inProvince) return inProvince;
+    return inProvince;
   }
+  if (candidates.length <= 1) return candidates[0];
   if (context.latitude !== undefined && context.longitude !== undefined) {
     return [...candidates].sort(
       (a, b) =>

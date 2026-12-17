@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { composeComparison, composeSearchAnswer, isGroundedInsight, selectShown } from './answer-composer';
 import { MarketValue } from '../../discovery/pricing/market-value';
 import { ConversationState, EMPTY_SLOTS, SearchSlots } from './copilot.types';
-import { Gazetteer, placeKey, resolveLandmark } from './gazetteer';
+import { closestName, Gazetteer, placeKey, resolveLandmark } from './gazetteer';
 import { findKnowledge } from './knowledge-base';
 import { ListingCandidate, matchListings } from './listing-matcher';
 import { mergeSlots, reconcileWithRules, understandByRules, UnderstandingContext } from './understanding';
@@ -107,6 +107,69 @@ describe('landmarks', () => {
     expect(resolveLandmark('phòng bkav gần chợ')).toBeUndefined();
     expect(resolveLandmark('gần IUH')?.name).toContain('IUH');
     expect(resolveLandmark('phòng trọ giá rẻ')).toBeUndefined();
+  });
+
+  it('knows the abbreviations students use for their schools', () => {
+    const cases: Array<[string, string]> = [
+      ['gần UIT', 'ĐH Công nghệ Thông tin (UIT)'],
+      ['gần KHTN', 'ĐH Khoa học Tự nhiên TP.HCM'],
+      ['gần UEL', 'ĐH Kinh tế - Luật (UEL)'],
+      ['gần ĐHQG', 'Làng đại học Quốc gia TP.HCM'],
+      ['gần nhân văn', 'ĐH KHXH&NV TP.HCM'],
+      ['gần SGU', 'ĐH Sài Gòn'],
+      ['gần GTVT', 'ĐH Giao thông Vận tải TP.HCM (UTH)'],
+      ['gần PTIT', 'Học viện Bưu chính Viễn thông (PTIT)'],
+      ['gần HaUI', 'ĐH Công nghiệp Hà Nội (HaUI)'],
+    ];
+    for (const [text, name] of cases) expect(resolveLandmark(text)?.name).toBe(name);
+    expect(resolveLandmark('gần GTVT', { province: 'Hà Nội' })?.name).toBe('ĐH Giao thông Vận tải');
+    expect(resolveLandmark('gần đh fpt', { province: 'Hà Nội' })?.name).toBe('ĐH FPT Hà Nội');
+  });
+
+  it('does not take a same-name school from another city than the one the user named', () => {
+    expect(resolveLandmark('gần đại học luật hà nội', { province: 'Hà Nội' })).toBeUndefined();
+  });
+
+  it('does not read ordinary words as schools', () => {
+    expect(resolveLandmark('phòng có wifi fpt')).toBeUndefined();
+    expect(resolveLandmark('wifi hay bị đứt')).toBeUndefined();
+    expect(resolveLandmark('sinh viên cntt tìm phòng')).toBeUndefined();
+  });
+});
+
+describe('place typos', () => {
+  const places = new Gazetteer([
+    { province: 'Bắc Ninh', district: 'Thành phố Bắc Ninh', count: 6 },
+    { province: 'Hải Phòng', district: 'Quận Ngô Quyền', count: 4 },
+    { province: 'Khánh Hòa', district: 'Thành phố Nha Trang', count: 5 },
+    { province: 'TP. Hồ Chí Minh', district: 'Quận Gò Vấp', count: 7 },
+    { province: 'TP. Hồ Chí Minh', district: 'Quận 1', count: 4 },
+    { province: 'TP. Hồ Chí Minh', district: 'Quận 7', count: 4 },
+    { province: 'Hà Nội', district: 'Quận Cầu Giấy', count: 5 },
+    { province: 'Hà Nam', district: 'Thành phố Phủ Lý', count: 2 },
+  ]);
+  const read = (message: string) => understandByRules(message, context({ gazetteer: places })).slots;
+
+  it('fixes small typos in province, district and school names', () => {
+    expect(read('tìm trọ ở bắc nin')).toMatchObject({ province: 'Bắc Ninh' });
+    expect(read('trọ ở hải phòg')).toMatchObject({ province: 'Hải Phòng' });
+    expect(read('trọ ở nha tran')).toMatchObject({ district: 'Thành phố Nha Trang' });
+    expect(read('phòng ở gò vấb dưới 3 triệu')).toMatchObject({ district: 'Quận Gò Vấp', maxPrice: 3 * M });
+    expect(read('phòng gần bách khao')?.anchor?.name).toBe('ĐH Bách Khoa TP.HCM');
+  });
+
+  it('never guesses between close or numbered names', () => {
+    expect(read('phòng ở quận 1')).toMatchObject({ district: 'Quận 1' });
+    expect(read('tìm phòng ở ghép').province).toBeUndefined();
+    expect(read('phòng ở sao hỏa').province).toBeUndefined();
+    expect(closestName('ha nom', ['ha noi', 'ha nam'])).toBeUndefined();
+    expect(closestName('bac nin', ['bac ninh'])).toBe('bac ninh');
+  });
+
+  it('also fixes the place the language model extracted', () => {
+    const rules = understandByRules('tìm trọ ở bắc nin', context({ gazetteer: places }));
+    const u = reconcileWithRules({ intent: 'SEARCH', location: 'bắc nin' } as any, { ...rules, slots: {} }, 'tìm trọ', context({ gazetteer: places }));
+    expect(u.slots.province).toBe('Bắc Ninh');
   });
 });
 
