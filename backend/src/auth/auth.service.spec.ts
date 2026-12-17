@@ -1,6 +1,8 @@
 import {
   BadRequestException,
   ConflictException,
+  HttpException,
+  HttpStatus,
   ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -103,6 +105,23 @@ describe('AuthService', () => {
       });
       expect(result.success).toBe(true);
       expect(otpService.sendOtp).toHaveBeenCalledWith('0901234567', 'REGISTER');
+    });
+
+    it('still succeeds when the internal SMS gateway is down (Firebase delivers the SMS)', async () => {
+      prisma.phoneNumber.findUnique.mockResolvedValue(null);
+      (otpService.sendOtp as any).mockRejectedValue(new ServiceUnavailableException('SMS down'));
+
+      const result = await authService.sendRegisterOtp({ phoneNumber: '0901234567' });
+
+      expect(result.success).toBe(true);
+      expect(result).not.toHaveProperty('debugOtp');
+    });
+
+    it('does not swallow the resend cooldown error', async () => {
+      prisma.phoneNumber.findUnique.mockResolvedValue(null);
+      (otpService.sendOtp as any).mockRejectedValue(new HttpException('wait', HttpStatus.TOO_MANY_REQUESTS));
+
+      await expect(authService.sendRegisterOtp({ phoneNumber: '0901234567' })).rejects.toThrow(HttpException);
     });
   });
 

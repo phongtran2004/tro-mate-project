@@ -96,7 +96,18 @@ export class AuthService {
       );
     }
 
-    return this.otpService.sendOtp(dto.phoneNumber, 'REGISTER');
+    // Kênh SMS chính là Firebase Phone Auth do trình duyệt gọi ngay sau bước này, và bước đăng ký
+    // vẫn bắt buộc ID token Firebase hợp lệ (hoặc mã do hệ thống phát). Vì vậy cổng SMS nội bộ
+    // không gửi được (bản triển khai không cấu hình SpeedSMS/eSMS/Twilio) không làm hỏng bước này.
+    try {
+      return await this.otpService.sendOtp(dto.phoneNumber, 'REGISTER');
+    } catch (error) {
+      if (!(error instanceof ServiceUnavailableException)) throw error;
+      return {
+        success: true,
+        message: `Mã OTP sẽ được gửi đến số điện thoại ${dto.phoneNumber} qua tin nhắn SMS.`,
+      };
+    }
   }
 
   /**
