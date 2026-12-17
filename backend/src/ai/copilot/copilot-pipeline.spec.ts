@@ -100,6 +100,11 @@ describe('landmarks', () => {
     expect(resolveLandmark('gần Đại học Bách Khoa Hà Nội')?.name).toBe('ĐH Bách Khoa Hà Nội');
     expect(resolveLandmark('gần bách khoa', { province: 'Đà Nẵng' })?.name).toBe('ĐH Bách Khoa Đà Nẵng');
     expect(resolveLandmark('gần bách khoa', { latitude: 21.0, longitude: 105.8 })?.name).toBe('ĐH Bách Khoa Hà Nội');
+    // Viết tắt sinh viên hay dùng
+    expect(resolveLandmark('có phòng nào gần BK giá khoảng 2tr - 3tr5 không')?.name).toBe('ĐH Bách Khoa TP.HCM');
+    expect(resolveLandmark('trọ gần bk', { province: 'Hà Nội' })?.name).toBe('ĐH Bách Khoa Hà Nội');
+    expect(resolveLandmark('phòng gần NLU dưới 3 triệu')?.name).toBe('ĐH Nông Lâm TP.HCM');
+    expect(resolveLandmark('phòng bkav gần chợ')).toBeUndefined();
     expect(resolveLandmark('gần IUH')?.name).toContain('IUH');
     expect(resolveLandmark('phòng trọ giá rẻ')).toBeUndefined();
   });
