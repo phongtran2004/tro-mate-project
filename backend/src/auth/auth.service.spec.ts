@@ -125,6 +125,44 @@ describe('AuthService', () => {
     });
   });
 
+  describe('add / change phone when the internal SMS gateway is down', () => {
+    beforeEach(() => {
+      (otpService.sendOtp as any).mockRejectedValue(new ServiceUnavailableException('SMS down'));
+    });
+
+    it('lets the add-phone step succeed so Firebase can deliver the SMS', async () => {
+      prisma.phoneNumber.findUnique.mockResolvedValue(null); // chưa có số, số mới chưa ai dùng
+
+      const result = await authService.sendAddPhoneOtp('user-1', { phoneNumber: '0912345678' });
+
+      expect(result.success).toBe(true);
+      expect(result).not.toHaveProperty('debugOtp');
+      expect(otpService.sendOtp).toHaveBeenCalledWith('0912345678', 'ADD_PHONE');
+    });
+
+    it('lets the change-phone step succeed so Firebase can deliver the SMS', async () => {
+      prisma.phoneNumber.findUnique
+        .mockResolvedValueOnce({ number: '0901234567', userId: 'user-1' }) // số hiện tại
+        .mockResolvedValueOnce(null); // số mới chưa ai dùng
+
+      const result = await authService.sendChangePhoneOtp('user-1', { phoneNumber: '0912345678' });
+
+      expect(result.success).toBe(true);
+      expect(otpService.sendOtp).toHaveBeenCalledWith('0912345678', 'CHANGE_PHONE');
+    });
+
+    it('still refuses a number that belongs to another account', async () => {
+      prisma.phoneNumber.findUnique
+        .mockResolvedValueOnce({ number: '0901234567', userId: 'user-1' })
+        .mockResolvedValueOnce({ number: '0912345678', userId: 'user-2' });
+
+      await expect(
+        authService.sendChangePhoneOtp('user-1', { phoneNumber: '0912345678' }),
+      ).rejects.toThrow(ConflictException);
+      expect(otpService.sendOtp).not.toHaveBeenCalled();
+    });
+  });
+
   describe('register', () => {
     const registerDto = {
       fullName: 'Nguyễn Văn A',

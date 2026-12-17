@@ -19,6 +19,11 @@ import {
 } from "@/store/api/authApi";
 import { toast } from "sonner";
 import { useAuth } from "@/context/AuthContext";
+import {
+  confirmFirebasePhoneOtp,
+  getFriendlyAuthErrorMessage,
+  sendFirebasePhoneOtp,
+} from "@/lib/firebase";
 
 interface PhoneVerificationModalProps {
   isOpen: boolean;
@@ -41,6 +46,8 @@ export const PhoneVerificationModal: React.FC<PhoneVerificationModalProps> = ({
   const [step, setStep] = useState<"PHONE" | "OTP">("PHONE");
   const [countdown, setCountdown] = useState(60);
   const [isCounting, setIsCounting] = useState(false);
+  // true: mã được gửi qua Firebase Phone Auth (kênh SMS chính); false: dùng mã do máy chủ phát
+  const [usesFirebase, setUsesFirebase] = useState(false);
   // Mutations
   const [sendAddOtp, { isLoading: isSendingAddOtp }] = useSendAddPhoneOtpMutation();
   const [verifyAdd, { isLoading: isVerifyingAdd }] = useVerifyAndAddPhoneMutation();
@@ -92,24 +99,30 @@ export const PhoneVerificationModal: React.FC<PhoneVerificationModalProps> = ({
     }
 
     try {
-      let res: any;
-      if (mode === "ADD") {
-        res = await sendAddOtp({ phoneNumber: cleanPhone }).unwrap();
-      } else {
-        res = await sendChangeOtp({ phoneNumber: cleanPhone }).unwrap();
+      // 1. Máy chủ kiểm tra số điện thoại (định dạng, chưa thuộc tài khoản khác) trước khi gửi SMS
+      const res: any =
+        mode === "ADD"
+          ? await sendAddOtp({ phoneNumber: cleanPhone }).unwrap()
+          : await sendChangeOtp({ phoneNumber: cleanPhone }).unwrap();
+      const devCode: string | undefined = res?.data?.debugOtp;
+
+      // 2. Gửi SMS thật qua Firebase; môi trường thử nghiệm không có Firebase thì dùng mã của máy chủ
+      try {
+        await sendFirebasePhoneOtp(cleanPhone);
+        setUsesFirebase(true);
+      } catch (firebaseError) {
+        if (!devCode) throw firebaseError;
+        setUsesFirebase(false);
+        toast.info(`Môi trường thử nghiệm: mã xác thực là ${devCode}`);
       }
 
-      toast.success(
-        res?.message || `Mã OTP xác thực đã được gửi tới số ${cleanPhone}`
-      );
-
+      toast.success(`Mã OTP xác thực đã được gửi tới số ${cleanPhone}`);
+      setOtp("");
       setStep("OTP");
       setCountdown(60);
       setIsCounting(true);
-    } catch (backendErr: any) {
-      toast.error(
-        backendErr?.data?.message || "Không thể gửi mã xác thực. Vui lòng thử lại sau."
-      );
+    } catch (err: any) {
+      toast.error(getFriendlyAuthErrorMessage(err));
     }
   };
 
@@ -124,16 +137,23 @@ export const PhoneVerificationModal: React.FC<PhoneVerificationModalProps> = ({
     }
 
     try {
+      // Mã gửi qua Firebase: đổi mã lấy ID token để máy chủ kiểm chữ ký và đúng số điện thoại
+      const firebaseIdToken = usesFirebase
+        ? (await confirmFirebasePhoneOtp(cleanOtp)).idToken
+        : undefined;
+
       if (mode === "ADD") {
         const res = await verifyAdd({
           phoneNumber: cleanPhone,
           otp: cleanOtp,
+          firebaseIdToken,
         }).unwrap();
         toast.success(res?.message || "Xác thực số điện thoại thành công!");
       } else {
         const res = await verifyChange({
           newPhoneNumber: cleanPhone,
           otp: cleanOtp,
+          firebaseIdToken,
         }).unwrap();
         toast.success(res?.message || "Cập nhật số điện thoại mới thành công!");
       }
@@ -149,7 +169,7 @@ export const PhoneVerificationModal: React.FC<PhoneVerificationModalProps> = ({
       onSuccess?.(cleanPhone);
       onClose();
     } catch (err: any) {
-      toast.error(err?.data?.message || "Mã xác thực không chính xác hoặc đã hết hạn");
+      toast.error(getFriendlyAuthErrorMessage(err));
     }
   };
 

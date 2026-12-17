@@ -96,16 +96,23 @@ export class AuthService {
       );
     }
 
-    // Kênh SMS chính là Firebase Phone Auth do trình duyệt gọi ngay sau bước này, và bước đăng ký
-    // vẫn bắt buộc ID token Firebase hợp lệ (hoặc mã do hệ thống phát). Vì vậy cổng SMS nội bộ
-    // không gửi được (bản triển khai không cấu hình SpeedSMS/eSMS/Twilio) không làm hỏng bước này.
+    return this.sendOtpOrDeferToFirebase(dto.phoneNumber, 'REGISTER');
+  }
+
+  /**
+   * Phát mã qua cổng SMS nội bộ (SpeedSMS/eSMS/Twilio) nếu có. Kênh SMS chính là Firebase Phone Auth
+   * do trình duyệt gọi ngay sau bước này, và bước xác nhận sau đó vẫn bắt buộc ID token Firebase hợp
+   * lệ cho đúng số đó (hoặc mã do hệ thống thực sự phát). Vì vậy bản triển khai không cấu hình cổng
+   * SMS nội bộ không làm hỏng bước gửi mã, và cũng không mở đường vòng nào.
+   */
+  private async sendOtpOrDeferToFirebase(phoneNumber: string, purpose: string) {
     try {
-      return await this.otpService.sendOtp(dto.phoneNumber, 'REGISTER');
+      return await this.otpService.sendOtp(phoneNumber, purpose);
     } catch (error) {
       if (!(error instanceof ServiceUnavailableException)) throw error;
       return {
         success: true,
-        message: `Mã OTP sẽ được gửi đến số điện thoại ${dto.phoneNumber} qua tin nhắn SMS.`,
+        message: `Mã OTP sẽ được gửi đến số điện thoại ${phoneNumber} qua tin nhắn SMS.`,
       };
     }
   }
@@ -532,7 +539,7 @@ export class AuthService {
       );
     }
 
-    return this.otpService.sendOtp(dto.phoneNumber, 'ADD_PHONE');
+    return this.sendOtpOrDeferToFirebase(dto.phoneNumber, 'ADD_PHONE');
   }
 
   /**
@@ -626,7 +633,7 @@ export class AuthService {
       );
     }
 
-    return this.otpService.sendOtp(dto.phoneNumber, 'CHANGE_PHONE');
+    return this.sendOtpOrDeferToFirebase(dto.phoneNumber, 'CHANGE_PHONE');
   }
 
   /**
