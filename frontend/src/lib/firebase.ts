@@ -71,6 +71,12 @@ export function getFriendlyAuthErrorMessage(err: any): string {
   if (raw.includes("recaptcha") || raw.includes("already been rendered")) {
     return "Hệ thống đang chuẩn bị kết nối, vui lòng bấm gửi lại sau 2 giây!";
   }
+  if (raw.includes("captcha-check-failed") || raw.includes("invalid-app-credential")) {
+    return "Không xác minh được trình duyệt. Vui lòng tải lại trang (F5), tắt trình chặn quảng cáo nếu có, rồi thử lại!";
+  }
+  if (raw.includes("error-code:-39") || raw.includes("operation-not-allowed")) {
+    return "Nhà mạng tạm thời chưa nhận được tin nhắn tới số này. Vui lòng thử lại sau ít phút hoặc dùng số khác!";
+  }
   if (raw.includes("too-many-requests") || raw.includes("quota-exceeded")) {
     return "Bạn đã yêu cầu gửi mã quá nhiều lần. Vui lòng đợi ít phút trước khi thử lại!";
   }
@@ -96,7 +102,8 @@ export function getFriendlyAuthErrorMessage(err: any): string {
     return "Tài khoản không tồn tại hoặc đã bị tạm khóa. Vui lòng liên hệ hỗ trợ!";
   }
 
-  // Tuyệt đối không hiển thị tiếng Anh kỹ thuật thô cho người dùng phổ thông
+  // Tuyệt đối không hiển thị tiếng Anh kỹ thuật thô cho người dùng phổ thông; ghi mã lỗi vào console để tra cứu
+  console.warn("[auth] Mã lỗi chưa được phân loại:", err?.code || err?.message || err);
   return "Không thể gửi mã xác thực lúc này. Vui lòng thử lại sau ít phút!";
 }
 
