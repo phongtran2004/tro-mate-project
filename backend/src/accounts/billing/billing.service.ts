@@ -17,6 +17,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { CreateDepositDto, CreateWithdrawalDto, LookupBankAccountDto, PurchaseMembershipDto, UpgradeMembershipDto, TransactionQueryDto } from '../dto/account.dto';
 import { BANK_BIN_MAP, PayosService } from './payos.service';
 import { EntitlementService } from './entitlement.service';
+import { SPENDING_TYPES, summarizeSpending, vnMonthStart } from './spending';
 
 @Injectable()
 export class BillingService {
@@ -52,6 +53,31 @@ export class BillingService {
     return {
       ...wallet,
       balance: Number(wallet.balance),
+    };
+  }
+
+  /** Chi phí dịch vụ đã trả cho Trọ Mate: tháng này (theo giờ Việt Nam) và từ trước tới nay. */
+  async spending(userId: string, now: Date = new Date()) {
+    const wallet = await this.prisma.wallet.findUnique({
+      where: { userId },
+      select: { id: true },
+    });
+    if (!wallet) throw new NotFoundException('Không tìm thấy ví người dùng');
+
+    const monthStart = vnMonthStart(now);
+    const base = { walletId: wallet.id, status: TransactionStatus.COMPLETED, type: { in: SPENDING_TYPES } };
+    const [allTime, thisMonth] = await Promise.all([
+      this.prisma.transaction.groupBy({ by: ['type'], where: base, _sum: { amount: true } }),
+      this.prisma.transaction.groupBy({
+        by: ['type'],
+        where: { ...base, createdAt: { gte: monthStart } },
+        _sum: { amount: true },
+      }),
+    ]);
+    return {
+      monthStart,
+      thisMonth: summarizeSpending(thisMonth),
+      allTime: summarizeSpending(allTime),
     };
   }
 

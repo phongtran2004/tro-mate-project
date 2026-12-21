@@ -45,6 +45,12 @@ export class BillingController {
     return this.service.lookupBankAccount(id, dto);
   }
 
+  @Get('transactions/me/spending')
+  @ApiOperation({ summary: 'What I paid Trọ Mate for (listing packages, boosts, membership): this month and all time' })
+  spending(@CurrentUser('id') id: string) {
+    return this.service.spending(id);
+  }
+
   @Get('transactions/me')
   @ApiOperation({ summary: 'List my wallet transactions' })
   transactions(
