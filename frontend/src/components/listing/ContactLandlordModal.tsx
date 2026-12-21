@@ -260,7 +260,6 @@ export function ContactLandlordModal({
         listingId,
         label: customerName.trim(),
         note: notes.trim() || "Đặt lịch xem phòng qua website",
-        status: "NEW",
       }).unwrap();
 
       const leadId = leadRes?.data?.id || leadRes?.id;

@@ -770,7 +770,7 @@ export function PropertyManager() {
       <div>
         <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">Dãy trọ & phòng</h1>
         <p className="mt-0.5 text-sm text-slate-500">
-          Quản lý các dãy trọ, phòng và tình trạng tin đăng của từng phòng.
+          Quản lý các dãy trọ, phòng, tình trạng cho thuê và tin đăng của từng phòng.
         </p>
       </div>
 

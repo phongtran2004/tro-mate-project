@@ -57,6 +57,8 @@ export interface RoomUnit {
   basePrice: number;
   depositRequired: number;
   status: RoomUnitStatus;
+  /** Ngày bắt đầu cho thuê, khi phòng đang có người thuê (status = OCCUPIED). */
+  occupiedAt?: string | null;
   amenities: string[];
   currentTenant?: TenantInfo;
   utilityHistory?: UtilityIndex[];

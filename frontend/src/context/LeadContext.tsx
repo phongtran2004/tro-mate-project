@@ -10,6 +10,7 @@ import {
   useCreateAppointmentMutation,
   useUpdateLeadMutation,
 } from "@/store/api/leadApi";
+import { describeOccupancy, RentalConfirmModal } from "@/components/dashboard/RentalConfirmModal";
 
 interface LeadContextType {
   leads: CustomerLead[];
@@ -40,6 +41,9 @@ export function LeadProvider({ children }: { children: React.ReactNode }) {
   const [updateLeadApi] = useUpdateLeadMutation();
 
   const [leads, setLeads] = useState<CustomerLead[]>([]);
+  // Chốt thuê có hệ quả trên phòng, tin đăng và lịch của khách khác: luôn hỏi lại trước khi gửi
+  const [rentTarget, setRentTarget] = useState<CustomerLead | null>(null);
+  const [isRenting, setIsRenting] = useState(false);
 
   useEffect(() => {
     // Clear stale mock leads from localStorage
@@ -77,6 +81,23 @@ export function LeadProvider({ children }: { children: React.ReactNode }) {
   };
 
   const updateLeadStatus = async (id: string, status: LeadStatus) => {
+    const target = leads.find((l) => l.id === id);
+    if (status === "RENTED" && target && target.status !== "RENTED") {
+      setRentTarget(target);
+      return;
+    }
+    await applyLeadStatus(id, status);
+  };
+
+  const confirmRent = async () => {
+    if (!rentTarget) return;
+    setIsRenting(true);
+    await applyLeadStatus(rentTarget.id, "RENTED");
+    setIsRenting(false);
+    setRentTarget(null);
+  };
+
+  const applyLeadStatus = async (id: string, status: LeadStatus) => {
     const targetLead = leads.find((l) => l.id === id);
     let nextAppointmentStatus = targetLead?.appointmentStatus;
     if (status === 'APPOINTMENT') {
@@ -104,8 +125,12 @@ export function LeadProvider({ children }: { children: React.ReactNode }) {
     saveLeads(updated);
 
     try {
-      await updateLeadApi({ id, status }).unwrap();
-      toast.success("Đã cập nhật trạng thái khách hàng!");
+      const res = await updateLeadApi({ id, status }).unwrap();
+      if (status === "RENTED") {
+        toast.success("Đã chốt thuê.", { description: describeOccupancy(res?.data?.occupancy ?? res?.occupancy) });
+      } else {
+        toast.success("Đã cập nhật trạng thái khách hàng!");
+      }
     } catch (err: any) {
       console.error("Failed to update lead status on backend:", err);
       saveLeads(leads); // hoàn tác thay đổi tạm trên giao diện vì máy chủ chưa lưu
@@ -153,11 +178,10 @@ export function LeadProvider({ children }: { children: React.ReactNode }) {
           ...l.interactionLogs,
         ];
 
+        // Xem phòng xong chưa phải là chốt thuê: trạng thái khách giữ nguyên (khớp với máy chủ)
         let nextStatus = l.status;
         if (appointmentStatus === 'CONFIRMED') {
           nextStatus = 'APPOINTMENT';
-        } else if (appointmentStatus === 'COMPLETED') {
-          nextStatus = 'RENTED';
         } else if (appointmentStatus === 'CANCELLED') {
           nextStatus = 'REJECTED';
         }
@@ -289,6 +313,15 @@ export function LeadProvider({ children }: { children: React.ReactNode }) {
       }}
     >
       {children}
+      <RentalConfirmModal
+        isOpen={!!rentTarget}
+        action="OCCUPY"
+        renterName={rentTarget?.customerName}
+        subject={rentTarget?.listingTitle}
+        isLoading={isRenting}
+        onConfirm={confirmRent}
+        onClose={() => setRentTarget(null)}
+      />
     </LeadContext.Provider>
   );
 }

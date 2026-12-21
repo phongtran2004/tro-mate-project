@@ -599,25 +599,25 @@ export default function ListingDetailPage() {
                 <div className="p-3 bg-slate-50 rounded-lg border border-slate-200">
                   <span className="text-slate-500 block">Tiền điện:</span>
                   <strong className="text-slate-900">
-                    {listing.price.electricity ? `${formatCurrency(listing.price.electricity)}/kWh` : "Bao trọn gói"}
+                    {listing.price.electricity ? `${formatCurrency(listing.price.electricity)}/kWh` : "Chưa cập nhật"}
                   </strong>
                 </div>
                 <div className="p-3 bg-slate-50 rounded-lg border border-slate-200">
                   <span className="text-slate-500 block">Tiền nước:</span>
                   <strong className="text-slate-900">
-                    {listing.price.water ? `${formatCurrency(listing.price.water)}/tháng` : "Bao trọn gói"}
+                    {listing.price.water ? `${formatCurrency(listing.price.water)}/tháng` : "Chưa cập nhật"}
                   </strong>
                 </div>
                 <div className="p-3 bg-slate-50 rounded-lg border border-slate-200">
                   <span className="text-slate-500 block">Internet / Wifi:</span>
                   <strong className="text-slate-900">
-                    {listing.price.internet ? `${formatCurrency(listing.price.internet)}/tháng` : "Miễn phí"}
+                    {listing.price.internet ? `${formatCurrency(listing.price.internet)}/tháng` : "Chưa cập nhật"}
                   </strong>
                 </div>
                 <div className="p-3 bg-slate-50 rounded-lg border border-slate-200">
                   <span className="text-slate-500 block">Tiền cọc:</span>
                   <strong className="text-[#e03c31]">
-                    {listing.price.deposit ? formatDeposit(listing.price.deposit) : "1 tháng tiền phòng"}
+                    {listing.price.deposit ? formatDeposit(listing.price.deposit) : "Liên hệ chủ trọ"}
                   </strong>
                 </div>
               </div>

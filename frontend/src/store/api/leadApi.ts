@@ -168,9 +168,7 @@ export function transformApiLeadToCustomerLead(api: ApiLeadItem, idx: number): C
 
   let status: LeadStatus = api.status || 'NEW';
   if (!api.status) {
-    if (appointmentStatus === 'COMPLETED') {
-      status = 'RENTED';
-    } else if (appointmentStatus === 'CONFIRMED') {
+    if (appointmentStatus === 'CONFIRMED' || appointmentStatus === 'COMPLETED') {
       status = 'APPOINTMENT';
     } else if (appointmentStatus === 'CANCELLED') {
       status = 'REJECTED';
@@ -254,7 +252,8 @@ export const leadApi = baseApi.injectEndpoints({
       providesTags: ['Lead'],
     }),
 
-    createLead: builder.mutation<any, { listingId: string; label?: string; note?: string; status?: LeadStatus }>({
+    // Người thuê không đặt trạng thái khi liên hệ: trạng thái là sổ theo dõi của chủ trọ
+    createLead: builder.mutation<any, { listingId: string; label?: string; note?: string }>({
       query: (body) => ({
         url: '/leads',
         method: 'POST',

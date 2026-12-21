@@ -10,6 +10,9 @@ export interface ApiPropertyRoom {
   maxOccupants: number;
   roomType: string;
   rentalType: string;
+  /** Tình trạng cho thuê do chủ trọ ghi nhận (chốt khách / trả phòng). */
+  status?: 'VACANT' | 'OCCUPIED';
+  occupiedAt?: string | null;
   amenities: Array<{ id: string; name: string }>;
   listing?: {
     id: string;
@@ -66,12 +69,8 @@ export interface PaginatedProperties {
 export function transformApiPropertyToRentalProperty(api: ApiPropertyItem): RentalProperty {
   const rooms: RoomUnit[] = (api.rooms || []).map((r) => {
     const listing = r.listings?.[0] || r.listing;
-    let status: RoomUnitStatus = 'VACANT';
-    if (listing?.status === 'PUBLISHED') {
-      status = 'VACANT';
-    } else if (listing?.status === 'EXPIRED') {
-      status = 'MAINTENANCE';
-    }
+    // Tình trạng cho thuê lấy từ phòng (chủ trọ ghi nhận), không suy ra từ trạng thái tin đăng
+    const status: RoomUnitStatus = r.status === 'OCCUPIED' ? 'OCCUPIED' : 'VACANT';
 
     return {
       id: r.id,
@@ -85,6 +84,7 @@ export function transformApiPropertyToRentalProperty(api: ApiPropertyItem): Rent
       basePrice: Number(listing?.rentalPrice || 0),
       depositRequired: Number(listing?.deposit || 0),
       status,
+      occupiedAt: r.occupiedAt ?? null,
       amenities: r.amenities.map((a) => a.name),
       listing: listing
         ? {
@@ -190,8 +190,43 @@ export const propertyApi = baseApi.injectEndpoints({
       transformResponse: (response: any) => response?.data || response,
       invalidatesTags: ['Property', 'Listing'],
     }),
+
+    /**
+     * Ghi nhận phòng đã cho thuê: phòng chuyển sang đang cho thuê, tin đang hiển thị được ẩn, lịch xem phòng
+     * sắp tới của khách bị hủy. POST /properties/rooms/:id/occupy
+     */
+    occupyRoom: builder.mutation<RoomOccupancyResult, string>({
+      query: (roomId) => ({ url: `/properties/rooms/${roomId}/occupy`, method: 'POST' }),
+      transformResponse: (response: any) => response?.data || response,
+      invalidatesTags: ['Property', 'Listing', 'Lead', 'Appointment'],
+    }),
+
+    /** Ghi nhận khách trả phòng: phòng trở lại còn trống. POST /properties/rooms/:id/vacate */
+    vacateRoom: builder.mutation<RoomVacateResult, string>({
+      query: (roomId) => ({ url: `/properties/rooms/${roomId}/vacate`, method: 'POST' }),
+      transformResponse: (response: any) => response?.data || response,
+      invalidatesTags: ['Property', 'Listing'],
+    }),
   }),
 });
+
+export interface RoomOccupancyState {
+  id: string;
+  roomNumber: string;
+  status: 'VACANT' | 'OCCUPIED';
+  occupiedAt: string | null;
+}
+
+export interface RoomOccupancyResult {
+  room: RoomOccupancyState;
+  hiddenListingIds: string[];
+  cancelledAppointments: number;
+}
+
+export interface RoomVacateResult {
+  room: RoomOccupancyState;
+  latestListing: { id: string; title: string; status: string } | null;
+}
 
 export const {
   useGetMyPropertiesQuery,
@@ -200,4 +235,6 @@ export const {
   useDeletePropertyMutation,
   useCreateRoomMutation,
   useUpdateRoomMutation,
+  useOccupyRoomMutation,
+  useVacateRoomMutation,
 } = propertyApi;

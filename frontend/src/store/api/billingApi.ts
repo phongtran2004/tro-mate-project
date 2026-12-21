@@ -194,6 +194,13 @@ export const billingApi = baseApi.injectEndpoints({
       providesTags: ['Wallet'],
     }),
 
+    /** Chi phí đã trả cho Trọ Mate (gói tin, đẩy tin, hội viên): tháng này và từ trước tới nay. */
+    getMySpending: builder.query<SpendingSummary, void>({
+      query: () => '/transactions/me/spending',
+      transformResponse: (response: any) => response?.data || response,
+      providesTags: ['Wallet'],
+    }),
+
     purchaseMembership: builder.mutation<
       PurchaseMembershipResponse,
       { packageId: string }
@@ -273,9 +280,24 @@ export const {
   useGetTransactionStatusQuery,
   useSimulatePaymentSuccessMutation,
   useGetMyTransactionsQuery,
+  useGetMySpendingQuery,
   usePurchaseMembershipMutation,
   useUpgradeMembershipMutation,
   useGetMySubscriptionsQuery,
   useGetMyVouchersQuery,
   useGetMyEntitlementQuery,
 } = billingApi;
+
+export interface SpendingBreakdown {
+  /** Gói tin VIP và lượt đẩy tin. */
+  advertising: number;
+  /** Gói hội viên. */
+  membership: number;
+  total: number;
+}
+
+export interface SpendingSummary {
+  monthStart: string;
+  thisMonth: SpendingBreakdown;
+  allTime: SpendingBreakdown;
+}

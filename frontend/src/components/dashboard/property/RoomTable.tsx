@@ -2,9 +2,13 @@
 
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
-import { Pencil, Plus, Search } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { DoorOpen, KeyRound, Pencil, Plus, Search } from "lucide-react";
 import type { RentalProperty, RoomUnit } from "@/types/property";
 import { cn, formatPrice } from "@/lib/utils";
+import { useOccupyRoomMutation, useVacateRoomMutation } from "@/store/api/propertyApi";
+import { describeOccupancy, RentalAction, RentalConfirmModal } from "../RentalConfirmModal";
 import {
   compareRooms,
   describeRoomListing,
@@ -71,19 +75,76 @@ function Price({ row }: { row: Row }) {
   );
 }
 
-function Actions({ row, onEditRoom }: { row: Row; onEditRoom: (room: RoomUnit) => void }) {
+const formatDay = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString("vi-VN") : "");
+
+/** Tình trạng cho thuê do chủ trọ ghi nhận: đang cho thuê (từ ngày nào) hoặc còn trống. */
+function RentalStatus({ room }: { room: RoomUnit }) {
+  if (room.status === "OCCUPIED") {
+    return (
+      <span className="inline-flex flex-col text-xs leading-tight">
+        <span className="inline-flex items-center gap-1.5 font-medium text-emerald-700 whitespace-nowrap">
+          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" aria-hidden="true" />
+          Đang cho thuê
+        </span>
+        {room.occupiedAt && <span className="pl-3 text-slate-400">từ {formatDay(room.occupiedAt)}</span>}
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 whitespace-nowrap">
+      <span className="w-1.5 h-1.5 rounded-full border border-slate-400 shrink-0" aria-hidden="true" />
+      Còn trống
+    </span>
+  );
+}
+
+function Actions({
+  row,
+  onEditRoom,
+  onRental,
+}: {
+  row: Row;
+  onEditRoom: (room: RoomUnit) => void;
+  onRental: (row: Row, action: RentalAction) => void;
+}) {
+  const occupied = row.room.status === "OCCUPIED";
+  // Phòng đang có người thuê thì chưa đăng tin mới được: ẩn nút "Đăng tin"
+  const showListingAction = !(occupied && row.view.state === "NONE");
   const primary = row.view.state === "NONE";
   return (
     <div className="flex items-center justify-end gap-1">
-      <Link
-        href={row.view.action.href}
-        className={cn(
-          "inline-flex h-8 items-center rounded-md px-2.5 text-xs font-medium transition-colors whitespace-nowrap",
-          primary ? "bg-slate-900 text-white hover:bg-slate-800" : "text-slate-700 hover:bg-slate-100",
-        )}
-      >
-        {row.view.action.label}
-      </Link>
+      {occupied ? (
+        <button
+          type="button"
+          onClick={() => onRental(row, "VACATE")}
+          className="inline-flex h-8 items-center gap-1 rounded-md px-2.5 text-xs font-medium text-sky-700 hover:bg-sky-50 whitespace-nowrap cursor-pointer"
+          title="Khách đã trả phòng: phòng trở lại còn trống"
+        >
+          <DoorOpen className="w-3.5 h-3.5" aria-hidden="true" />
+          Trả phòng
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={() => onRental(row, "OCCUPY")}
+          className="inline-flex h-8 items-center gap-1 rounded-md px-2.5 text-xs font-medium text-emerald-700 hover:bg-emerald-50 whitespace-nowrap cursor-pointer"
+          title="Phòng đã có người thuê: ẩn tin và hủy lịch xem phòng sắp tới"
+        >
+          <KeyRound className="w-3.5 h-3.5" aria-hidden="true" />
+          Đã cho thuê
+        </button>
+      )}
+      {showListingAction && (
+        <Link
+          href={row.view.action.href}
+          className={cn(
+            "inline-flex h-8 items-center rounded-md px-2.5 text-xs font-medium transition-colors whitespace-nowrap",
+            primary ? "bg-slate-900 text-white hover:bg-slate-800" : "text-slate-700 hover:bg-slate-100",
+          )}
+        >
+          {row.view.action.label}
+        </Link>
+      )}
       <button
         type="button"
         onClick={() => onEditRoom(row.room)}
@@ -104,6 +165,35 @@ function Actions({ row, onEditRoom }: { row: Row; onEditRoom: (room: RoomUnit) =
 export function RoomTable({ property, onAddRoom, onEditRoom }: RoomTableProps) {
   const [filter, setFilter] = useState<RoomFilter>("ALL");
   const [query, setQuery] = useState("");
+  const router = useRouter();
+  const [occupyRoom, { isLoading: isOccupying }] = useOccupyRoomMutation();
+  const [vacateRoom, { isLoading: isVacating }] = useVacateRoomMutation();
+  const [pending, setPending] = useState<{ row: Row; action: RentalAction } | null>(null);
+
+  const confirmRental = async () => {
+    if (!pending) return;
+    const { row, action } = pending;
+    try {
+      if (action === "OCCUPY") {
+        const result = await occupyRoom(row.room.id).unwrap();
+        toast.success(`Phòng ${row.code}: ${describeOccupancy(result)}`);
+      } else {
+        const result = await vacateRoom(row.room.id).unwrap();
+        const latest = result.latestListing;
+        const canRepost = latest && (latest.status === "HIDDEN" || latest.status === "EXPIRED");
+        toast.success(`Phòng ${row.code} đã trở lại Còn trống.`, {
+          description: canRepost ? "Bạn có thể đăng lại tin cũ của phòng này." : "Bạn có thể đăng tin mới cho phòng này.",
+          action: canRepost
+            ? { label: "Đăng lại tin", onClick: () => router.push(`/quan-ly/tin-dang?status=${latest!.status}`) }
+            : { label: "Đăng tin", onClick: () => router.push(`/dang-tin?room=${row.room.id}`) },
+        });
+      }
+      setPending(null);
+    } catch (err: any) {
+      toast.error((typeof err?.data?.message === "string" && err.data.message) || "Không thể cập nhật tình trạng phòng. Vui lòng thử lại.");
+    }
+  };
+  const openRental = (row: Row, action: RentalAction) => setPending({ row, action });
 
   const rows: Row[] = useMemo(
     () =>
@@ -128,6 +218,7 @@ export function RoomTable({ property, onAddRoom, onEditRoom }: RoomTableProps) {
     (row) => (filter === "ALL" || filterOf(row.view.state) === filter) && (!needle || row.code.toLowerCase().includes(needle)),
   );
   const floors = Array.from(new Set(visible.map((row) => row.room.floor)));
+  const occupiedCount = rows.filter((row) => row.room.status === "OCCUPIED").length;
   const fullAddress = [property.address, property.ward, property.district, property.province].filter(Boolean).join(", ");
 
   return (
@@ -139,6 +230,12 @@ export function RoomTable({ property, onAddRoom, onEditRoom }: RoomTableProps) {
             {property.name}
           </h2>
           {fullAddress && <p className="mt-0.5 text-sm text-slate-500">{fullAddress}</p>}
+          {rows.length > 0 && (
+            <p className="mt-1.5 text-xs text-slate-500">
+              {rows.length} phòng · <span className="font-medium text-emerald-700">{occupiedCount} đang cho thuê</span> ·{" "}
+              {rows.length - occupiedCount} còn trống
+            </p>
+          )}
         </div>
         <button
           type="button"
@@ -215,6 +312,7 @@ export function RoomTable({ property, onAddRoom, onEditRoom }: RoomTableProps) {
                     <th scope="col" className="px-5 py-2.5 font-medium">Phòng</th>
                     <th scope="col" className="px-3 py-2.5 font-medium">Diện tích</th>
                     <th scope="col" className="px-3 py-2.5 font-medium">Giá thuê</th>
+                    <th scope="col" className="px-3 py-2.5 font-medium">Tình trạng</th>
                     <th scope="col" className="px-3 py-2.5 font-medium">Tin đăng</th>
                     <th scope="col" className="px-5 py-2.5"><span className="sr-only">Thao tác</span></th>
                   </tr>
@@ -224,7 +322,7 @@ export function RoomTable({ property, onAddRoom, onEditRoom }: RoomTableProps) {
                   return (
                     <tbody key={floor} className="border-t border-slate-100">
                       <tr>
-                        <th scope="rowgroup" colSpan={5} className="bg-slate-50/70 px-5 py-1.5 text-left text-xs font-medium text-slate-500">
+                        <th scope="rowgroup" colSpan={6} className="bg-slate-50/70 px-5 py-1.5 text-left text-xs font-medium text-slate-500">
                           {floorLabel(floor)} <span className="font-normal text-slate-400">· {floorRows.length} phòng</span>
                         </th>
                       </tr>
@@ -233,8 +331,9 @@ export function RoomTable({ property, onAddRoom, onEditRoom }: RoomTableProps) {
                           <th scope="row" className="px-5 py-2.5 text-left font-semibold text-slate-900 tabular-nums">{row.code}</th>
                           <td className="px-3 py-2.5 text-slate-600 tabular-nums">{row.room.area} m²</td>
                           <td className="px-3 py-2.5 tabular-nums"><Price row={row} /></td>
+                          <td className="px-3 py-2.5"><RentalStatus room={row.room} /></td>
                           <td className="px-3 py-2.5"><ListingStatus view={row.view} /></td>
-                          <td className="px-5 py-1.5"><Actions row={row} onEditRoom={onEditRoom} /></td>
+                          <td className="px-5 py-1.5"><Actions row={row} onEditRoom={onEditRoom} onRental={openRental} /></td>
                         </tr>
                       ))}
                     </tbody>
@@ -260,9 +359,12 @@ export function RoomTable({ property, onAddRoom, onEditRoom }: RoomTableProps) {
                                 <span className="text-slate-500"> · {row.room.area} m² · </span>
                                 <Price row={row} />
                               </p>
-                              <div className="mt-1"><ListingStatus view={row.view} /></div>
+                              <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+                                <RentalStatus room={row.room} />
+                                <ListingStatus view={row.view} />
+                              </div>
                             </div>
-                            <Actions row={row} onEditRoom={onEditRoom} />
+                            <Actions row={row} onEditRoom={onEditRoom} onRental={openRental} />
                           </li>
                         ))}
                       </ul>
@@ -274,6 +376,15 @@ export function RoomTable({ property, onAddRoom, onEditRoom }: RoomTableProps) {
           )}
         </>
       )}
+
+      <RentalConfirmModal
+        isOpen={!!pending}
+        action={pending?.action ?? "OCCUPY"}
+        subject={pending ? `Phòng ${pending.row.code} · ${property.name}` : undefined}
+        isLoading={isOccupying || isVacating}
+        onConfirm={confirmRental}
+        onClose={() => setPending(null)}
+      />
     </section>
   );
 }

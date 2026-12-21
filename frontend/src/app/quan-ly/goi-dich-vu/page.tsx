@@ -19,6 +19,7 @@ import {
 import { useAuth } from "@/context/AuthContext";
 import {
   useGetMyTransactionsQuery,
+  useGetMySpendingQuery,
   useGetWalletMeQuery,
   useGetMyVouchersQuery,
   useGetMyEntitlementQuery,
@@ -93,6 +94,7 @@ export default function MembershipManagementPage() {
     { page: 1, limit: 20 },
     { skip: !isAuthenticated }
   );
+  const { data: spending } = useGetMySpendingQuery(undefined, { skip: !isAuthenticated });
 
   // Fetch vouchers with status=all so we can separate active and used
   const {
@@ -231,7 +233,7 @@ export default function MembershipManagementPage() {
       </div>
 
       {/* Balance Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3.5">
         <div className="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-xs space-y-1">
           <p className="text-xs text-slate-500 font-medium">
             Tài khoản chính (Ví Trọ Mate)
@@ -269,6 +271,26 @@ export default function MembershipManagementPage() {
               {formatCurrency(totalActiveCashAmount)}
             </p>
           )}
+        </div>
+
+        {/* Chi phí đã trả cho nền tảng: số liệu tính trên máy chủ từ các giao dịch thành công */}
+        <div className="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-xs space-y-1">
+          <p className="text-xs text-slate-500 font-medium">
+            Chi phí dịch vụ{" "}
+            {spending
+              ? new Date(spending.monthStart).toLocaleDateString("vi-VN", { month: "numeric", year: "numeric", timeZone: "Asia/Ho_Chi_Minh" })
+              : "tháng này"}
+          </p>
+          <p className="text-xl sm:text-2xl font-bold text-slate-900">
+            {formatCurrency(spending?.thisMonth.total ?? 0)}
+          </p>
+          <p className="text-[11px] text-slate-500">
+            Quảng cáo tin {formatCurrency(spending?.thisMonth.advertising ?? 0)} · Hội viên{" "}
+            {formatCurrency(spending?.thisMonth.membership ?? 0)}
+          </p>
+          <p className="text-[11px] text-slate-400">
+            Tổng đã chi: <strong className="text-slate-600">{formatCurrency(spending?.allTime.total ?? 0)}</strong>
+          </p>
         </div>
       </div>
 
@@ -658,6 +680,8 @@ export default function MembershipManagementPage() {
                           ? "Thanh toán gói Hội viên"
                           : tx.type === "LISTING_PACKAGE_PAYMENT"
                           ? "Thanh toán gói đẩy tin / ghim tin"
+                          : tx.type === "WITHDRAWAL"
+                          ? "Rút tiền về ngân hàng"
                           : "Hoàn tiền giao dịch"}
                       </p>
                       <p className="text-[11px] text-slate-400 mt-0.5">

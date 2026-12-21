@@ -114,6 +114,9 @@ export interface RoomListing {
   autoRepostEnabled?: boolean;
   /** Thời điểm hệ thống hỏi "phòng còn trống không?" mà chủ trọ chưa trả lời. */
   availabilityAskedAt?: string | null;
+  /** Tình trạng cho thuê của phòng (chủ trọ ghi nhận khi chốt khách / trả phòng). */
+  roomStatus?: 'VACANT' | 'OCCUPIED';
+  roomOccupiedAt?: string | null;
   
   // Spotlight Boost (Cơ chế 1)
   isSpotlight?: boolean;

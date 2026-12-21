@@ -29,6 +29,8 @@ import {
   Clock,
   AlertCircle,
   X,
+  KeyRound,
+  DoorOpen,
 } from "lucide-react";
 import { useListings } from "@/context/ListingContext";
 import { useAuth } from "@/context/AuthContext";
@@ -39,6 +41,8 @@ import {
   useUpdateListingMutation,
   useAnswerAvailabilityMutation,
 } from "@/store/api/listingApi";
+import { useVacateRoomMutation } from "@/store/api/propertyApi";
+import { RentalAction, RentalConfirmModal } from "./RentalConfirmModal";
 import { ListingStatus, VIPTier } from "@/types/listing";
 import { formatCurrency, formatPrice } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
@@ -101,7 +105,16 @@ export function ListingManager() {
   const [deleteListingApi] = useDeleteListingMutation();
   const [updateListingApi] = useUpdateListingMutation();
   const [answerAvailabilityApi] = useAnswerAvailabilityMutation();
+  const [vacateRoomApi] = useVacateRoomMutation();
   const [answeringId, setAnsweringId] = useState<string | null>(null);
+  // Ghi nhận cho thuê / trả phòng từ một tin: luôn qua hộp xác nhận nêu rõ hệ quả
+  const [rentalTarget, setRentalTarget] = useState<{
+    id: string;
+    title: string;
+    roomId?: string;
+    action: RentalAction;
+  } | null>(null);
+  const [isSavingRental, setIsSavingRental] = useState(false);
 
   const handleAnswerAvailability = async (listingId: string, available: boolean, wasHidden: boolean) => {
     setAnsweringId(listingId);
@@ -119,6 +132,32 @@ export function ListingManager() {
       toast.error((typeof err?.data?.message === "string" && err.data.message) || "Không thể cập nhật. Vui lòng thử lại.");
     } finally {
       setAnsweringId(null);
+    }
+  };
+
+  const handleRentalConfirm = async () => {
+    if (!rentalTarget) return;
+    setIsSavingRental(true);
+    try {
+      if (rentalTarget.action === "OCCUPY") {
+        // "Đã cho thuê" trên tin được máy chủ ghi nhận trên phòng: phòng đang cho thuê, ẩn tin, hủy lịch sắp tới
+        await answerAvailabilityApi({ id: rentalTarget.id, available: false }).unwrap();
+        toast.success("Đã ghi nhận phòng đang cho thuê và ẩn tin.", {
+          description: "Khi khách trả phòng, bấm \"Khách đã trả phòng\" để đăng lại tin.",
+        });
+        setRentalTarget(null);
+      } else if (rentalTarget.roomId) {
+        await vacateRoomApi(rentalTarget.roomId).unwrap();
+        toast.success("Phòng đã trở lại Còn trống. Bạn có thể đăng lại tin ngay.");
+        const { id, title } = rentalTarget;
+        setRentalTarget(null);
+        setRelistTarget({ id, title });
+      }
+      refetch();
+    } catch (err: any) {
+      toast.error((typeof err?.data?.message === "string" && err.data.message) || "Không thể cập nhật tình trạng phòng. Vui lòng thử lại.");
+    } finally {
+      setIsSavingRental(false);
     }
   };
 
@@ -664,13 +703,33 @@ export function ListingManager() {
                             <button
                               type="button"
                               disabled={answeringId === item.id}
-                              onClick={() => handleAnswerAvailability(item.id, false, false)}
+                              onClick={() => setRentalTarget({ id: item.id, title: item.title, action: "OCCUPY" })}
                               className="h-8 rounded-md border border-slate-300 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60 cursor-pointer"
                             >
                               Đã cho thuê
                             </button>
                           )}
                         </div>
+                      </div>
+                    )}
+
+                    {/* Phòng của tin đang có người thuê: tin được ẩn cho tới khi khách trả phòng */}
+                    {item.roomStatus === "OCCUPIED" && item.status !== "PUBLISHED" && (
+                      <div className="mt-2.5 flex flex-col gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-2.5 sm:flex-row sm:items-center sm:justify-between">
+                        <p className="flex items-center gap-1.5 text-xs text-emerald-900">
+                          <KeyRound className="w-3.5 h-3.5 shrink-0 text-emerald-700" aria-hidden="true" />
+                          <span>
+                            <strong>Phòng đang cho thuê</strong>
+                            {item.roomOccupiedAt ? ` từ ${new Date(item.roomOccupiedAt).toLocaleDateString("vi-VN")}` : ""}. Tin được ẩn cho tới khi khách trả phòng.
+                          </span>
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => setRentalTarget({ id: item.id, title: item.title, roomId: item.roomId, action: "VACATE" })}
+                          className="h-8 shrink-0 rounded-md border border-emerald-300 bg-white px-3 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 cursor-pointer"
+                        >
+                          Khách đã trả phòng
+                        </button>
                       </div>
                     )}
 
@@ -884,6 +943,17 @@ export function ListingManager() {
                         >
                           <Edit3 className="w-3.5 h-3.5" /> Chỉnh sửa tin
                         </Link>
+                        {item.status === "PUBLISHED" && (
+                          <button
+                            onClick={() => {
+                              setRentalTarget({ id: item.id, title: item.title, action: "OCCUPY" });
+                              setMenuOpenId(null);
+                            }}
+                            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-emerald-50 font-medium text-emerald-700 text-left cursor-pointer"
+                          >
+                            <KeyRound className="w-3.5 h-3.5" /> Đã cho thuê
+                          </button>
+                        )}
                         {item.status === "PUBLISHED" ? (
                           <button
                             onClick={() => {
@@ -893,6 +963,16 @@ export function ListingManager() {
                             className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-amber-50 font-medium text-slate-700 text-left cursor-pointer"
                           >
                             <ArrowDownCircle className="w-3.5 h-3.5" /> Hạ tin
+                          </button>
+                        ) : item.roomStatus === "OCCUPIED" ? (
+                          <button
+                            onClick={() => {
+                              setRentalTarget({ id: item.id, title: item.title, roomId: item.roomId, action: "VACATE" });
+                              setMenuOpenId(null);
+                            }}
+                            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-sky-50 font-medium text-sky-700 text-left cursor-pointer"
+                          >
+                            <DoorOpen className="w-3.5 h-3.5" /> Khách đã trả phòng
                           </button>
                         ) : (
                           <button
@@ -999,6 +1079,15 @@ export function ListingManager() {
         onConfirm={handleHideConfirm}
         isLoading={isHiding}
         listingTitle={hideTarget?.title}
+      />
+
+      <RentalConfirmModal
+        isOpen={!!rentalTarget}
+        action={rentalTarget?.action ?? "OCCUPY"}
+        subject={rentalTarget?.title}
+        isLoading={isSavingRental}
+        onConfirm={handleRentalConfirm}
+        onClose={() => setRentalTarget(null)}
       />
 
       {relistTarget && (

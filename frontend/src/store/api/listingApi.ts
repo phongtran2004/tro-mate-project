@@ -53,6 +53,9 @@ export interface ApiRoom {
   maxOccupants: number;
   roomType: 'STUDIO' | 'APARTMENT' | 'HOUSE' | 'SLEEPBOX' | 'DORMITORY';
   rentalType: 'PRIVATE' | 'SHARED';
+  /** Tình trạng cho thuê của phòng do chủ trọ ghi nhận. */
+  status?: 'VACANT' | 'OCCUPIED';
+  occupiedAt?: string | null;
   amenities: ApiAmenity[];
   property: ApiProperty;
 }
@@ -361,6 +364,8 @@ export function transformApiListing(api: ApiListing): RoomListing {
     // Auto-repost settings
     autoRepostEnabled: Boolean(api.autoRepostEnabled),
     availabilityAskedAt: (api as { availabilityAskedAt?: string | null }).availabilityAskedAt ?? null,
+    roomStatus: api.room.status === 'OCCUPIED' ? 'OCCUPIED' : 'VACANT',
+    roomOccupiedAt: api.room.occupiedAt ?? null,
     videoUrl: api.videoUrl || undefined,
     videoThumbnail: api.videoThumbnail || undefined,
 
