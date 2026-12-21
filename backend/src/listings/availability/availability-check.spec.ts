@@ -36,6 +36,7 @@ describe('availability check rules', () => {
 describe('AvailabilityCheckService', () => {
   let prisma: any;
   let snapshots: any;
+  let occupancy: any;
   let service: AvailabilityCheckService;
   const listing = { id: 'l1', title: 'Phòng A', posterId: 'owner' };
 
@@ -50,7 +51,8 @@ describe('AvailabilityCheckService', () => {
       notification: { create: vi.fn().mockResolvedValue({}) },
     };
     snapshots = { invalidate: vi.fn() };
-    service = new AvailabilityCheckService(prisma, snapshots);
+    occupancy = { occupy: vi.fn().mockResolvedValue({}) };
+    service = new AvailabilityCheckService(prisma, occupancy, snapshots);
   });
 
   const queue = (toHide: unknown[], toAsk: unknown[]) =>
@@ -106,6 +108,8 @@ describe('AvailabilityCheckService', () => {
     expiredAt: new Date(now.getTime() + 10 * DAY),
     rejectionReason: null,
     availabilityAskedAt: new Date(now.getTime() - DAY),
+    roomId: 'room-1',
+    room: { status: 'VACANT' },
     ...overrides,
   });
 
@@ -144,14 +148,23 @@ describe('AvailabilityCheckService', () => {
     await expect(service.answer('l1', 'owner', true, now)).rejects.toThrow(BadRequestException);
   });
 
-  it('"đã cho thuê" hides the listing and stops auto-repost', async () => {
+  it('"đã cho thuê" records the rental on the room, which hides the listing and stops auto-repost', async () => {
     prisma.listing.findUnique.mockResolvedValue(stored());
     await service.answer('l1', 'owner', false, now);
-    expect(prisma.listing.updateMany.mock.calls[0][0].data).toEqual({
-      status: ListingStatus.HIDDEN,
-      availabilityAskedAt: null,
-      autoRepostEnabled: false,
-    });
+    expect(occupancy.occupy).toHaveBeenCalledWith('room-1', 'owner', { now });
+    expect(prisma.listing.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('"đã cho thuê" also works on a listing hidden for not answering', async () => {
+    prisma.listing.findUnique.mockResolvedValue(stored({ status: ListingStatus.HIDDEN }));
+    await service.answer('l1', 'owner', false, now);
+    expect(occupancy.occupy).toHaveBeenCalledWith('room-1', 'owner', { now });
+  });
+
+  it('refuses "còn trống" while the room is recorded as rented', async () => {
+    prisma.listing.findUnique.mockResolvedValue(stored({ room: { status: 'OCCUPIED' } }));
+    await expect(service.answer('l1', 'owner', true, now)).rejects.toThrow(BadRequestException);
+    expect(prisma.listing.updateMany).not.toHaveBeenCalled();
   });
 
   it('reports a conflict when the status changed between the read and the write', async () => {

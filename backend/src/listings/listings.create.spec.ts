@@ -96,6 +96,19 @@ describe('ListingsService.create - moderation outcome decides publication and ch
     expect(gateway.notifyListingUpdated).not.toHaveBeenCalled();
   });
 
+  it('refuses a new listing for a room recorded as rented, before calling the AI', async () => {
+    prisma.room.findUnique.mockResolvedValue({
+      id: 'room-1',
+      area: 25,
+      status: 'OCCUPIED',
+      property: { ownerId: 'owner-1', address: '55/3 Quang Trung', ward: 'P10', district: 'Gò Vấp', province: 'TP. Hồ Chí Minh' },
+    });
+
+    await expect(service.create('owner-1', baseDto)).rejects.toThrow(/đang có người thuê/);
+    expect(moderation.moderateListing).not.toHaveBeenCalled();
+    expect(prisma.listing.create).not.toHaveBeenCalled();
+  });
+
   it('queues the listing for an administrator when the AI could not finish its checks', async () => {
     moderation.moderateListing.mockResolvedValue(DEGRADED);
 

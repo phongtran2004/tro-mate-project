@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { PropertiesModule } from '../properties/properties.module';
 import { FavoritesController } from './favorites/favorites.controller';
 import { FavoritesService } from './favorites/favorites.service';
 import { InteractionsController } from './interactions/interactions.controller';
@@ -14,6 +15,7 @@ import { ReportsController } from './reports/reports.controller';
 import { ReportsService } from './reports/reports.service';
 
 @Module({
+  imports: [PropertiesModule],
   controllers: [
     FavoritesController,
     LeadsController,

@@ -12,6 +12,7 @@ import {
   NotificationType,
   PaymentMethod,
   Prisma,
+  RoomStatus,
   TransactionStatus,
   TransactionType,
   UserRole,
@@ -51,6 +52,9 @@ import { EntitlementService } from '../accounts/billing/entitlement.service';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
 import { AiModerationService, ModerationResult } from '../ai/services/ai-moderation.service';
 import * as jwt from 'jsonwebtoken';
+
+const OCCUPIED_ROOM_MESSAGE =
+  'Phòng này đang có người thuê. Hãy ghi nhận khách trả phòng ở mục Dãy trọ trước khi đăng tin cho phòng.';
 
 const listingInclude = {
   images: { orderBy: { sortOrder: 'asc' as const } },
@@ -837,6 +841,7 @@ export class ListingsService {
       select: {
         id: true,
         area: true,
+        status: true,
         property: {
           select: {
             ownerId: true,
@@ -853,6 +858,7 @@ export class ListingsService {
     if (!room) throw new NotFoundException('Không tìm thấy thông tin phòng');
     if (room.property.ownerId !== userId)
       throw new ForbiddenException('Bạn chỉ có thể đăng tin cho phòng trọ thuộc sở hữu của mình');
+    if (room.status === RoomStatus.OCCUPIED) throw new BadRequestException(OCCUPIED_ROOM_MESSAGE);
     const { images, availableFrom, packageCode, durationDays, vipTier, voucherCode, coordinateLat, coordinateLng, ...data } = dto;
     this.validateCoverImages(images);
 
@@ -1333,11 +1339,21 @@ export class ListingsService {
         roomId: true,
         images: { select: { imageUrl: true } },
         room: {
-          select: { area: true, property: { select: { province: true, latitude: true, longitude: true } } },
+          select: { area: true, status: true, property: { select: { province: true, latitude: true, longitude: true } } },
         },
       },
     });
     if (!currentListing) throw new NotFoundException('Không tìm thấy tin đăng');
+
+    // Phòng đang có người thuê thì chủ trọ không đăng lại tin của phòng đó cho tới khi ghi nhận trả phòng
+    if (
+      !isAdmin &&
+      data.status === ListingStatus.PUBLISHED &&
+      currentListing.status !== ListingStatus.PUBLISHED &&
+      currentListing.room?.status === RoomStatus.OCCUPIED
+    ) {
+      throw new BadRequestException(OCCUPIED_ROOM_MESSAGE);
+    }
 
     if (!isAdmin && data.status) {
       assertOwnerStatusChange(data.status, {
@@ -2278,12 +2294,11 @@ export class ListingsService {
       );
     }
 
+    // Chỉ đổi công tắc. lastRepostedAt là mốc của lần đăng lại hoặc đẩy tin thật sự: nếu bật công tắc cũng
+    // ghi mốc này thì bật/tắt liên tục thành đẩy tin miễn phí, còn tắt công tắc sẽ xóa mốc của lượt đẩy đã trả tiền.
     const updated = await this.prisma.listing.update({
       where: { id: listingId },
-      data: {
-        autoRepostEnabled: enabled,
-        lastRepostedAt: enabled ? new Date() : null,
-      },
+      data: { autoRepostEnabled: enabled },
     });
 
     this.logger.log(

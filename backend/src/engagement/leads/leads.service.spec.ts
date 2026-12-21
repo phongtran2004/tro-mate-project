@@ -10,6 +10,7 @@ import { LeadsService } from './leads.service';
 describe('LeadsService - Viewing Appointments', () => {
   let service: LeadsService;
   let prisma: any;
+  let occupancy: any;
 
   beforeEach(() => {
     prisma = {
@@ -30,7 +31,14 @@ describe('LeadsService - Viewing Appointments', () => {
       },
       $transaction: vi.fn(),
     };
-    service = new LeadsService(prisma);
+    occupancy = {
+      occupy: vi.fn().mockResolvedValue({
+        room: { id: 'room-1', roomNumber: '101', status: 'OCCUPIED', occupiedAt: new Date() },
+        hiddenListingIds: ['listing-uuid-1'],
+        cancelledAppointments: 1,
+      }),
+    };
+    service = new LeadsService(prisma, occupancy);
   });
 
   describe('createAppointment', () => {
@@ -568,6 +576,49 @@ describe('LeadsService - Viewing Appointments', () => {
 
       expect(res.status).toBe(ViewingAppointmentStatus.CONFIRMED);
     });
+
+    it('keeps the lead status when a viewing is marked COMPLETED (a viewing is not a rental)', async () => {
+      prisma.viewingAppointment.findUnique.mockResolvedValue(confirmed);
+      prisma.viewingAppointment.update.mockResolvedValue({ ...confirmed, status: ViewingAppointmentStatus.COMPLETED });
+
+      await service.updateAppointment(appointmentId, landlordId, UserRole.USER, {
+        status: ViewingAppointmentStatus.COMPLETED,
+      });
+
+      expect(prisma.lead.update).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('create Lead (renter contacts a landlord)', () => {
+    const listingId = 'listing-uuid-1';
+
+    beforeEach(() => {
+      prisma.listing = { findUnique: vi.fn().mockResolvedValue({ posterId: 'landlord-uuid' }) };
+      prisma.lead.upsert.mockResolvedValue({ id: 'lead-1' });
+    });
+
+    it('ignores a status sent by the renter, both for a new and an existing lead', async () => {
+      prisma.lead.findUnique.mockResolvedValue({ status: LeadStatus.CONTACTED, note: null });
+
+      await service.create('renter-1', { listingId, note: 'Xem số điện thoại', status: LeadStatus.RENTED });
+
+      const args = prisma.lead.upsert.mock.calls[0][0];
+      expect(args.create).toEqual({ listingId, label: undefined, note: 'Xem số điện thoại', userId: 'renter-1' });
+      expect(args.update.status).toBeUndefined();
+    });
+
+    it('reopens a rejected lead as NEW when the renter contacts again', async () => {
+      prisma.lead.findUnique.mockResolvedValue({ status: LeadStatus.REJECTED, note: null });
+
+      await service.create('renter-1', { listingId });
+
+      expect(prisma.lead.upsert.mock.calls[0][0].update.status).toBe(LeadStatus.NEW);
+    });
+
+    it('refuses a landlord contacting their own listing', async () => {
+      await expect(service.create('landlord-uuid', { listingId })).rejects.toThrow(BadRequestException);
+      expect(prisma.lead.upsert).not.toHaveBeenCalled();
+    });
   });
 
   describe('update Lead', () => {
@@ -581,8 +632,10 @@ describe('LeadsService - Viewing Appointments', () => {
       userId: renterId,
       status: LeadStatus.NEW,
       note: 'Old note',
+      listingId: 'listing-uuid-1',
       listing: {
         posterId: landlordId,
+        roomId: 'room-1',
       },
       appointments: [
         {
@@ -592,6 +645,35 @@ describe('LeadsService - Viewing Appointments', () => {
         },
       ],
     };
+
+    it('records the rental on the room when the landlord marks the lead RENTED', async () => {
+      prisma.lead.findUnique.mockResolvedValue(mockLead);
+      prisma.lead.update.mockResolvedValue({ ...mockLead, status: LeadStatus.RENTED, note: 'Ký HĐ 6 tháng' });
+
+      const res: any = await service.update(leadId, landlordId, { status: LeadStatus.RENTED, note: 'Ký HĐ 6 tháng' });
+
+      expect(occupancy.occupy).toHaveBeenCalledWith('room-1', landlordId, { leadId });
+      // Trạng thái đã được ghi trong giao tác chốt thuê; lần cập nhật sau chỉ còn ghi chú
+      expect(prisma.lead.update.mock.calls[0][0].data).toEqual({ note: 'Ký HĐ 6 tháng' });
+      expect(prisma.viewingAppointment.update).not.toHaveBeenCalled();
+      expect(res.occupancy).toMatchObject({ hiddenListingIds: ['listing-uuid-1'], cancelledAppointments: 1 });
+    });
+
+    it('does not record the rental twice for a lead that is already RENTED', async () => {
+      prisma.lead.findUnique.mockResolvedValue({ ...mockLead, status: LeadStatus.RENTED });
+      prisma.lead.update.mockResolvedValue({ ...mockLead, status: LeadStatus.RENTED });
+
+      const res: any = await service.update(leadId, landlordId, { status: LeadStatus.RENTED });
+
+      expect(occupancy.occupy).not.toHaveBeenCalled();
+      expect(res.occupancy).toBeUndefined();
+    });
+
+    it('does not record a rental when the renter tries to mark themselves RENTED', async () => {
+      prisma.lead.findUnique.mockResolvedValue(mockLead);
+      await expect(service.update(leadId, renterId, { status: LeadStatus.RENTED })).rejects.toThrow(ForbiddenException);
+      expect(occupancy.occupy).not.toHaveBeenCalled();
+    });
 
     it('does not let the renter change the lead status (no self-confirmed appointment)', async () => {
       prisma.lead.findUnique.mockResolvedValue(mockLead);

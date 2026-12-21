@@ -42,6 +42,11 @@ enum LeadStatus {
 }
 
 
+enum RoomStatus {
+  VACANT
+  OCCUPIED
+}
+
 enum AmenityStatus {
   ACTIVE
   INACTIVE
@@ -308,6 +313,9 @@ model Room {
   maxOccupants Int
   roomType     RoomType
   rentalType   RentalType
+  // Tình trạng cho thuê của phòng: chủ trọ ghi nhận khi chốt khách và khi khách trả phòng
+  status       RoomStatus  @default(VACANT)
+  occupiedAt   DateTime?
   createdAt    DateTime    @default(now())
   updatedAt    DateTime    @updatedAt
 

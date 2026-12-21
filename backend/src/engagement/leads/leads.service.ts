@@ -23,11 +23,13 @@ import {
   UpdateLeadDto,
 } from '../dto/engagement.dto';
 import { RealtimeGateway } from '../../realtime/realtime.gateway';
+import { OccupyResult, RoomOccupancyService } from '../../properties/occupancy/room-occupancy.service';
 
 @Injectable()
 export class LeadsService {
   constructor(
     private readonly prisma: PrismaService,
+    private readonly occupancy: RoomOccupancyService,
     private readonly realtimeGateway?: RealtimeGateway,
   ) {}
   async findAll(userId: string, query: LeadQueryDto) {
@@ -89,12 +91,9 @@ export class LeadsService {
       where: { userId_listingId: { userId, listingId: dto.listingId } },
       select: { status: true, note: true },
     });
-    const nextStatus =
-      dto.status !== undefined
-        ? dto.status
-        : existing?.status === LeadStatus.REJECTED
-        ? LeadStatus.NEW
-        : undefined;
+    // Trạng thái khách là sổ theo dõi của chủ trọ: người thuê không đặt được trạng thái khi liên hệ
+    // (dto.status bị bỏ qua, xem CreateLeadDto). Khách từng bị từ chối mà liên hệ lại thì mở lại là "mới".
+    const nextStatus = existing?.status === LeadStatus.REJECTED ? LeadStatus.NEW : undefined;
 
     let updatedNote = dto.note;
     if (existing?.note && dto.note) {
@@ -109,7 +108,7 @@ export class LeadsService {
 
     const result = await this.prisma.lead.upsert({
       where: { userId_listingId: { userId, listingId: dto.listingId } },
-      create: { ...dto, userId },
+      create: { listingId: dto.listingId, label: dto.label, note: dto.note, userId },
       update: {
         label: dto.label,
         note: updatedNote,
@@ -130,7 +129,7 @@ export class LeadsService {
     const lead = await this.prisma.lead.findUnique({
       where: { id },
       include: {
-        listing: { select: { posterId: true } },
+        listing: { select: { posterId: true, roomId: true } },
         appointments: { orderBy: { createdAt: 'desc' }, take: 1 },
       },
     });
@@ -141,8 +140,15 @@ export class LeadsService {
       throw new ForbiddenException('Bạn không có quyền thao tác trên thông tin liên hệ này');
     }
 
-    // 2-way sync with viewing appointment if exists
-    if (dto.status && lead.appointments.length > 0) {
+    const { status, ...details } = dto;
+    let occupancy: OccupyResult | undefined;
+    if (status === LeadStatus.RENTED) {
+      // Chốt thuê: khách, phòng, tin đăng và lịch hẹn của khách khác được cập nhật trong một giao tác
+      if (lead.status !== LeadStatus.RENTED) {
+        occupancy = await this.occupancy.occupy(lead.listing.roomId, userId, { leadId: id });
+      }
+    } else if (status && lead.appointments.length > 0) {
+      // Đồng bộ hai chiều với lịch xem phòng gần nhất
       const latestAppt = lead.appointments[0];
       if (
         dto.status === LeadStatus.APPOINTMENT &&
@@ -164,14 +170,6 @@ export class LeadsService {
           data: { status: ViewingAppointmentStatus.PENDING },
         });
       } else if (
-        dto.status === LeadStatus.RENTED &&
-        latestAppt.status !== ViewingAppointmentStatus.COMPLETED
-      ) {
-        await this.prisma.viewingAppointment.update({
-          where: { id: latestAppt.id },
-          data: { status: ViewingAppointmentStatus.COMPLETED },
-        });
-      } else if (
         dto.status === LeadStatus.REJECTED &&
         (latestAppt.status === ViewingAppointmentStatus.PENDING ||
           latestAppt.status === ViewingAppointmentStatus.CONFIRMED)
@@ -185,7 +183,8 @@ export class LeadsService {
 
     const updated = await this.prisma.lead.update({
       where: { id },
-      data: dto,
+      // Trạng thái "đã chốt thuê" đã được ghi trong giao tác ở trên
+      data: status === LeadStatus.RENTED ? details : dto,
       include: {
         appointments: { orderBy: { createdAt: 'desc' } },
         listing: { include: { images: true } },
@@ -201,7 +200,7 @@ export class LeadsService {
     });
 
     this.realtimeGateway?.notifyLeadUpdated(lead.listing.posterId, updated);
-    return updated;
+    return occupancy ? { ...updated, occupancy } : updated;
   }
   async createAppointment(userId: string, dto: CreateAppointmentDto) {
     const lead = await this.prisma.lead.findUnique({
@@ -572,10 +571,10 @@ export class LeadsService {
 
     if (nextStatus && nextStatus !== item.status) {
       let leadStatus: LeadStatus | undefined = undefined;
+      // Xem phòng xong chưa phải là chốt thuê: lịch COMPLETED giữ nguyên trạng thái khách, chủ trọ tự
+      // chốt ở sổ khách hàng (lúc đó phòng mới chuyển sang đang cho thuê).
       if (nextStatus === ViewingAppointmentStatus.CONFIRMED) {
         leadStatus = LeadStatus.APPOINTMENT;
-      } else if (nextStatus === ViewingAppointmentStatus.COMPLETED) {
-        leadStatus = LeadStatus.RENTED;
       } else if (
         nextStatus === ViewingAppointmentStatus.CANCELLED ||
         nextStatus === ViewingAppointmentStatus.REJECTED

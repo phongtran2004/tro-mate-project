@@ -11,9 +11,10 @@ import { AccountsModule } from '../accounts/accounts.module';
 import { AiModule } from '../ai/ai.module';
 import { AuthModule } from '../auth/auth.module';
 import { DiscoveryModule } from '../discovery/discovery.module';
+import { PropertiesModule } from '../properties/properties.module';
 
 @Module({
-  imports: [ScheduleModule.forRoot(), AccountsModule, AiModule, AuthModule, DiscoveryModule],
+  imports: [ScheduleModule.forRoot(), AccountsModule, AiModule, AuthModule, DiscoveryModule, PropertiesModule],
   controllers: [ListingsController],
   providers: [ListingsService, QueryParserService, AutoRepostCronService, DuplicateDetectionService, AvailabilityCheckService, LandlordStatsService],
 })

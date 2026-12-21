@@ -22,13 +22,17 @@ import {
   UpdatePropertyDto,
   UpdateRoomDto,
 } from './dto/property.dto';
+import { RoomOccupancyService } from './occupancy/room-occupancy.service';
 import { PropertiesService } from './properties.service';
 
 @ApiTags('Properties')
 @ApiBearerAuth('JWT-auth')
 @Controller('properties')
 export class PropertiesController {
-  constructor(private readonly service: PropertiesService) {}
+  constructor(
+    private readonly service: PropertiesService,
+    private readonly occupancy: RoomOccupancyService,
+  ) {}
   @Public()
   @Get()
   @ApiOperation({ summary: 'Search active properties' })
@@ -84,6 +88,20 @@ export class PropertiesController {
     @Body() dto: UpdateRoomDto,
   ) {
     return this.service.updateRoom(params.id, user.id, user.role, dto);
+  }
+  @RequirePhoneVerification()
+  @Post('rooms/:id/occupy')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Record that a room has been rented (hides its listings, cancels other viewings)' })
+  occupyRoom(@Param() params: IdParamDto, @CurrentUser('id') userId: string) {
+    return this.occupancy.occupy(params.id, userId);
+  }
+  @RequirePhoneVerification()
+  @Post('rooms/:id/vacate')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Record that the tenant has moved out (room becomes vacant again)' })
+  vacateRoom(@Param() params: IdParamDto, @CurrentUser('id') userId: string) {
+    return this.occupancy.vacate(params.id, userId);
   }
   @RequirePhoneVerification()
   @Delete('rooms/:id') @HttpCode(200) removeRoom(

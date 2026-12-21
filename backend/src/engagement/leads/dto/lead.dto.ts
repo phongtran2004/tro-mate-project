@@ -1,4 +1,4 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiHideProperty, ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { LeadStatus, ViewingAppointmentStatus } from '@prisma/client';
 import {
   IsDateString,
@@ -20,7 +20,12 @@ export class CreateLeadDto extends ListingIdDto {
   @IsString()
   @MaxLength(1000)
   note?: string;
-  @ApiPropertyOptional({ enum: LeadStatus, default: LeadStatus.NEW })
+  /**
+   * Không còn dùng và bị máy chủ bỏ qua: người thuê không được tự đặt trạng thái của mình trong sổ
+   * khách hàng của chủ trọ. Vẫn nhận trường này để trang web phiên bản cũ (còn gửi "NEW") không bị
+   * từ chối với lỗi 400 trong lúc triển khai.
+   */
+  @ApiHideProperty()
   @IsOptional()
   @IsEnum(LeadStatus)
   status?: LeadStatus;

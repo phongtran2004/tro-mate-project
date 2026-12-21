@@ -1,8 +1,9 @@
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
-import { ListingStatus, NotificationChannel, NotificationType } from '@prisma/client';
+import { ListingStatus, NotificationChannel, NotificationType, RoomStatus } from '@prisma/client';
 import { ListingSnapshotService } from '../../discovery/snapshot/listing-snapshot.service';
 import { PrismaService } from '../../prisma/prisma.service';
+import { RoomOccupancyService } from '../../properties/occupancy/room-occupancy.service';
 import {
   askCutoff,
   askNotice,
@@ -32,6 +33,7 @@ export class AvailabilityCheckService {
 
   constructor(
     private readonly prisma: PrismaService,
+    private readonly occupancy: RoomOccupancyService,
     private readonly snapshots?: ListingSnapshotService,
   ) {}
 
@@ -116,7 +118,16 @@ export class AvailabilityCheckService {
   async answer(listingId: string, userId: string, available: boolean, now: Date = new Date()): Promise<AvailabilityAnswerResult> {
     const listing = await this.prisma.listing.findUnique({
       where: { id: listingId },
-      select: { id: true, posterId: true, status: true, expiredAt: true, rejectionReason: true, availabilityAskedAt: true },
+      select: {
+        id: true,
+        posterId: true,
+        status: true,
+        expiredAt: true,
+        rejectionReason: true,
+        availabilityAskedAt: true,
+        roomId: true,
+        room: { select: { status: true } },
+      },
     });
     if (!listing) throw new NotFoundException('Không tìm thấy tin đăng');
     if (listing.posterId !== userId) throw new ForbiddenException('Bạn không có quyền thao tác trên tin đăng này');
@@ -133,6 +144,8 @@ export class AvailabilityCheckService {
     if (available) {
       if (!isPublished && !isAutoHidden)
         throw new BadRequestException('Chỉ xác nhận được cho tin đang hiển thị hoặc tin tạm ẩn do chưa xác nhận còn phòng');
+      if (listing.room?.status === RoomStatus.OCCUPIED)
+        throw new BadRequestException('Phòng đang được ghi nhận là có người thuê. Hãy ghi nhận trả phòng trước.');
       // Điều kiện trạng thái trong câu cập nhật chặn trường hợp quản trị viên vừa ẩn tin ở giữa hai bước
       const updated = await this.prisma.listing.updateMany({
         where: { id: listingId, status: listing.status },
@@ -143,13 +156,9 @@ export class AvailabilityCheckService {
     } else {
       if (!isPublished && !isAutoHidden)
         throw new BadRequestException('Tin này không ở trạng thái đang hiển thị');
-      const updated = await this.prisma.listing.updateMany({
-        where: { id: listingId, status: listing.status },
-        // Phòng đã có người thuê: ẩn tin, tắt tự động đăng lại, và không còn câu hỏi nào đang chờ
-        data: { status: ListingStatus.HIDDEN, availabilityAskedAt: null, autoRepostEnabled: false },
-      });
-      if (updated.count !== 1) throw new BadRequestException('Tin đăng vừa thay đổi trạng thái, vui lòng tải lại trang');
-      this.snapshots?.invalidate();
+      // Phòng đã có người thuê: ghi nhận trên phòng như mọi cách chốt thuê khác (ẩn tin, tắt tự đăng lại,
+      // xóa câu hỏi đang chờ, hủy lịch xem phòng sắp tới của khách)
+      await this.occupancy.occupy(listing.roomId, userId, { now });
     }
     return this.prisma.listing.findUniqueOrThrow({ where: { id: listingId }, select });
   }

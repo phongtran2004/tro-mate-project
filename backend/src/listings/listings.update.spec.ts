@@ -181,6 +181,24 @@ describe('ListingsService.update - authorisation and re-moderation', () => {
     expect(moderation.moderateListing).not.toHaveBeenCalled();
   });
 
+  it('refuses a landlord reposting a listing while its room is recorded as rented', async () => {
+    stored.status = ListingStatus.HIDDEN;
+    stored.room = { area: 20, status: 'OCCUPIED', property: { province: 'TP. Hồ Chí Minh' } };
+
+    await expect(
+      service.update('listing-1', 'owner-1', UserRole.USER, { status: ListingStatus.PUBLISHED } as any),
+    ).rejects.toThrow(/đang có người thuê/);
+    expect(prisma.listing.update).not.toHaveBeenCalled();
+  });
+
+  it('still lets a landlord edit the content of a published listing whose room is rented', async () => {
+    stored.room = { area: 20, status: 'OCCUPIED', property: { province: 'TP. Hồ Chí Minh' } };
+
+    await service.update('listing-1', 'owner-1', UserRole.USER, { internetPrice: 100000 } as any);
+
+    expect(prisma.listing.update).toHaveBeenCalled();
+  });
+
   it('re-moderates a published listing when its content is edited, and rejects it if it now violates', async () => {
     moderation.moderateListing.mockResolvedValue(VIOLATING);
 
@@ -278,5 +296,23 @@ describe('ListingsService.update - authorisation and re-moderation', () => {
 
     expect(moderation.moderateListing).not.toHaveBeenCalled();
     expect(updateData()).not.toHaveProperty('status');
+  });
+});
+
+describe('ListingsService.updateAutoRepost', () => {
+  it('only flips the switch: turning it on or off does not move the listing in the ranking', async () => {
+    const prisma: any = {
+      listing: {
+        findUnique: vi.fn().mockResolvedValue({ id: 'l1', posterId: 'owner-1', status: ListingStatus.PUBLISHED, title: 'Phòng', expiredAt: null }),
+        update: vi.fn(async ({ data }: any) => ({ id: 'l1', lastRepostedAt: null, ...data })),
+      },
+    };
+    const service = new ListingsService(prisma, {} as any, {} as any, undefined, undefined);
+
+    await service.updateAutoRepost('l1', 'owner-1', true);
+    await service.updateAutoRepost('l1', 'owner-1', false);
+
+    expect(prisma.listing.update.mock.calls[0][0].data).toEqual({ autoRepostEnabled: true });
+    expect(prisma.listing.update.mock.calls[1][0].data).toEqual({ autoRepostEnabled: false });
   });
 });
