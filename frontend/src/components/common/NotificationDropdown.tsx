@@ -54,7 +54,7 @@ export function NotificationDropdown() {
   const getLinkUrl = notificationHref;
 
   return (
-    <div className="relative">
+    <div className="sm:relative">
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
@@ -72,7 +72,7 @@ export function NotificationDropdown() {
       {isOpen && (
         <>
           <div className="fixed inset-0 z-30" onClick={() => setIsOpen(false)} />
-          <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-xl shadow-lg border border-slate-200 z-40 overflow-hidden animate-in fade-in slide-in-from-top-1 duration-150">
+          <div className="absolute left-2 right-2 top-full sm:left-auto sm:right-0 sm:top-auto mt-2 sm:w-96 bg-white rounded-xl shadow-lg border border-slate-200 z-40 overflow-hidden animate-in fade-in slide-in-from-top-1 duration-150">
             {/* Header */}
             <div className="p-3.5 pb-2 border-b border-slate-100 flex items-center justify-between">
               <h4 className="font-bold text-sm text-slate-900">Thông báo</h4>

@@ -95,7 +95,7 @@ export function Header() {
       <PhoneVerifiedBanner />
       <header className="sticky top-0 z-40 bg-white border-b border-slate-200">
         {/* Main Navbar - Batdongsan Full-Width Edge-to-Edge */}
-        <div className="w-full px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+        <div className="w-full px-3 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-4">
           {/* Left Group: Logo & Desktop Nav Links */}
           <div className="flex items-center gap-6 xl:gap-8 min-w-0">
             {/* Cố ý dùng <a> thay cho <Link>: bấm logo phải tải lại toàn bộ trang chủ (làm mới dữ liệu
@@ -127,7 +127,7 @@ export function Header() {
                   <span className="text-[#165037]">Trọ</span>
                   <span className="text-[#ECA110] ml-0.5">Mate</span>
                 </span>
-                <span className="text-[8.5px] font-semibold text-slate-400 tracking-wider mt-0.5">
+                <span className="hidden sm:block text-[8.5px] font-semibold text-slate-400 tracking-wider mt-0.5">
                   TÌM & QUẢN LÝ PHÒNG TRỌ
                 </span>
               </div>
@@ -155,8 +155,8 @@ export function Header() {
             </nav>
           </div>
 
-          {/* Right Actions Header */}
-          <div className="flex items-center gap-3 sm:gap-4 shrink-0">
+          {/* Right Actions Header: trên điện thoại chỉ giữ biểu tượng, chữ và nút "Đăng tin" chuyển vào menu */}
+          <div className="flex items-center gap-0.5 sm:gap-2 md:gap-4 shrink-0">
             {/* Wishlist Dropdown */}
             <SavedDropdown />
 
@@ -396,7 +396,16 @@ export function Header() {
                 )}
               </div>
             ) : (
-              <div className="flex items-center text-sm font-medium text-slate-800 whitespace-nowrap">
+              <>
+              <button
+                type="button"
+                onClick={openLogin}
+                aria-label="Đăng nhập"
+                className="md:hidden p-2 rounded-full text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+              >
+                <User className="w-5 h-5" />
+              </button>
+              <div className="hidden md:flex items-center text-sm font-medium text-slate-800 whitespace-nowrap">
                 <button
                   type="button"
                   onClick={openLogin}
@@ -413,19 +422,22 @@ export function Header() {
                   Đăng ký
                 </button>
               </div>
+              </>
             )}
 
             {/* Post Listing Button matching Batdongsan.com.vn */}
             <Link
               href="/dang-tin"
-              className="border border-slate-300 hover:border-[#e03c31] text-slate-800 hover:text-[#e03c31] px-3.5 py-1.5 rounded-lg text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              className="hidden md:block border border-slate-300 hover:border-[#e03c31] text-slate-800 hover:text-[#e03c31] px-3.5 py-1.5 rounded-lg text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
               Đăng tin
             </Link>
 
             {/* Mobile Nav Toggle */}
             <button
+              type="button"
               onClick={() => setIsMobileNavOpen(!isMobileNavOpen)}
+              aria-label={isMobileNavOpen ? "Đóng menu" : "Mở menu"}
               className="lg:hidden p-2 text-slate-700 hover:bg-slate-100 rounded-lg shrink-0"
             >
               {isMobileNavOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
@@ -436,6 +448,35 @@ export function Header() {
         {/* Mobile Navigation Drawer */}
         {isMobileNavOpen && (
           <div className="lg:hidden border-t border-slate-200 bg-white p-4 space-y-1">
+            {/* Trên điện thoại: các nút bị ẩn khỏi thanh trên nằm ở đầu menu */}
+            <div className="md:hidden pb-3 mb-2 border-b border-slate-100 space-y-2">
+              {!(isMounted && isAuthenticated && user) && (
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => { setIsMobileNavOpen(false); openLogin(); }}
+                    className="px-3 py-2.5 rounded-lg border border-slate-300 text-sm font-semibold text-slate-800 hover:border-[#e03c31] hover:text-[#e03c31] transition-colors cursor-pointer"
+                  >
+                    Đăng nhập
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setIsMobileNavOpen(false); openRegister(); }}
+                    className="px-3 py-2.5 rounded-lg bg-[#e03c31] hover:bg-[#c93027] text-sm font-semibold text-white transition-colors cursor-pointer"
+                  >
+                    Đăng ký
+                  </button>
+                </div>
+              )}
+              <Link
+                href="/dang-tin"
+                onClick={() => setIsMobileNavOpen(false)}
+                className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg border border-slate-300 text-sm font-semibold text-slate-800 hover:border-[#e03c31] hover:text-[#e03c31] transition-colors"
+              >
+                <PlusCircle className="w-4 h-4" />
+                Đăng tin
+              </Link>
+            </div>
             {/* Contextual Mode Switcher in Mobile Drawer - Tinh tế & tối giản */}
             {isMounted && isAuthenticated && user && (
               <div className="pb-3 mb-2 border-b border-slate-100">
