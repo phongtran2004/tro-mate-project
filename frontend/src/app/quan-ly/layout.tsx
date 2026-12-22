@@ -61,7 +61,7 @@ export default function DashboardLayout({
   return (
     <div className="min-h-[calc(100vh-64px)] bg-[#f4f5f7] flex flex-col lg:flex-row">
       <DashboardSidebar />
-      <main className="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto w-full min-w-0">
+      <main className="flex-1 p-4 sm:p-6 lg:p-8 max-lg:pb-24 overflow-y-auto w-full min-w-0">
         {landlordOnly && mode === "LOADING" ? (
           <div className="py-24 flex items-center justify-center text-xs text-slate-400">
             <Loader2 className="w-5 h-5 animate-spin mr-2" /> Đang tải...

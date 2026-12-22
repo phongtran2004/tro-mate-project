@@ -446,9 +446,9 @@ function DashboardOverview() {
                 return (
                   <div
                     key={lead.id}
-                    className="h-[68px] p-3 bg-slate-50 rounded-lg border border-slate-200 flex items-center justify-between gap-3 text-xs"
+                    className="h-[68px] max-sm:h-auto max-sm:flex-wrap max-sm:gap-y-2 p-3 bg-slate-50 rounded-lg border border-slate-200 flex items-center justify-between gap-3 text-xs"
                   >
-                    <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="flex items-center gap-2.5 min-w-0 max-sm:basis-full">
                       <div className="w-10 h-10 rounded-lg bg-blue-50 text-blue-600 border border-blue-100 flex items-center justify-center shrink-0">
                         <User className="w-5 h-5" />
                       </div>
@@ -461,7 +461,7 @@ function DashboardOverview() {
                     </div>
 
                     {/* Nút hành động nhanh - Cố định kích thước để thẳng hàng tuyệt đối */}
-                    <div className="flex items-center gap-1.5 shrink-0">
+                    <div className="flex items-center gap-1.5 shrink-0 max-sm:ml-auto">
                       <button
                         onClick={(e) => handleCopyPhone(lead.phoneNumber, e)}
                         title="Sao chép SĐT"
@@ -563,9 +563,9 @@ function DashboardOverview() {
                 return (
                   <div
                     key={item.id}
-                    className="h-[68px] p-3 bg-slate-50 rounded-lg border border-slate-200 flex items-center justify-between gap-3 text-xs"
+                    className="h-[68px] max-sm:h-auto max-sm:flex-wrap max-sm:gap-y-2 p-3 bg-slate-50 rounded-lg border border-slate-200 flex items-center justify-between gap-3 text-xs"
                   >
-                    <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="flex items-center gap-2.5 min-w-0 max-sm:basis-full">
                       <div className="relative w-10 h-10 rounded-lg overflow-hidden bg-slate-200 shrink-0 border border-slate-200">
                         <Image
                           src={coverImage}
@@ -617,7 +617,7 @@ function DashboardOverview() {
                     </div>
 
                     {/* Nút hành động - Cố định kích thước để thẳng hàng tuyệt đối */}
-                    <div className="flex items-center gap-1.5 shrink-0">
+                    <div className="flex items-center gap-1.5 shrink-0 max-sm:ml-auto">
                       <Link
                         href={`/phong-tro/${item.slug}`}
                         target="_blank"

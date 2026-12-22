@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -23,6 +23,15 @@ export function AdminSidebar() {
   const router = useRouter();
   const { user, logout } = useAuth();
   const { data: stats } = useGetAdminStatsQuery();
+  const navRef = useRef<HTMLDivElement>(null);
+
+  // Điện thoại: danh sách mục là một hàng cuộn ngang, đưa mục đang mở vào giữa tầm nhìn
+  useEffect(() => {
+    const nav = navRef.current;
+    const active = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!nav || !active || nav.scrollWidth <= nav.clientWidth) return;
+    nav.scrollLeft = active.offsetLeft - (nav.clientWidth - active.offsetWidth) / 2;
+  }, [pathname]);
 
   const handleLogout = async () => {
     await logout();
@@ -73,10 +82,10 @@ export function AdminSidebar() {
       : rawName;
 
   return (
-    <aside className="w-full lg:w-64 bg-white/90 backdrop-blur-md border-r border-slate-200/80 p-4 shrink-0 lg:sticky lg:top-16 lg:h-[calc(100vh-64px)] lg:overflow-y-auto z-20 flex flex-col justify-between">
-      <div className="space-y-4">
+    <aside className="w-full lg:w-64 bg-white/90 backdrop-blur-md border-r border-slate-200/80 p-4 max-lg:p-3 max-lg:border-r-0 max-lg:border-b shrink-0 lg:sticky lg:top-16 lg:h-[calc(100vh-64px)] lg:overflow-y-auto z-20 flex flex-col justify-between">
+      <div className="space-y-4 max-lg:space-y-3">
         {/* User Card - Chuẩn Template Trọ Mate */}
-        <div className="flex items-center gap-3 p-3 bg-slate-50 rounded-xl border border-slate-200">
+        <div className="flex items-center gap-3 p-3 max-lg:p-2.5 bg-slate-50 rounded-xl border border-slate-200">
           <div className="relative w-10 h-10 rounded-full bg-slate-100 text-[#e03c31] font-semibold text-sm flex items-center justify-center overflow-hidden shrink-0 border border-slate-200">
             {user?.avatarUrl ? (
               <Image
@@ -99,11 +108,22 @@ export function AdminSidebar() {
               <span>Quản trị hệ thống</span>
             </div>
           </div>
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="lg:hidden shrink-0 flex items-center gap-1.5 rounded-lg border border-rose-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-rose-600 cursor-pointer"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+            Đăng xuất
+          </button>
         </div>
 
         {/* Nav Links */}
-        <div className="pt-1 space-y-1">
-          <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider px-3 mb-1">
+        <div
+          ref={navRef}
+          className="pt-1 space-y-1 max-lg:pt-0 max-lg:space-y-0 max-lg:flex max-lg:gap-1.5 max-lg:overflow-x-auto max-lg:-mx-3 max-lg:px-3 max-lg:[scrollbar-width:none]"
+        >
+          <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider px-3 mb-1 max-lg:hidden">
             Quản trị
           </p>
           {navItems.map((item) => {
@@ -116,10 +136,11 @@ export function AdminSidebar() {
               <Link
                 key={item.href}
                 href={item.href}
-                className={`flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold transition-colors ${
+                aria-current={isActive ? "page" : undefined}
+                className={`flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold transition-colors max-lg:shrink-0 max-lg:gap-2 max-lg:whitespace-nowrap max-lg:rounded-full max-lg:border ${
                   isActive
-                    ? "bg-red-50 text-[#e03c31]"
-                    : "text-slate-700 hover:bg-slate-50 hover:text-slate-900"
+                    ? "bg-red-50 text-[#e03c31] max-lg:border-red-200"
+                    : "text-slate-700 hover:bg-slate-50 hover:text-slate-900 max-lg:border-slate-200"
                 }`}
               >
                 <div className="flex items-center gap-2.5">
@@ -140,7 +161,7 @@ export function AdminSidebar() {
       </div>
 
       {/* Logout Footer */}
-      <div className="pt-3 mt-4 border-t border-slate-200 pb-12 space-y-1">
+      <div className="pt-3 mt-4 border-t border-slate-200 pb-12 space-y-1 max-lg:hidden">
         <button
           onClick={handleLogout}
           className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer text-left"

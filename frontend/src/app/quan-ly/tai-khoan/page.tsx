@@ -1363,7 +1363,7 @@ export default function AccountSettingsPage() {
       {/* Modal Thay đổi Email định danh */}
       {isEmailModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-slate-100 overflow-hidden animate-in zoom-in-95 duration-200">
+          <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-slate-100 overflow-hidden max-h-[calc(100dvh-2rem)] overflow-y-auto animate-in zoom-in-95 duration-200">
             {/* Header */}
             <div className="px-6 py-4 bg-slate-50/80 border-b border-slate-100 flex items-center justify-between">
               <div className="flex items-center gap-2.5">

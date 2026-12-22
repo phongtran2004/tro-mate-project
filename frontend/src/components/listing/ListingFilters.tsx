@@ -137,7 +137,7 @@ export function ListingFilters({ filters, onFilterChange, onReset, totalResults 
         </div>
 
         {/* Action buttons: Verified toggle switch + Advanced filter button */}
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 max-sm:flex-wrap max-sm:gap-2 max-sm:whitespace-nowrap">
           <div className="flex items-center gap-2 bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-200 shadow-2xs">
             <ToggleSwitch
               size="sm"

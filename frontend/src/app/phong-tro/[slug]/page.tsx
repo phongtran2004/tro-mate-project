@@ -363,7 +363,7 @@ export default function ListingDetailPage() {
       )}
 
       {/* Breadcrumbs */}
-      <div className="flex items-center gap-2 text-xs text-slate-500 mb-4 overflow-x-auto pb-1">
+      <div className="flex items-center gap-2 text-xs text-slate-500 mb-4 overflow-x-auto pb-1 max-sm:whitespace-nowrap max-sm:[scrollbar-width:none]">
         <Link href="/" className="hover:text-[#e03c31]">Trang chủ</Link>
         <span>/</span>
         <Link href="/phong-tro" className="hover:text-[#e03c31]">Cho thuê</Link>
@@ -525,8 +525,8 @@ export default function ListingDetailPage() {
 
             {/* Price, Area, Bedrooms & Action buttons strip */}
             <div className="flex flex-wrap items-center justify-between gap-4 py-4 border-y border-slate-100">
-              <div className="flex items-center gap-6 sm:gap-8">
-                <div>
+              <div className="flex items-center gap-6 sm:gap-8 max-sm:flex-wrap max-sm:gap-y-3">
+                <div className="max-sm:basis-full">
                   <span className="text-xs text-slate-500 block">Khoảng giá</span>
                   <span className="text-xl sm:text-2xl font-bold text-[#e03c31]">
                     {formatPrice(listing.price.monthly)}

@@ -194,12 +194,12 @@ export function AIChatPopup() {
   };
 
   return (
-    <div className="fixed bottom-5 right-5 z-40">
+    <div className="fixed bottom-5 right-5 max-sm:bottom-4 max-sm:right-3 z-40">
       {/* Floating Trigger Button */}
       {!isOpen && (
         <button
           onClick={() => setIsOpen(true)}
-          className="group relative flex items-center justify-center w-14 h-14 sm:w-15 sm:h-15 rounded-full bg-white shadow-xl hover:shadow-2xl border border-slate-200/80 transition-all duration-200 hover:scale-110 active:scale-95 cursor-pointer p-1"
+          className="group relative flex items-center justify-center w-12 h-12 sm:w-15 sm:h-15 rounded-full bg-white shadow-xl hover:shadow-2xl border border-slate-200/80 transition-all duration-200 hover:scale-110 active:scale-95 cursor-pointer p-1"
           title="Trợ lý AI Trọ Mate"
           aria-label="Trợ lý AI Trọ Mate"
         >
@@ -222,7 +222,7 @@ export function AIChatPopup() {
 
       {/* Chat Window popup */}
       {isOpen && (
-        <div className="w-[350px] sm:w-[390px] h-[550px] max-h-[85vh] bg-white rounded-xl shadow-xl border border-slate-200 flex flex-col overflow-hidden animate-in fade-in duration-150">
+        <div className="w-[min(350px,calc(100vw-1.5rem))] sm:w-[390px] h-[550px] max-h-[85vh] max-sm:max-h-[80dvh] bg-white rounded-xl shadow-xl border border-slate-200 flex flex-col overflow-hidden animate-in fade-in duration-150">
           {/* Header */}
           <div className="bg-[#b91c1c] text-white p-3.5 flex items-center justify-between shadow-xs">
             <div className="flex items-center gap-2.5">

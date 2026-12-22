@@ -347,7 +347,7 @@ function AdminReportsContent() {
                       </td>
 
                       {/* Nội dung phản ánh từ khách */}
-                      <td className="py-4 px-3 max-w-md whitespace-normal">
+                      <td className="py-4 px-3 min-w-[260px] max-w-md whitespace-normal">
                         <p className="text-slate-700 text-xs leading-relaxed break-words">
                           {item.description || "Không có mô tả chi tiết."}
                         </p>

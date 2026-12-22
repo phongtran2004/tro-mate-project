@@ -61,7 +61,7 @@ export function RentalConfirmModal({
           role="dialog"
           aria-modal="true"
           aria-labelledby="rental-confirm-title"
-          className="pointer-events-auto bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden"
+          className="pointer-events-auto bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden max-h-[calc(100dvh-2rem)] overflow-y-auto"
         >
           <div className="flex items-center justify-between px-5 pt-5 pb-2">
             <div className="flex items-center gap-2.5">

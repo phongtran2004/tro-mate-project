@@ -94,8 +94,8 @@ function PostListingContent() {
     <div className="min-h-screen bg-[#f8fafc] py-6 sm:py-8">
       <div className="max-w-3xl mx-auto px-4 space-y-4">
         {/* Header */}
-        <div className="flex items-center justify-between">
-          <div>
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
             <h1 className="text-xl font-bold text-slate-900">
               {isEditMode ? "Chỉnh sửa tin cho thuê" : "Đăng tin cho thuê"}
             </h1>
@@ -108,7 +108,7 @@ function PostListingContent() {
 
           <a
             href="tel:19006868"
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-[#e03c31] bg-white border border-slate-200 px-3 py-1.5 rounded-lg shadow-xs transition-colors"
+            className="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-[#e03c31] bg-white border border-slate-200 px-3 py-1.5 rounded-lg shadow-xs transition-colors whitespace-nowrap"
           >
             <Headphones className="w-3.5 h-3.5 text-[#e03c31]" />
             <span>1900 6868</span>

@@ -586,7 +586,7 @@ export default function PricingAndAmenityConfigPage() {
       {/* ================= MODAL: THÊM / SỬA TIỆN ÍCH ================= */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4 animate-in fade-in duration-150">
-          <div className="w-full max-w-md rounded-xl bg-white p-5 shadow-xl border border-slate-200">
+          <div className="w-full max-w-md rounded-xl bg-white p-5 shadow-xl border border-slate-200 max-h-[calc(100dvh-2rem)] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <h3 className="text-sm font-bold text-slate-900">
                 {editingAmenity ? "Chỉnh sửa Tiện ích" : "Thêm mới Tiện ích"}

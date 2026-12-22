@@ -326,12 +326,12 @@ export default function MembershipManagementPage() {
 
       {/* Per-user Membership Vouchers & Benefits */}
       <div className="bg-white rounded-xl p-5 sm:p-6 border border-slate-200 shadow-xs space-y-4">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between max-sm:flex-wrap max-sm:gap-2">
           <h2 className="text-sm sm:text-base font-bold text-slate-900 flex items-center gap-2">
             <Ticket className="w-4 h-4 text-[#e03c31]" />
             <span>Voucher Hội viên của bạn</span>
           </h2>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 max-sm:flex-wrap max-sm:whitespace-nowrap">
             {totalUsedVouchersCount > 0 && (
               <div className="inline-flex items-center p-0.5 bg-slate-100 rounded-lg text-[11px] font-semibold">
                 <button

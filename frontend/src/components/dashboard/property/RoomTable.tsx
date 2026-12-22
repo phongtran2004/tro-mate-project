@@ -352,8 +352,8 @@ export function RoomTable({ property, onAddRoom, onEditRoom }: RoomTableProps) {
                       </p>
                       <ul>
                         {floorRows.map((row) => (
-                          <li key={row.room.id} className="flex items-center justify-between gap-3 border-t border-slate-100 px-5 py-3">
-                            <div className="min-w-0">
+                          <li key={row.room.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-slate-100 px-5 py-3">
+                            <div className="min-w-0 flex-1 basis-48">
                               <p className="text-sm">
                                 <span className="font-semibold text-slate-900">Phòng {row.code}</span>
                                 <span className="text-slate-500"> · {row.room.area} m² · </span>
@@ -364,7 +364,9 @@ export function RoomTable({ property, onAddRoom, onEditRoom }: RoomTableProps) {
                                 <ListingStatus view={row.view} />
                               </div>
                             </div>
-                            <Actions row={row} onEditRoom={onEditRoom} onRental={openRental} />
+                            <div className="ml-auto">
+                              <Actions row={row} onEditRoom={onEditRoom} onRental={openRental} />
+                            </div>
                           </li>
                         ))}
                       </ul>
