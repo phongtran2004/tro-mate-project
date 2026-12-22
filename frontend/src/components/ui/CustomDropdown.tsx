@@ -25,6 +25,8 @@ interface CustomDropdownProps {
   searchable?: boolean;
   searchPlaceholder?: string;
   popoverFullWidth?: boolean;
+  /** Extra classes for the popover, e.g. to open it towards the left on small screens */
+  popoverClassName?: string;
 }
 
 export function CustomDropdown({
@@ -40,6 +42,7 @@ export function CustomDropdown({
   searchable,
   searchPlaceholder = "Tìm kiếm...",
   popoverFullWidth,
+  popoverClassName,
 }: CustomDropdownProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -149,7 +152,8 @@ export function CustomDropdown({
             "absolute top-full left-0 mt-1.5 bg-white rounded-xl shadow-2xl border border-slate-200/90 py-1.5 z-[100] animate-in fade-in zoom-in-95 duration-100",
             isForm || popoverFullWidth
               ? "w-full min-w-[220px]"
-              : "w-full min-w-[200px] max-w-[320px]"
+              : "w-full min-w-[200px] max-w-[320px]",
+            popoverClassName
           )}
         >
           {/* Search bar inside popover */}

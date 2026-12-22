@@ -1363,16 +1363,19 @@ export function MapView({
   return (
     <div
       ref={containerWrapperRef}
-      className={`relative w-full h-full min-h-[500px] overflow-hidden bg-slate-100 isolate [&_.maplibregl-ctrl-top-right]:!z-30 ${className}`}
+      className={`relative w-full h-full md:min-h-[500px] overflow-hidden bg-slate-100 isolate [&_.maplibregl-ctrl-top-right]:!z-30 ${className}`}
     >
       {/* Map Container Target (WebGL Canvas Rendered at 60-120 FPS natively) */}
       <div ref={mapContainerRef} className="absolute inset-0 w-full h-full" />
 
       {/* Top Floating Control Toolbar (Trái) */}
-      <div className="absolute top-3 left-3 z-30 flex flex-wrap items-center gap-2 pointer-events-auto">
+      {/* Điện thoại: xếp dọc và chừa chỗ cho nút phóng to/thu nhỏ để không đè lên thanh công cụ bên phải */}
+      <div className="absolute top-3 left-3 z-30 flex flex-wrap items-center gap-2 pointer-events-auto max-md:flex-col max-md:items-start max-md:max-w-[calc(100%-4.5rem)] max-md:pointer-events-none max-md:*:pointer-events-auto">
         <div className="bg-white/95 backdrop-blur-xs px-3 py-1.5 rounded-lg shadow-sm border border-slate-200/90 flex items-center gap-1.5 text-xs font-semibold text-slate-800">
           <Home className="w-3.5 h-3.5 text-slate-700" />
-          <span>{listings.length} phòng trọ trong khu vực</span>
+          <span>
+            {listings.length} phòng<span className="max-md:hidden"> trọ trong khu vực</span>
+          </span>
         </div>
 
         <button
@@ -1384,7 +1387,8 @@ export function MapView({
           }`}
         >
           <span className="inline-block w-2.5 h-2.5 rounded-full bg-gradient-to-r from-emerald-500 to-orange-500" />
-          Bản đồ giá/m²
+          <span className="md:hidden">Giá/m²</span>
+          <span className="max-md:hidden">Bản đồ giá/m²</span>
         </button>
 
         {showPriceLayer && (
@@ -1430,9 +1434,10 @@ export function MapView({
               : "text-slate-700 font-semibold"
           }`}
           title={isAtUserLocation ? "Đang ở vị trí của bạn" : userLocation ? "Về vị trí của tôi" : "Bật định vị vị trí hiện tại"}
+          aria-label="Vị trí của tôi"
         >
           <LocateFixed className={`w-3.5 h-3.5 ${isAtUserLocation ? "text-blue-600" : "text-slate-500"}`} />
-          <span>Vị trí của tôi</span>
+          <span className="max-md:hidden">Vị trí của tôi</span>
         </button>
 
         {/* Đổi Layer: Bản đồ / Vệ tinh chuẩn Batdongsan */}
@@ -1441,9 +1446,10 @@ export function MapView({
           onClick={() => setMapStyle(mapStyle === "roadmap" ? "satellite" : "roadmap")}
           className="px-2.5 py-1 rounded-md hover:bg-slate-100 transition-colors cursor-pointer text-slate-700 flex items-center gap-1"
           title="Chuyển đổi kiểu Bản đồ giao thông / Vệ tinh"
+          aria-label={mapStyle === "roadmap" ? "Chuyển sang ảnh vệ tinh" : "Chuyển sang bản đồ giao thông"}
         >
           <Layers className="w-3.5 h-3.5 text-slate-500" />
-          <span>{mapStyle === "roadmap" ? "Bản đồ" : "Vệ tinh"}</span>
+          <span className="max-md:hidden">{mapStyle === "roadmap" ? "Bản đồ" : "Vệ tinh"}</span>
         </button>
 
         {/* 3D Mode */}
@@ -1480,12 +1486,12 @@ export function MapView({
       {/* Toast thông báo chuẩn Batdongsan theo Zoom Level (Hình 1, 2 & 3) — Ẩn khi đang so sánh */}
       {!isComparing && (
         currentZoom < ZOOM_MARKER_THRESHOLD ? (
-          <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-30 bg-slate-900/85 backdrop-blur-xs text-white px-4 py-1.5 rounded-full text-xs font-medium shadow-lg flex items-center gap-1.5 pointer-events-none animate-in fade-in slide-in-from-bottom-2 duration-200">
+          <div className="absolute bottom-3 max-md:bottom-[4.5rem] left-1/2 -translate-x-1/2 z-30 bg-slate-900/85 backdrop-blur-xs text-white px-4 py-1.5 rounded-full text-xs font-medium shadow-lg flex items-center gap-1.5 pointer-events-none animate-in fade-in slide-in-from-bottom-2 duration-200 max-md:w-max max-md:max-w-[calc(100%-1.5rem)]">
             <Info className="w-3.5 h-3.5 text-amber-400" />
             <span>Phóng to vào khu vực Việt Nam để xem tin đăng trên bản đồ</span>
           </div>
         ) : currentZoom < 12 ? (
-          <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-30 bg-slate-900/85 backdrop-blur-xs text-white px-4 py-1.5 rounded-full text-xs font-medium shadow-lg flex items-center gap-1.5 pointer-events-none animate-in fade-in slide-in-from-bottom-2 duration-200">
+          <div className="absolute bottom-3 max-md:bottom-[4.5rem] left-1/2 -translate-x-1/2 z-30 bg-slate-900/85 backdrop-blur-xs text-white px-4 py-1.5 rounded-full text-xs font-medium shadow-lg flex items-center gap-1.5 pointer-events-none animate-in fade-in slide-in-from-bottom-2 duration-200 max-md:w-max max-md:max-w-[calc(100%-1.5rem)]">
             <Info className="w-3.5 h-3.5 text-amber-400" />
             <span>Phóng to bản đồ để xem thêm tin đăng khác</span>
           </div>

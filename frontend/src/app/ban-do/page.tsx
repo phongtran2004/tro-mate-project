@@ -11,6 +11,9 @@ import {
   GraduationCap,
   RotateCcw,
   Navigation2,
+  SlidersHorizontal,
+  List as ListIcon,
+  Map as MapIcon,
 } from "lucide-react";
 import { useListings } from "@/context/ListingContext";
 import { RoomListing } from "@/types/listing";
@@ -99,6 +102,11 @@ function MapSearchContent() {
   const [visibleCount, setVisibleCount] = useState<number>(PAGE_SIZE);
 
   const listContainerRef = useRef<HTMLDivElement>(null);
+
+  // Điện thoại (< md): bản đồ chiếm toàn màn hình, danh sách mở bằng nút "Danh sách", bộ lọc gọn sau nút "Bộ lọc".
+  // Máy tính không dùng hai trạng thái này (danh sách và bộ lọc luôn hiện).
+  const [mobileView, setMobileView] = useState<"map" | "list">("map");
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   // Active Landmark Object
   const currentLandmark: LandmarkPoint | null = useMemo(() => {
@@ -237,6 +245,9 @@ function MapSearchContent() {
 
     setSelectedListing(listing);
     if (!listing) return;
+
+    // Trên điện thoại: chọn một phòng trong danh sách thì quay về bản đồ để thấy ghim của phòng đó
+    if (!isFromMarker) setMobileView("map");
 
     // Khi người dùng bấm từ thẻ danh sách bên trái (isFromMarker = false)
     // HOẶC khi bản đồ đang ở mức zoom xa (< 8.5): bay camera đến vị trí phòng trọ (zoom: 15)
@@ -477,13 +488,23 @@ function MapSearchContent() {
     sortBy !== "DEFAULT"
   );
 
+  // Số bộ lọc đang bật trong ngăn "Bộ lọc" trên điện thoại (từ khóa và sắp xếp nằm ngoài ngăn)
+  const activeFilterCount = [
+    selectedProvince,
+    selectedLandmarkId,
+    selectedCategory !== "ALL",
+    priceRange,
+    isVerifiedOnly,
+  ].filter(Boolean).length;
+
   return (
-    <div className="h-[calc(100vh-64px)] flex flex-col bg-slate-100 overflow-hidden">
+    <div className="h-[calc(100dvh-64px)] flex flex-col bg-slate-100 overflow-hidden">
       {/* Top Filter Bar (Sắp xếp theo đúng phễu nhu cầu: Từ khóa -> Tỉnh/TP -> Trường học/Điểm nút -> Bán kính -> Loại phòng -> Giá -> Xác thực) */}
-      <div className="bg-white border-b border-slate-200 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5 shrink-0 z-50 shadow-xs relative">
-        <div className="flex items-center gap-2 flex-wrap flex-1 min-w-[300px]">
+      <div className="bg-white border-b border-slate-200 px-3 py-2 md:px-4 md:py-2.5 flex flex-wrap items-start md:items-center justify-between gap-2 md:gap-2.5 shrink-0 z-50 shadow-xs relative">
+        {/* Điện thoại: "contents" đưa ô tìm kiếm, nút Bộ lọc và nút đóng lên cùng một hàng, ngăn bộ lọc xuống hàng riêng đủ bề ngang */}
+        <div className="flex items-center gap-2 flex-wrap flex-1 min-w-0 md:min-w-[300px] max-md:contents">
           {/* 1. Keyword Search Input */}
-          <div className="relative min-w-[190px] flex-1 max-w-xs h-9">
+          <div className="relative min-w-0 md:min-w-[190px] flex-1 max-w-xs h-9">
             <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
@@ -503,6 +524,32 @@ function MapSearchContent() {
             )}
           </div>
 
+          {/* Nút mở bộ lọc — chỉ trên điện thoại */}
+          <button
+            type="button"
+            onClick={() => setFiltersOpen((open) => !open)}
+            aria-expanded={filtersOpen}
+            aria-controls="map-filters"
+            className={`md:hidden inline-flex items-center gap-1.5 px-3 h-9 rounded-lg border text-xs font-semibold shrink-0 cursor-pointer transition-colors ${
+              filtersOpen
+                ? "bg-slate-900 border-slate-900 text-white"
+                : "bg-white border-slate-300 text-slate-700"
+            }`}
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5" />
+            <span>Bộ lọc</span>
+            {activeFilterCount > 0 && (
+              <span className="min-w-4 h-4 px-1 rounded-full bg-[#e03c31] text-white text-[10px] leading-4 text-center">
+                {activeFilterCount}
+              </span>
+            )}
+          </button>
+
+          {/* Các bộ lọc: điện thoại gom vào ngăn 2 cột (mở bằng nút "Bộ lọc"); từ md trở lên "contents" trả các ô về hàng ngang như cũ */}
+          <div
+            id="map-filters"
+            className={`${filtersOpen ? "grid" : "hidden"} basis-full order-last md:order-none grid-cols-2 gap-2 md:contents`}
+          >
           {/* 2. Tỉnh thành (Định vị địa lý vĩ mô trước) */}
           <CustomDropdown
             value={selectedProvince}
@@ -512,7 +559,7 @@ function MapSearchContent() {
             ]}
             onChange={handleProvinceChange}
             variant="filter-white"
-            className="w-36 shrink-0"
+            className="col-span-2 w-full md:w-36 shrink-0"
           />
 
           {/* 3. Trường Đại Học / Điểm Nút Trọng Điểm (Lọc theo Tỉnh/TP) */}
@@ -521,12 +568,12 @@ function MapSearchContent() {
             options={landmarkOptions}
             onChange={handleLandmarkChange}
             variant="filter-white"
-            className="w-56 shrink-0"
+            className="col-span-2 w-full md:w-56 shrink-0"
           />
 
           {/* 4. Bán Kính Quanh Trường (Chỉ hiện khi đã chọn Trường ĐH; loại bỏ nút "Tất cả" thừa thãi) */}
           {currentLandmark && (
-            <div className="flex items-center gap-1 bg-amber-50/90 px-2.5 h-9 rounded-lg border border-amber-200/90 shrink-0 animate-in fade-in duration-150">
+            <div className="col-span-2 flex items-center gap-1 bg-amber-50/90 px-2.5 h-9 rounded-lg border border-amber-200/90 shrink-0 animate-in fade-in duration-150">
               <span className="text-[11px] font-bold text-amber-900 flex items-center gap-1 mr-0.5">
                 <Navigation2 className="w-3 h-3 text-amber-600" />
                 Bán kính:
@@ -557,7 +604,7 @@ function MapSearchContent() {
             ]}
             onChange={(val) => setSelectedCategory(val)}
             variant="filter-white"
-            className="w-36 shrink-0"
+            className="w-full md:w-36 shrink-0"
           />
 
           {/* 6. Khoảng giá */}
@@ -572,11 +619,12 @@ function MapSearchContent() {
             ]}
             onChange={(val) => setPriceRange(val)}
             variant="filter-white"
-            className="w-32 shrink-0"
+            className="w-full md:w-32 shrink-0"
+            popoverClassName="max-md:left-auto max-md:right-0"
           />
 
           {/* 7. Verified Switch */}
-          <div className="hidden lg:flex items-center gap-2 bg-slate-50 px-3 h-9 rounded-lg border border-slate-300 shrink-0">
+          <div className="flex md:hidden lg:flex items-center gap-2 bg-slate-50 px-3 h-9 rounded-lg border border-slate-300 shrink-0">
             <ToggleSwitch
               size="sm"
               checked={isVerifiedOnly}
@@ -595,7 +643,7 @@ function MapSearchContent() {
                 ? "Đặt lại toàn bộ bộ lọc và góc nhìn bản đồ về mặc định"
                 : "Chưa có bộ lọc nào được áp dụng"
             }
-            className={`inline-flex items-center gap-1.5 px-3 h-9 rounded-lg border text-xs font-semibold transition-all shrink-0 select-none ${
+            className={`inline-flex items-center max-md:justify-center gap-1.5 px-3 h-9 rounded-lg border text-xs font-semibold transition-all shrink-0 select-none ${
               hasActiveFilters
                 ? "bg-white border-slate-300 text-slate-700 hover:text-[#e03c31] hover:border-[#e03c31]/40 hover:bg-slate-50 cursor-pointer shadow-2xs"
                 : "bg-slate-50 border-slate-200 text-slate-400 cursor-not-allowed opacity-60"
@@ -604,15 +652,27 @@ function MapSearchContent() {
             <RotateCcw className={`w-3.5 h-3.5 ${hasActiveFilters ? "text-slate-500" : "text-slate-400"}`} />
             <span>Đặt lại</span>
           </button>
+
+          {/* Đóng ngăn bộ lọc — chỉ trên điện thoại */}
+          <button
+            type="button"
+            onClick={() => setFiltersOpen(false)}
+            className="md:hidden col-span-2 h-9 rounded-lg bg-[#e03c31] hover:bg-[#c8352b] text-white text-xs font-bold cursor-pointer transition-colors"
+          >
+            Xem {filteredAndSortedListings.length} phòng trọ
+          </button>
+          </div>
         </div>
 
         {/* Nút thoát bản đồ */}
         <Link
           href="/phong-tro"
-          className="inline-flex items-center justify-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-white px-3.5 h-9 rounded-lg text-xs font-bold transition-colors shrink-0 shadow-xs"
+          aria-label="Đóng bản đồ"
+          title="Đóng bản đồ"
+          className="inline-flex items-center justify-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-white px-2.5 md:px-3.5 h-9 rounded-lg text-xs font-bold transition-colors shrink-0 shadow-xs"
         >
           <X className="w-3.5 h-3.5" />
-          <span>Đóng bản đồ</span>
+          <span className="hidden md:inline">Đóng bản đồ</span>
         </Link>
       </div>
 
@@ -621,7 +681,7 @@ function MapSearchContent() {
         {/* CỘT TRÁI: DANH SÁCH TIN ĐĂNG */}
         <div
           ref={listContainerRef}
-          className="w-full md:w-[460px] lg:w-[500px] h-1/2 md:h-full bg-white border-r border-slate-200 overflow-y-auto p-3.5 shrink-0 flex flex-col justify-between"
+          className={`${mobileView === "list" ? "flex" : "hidden"} md:flex absolute inset-0 z-40 md:static md:z-auto w-full md:w-[460px] lg:w-[500px] md:h-full bg-white border-r border-slate-200 overflow-y-auto p-3.5 pb-20 md:pb-3.5 shrink-0 flex-col justify-between`}
         >
           <div>
             {/* Header thống kê & Bộ sắp xếp */}
@@ -671,6 +731,7 @@ function MapSearchContent() {
                   onChange={(val) => setSortBy(val as any)}
                   variant="filter-white"
                   className="w-40"
+                  popoverClassName="max-md:left-auto max-md:right-0"
                 />
               </div>
             </div>
@@ -777,10 +838,10 @@ function MapSearchContent() {
         </div>
 
         {/* CỘT PHẢI: BẢN ĐỒ MAPLIBRE GL JS TƯƠNG TÁC CAO CẤP */}
-        <div className="flex-1 h-1/2 md:h-full relative p-2 md:p-3">
+        <div className="flex-1 min-h-0 h-full relative p-0 md:p-3">
           {/* Nút tắt so sánh nhanh khi zoom ra xa không còn lộ bảng chi tiết tin đăng — Đồng bộ thiết kế với toolbar bản đồ */}
           {selectedListing && viewportZoom < ZOOM_MARKER_THRESHOLD && (
-            <div className="absolute top-3 left-1/2 -translate-x-1/2 z-30 animate-in fade-in slide-in-from-top-2 duration-200 pointer-events-auto max-w-[90%] sm:max-w-md">
+            <div className="absolute top-3 max-md:top-auto max-md:bottom-28 left-1/2 -translate-x-1/2 z-30 animate-in fade-in slide-in-from-top-2 duration-200 pointer-events-auto max-w-[90%] sm:max-w-md">
               <div className="flex items-center gap-2 bg-white/95 backdrop-blur-md px-3 py-1.5 rounded-lg border border-slate-200/90 shadow-sm text-xs text-slate-700">
                 <button
                   type="button"
@@ -865,6 +926,25 @@ function MapSearchContent() {
             }}
           />
         </div>
+
+        {/* Điện thoại: chuyển qua lại giữa bản đồ và danh sách */}
+        <button
+          type="button"
+          onClick={() => setMobileView((view) => (view === "map" ? "list" : "map"))}
+          className="md:hidden absolute bottom-4 left-1/2 -translate-x-1/2 z-50 inline-flex items-center gap-2 h-10 px-4 rounded-full bg-slate-900 text-white text-xs font-bold shadow-lg cursor-pointer whitespace-nowrap"
+        >
+          {mobileView === "map" ? (
+            <>
+              <ListIcon className="w-4 h-4" />
+              <span>Danh sách ({filteredAndSortedListings.length})</span>
+            </>
+          ) : (
+            <>
+              <MapIcon className="w-4 h-4" />
+              <span>Bản đồ</span>
+            </>
+          )}
+        </button>
       </div>
     </div>
   );
